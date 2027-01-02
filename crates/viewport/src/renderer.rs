@@ -18,7 +18,9 @@ mod lighting;
 #[path = "renderer/navigation.rs"]
 mod navigation;
 mod sketch_display;
+mod sketch_grid;
 mod sketch_hover;
+mod sketch_image;
 mod sketch_marker;
 mod sketch_palette;
 mod sketch_preview;
@@ -28,10 +30,17 @@ mod solid_look;
 mod spatial_preview;
 #[path = "renderer/status_text.rs"]
 mod status_text;
+mod stretch;
 pub(crate) use solid_look::SharedEdgeLayers;
 pub(crate) struct SavedViewCamera {
     pub state: ViewportCamera,
     members: Graphic3dCamera,
+}
+/// How the solids are drawn to examine them, in place of their usual look.
+#[derive(Default)]
+pub(crate) struct Diagnosis {
+    pub mesh: crate::scene::MeshDebug,
+    pub shader: Option<crate::ViewportDiagnosticShader>,
 }
 pub(crate) struct RenderView {
     pub background: Option<crate::ViewportBackground>,
@@ -41,8 +50,7 @@ pub(crate) struct RenderView {
     pub renderer: Handle<Graphic3dRenderView>,
     structures: Vec<Handle<Graphic3dStructure>>,
     solid: solid_look::SolidLook,
-    pub(super) mesh_debug: crate::scene::MeshDebug,
-    pub(super) diagnostic_shader: Option<crate::ViewportDiagnosticShader>,
+    pub(super) diagnosis: Diagnosis,
     datums: datum_plane::DatumOverlay,
     client_graphics: client_graphics::ClientGraphicsOverlay,
     status: status_text::StatusTextOverlay,
@@ -50,32 +58,54 @@ pub(crate) struct RenderView {
     sketches: sketch_display::SketchDisplayOverlay,
     spatial_preview: Option<spatial_preview::SpatialPreviewOverlay>,
     sketch_hover: sketch_hover::SketchHoverOverlay,
+    stretch: stretch::ViewStretch,
 }
+type ViewHandles = (
+    Handle<V3dViewer>,
+    Handle<dyn V3dViewSource>,
+    Handle<Graphic3dRenderView>,
+);
+
+fn create_kernel_view(driver: &Handle<Graphic3dRenderDriver>) -> Result<ViewHandles, String> {
+    let viewer = V3dViewer::new(&driver.cast()).map_err(|error| error.to_string())?;
+    let view = viewer.create_view().map_err(|error| error.to_string())?;
+    view.set_immediate_update(false);
+    let renderer = view
+        .get()
+        .ok_or("viewport creation: expected a non-null kernel view")?
+        .view()
+        .cast();
+    Ok((viewer, view, renderer))
+}
+
 impl RenderView {
+    /// Create a new 3D render view bound to `window` and initialized to `extent`.
     pub fn new(
         driver: &Handle<Graphic3dRenderDriver>,
         window: &Handle<dyn AspectWindow>,
         extent: [u32; 2],
         edge_layers: SharedEdgeLayers,
     ) -> Result<Self, String> {
-        let viewer = V3dViewer::new(&driver.cast()).map_err(|error| error.to_string())?;
-        let view = viewer.create_view().map_err(|error| error.to_string())?;
-        view.set_immediate_update(false);
-        let renderer = view
-            .get()
-            .ok_or("viewport creation: expected a non-null kernel view")?
-            .view()
-            .cast();
-        let mut result = Self {
-            viewer,
-            view,
-            renderer,
+        let handles = create_kernel_view(driver)?;
+        let mut result = Self::empty(handles, edge_layers);
+        result.configure(window)?;
+        result
+            .solid
+            .lights
+            .replace(&result.viewer, &result.solid.look.lights)?;
+        result.camera(ViewportCamera::default(), extent)?;
+        Ok(result)
+    }
+    fn empty(handles: ViewHandles, edge_layers: SharedEdgeLayers) -> Self {
+        Self {
+            viewer: handles.0,
+            view: handles.1,
+            renderer: handles.2,
             background: None,
             sketch_palette: oblikovati_command_core::SketchOverlayPalette::dark_default(),
             structures: Vec::new(),
             solid: solid_look::SolidLook::with_layers(edge_layers),
-            mesh_debug: Default::default(),
-            diagnostic_shader: None,
+            diagnosis: Default::default(),
             datums: Default::default(),
             client_graphics: Default::default(),
             status: Default::default(),
@@ -83,12 +113,8 @@ impl RenderView {
             sketches: Default::default(),
             spatial_preview: None,
             sketch_hover: Default::default(),
-        };
-        result.configure(window)?;
-        let first = &mut result.solid;
-        first.lights.replace(&result.viewer, &first.look.lights)?;
-        result.camera(ViewportCamera::default(), extent)?;
-        Ok(result)
+            stretch: Default::default(),
+        }
     }
     fn configure(&self, window: &Handle<dyn AspectWindow>) -> Result<(), String> {
         self.view
@@ -98,16 +124,18 @@ impl RenderView {
             .set_auto_z_fit_mode(false, 1.)
             .map_err(|error| error.to_string())
     }
+    /// Validate and apply a new camera configuration for the given viewport extent.
     pub fn camera(&mut self, input: ViewportCamera, extent: [u32; 2]) -> Result<(), String> {
         input.validate()?;
         let camera = Handle::new(Graphic3dCamera::default());
         camera.set_tile(&self.view.camera().tile());
         configure_orientation(&camera, input)?;
-        configure_projection(&camera, input, extent)?;
+        configure_projection(&camera, input, extent, &self.stretch)?;
         self.view
             .set_camera(&camera)
             .map_err(|error| error.to_string())
     }
+    /// Validate a scene, apply its background, and display its solid geometry.
     pub fn submit(&mut self, scene: &ViewportScene) -> Result<(), String> {
         scene.validate()?;
         background::apply_scene_background(&self.view, self.background, scene.background)?;
@@ -118,7 +146,7 @@ impl RenderView {
         scene: Option<&ViewportScene>,
         debug: crate::scene::MeshDebug,
     ) -> Result<(), String> {
-        self.mesh_debug = debug;
+        self.diagnosis.mesh = debug;
         scene.map_or(Ok(()), |scene| self.show_solid(scene))
     }
     pub(super) fn set_diagnostic_shader(
@@ -126,7 +154,7 @@ impl RenderView {
         scene: Option<&ViewportScene>,
         shader: Option<crate::ViewportDiagnosticShader>,
     ) -> Result<(), String> {
-        self.diagnostic_shader = shader;
+        self.diagnosis.shader = shader;
         scene.map_or(Ok(()), |scene| self.show_solid(scene))
     }
     fn replace_structures(&mut self, structures: Vec<Handle<Graphic3dStructure>>) {
@@ -138,6 +166,7 @@ impl RenderView {
         }
         self.structures = structures;
     }
+    /// Apply and remember an explicit viewport background override.
     pub fn set_background(&mut self, background: crate::ViewportBackground) -> Result<(), String> {
         background::apply_background(&self.view, background)?;
         self.background = Some(background);
@@ -160,7 +189,7 @@ impl RenderView {
     ) -> Result<(), String> {
         saved.state.validate()?;
         let camera = Handle::new(saved.members.copy_members());
-        camera.set_aspect(f64::from(extent[0]) / f64::from(extent[1]));
+        self.stretch.apply(&camera, saved.state, extent);
         if let Some(layout) = layout {
             camera.set_tile(&layout.tile());
         }
@@ -186,10 +215,10 @@ impl RenderView {
         camera.set_tile(&default);
         true
     }
+    /// Update the camera aspect ratio and mark the underlying view for resize.
     pub fn resized(&self, extent: [u32; 2]) {
-        self.view
-            .camera()
-            .set_aspect(f64::from(extent[0]) / f64::from(extent[1]));
+        let input = self.camera_state();
+        self.stretch.apply(&self.view.camera(), input, extent);
         self.view.must_be_resized();
     }
 }
@@ -216,7 +245,7 @@ pub(crate) fn native_camera(
 ) -> Result<Handle<Graphic3dCamera>, String> {
     let camera = Handle::new(Graphic3dCamera::default());
     configure_orientation(&camera, input)?;
-    configure_projection(&camera, input, extent)?;
+    configure_projection(&camera, input, extent, &Default::default())?;
     Ok(camera)
 }
 
@@ -255,15 +284,15 @@ fn configure_projection(
     camera: &Handle<Graphic3dCamera>,
     input: ViewportCamera,
     extent: [u32; 2],
+    stretch: &stretch::ViewStretch,
 ) -> Result<(), String> {
     if input.perspective {
         camera.set_projection_type(Graphic3dCameraProjection::Perspective);
         camera.set_fov_y(input.perspective_field_of_view());
     } else {
         camera.set_projection_type(Graphic3dCameraProjection::Orthographic);
-        camera.set_scale(input.scale);
     }
-    camera.set_aspect(f64::from(extent[0]) / f64::from(extent[1]));
+    stretch.apply(camera, input, extent);
     camera
         .set_z_range(input.near, input.far)
         .map_err(|error| error.to_string())

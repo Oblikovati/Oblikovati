@@ -57,20 +57,20 @@ fn the_window_picks_a_face_of_a_component() {
     let pick = json!({"pickId": "probe", "accepts": ["face"]});
     window.call("interaction.beginPick", pick).unwrap();
     let click = json!({"x": (left + right) / 2, "y": (top + bottom) / 2, "button": "left"});
+    window.events.clear();
     window.call("viewport.click", click).unwrap();
-    let line = window.next_line();
-    let event = &line["event"];
-    assert_eq!(event["type"], "viewport.picked", "{line}");
+    let event = window.next_event();
+    assert_eq!(event["type"], "viewport.picked", "{event}");
     for (name, start) in [
         ("faceKey", "occurrence/1/face:"),
         ("bodyKey", "occurrence/1/body:"),
     ] {
-        assert!(event[name].as_str().unwrap().starts_with(start), "{line}");
+        assert!(event[name].as_str().unwrap().starts_with(start), "{event}");
     }
-    assert_eq!(event["normal"], json!([0., 0., 1.]), "{line}");
+    assert_eq!(event["normal"], json!([0., 0., 1.]), "{event}");
     let tolerance = 4. * 2. * HALF / (right - left) as f64; // tol:display
     for (axis, wanted) in [PLACE[0], PLACE[1], PLACE[2] + 3.].into_iter().enumerate() {
         let picked = event["point"][axis].as_f64().unwrap();
-        assert!((picked - wanted).abs() < tolerance, "axis {axis}: {line}");
+        assert!((picked - wanted).abs() < tolerance, "axis {axis}: {event}");
     }
 }

@@ -162,6 +162,7 @@ fn a_primitive_has_its_position_axis_and_sizes() {
         ("position", selected(["1,2,3"])),
         ("width", typed("4 cm")),
         ("depth", typed("20 mm")),
+        ("history", ON),
     ];
     part.panel(Kind::SurfacePrimitive, &plane);
     for corner in [
@@ -178,6 +179,7 @@ fn a_primitive_has_its_position_axis_and_sizes() {
         ("radius", typed("1 cm")),
         ("height", typed("5 cm")),
         ("capped", ON),
+        ("history", ON),
     ];
     part.panel(Kind::SurfacePrimitive, &cylinder);
     let body = surfacing(&part).operation().build_body_model().unwrap();
@@ -191,7 +193,11 @@ fn each_primitive_shape_shows_its_inputs_again() {
     let mut part = fixture();
     let half_turn = || ("sweep", typed("180 deg"));
     for shape in ["Cube", "Sphere", "Cone", "Torus"] {
-        let mut values = vec![("shape", chosen(shape)), ("position", selected(["1,1,1"]))];
+        let mut values = vec![
+            ("shape", chosen(shape)),
+            ("position", selected(["1,1,1"])),
+            ("history", ON),
+        ];
         if shape != "Cube" {
             values.push(half_turn());
         }
@@ -199,10 +205,14 @@ fn each_primitive_shape_shows_its_inputs_again() {
     }
     let thick = [
         ("shape", chosen("Torus")),
-        ("radius", typed("4 mm")),
-        ("secondRadius", typed("5 mm")),
+        ("majorRadius", typed("4 mm")),
+        ("minorRadius", typed("5 mm")),
     ];
-    part.assert_panel_refused(Kind::SurfacePrimitive, &thick, "minor_radius (0.5)");
+    part.assert_panel_refused(
+        Kind::SurfacePrimitive,
+        &thick,
+        "minor radius must be smaller",
+    );
     let base = json!({ "shape": "sphere", "radius": "4 mm" });
     part.assert_refused("surfacePrimitive", &base, "height", json!("5 mm"));
 }
@@ -229,11 +239,10 @@ fn a_curve_is_reversed_offset_and_rounded() {
     assert_at(ends(&part)[0], [0.0, 1.0, 0.0]);
     let fillet = [
         base,
-        ("operation", chosen("Fillet")),
         ("second", selected([&across])),
         ("radius", typed("1 cm")),
     ];
-    part.panel(Kind::EditCurve, &fillet);
+    part.panel(Kind::CurveFillet, &fillet);
     let middle = 1.0 - 0.5_f64.sqrt();
     let (start, end) = curve(&part).domain();
     assert_at(
@@ -276,8 +285,29 @@ fn an_edited_curve_follows_its_source() {
     assert_at(curve.eval(curve.domain().1), [9.0, 1.0, 0.0]);
 }
 
+/// The panel of the last feature has a measured distance, or no row for it.
+fn assert_shows_deviation(part: &Fixture, expected: bool) {
+    let id = part.doc.features().features().last().unwrap().id();
+    let (_, shown) = super::panel_edit::shown_values(&part.doc, id).unwrap();
+    let is_shown = super::shown_fields::is_shown("Surface.EditCurve", "achievedDeviation", &shown);
+    assert_eq!(is_shown, expected, "{shown:?}");
+}
+
 #[test]
-fn a_curve_is_rebuilt_faired_and_planarized() {
+fn a_reversed_curve_shows_no_deviation() {
+    let mut part = fixture();
+    part.panel(
+        Kind::CvCurve,
+        &[("points", selected(["0,0,0", "1,2,1", "3,-1,2", "5,0,0"]))],
+    );
+    let source = part.doc.features().features().last().unwrap().id().0;
+    let args = json!({ "curve": { "featureId": source }, "operation": "reverse" });
+    part.add("editCurve", args);
+    assert_shows_deviation(&part, false);
+}
+
+#[test]
+fn a_curve_is_rebuilt_and_faired() {
     let mut part = fixture();
     let points = ["0,0,0", "1,2,1", "3,-1,2", "5,0,0"];
     part.panel(Kind::CvCurve, &[("points", selected(points))]);
@@ -286,23 +316,16 @@ fn a_curve_is_rebuilt_faired_and_planarized() {
         part.doc.features().features().last().unwrap().id().0
     );
     let base = ("curve", selected([&source]));
-    let planar = [
-        base.clone(),
-        ("operation", chosen("Planarize")),
-        ("plane", selected(["origin/plane/xy"])),
-    ];
     let before = part.clone_of();
-    part.panel(Kind::EditCurve, &planar);
-    let is_flat = |point: &[f64; 3]| point[2].abs() < COARSE_SOLVER_TOL;
-    assert!(curve(&part).control_points.iter().all(is_flat));
-    part = before.clone_of();
     let rebuild = [
         base.clone(),
-        ("operation", chosen("Rebuild")),
-        ("spans", typed("6")),
+        ("rebuildType", chosen("Uniform Knots")),
+        ("changeCvs", ON),
+        ("cvs", typed("9")),
     ];
-    part.panel(Kind::EditCurve, &rebuild);
+    part.panel(Kind::RebuildCurve, &rebuild);
     assert_eq!(curve(&part).control_points.len(), 9);
+    assert_shows_deviation(&part, true);
     part = before.clone_of();
     let fair = [base, ("operation", chosen("Fair")), ("lockEnds", OFF)];
     part.panel(Kind::EditCurve, &fair);
@@ -410,12 +433,28 @@ fn a_surface_becomes_a_mesh_that_the_mesh_tools_change() {
     part.panel(Kind::EditMesh, &reduce);
     let reduced = faces(&part);
     assert!((4..=20).contains(&reduced), "{reduced}");
-    let again = [newest(&part), ("operation", chosen("Offset"))];
+    let offset = |part: &Fixture, output: &str| {
+        let distance = ("distance", typed("0.1 mm"));
+        let operation = ("operation", chosen("Offset"));
+        [
+            newest(part),
+            operation,
+            distance,
+            ("output", chosen(output)),
+        ]
+    };
+    let again = offset(&part, "Offset");
     part.panel(Kind::EditMesh, &again);
     assert_eq!(
         faces(&part),
         reduced,
         "the second edit uses the edited mesh"
+    );
+    let closed = offset(&part, "Solid");
+    part.panel(Kind::EditMesh, &closed);
+    assert!(
+        faces(&part) >= 2 * reduced,
+        "two sides, and a wall at a border"
     );
     let smooth: [(&str, PanelValue); 3] = [
         newest(&part),

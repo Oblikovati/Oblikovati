@@ -175,3 +175,28 @@ fn lowered(mut transform: serde_json::Value) -> serde_json::Value {
     transform[11] = json!(height - 5.0);
     transform
 }
+
+#[test]
+fn placing_a_saved_component_names_occurrence_from_file_stem() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    let part_id = rt
+        .workspace
+        .documents()
+        .keys()
+        .copied()
+        .find(|id| Some(*id) != rt.workspace.active_document_id())
+        .unwrap();
+    let path = "/work/LayoutComponent.opd";
+    call_wire(
+        &mut rt,
+        METHOD_DOCUMENTS_SAVE_AS,
+        json!({"document": part_id.raw(), "newFullDocumentName": path}),
+    );
+    rt.start_command("Assembly.Place").unwrap();
+    act(&mut rt, GuiPlacementAction::File(path.into()));
+    assert_eq!(rt.status_message, "Click to place LayoutComponent");
+    click(&mut rt, SECOND);
+    let rows = placed(&mut rt);
+    assert_eq!(rows.last().unwrap()["name"], json!("LayoutComponent:1"));
+}

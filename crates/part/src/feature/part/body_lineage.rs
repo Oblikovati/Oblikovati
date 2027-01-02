@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Route producer namespaces to current body slots across replacing operations.
+use super::body_placements::BodyPlacements;
 use crate::feature::FeatureId;
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -108,6 +109,9 @@ struct ProducerOutputs {
 #[derive(Clone, Default)]
 pub(super) struct BodyLineageIndex {
     owners: std::sync::Arc<BTreeMap<FeatureId, ProducerOutputs>>,
+    /// The bodies that a feature changed in their own slots: it took some of their faces (#4405).
+    reduced: std::sync::Arc<BTreeMap<FeatureId, BTreeSet<BodySlot>>>,
+    pub(super) placements: BodyPlacements,
 }
 impl BodyLineageIndex {
     #[cfg(test)]
@@ -140,6 +144,21 @@ impl BodyLineageIndex {
         feature: FeatureId,
         slots: BTreeSet<BodySlot>,
     ) -> Result<(), String> {
+        self.validate_new_outputs(feature, &slots)?;
+        let grouped = slots.len() > 1;
+        let outputs = ProducerOutputs {
+            grouped,
+            slots: OutputSlots::from_set(slots),
+        };
+        std::sync::Arc::make_mut(&mut self.owners).insert(feature, outputs);
+        Ok(())
+    }
+
+    fn validate_new_outputs(
+        &self,
+        feature: FeatureId,
+        slots: &BTreeSet<BodySlot>,
+    ) -> Result<(), String> {
         if self.owners.contains_key(&feature)
             || slots.is_empty()
             || slots.iter().any(|slot| slot.feature != feature)
@@ -148,14 +167,6 @@ impl BodyLineageIndex {
                 "body feature {feature:?}, slots {slots:?}: expected an unused producer and its own output slots"
             ));
         }
-        let grouped = slots.len() > 1;
-        std::sync::Arc::make_mut(&mut self.owners).insert(
-            feature,
-            ProducerOutputs {
-                grouped,
-                slots: OutputSlots::from_set(slots),
-            },
-        );
         Ok(())
     }
     pub(super) fn has_grouped_outputs(&self, source: FeatureId) -> bool {
@@ -173,8 +184,23 @@ impl BodyLineageIndex {
                 std::sync::Arc::make_mut(&mut self.owners).insert(*producer, outputs.clone());
             }
         }
+        for (feature, slots) in after.reduced.iter() {
+            if !before.reduced.contains_key(feature) {
+                std::sync::Arc::make_mut(&mut self.reduced).insert(*feature, slots.clone());
+            }
+        }
+        self.placements
+            .carry_forward_delta(&before.placements, &after.placements);
     }
-    pub(super) fn candidates(&self, source: FeatureId) -> impl Iterator<Item = BodySlot> + '_ {
+    /// Whether `feature` left `slot` in the part with fewer faces.
+    pub(super) fn is_reduced_by(&self, feature: FeatureId, slot: BodySlot) -> bool {
+        let slots = self.reduced.get(&feature);
+        slots.is_some_and(|slots| slots.contains(&slot))
+    }
+    pub(super) fn candidates(
+        &self,
+        source: FeatureId,
+    ) -> impl Iterator<Item = BodySlot> + Clone + '_ {
         let (single, multi) = match self.owners.get(&source).map(|o| &o.slots) {
             Some(OutputSlots::Single(slot)) => (Some(*slot), None),
             Some(OutputSlots::Multiple(set)) => (None, Some(set.iter().copied())),
@@ -199,34 +225,7 @@ impl BodyLineageIndex {
                 owners.slots.insert(BodySlot::from(next));
             }
         }
-        Ok(())
-    }
-    pub(super) fn replace_with_outputs(
-        &mut self,
-        current: BodySlot,
-        next: FeatureId,
-        slots: BTreeSet<BodySlot>,
-    ) -> Result<(), String> {
-        if self.owners.contains_key(&next)
-            || slots.is_empty()
-            || slots.iter().any(|slot| slot.feature != next)
-            || !self
-                .owners
-                .values()
-                .any(|owners| owners.slots.contains(&current))
-        {
-            return Err(format!(
-                "body replacement {current:?} -> {next:?} ({slots:?}): expected a live source and unused multi-output target"
-            ));
-        }
-        self.register_outputs(next, slots.clone())?;
-        let grouped = slots.len() > 1;
-        for (owner, outputs) in std::sync::Arc::make_mut(&mut self.owners) {
-            if *owner != next && outputs.slots.remove(&current) {
-                outputs.slots.extend_from_set(&slots);
-                outputs.grouped |= grouped || outputs.slots.len() > 1;
-            }
-        }
+        self.placements.follow_each(&[(current, next.into())]);
         Ok(())
     }
     pub(super) fn retire(&mut self, current: BodySlot) {
@@ -234,6 +233,7 @@ impl BodyLineageIndex {
             owners.slots.remove(&current);
             !owners.slots.is_empty()
         });
+        self.placements.forget(current);
     }
     pub(super) fn replace_many(
         &mut self,
@@ -251,6 +251,7 @@ impl BodyLineageIndex {
                 }
             }
         }
+        self.placements.follow_each(replacements);
         Ok(())
     }
 
@@ -271,9 +272,22 @@ impl BodyLineageIndex {
                 }
             }
         }
+        self.record_reduced(replacements, next);
         Ok(())
     }
 
+    fn record_reduced(&mut self, replacements: &[(BodySlot, BTreeSet<BodySlot>)], next: FeatureId) {
+        self.placements.follow(replacements);
+        let stays = replacements
+            .iter()
+            .filter(|(slot, targets)| targets.contains(slot));
+        let stays: BTreeSet<BodySlot> = stays.map(|(slot, _)| *slot).collect();
+        if !stays.is_empty() {
+            std::sync::Arc::make_mut(&mut self.reduced).insert(next, stays);
+        }
+    }
+
+    /// A source can be one of its own targets: it then stays with a part of its faces.
     fn validate_grouped_replacements(
         &self,
         replacements: &[(BodySlot, BTreeSet<BodySlot>)],
@@ -282,8 +296,9 @@ impl BodyLineageIndex {
         let mut seen = BTreeSet::new();
         for (current, target_slots) in replacements {
             let live = self.owners.values().any(|o| o.slots.contains(current));
-            let valid_targets =
-                !target_slots.is_empty() && target_slots.iter().all(|s| new_slots.contains(s));
+            let is_known = |slot: &BodySlot| new_slots.contains(slot) || slot == current;
+            let valid_targets = target_slots.iter().all(is_known)
+                && target_slots.iter().any(|slot| new_slots.contains(slot));
             if !live || !seen.insert(*current) || !valid_targets {
                 return Err(format!(
                     "body replacement {current:?} -> {target_slots:?}: expected distinct live source and registered output slots"

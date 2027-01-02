@@ -124,21 +124,29 @@ impl<F: DocumentFiles> Workspace<F> {
         wants_user: bool,
         digits: u8,
     ) -> Result<Option<(String, Vec<TextValue>)>, WorkspaceError> {
-        let front = self.state.active_document_id();
-        let source = front.and_then(|id| self.state.own_model_of(id, drawing));
-        let Some(source) = source.and_then(|id| self.state.document(id)) else {
+        let Some((name, sheet)) = self.drawing_source_sheet(drawing) else {
             return Ok(None);
         };
-        let Some(sheet) = source.parameters() else {
-            return Ok(None);
-        };
-        let list = ParameterList {
+        let text = self.edited_text().map(|index| (drawing, index));
+        let values = ParameterList {
             sheet,
             digits,
-            text: self.edited_text().map(|index| (drawing, index)),
-        };
-        let values = list.values(wants_user)?;
-        Ok(Some((source.display_name().to_owned(), values)))
+            text,
+        }
+        .values(wants_user)?;
+        Ok(Some((name, values)))
+    }
+
+    fn drawing_source_sheet<'a>(
+        &'a self,
+        drawing: &DrawingDocument,
+    ) -> Option<(String, &'a ParameterSheet)> {
+        let source = self
+            .state
+            .active_document_id()
+            .and_then(|id| self.state.own_model_of(id, drawing))
+            .and_then(|id| self.state.document(id))?;
+        Some((source.display_name().to_owned(), source.parameters()?))
     }
 
     /// The text that the user edits, as its position on the sheet; a new text has none.

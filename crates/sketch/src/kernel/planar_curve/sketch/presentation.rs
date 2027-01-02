@@ -43,7 +43,7 @@ pub fn sample_sketch_display(
             .map_err(|cause| cause.to_string())?,
         ..Default::default()
     };
-    for &entity in index.entity_ids() {
+    for entity in drawn_entities(sketch) {
         match display_entity(&index, entity, options) {
             Ok(value) => report.entities.push(value),
             Err(cause) => report.declines.push(SketchDisplayDecline { entity, cause }),
@@ -51,6 +51,12 @@ pub fn sample_sketch_display(
     }
     Ok(report)
 }
+/// A slot side of radius zero has nothing to draw, and that is no failure of the sketch.
+fn drawn_entities(sketch: &Sketch2D) -> impl Iterator<Item = SketchEntityId> + '_ {
+    let ids = sketch.entity_ids().iter().copied();
+    ids.filter(|id| !sketch.is_collapsed_slot_side(*id))
+}
+
 /// Sample one entity for transient display without resampling its sketch.
 /// Example: `sample_sketch_entity(&sketch, id, options)?` for pointer feedback.
 pub fn sample_sketch_entity(
@@ -87,19 +93,7 @@ pub(super) fn display_primitive(
 ) -> Result<SketchDisplayPrimitive, String> {
     match index.entity(entity).map_err(|cause| cause.to_string())? {
         OwnedSketchGeometry::Point(point) => Ok(SketchDisplayPrimitive::Point(point.position)),
-        OwnedSketchGeometry::Text(text) => {
-            let style = super::text_font_file::drawable_style(text)?;
-            if let Some(layout) = &text.geometry_path {
-                super::sample_geometry_text(index, &style, layout, options)
-                    .map(SketchDisplayPrimitive::GlyphEdges)
-            } else {
-                let anchor = index
-                    .point(text.anchor)
-                    .map_err(|cause| cause.to_string())?;
-                super::sample_sketch_text(&style, anchor.position, options)
-                    .map(SketchDisplayPrimitive::GlyphEdges)
-            }
-        }
+        OwnedSketchGeometry::Text(text) => display_text_primitive(index, text, options),
         _ => {
             let curve =
                 shape::resolve(index, entity, SketchLineDomain::Segment, options.deflection)
@@ -107,5 +101,23 @@ pub(super) fn display_primitive(
             sampling::sample_definition(&curve.definition, options)
                 .map(SketchDisplayPrimitive::Curve)
         }
+    }
+}
+
+fn display_text_primitive(
+    index: &SketchReadIndex<'_>,
+    text: &crate::sketch::SketchText2D,
+    options: SketchSamplingOptionsV1,
+) -> Result<SketchDisplayPrimitive, String> {
+    let style = super::text_font_file::drawable_style(text)?;
+    if let Some(layout) = &text.geometry_path {
+        super::sample_geometry_text(index, &style, layout, options)
+            .map(SketchDisplayPrimitive::GlyphEdges)
+    } else {
+        let anchor = index
+            .point(text.anchor)
+            .map_err(|cause| cause.to_string())?;
+        super::sample_sketch_text(&style, anchor.position, options)
+            .map(SketchDisplayPrimitive::GlyphEdges)
     }
 }

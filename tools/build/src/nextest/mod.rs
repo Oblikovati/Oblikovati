@@ -2,6 +2,7 @@
 //! Nextest discovery, sharded CI coverage, and tier-aware headless/display/BDD execution.
 
 use crate::{
+    bdd_crates::bdd_packages,
     display_broker::{self, BrokerPlan, DisplayCommand},
     process::{BuildResult, Runner},
 };
@@ -208,7 +209,7 @@ pub(crate) fn run_display_coverage(
     display_broker::stream_with_display(runner, broker, &cmd)
 }
 
-/// Stage 3: run the pinned `oblikovati-bdd` crate under managed window-manager display.
+/// Stage 3: run the pinned scenarios and the unit tests of the BDD crates under managed window-manager display.
 pub(crate) fn run_bdd_suite(
     root: &Path,
     runner: &dyn Runner,
@@ -224,6 +225,30 @@ pub(crate) fn run_bdd_suite(
         extra_env: &[("OBK_BDD_REQUIRE_PINNED", "1")],
     };
     display_broker::stream_with_display(runner, broker, &cmd)
+}
+
+/// Run a sharded Stage-3 `oblikovati-bdd` suite under CI with pinned scenarios enforced.
+pub(crate) fn run_bdd_shard(runner: &dyn Runner, workspace: &Path) -> BuildResult<()> {
+    let partition = configured_partition();
+    run_bdd_shard_with_partition(runner, workspace, partition.as_deref())
+}
+
+/// Run `oblikovati-bdd` with an optional nextest partition and `OBK_BDD_REQUIRE_PINNED=1`.
+pub(crate) fn run_bdd_shard_with_partition(
+    runner: &dyn Runner,
+    workspace: &Path,
+    partition: Option<&str>,
+) -> BuildResult<()> {
+    let use_nextest = available(runner, workspace);
+    let owned = build_bdd_shard_args(partition, use_nextest);
+    let args: Vec<&str> = owned.iter().map(String::as_str).collect();
+    println!("+ cargo {}", args.join(" "));
+    runner.stream_env(
+        workspace,
+        "cargo",
+        &args,
+        &[("OBK_BDD_REQUIRE_PINNED", "1")],
+    )
 }
 
 fn build_headless_cov_args(
@@ -259,20 +284,32 @@ fn build_display_cov_args(
     args
 }
 
-fn build_bdd_args(slots: usize, use_nextest: bool) -> Vec<String> {
+fn bdd_package_args(use_nextest: bool) -> Vec<String> {
     let mut args = if use_nextest {
         vec!["nextest".into(), "run".into()]
     } else {
         vec!["test".into()]
     };
-    args.extend([
-        "--locked".into(),
-        "-p".into(),
-        "oblikovati-bdd".into(),
-        "--all-targets".into(),
-        "--all-features".into(),
-    ]);
+    args.push("--locked".into());
+    args.extend(bdd_packages().flat_map(|name| ["-p".to_owned(), name.to_owned()]));
+    args.extend(["--all-targets".into(), "--all-features".into()]);
+    args
+}
+
+fn build_bdd_args(slots: usize, use_nextest: bool) -> Vec<String> {
+    let mut args = bdd_package_args(use_nextest);
     append_display_threads(&mut args, slots, use_nextest);
+    args
+}
+
+fn build_bdd_shard_args(partition: Option<&str>, use_nextest: bool) -> Vec<String> {
+    let mut args = bdd_package_args(use_nextest);
+    if use_nextest {
+        args.push("--no-fail-fast".into());
+        args.extend(partition.map(|spec| format!("--partition={spec}")));
+    } else {
+        args.extend(["--".into(), "--test-threads=1".into()]);
+    }
     args
 }
 
@@ -318,7 +355,7 @@ fn build_coverage_args(
     let mut args = llvm_cov_prefix(use_nextest);
     args.extend(["--locked".to_owned(), "--workspace".to_owned()]);
     if exclude_bdd {
-        args.extend(["--exclude".to_owned(), "oblikovati-bdd".to_owned()]);
+        args.extend(bdd_packages().flat_map(|name| ["--exclude".to_owned(), name.to_owned()]));
     }
     append_coverage_tail(&mut args, report, partition, lcov, use_nextest);
     args

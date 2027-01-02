@@ -49,23 +49,15 @@ fn valid_camera_vectors(camera: &PartDesignViewCamera) -> bool {
     let eye = [camera.eye.x, camera.eye.y, camera.eye.z];
     let target = [camera.target.x, camera.target.y, camera.target.z];
     let up = [camera.up.x, camera.up.y, camera.up.z];
-    if eye
-        .iter()
-        .chain(&target)
-        .chain(&up)
-        .any(|value| !value.is_finite())
-    {
+    if ![eye, target, up].iter().flatten().all(|v| v.is_finite()) {
         return false;
     }
-    let direction = [
-        camera.target.x - camera.eye.x,
-        camera.target.y - camera.eye.y,
-        camera.target.z - camera.eye.z,
-    ];
-    [direction, up].iter().all(|vector| {
-        let magnitude: f64 = vector.iter().map(|value| value * value).sum();
-        magnitude.is_finite() && magnitude != 0.
-    }) && camera_directions_independent(direction, up)
+    let direction = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
+    let nonzero = |vector: &[f64; 3]| {
+        let mag: f64 = vector.iter().map(|v| v * v).sum();
+        mag.is_finite() && mag != 0.
+    };
+    nonzero(&direction) && nonzero(&up) && camera_directions_independent(direction, up)
 }
 
 fn camera_directions_independent(direction: [f64; 3], up: [f64; 3]) -> bool {
@@ -89,6 +81,18 @@ fn camera_directions_independent(direction: [f64; 3], up: [f64; 3]) -> bool {
 impl PartDesignViews {
     /// Reject corrupt recipes; example: `views.validate()?` before document adoption.
     pub fn validate(&self) -> Result<(), String> {
+        self.validate_primary_view()?;
+        if self.views.iter().filter(|view| view.active).count() != 1 {
+            return Err(format!(
+                "part views {:?}: expected exactly one active view",
+                self.views
+            ));
+        }
+        self.validate_built_in_presence()?;
+        self.validate_entries()
+    }
+
+    fn validate_primary_view(&self) -> Result<(), String> {
         let primary = self
             .views
             .first()
@@ -98,12 +102,10 @@ impl PartDesignViews {
                 "primary view {primary:?}: expected built-in Primary ID 1"
             ));
         }
-        if self.views.iter().filter(|view| view.active).count() != 1 {
-            return Err(format!(
-                "part views {:?}: expected exactly one active view",
-                self.views
-            ));
-        }
+        Ok(())
+    }
+
+    fn validate_built_in_presence(&self) -> Result<(), String> {
         for id in 1..=5 {
             if !self.views.iter().any(|view| view.id == id && view.built_in) {
                 return Err(format!(
@@ -112,48 +114,68 @@ impl PartDesignViews {
                 ));
             }
         }
-        self.validate_entries()
+        Ok(())
     }
+
     fn validate_entries(&self) -> Result<(), String> {
         let mut ids = BTreeSet::new();
         let mut names = BTreeSet::new();
         for view in &self.views {
-            if view.id == 0
-                || !ids.insert(view.id)
-                || view.name.trim().is_empty()
-                || view.name.contains('\0')
-                || !names.insert(&view.name)
-                || (view.id <= 5) != view.built_in
-            {
-                return Err(format!(
-                    "part view {view:?}: expected unique identity and name with consistent built-in status"
-                ));
-            }
+            validate_entry_identity(view, &mut ids, &mut names)?;
             if view.built_in {
-                let expected = ["Primary", "Isometric", "Front", "Top", "Right"];
-                let index = usize::try_from(view.id - 1).map_err(|cause| cause.to_string())?;
-                if expected.get(index) != Some(&view.name.as_str())
-                    || view.standard_orientation != super::standard_orientation(view.id)
-                {
-                    return Err(format!(
-                        "built-in part view {view:?}: expected its standard name and orientation"
-                    ));
-                }
+                validate_built_in_entry(view)?;
             }
-            validate_scale(&view.annotation_scale)?;
-            let standard = view.standard_orientation;
-            if standard.0 != 0 && !(2..=5).any(|id| super::standard_orientation(id) == standard) {
-                return Err(format!(
-                    "part view orientation {standard:?}: expected a supported standard orientation or none"
-                ));
-            }
-            if let Some(camera) = &view.camera {
-                validate_camera(camera)?;
-            }
-            if let Some(section) = &view.section_view {
-                section.validate()?;
-            }
+            validate_entry_details(view)?;
         }
         Ok(())
     }
+}
+
+fn validate_entry_identity<'a>(
+    view: &'a super::PartDesignView,
+    ids: &mut BTreeSet<u64>,
+    names: &mut BTreeSet<&'a String>,
+) -> Result<(), String> {
+    let invalid = view.id == 0
+        || !ids.insert(view.id)
+        || view.name.trim().is_empty()
+        || view.name.contains('\0')
+        || !names.insert(&view.name)
+        || (view.id <= 5) != view.built_in;
+    if invalid {
+        return Err(format!(
+            "part view {view:?}: expected unique identity and name with consistent built-in status"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_built_in_entry(view: &super::PartDesignView) -> Result<(), String> {
+    let expected = ["Primary", "Isometric", "Front", "Top", "Right"];
+    let index = usize::try_from(view.id - 1).map_err(|cause| cause.to_string())?;
+    if expected.get(index) != Some(&view.name.as_str())
+        || view.standard_orientation != super::standard_orientation(view.id)
+    {
+        return Err(format!(
+            "built-in part view {view:?}: expected its standard name and orientation"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_entry_details(view: &super::PartDesignView) -> Result<(), String> {
+    validate_scale(&view.annotation_scale)?;
+    let standard = view.standard_orientation;
+    if standard.0 != 0 && !(2..=5).any(|id| super::standard_orientation(id) == standard) {
+        return Err(format!(
+            "part view orientation {standard:?}: expected a supported standard orientation or none"
+        ));
+    }
+    if let Some(camera) = &view.camera {
+        validate_camera(camera)?;
+    }
+    if let Some(section) = &view.section_view {
+        section.validate()?;
+    }
+    Ok(())
 }

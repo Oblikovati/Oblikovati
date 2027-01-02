@@ -146,13 +146,14 @@ fn circular_dimension_domains_and_references_are_named_atomic_errors() {
         },
     );
     parameters.set_expression(3, "0 cm").unwrap();
-    assert!(
-        diameter
-            .solve(&parameters, SolveOptions::default(), || false)
-            .unwrap_err()
-            .to_string()
-            .contains("parameter 3")
+    let collapsed = diameter
+        .solve(&parameters, SolveOptions::default(), || false)
+        .unwrap();
+    assert_eq!(
+        collapsed.numerical().termination,
+        SolveTermination::Converged
     );
+    assert!(collapsed.candidate().arc_radius(entity(4)).unwrap() < 1e-10);
     for expression in ["-1 cm", "1 deg"] {
         parameters.set_expression(3, expression).unwrap();
         for sketch in [&arc_length, &diameter] {

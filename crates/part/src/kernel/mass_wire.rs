@@ -74,27 +74,31 @@ fn lumped_mass(item: &MassOverride) -> MassItem {
 }
 
 fn wire_result(system: &MassSystem, density: f64) -> Result<MassPropertiesResult, String> {
-    let total = &system.total;
-    let [cx, cy, cz] = total.centroid.map(|v| v * 10.0);
-    let t = total.inertia.map(|row| row.map(|v| v * 100.0));
-    let result = MassPropertiesResult {
-        volume_mm3: total.volume * 1000.0,
-        surface_area_mm2: total.area * 100.0,
-        mass_g: total.mass,
+    let mut result = MassPropertiesResult {
+        volume_mm3: system.total.volume * 1000.0,
+        surface_area_mm2: system.total.area * 100.0,
+        mass_g: system.total.mass,
         density_g_cm3: density,
-        centroid_x_mm: cx,
-        centroid_y_mm: cy,
-        centroid_z_mm: cz,
-        inertia_xx_gmm2: t[0][0],
-        inertia_yy_gmm2: t[1][1],
-        inertia_zz_gmm2: t[2][2],
-        inertia_xy_gmm2: t[0][1],
-        inertia_yz_gmm2: t[1][2],
-        inertia_zx_gmm2: t[2][0],
         principal_moments_gmm2: system.principal_moments.map(|v| v * 100.0),
         principal_axes: system.principal_axes,
+        ..MassPropertiesResult::default()
     };
+    assign_centroid_and_inertia(&mut result, &system.total);
     require_finite(result)
+}
+
+fn assign_centroid_and_inertia(result: &mut MassPropertiesResult, total: &MassItem) {
+    let [cx, cy, cz] = total.centroid.map(|v| v * 10.0);
+    let t = total.inertia.map(|row| row.map(|v| v * 100.0));
+    result.centroid_x_mm = cx;
+    result.centroid_y_mm = cy;
+    result.centroid_z_mm = cz;
+    result.inertia_xx_gmm2 = t[0][0];
+    result.inertia_yy_gmm2 = t[1][1];
+    result.inertia_zz_gmm2 = t[2][2];
+    result.inertia_xy_gmm2 = t[0][1];
+    result.inertia_yz_gmm2 = t[1][2];
+    result.inertia_zx_gmm2 = t[2][0];
 }
 
 fn require_finite(result: MassPropertiesResult) -> Result<MassPropertiesResult, String> {

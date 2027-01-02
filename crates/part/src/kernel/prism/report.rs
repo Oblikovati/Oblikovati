@@ -64,22 +64,14 @@ fn generated_face(
     key: u64,
     edge: &Shape,
 ) -> Result<Shape, EvaluationFailure> {
-    let generated = maker.generated(edge).map_err(|error| {
-        Phase::History.native(
-            Entity::Edge(key),
-            format!("prism edge {key}: expected generated face history"),
-            error,
-        )
-    })?;
+    let err = |msg: String| move |c| Phase::History.native(Entity::Edge(key), msg, c);
+    let generated = maker.generated(edge).map_err(err(format!(
+        "prism edge {key}: expected generated face history"
+    )))?;
     require_generated_count(key, generated.len())?;
     let shape = generated.first().expect("one generated shape").clone();
-    martensite_tkbrep::topods::face(&shape).map_err(|error| {
-        Phase::History.native(
-            Entity::Edge(key),
-            format!("prism edge {key}: expected generated face"),
-            error,
-        )
-    })?;
+    martensite_tkbrep::topods::face(&shape)
+        .map_err(err(format!("prism edge {key}: expected generated face")))?;
     Ok(shape)
 }
 fn require_generated_count(key: u64, count: usize) -> Result<(), EvaluationFailure> {
@@ -156,23 +148,30 @@ pub(crate) fn face_measurement(
     entity: Entity,
     context: &str,
 ) -> Result<(f64, [f64; 3], usize), EvaluationFailure> {
-    let mut properties = GProps::new();
-    BRepGProp::surface_properties(shape, &mut properties, false, false).map_err(|cause| {
+    let (area, centroid) = measure_face_surface(shape, &entity, context)?;
+    require_finite_measurement(entity.clone(), context, area, centroid)?;
+    let mut wires = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(shape, ShapeEnum::Wire, &mut wires).map_err(|c| {
+        Phase::Measurement.native(entity, format!("{context}: expected face wires"), c)
+    })?;
+    Ok((area, centroid, wires.extent()))
+}
+
+fn measure_face_surface(
+    shape: &Shape,
+    entity: &Entity,
+    context: &str,
+) -> Result<(f64, [f64; 3]), EvaluationFailure> {
+    let mut props = GProps::new();
+    BRepGProp::surface_properties(shape, &mut props, false, false).map_err(|c| {
         Phase::Measurement.native(
             entity.clone(),
             format!("{context}: expected analytic area"),
-            cause,
+            c,
         )
     })?;
-    let centroid = properties.centre_of_mass();
-    let centroid = [centroid.x(), centroid.y(), centroid.z()];
-    let area = properties.mass();
-    require_finite_measurement(entity.clone(), context, area, centroid)?;
-    let mut wires = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(shape, ShapeEnum::Wire, &mut wires).map_err(|cause| {
-        Phase::Measurement.native(entity, format!("{context}: expected face wires"), cause)
-    })?;
-    Ok((area, centroid, wires.extent()))
+    let c = props.centre_of_mass();
+    Ok((props.mass(), [c.x(), c.y(), c.z()]))
 }
 
 fn require_finite_measurement(

@@ -2,18 +2,22 @@
 //! Deterministic surface-to-mesh / surface-to-quad-cage helpers and associative refresh
 //! for `SurfacingOperation::MeshSurface` and `SurfacingOperation::SubdSurface` (#4257, #4258, #4261).
 
-use super::eval::is_in_place_mesh;
+mod surface_mesh;
+
+use self::surface_mesh::{mesh_of_patch, mesh_of_sheet};
+use super::MeshToolInputs;
 use super::eval_mesh_edit::edited_mesh;
-use super::freeform_grid::grid_cage;
 use super::freeform_promote::freeform_to_subd_cage;
 use super::inputs::{SurfacingGeometryRef, resolve_surface_body_ref_before};
-use super::inputs_resolve::{feature_prefix_slice, follow_surfacing_chain};
-use super::kinds::CurveEditRecipe;
+use super::inputs_resolve::feature_prefix_slice;
+use super::replacement_chain::follow_surfacing_chain;
 use super::resolve::ResolveCtx;
+use super::resolve_pieces::surface_and_parts;
 use crate::feature::{FeatureId, work_geometry::WorkGeometryDefinition};
 use crate::history::DocumentSnapshot;
-use crate::surfacing::mesh::TriangleMesh;
+use crate::surfacing::mesh::{TriangleMesh, joined_meshes};
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
+use crate::surfacing::subd::spaced_cage;
 
 /// Deterministically sample a [`NurbsSurfacePatch`] into an `nu x nv` [`TriangleMesh`].
 pub(crate) fn patch_to_triangle_mesh(
@@ -80,19 +84,37 @@ pub(super) fn build_grid_quads(nu: usize, nv: usize) -> Vec<Vec<usize>> {
     faces
 }
 
-/// Refresh `SurfacingOperation::MeshSurface` from its referenced upstream body, if any.
-pub(super) fn refresh_mesh_surface(
-    mesh: &mut TriangleMesh,
+/// Read the sources of a mesh tool again. Only a cut with a history has a reference to a curve.
+pub(super) fn refresh_mesh(
+    (mesh, inputs): (&mut TriangleMesh, &mut MeshToolInputs),
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
+    if let Some(curve) = ctx.curve_at(0)? {
+        inputs.curve = Some(curve);
+    }
+    refresh_mesh_surface(mesh, ctx)
+}
+
+/// Refresh `SurfacingOperation::MeshSurface` from its referenced upstream body, if any.
+fn refresh_mesh_surface(mesh: &mut TriangleMesh, ctx: &ResolveCtx<'_>) -> Result<(), String> {
     let Some(r) = ctx.first_surf_ref() else {
         return Ok(());
     };
     *mesh = mesh_of_body(ctx.snapshot, r, ctx.self_id)?;
+    // Only a merge has more than one source.
+    let others = ctx.refs.body_refs.iter().skip(1);
+    let others = others.map(|it| mesh_of_body(ctx.snapshot, it, ctx.self_id));
+    let others = others.collect::<Result<Vec<_>, _>>()?;
+    if !others.is_empty() {
+        *mesh = joined_meshes(&[vec![std::mem::take(mesh)], others].concat());
+    }
     Ok(())
 }
 
-/// The mesh that a mesh feature makes, or a mesh with 8 x 8 points of a NURBS surface.
+/// The mesh that a mesh feature makes, or a mesh of a surface with its trims at the display
+/// tolerance.
+///
+/// Example: `let mesh = mesh_of_body(&snapshot, &reference, None)?;`
 pub(crate) fn mesh_of_body(
     snapshot: &DocumentSnapshot,
     r: &SurfacingGeometryRef,
@@ -101,8 +123,11 @@ pub(crate) fn mesh_of_body(
     if let Some(upstream_mesh) = find_upstream_mesh(snapshot, r, before) {
         return Ok(upstream_mesh);
     }
-    let (patch, _) = resolve_surface_body_ref_before(snapshot, r, before)?;
-    Ok(patch_to_triangle_mesh(&patch, 8, 8))
+    let (patch, trimmed) = surface_and_parts(snapshot, r, before, 0)?;
+    match trimmed {
+        Some((sheet, _)) => mesh_of_sheet(&sheet),
+        None => Ok(mesh_of_patch(&patch)),
+    }
 }
 
 /// Refresh `SurfacingOperation::SubdSurface` from its referenced upstream Freeform/SubD/surface body.
@@ -114,21 +139,45 @@ pub(super) fn refresh_subd_surface(
     let Some(r) = ctx.first_surf_ref() else {
         return Ok(());
     };
-    if let Some(CurveEditRecipe::FreeformGrid { faces: grid }) = ctx.curve_edit_recipe {
-        let (patch, _) = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?;
-        (*vertices, *faces) = grid_cage(&patch, *grid)?;
-        return Ok(());
-    }
-    if let Some((v, f)) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
-        *vertices = v;
-        *faces = f;
-        return Ok(());
-    }
-    let (patch, _) = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?;
-    let (v, f) = patch_to_quad_cage(&patch)?;
-    *vertices = v;
-    *faces = f;
+    let resolve_patch =
+        || Ok::<_, String>(resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0);
+    let recipe = ctx.curve_edit_recipe;
+    (*vertices, *faces) = if let Some(spacing) = recipe.and_then(|it| it.grid_spacing()) {
+        spaced_cage(&resolve_patch()?, spacing)?
+    } else if let Some(cage) = find_upstream_subd_cage(ctx.snapshot, r, ctx.self_id)? {
+        cage
+    } else {
+        patch_to_quad_cage(&resolve_patch()?)?
+    };
     Ok(())
+}
+
+fn mesh_from_surfacing(
+    snapshot: &DocumentSnapshot,
+    fid: FeatureId,
+    def: &super::SurfacingFeatureDefinition,
+) -> Option<TriangleMesh> {
+    let op = def
+        .resolve_with_snapshot(snapshot, Some(fid))
+        .unwrap_or_else(|_| def.operation().clone());
+    mesh_from_op(op, def.mesh_options().is_some())
+}
+
+fn mesh_from_op(op: super::SurfacingOperation, has_opts: bool) -> Option<TriangleMesh> {
+    let super::SurfacingOperation::MeshSurface {
+        kind,
+        mesh,
+        iterations,
+        factor,
+        inputs,
+    } = op
+    else {
+        return None;
+    };
+    if has_opts && kind.is_in_place() {
+        return edited_mesh(kind, &mesh, (iterations, factor), &inputs).ok();
+    }
+    Some(mesh)
 }
 
 fn find_upstream_mesh(
@@ -136,27 +185,40 @@ fn find_upstream_mesh(
     r: &SurfacingGeometryRef,
     before: Option<FeatureId>,
 ) -> Option<TriangleMesh> {
+    let (feature, definition) = upstream_surfacing(snapshot, r, before)?;
+    mesh_from_surfacing(snapshot, feature, definition)
+}
+
+/// The triangles of a body that a mesh feature made; `None` for a surface, also when a mesh was
+/// its source.
+///
+/// Example: `let mesh = faceted_mesh(&snapshot, &reference, None);`
+pub(crate) fn faceted_mesh(
+    snapshot: &DocumentSnapshot,
+    r: &SurfacingGeometryRef,
+    before: Option<FeatureId>,
+) -> Option<TriangleMesh> {
+    let (feature, definition) = upstream_surfacing(snapshot, r, before)?;
+    definition.mesh_options()?;
+    let super::SurfacingOperation::MeshSurface { kind, .. } = definition.operation() else {
+        return None;
+    };
+    let has_facets = kind.is_in_place() || *kind == super::SurfacingMeshKind::NurbsToMesh;
+    has_facets
+        .then(|| mesh_from_surfacing(snapshot, feature, definition))
+        .flatten()
+}
+
+fn upstream_surfacing<'a>(
+    snapshot: &'a DocumentSnapshot,
+    r: &SurfacingGeometryRef,
+    before: Option<FeatureId>,
+) -> Option<(FeatureId, &'a super::SurfacingFeatureDefinition)> {
     let root = locate_upstream_feature(snapshot, r, before)?.id();
     let features = feature_prefix_slice(snapshot, before);
     let start = features.iter().position(|feature| feature.id() == root)?;
-    // A mesh edit keeps the body of its source, thus the last edit has the mesh of that body.
-    let (rec, def) = follow_surfacing_chain(features, start)?;
-    let op = def
-        .resolve_with_snapshot(snapshot, Some(rec.id()))
-        .unwrap_or_else(|_| def.operation().clone());
-    let super::SurfacingOperation::MeshSurface {
-        kind,
-        mesh,
-        iterations,
-        factor,
-    } = op
-    else {
-        return None;
-    };
-    match def.mesh_options().is_some() && is_in_place_mesh(kind) {
-        true => edited_mesh(kind, &mesh, iterations, factor).ok(),
-        false => Some(mesh),
-    }
+    let end = follow_surfacing_chain(features, start, r)?;
+    Some((end.record.id(), end.definition))
 }
 
 fn find_upstream_subd_cage(
@@ -206,12 +268,9 @@ fn locate_upstream_feature<'a>(
     else {
         return None;
     };
-    let features = snapshot.work_geometry.features();
-    let end = before
-        .and_then(|stop| features.iter().position(|f| f.id() == stop))
-        .unwrap_or(features.len());
+    let prefix = feature_prefix_slice(snapshot, before);
     match feature_id {
-        Some(fid) => features[..end].iter().find(|f| f.id() == *fid),
-        None => features[..end].iter().find(|f| f.name() == feature),
+        Some(fid) => prefix.iter().find(|f| f.id() == *fid),
+        None => prefix.iter().find(|f| f.name() == feature),
     }
 }

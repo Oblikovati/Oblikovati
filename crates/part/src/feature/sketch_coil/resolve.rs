@@ -8,8 +8,14 @@ use crate::{
     },
     history::{DocumentSnapshot, ResolvedDocumentSketch},
 };
+use oblikovati_parameters::ParameterCollection;
 
 const EPSILON: f64 = 1e-9;
+
+type CoilEndAngles = Option<(f64, f64)>;
+type CoilEnds = (CoilEndAngles, CoilEndAngles);
+type CoilAxis = ([f64; 3], [f64; 3]);
+type CoilSizing = (f64, f64, bool);
 
 /// Current evaluated Coil inputs ready for certified Martensite construction.
 #[derive(Debug)]
@@ -57,92 +63,90 @@ impl SketchCoilDefinition {
         datums: &WorkGeometryEvaluation,
         sketch: ResolvedDocumentSketch<'a>,
     ) -> Result<ResolvedSketchCoil<'a>, String> {
-        let (axis_origin, mut axis_direction) = resolve_axis(self.axis, &sketch, datums)?;
-        if self.axis_reversed {
-            axis_direction = axis_direction.map(|v| -v);
-        }
-        let resolve_len = |value: Option<DatumLength>, name: &str| -> Result<f64, String> {
-            let len = value
-                .ok_or_else(|| format!("coil {name}: expected a positive length"))?
-                .resolve(&snapshot.parameters)
-                .map_err(|cause| format!("coil {name}: {cause}"))?;
-            if !len.is_finite() || len <= EPSILON {
-                return Err(format!("coil {name} {len}: expected a positive length"));
-            }
-            Ok(len)
-        };
-        let resolve_revs = || -> Result<f64, String> {
-            let revs = self
-                .revolutions
-                .ok_or_else(|| "coil revolutions: expected a positive turn count".to_owned())?;
-            if !revs.is_finite() || revs <= EPSILON {
-                return Err(format!(
-                    "coil revolutions {revs}: expected a positive turn count"
-                ));
-            }
-            Ok(revs)
-        };
-        let (pitch, revolutions, spiral) = match self.method {
-            CoilMethod::PitchAndRevolution => {
-                (resolve_len(self.pitch, "pitch")?, resolve_revs()?, false)
-            }
-            CoilMethod::RevolutionAndHeight => {
-                let revs = resolve_revs()?;
-                let height = resolve_len(self.height, "height")?;
-                (height / revs, revs, false)
-            }
-            CoilMethod::PitchAndHeight => {
-                let pitch = resolve_len(self.pitch, "pitch")?;
-                let height = resolve_len(self.height, "height")?;
-                (pitch, height / pitch, false)
-            }
-            CoilMethod::Spiral => (resolve_len(self.pitch, "pitch")?, resolve_revs()?, true),
-        };
-        let taper = self
-            .taper
-            .resolve(&snapshot.parameters)
-            .map_err(|cause| format!("coil taper: {cause}"))?;
-        if !taper.is_finite() || taper.abs() >= std::f64::consts::FRAC_PI_2 - 1e-4 {
-            return Err(format!(
-                "coil taper {taper}: expected an angle strictly within (-90 deg, 90 deg)"
-            ));
-        }
-        if spiral && taper.abs() > EPSILON {
-            return Err("coil: spiral method does not support taper".into());
-        }
-        let resolve_end =
-            |end: Option<CoilEndTreatment>, label: &str| -> Result<Option<(f64, f64)>, String> {
-                let Some(end) = end else {
-                    return Ok(None);
-                };
-                let flat = end
-                    .flat_angle
-                    .resolve(&snapshot.parameters)
-                    .map_err(|cause| format!("coil {label} flat angle: {cause}"))?;
-                let transition = end
-                    .transition_angle
-                    .resolve(&snapshot.parameters)
-                    .map_err(|cause| format!("coil {label} transition angle: {cause}"))?;
-                if !flat.is_finite() || flat < 0.0 || !transition.is_finite() || transition < 0.0 {
-                    return Err(format!(
-                        "coil {label} end angles: expected non-negative finite angles"
-                    ));
-                }
-                Ok(Some((flat, transition)))
-            };
-        Ok(ResolvedSketchCoil {
+        let axis = self.resolve_coil_axis(&sketch, datums)?;
+        let sizing = self.resolve_coil_sizing(&snapshot.parameters)?;
+        let taper = resolve_coil_taper(self.taper, sizing.2, &snapshot.parameters)?;
+        let ends = self.resolve_coil_ends(&snapshot.parameters)?;
+        Ok(self.build_resolved_coil(sketch, (axis, sizing), (taper, ends)))
+    }
+
+    fn build_resolved_coil<'a>(
+        &'a self,
+        sketch: ResolvedDocumentSketch<'a>,
+        ((axis_origin, axis_direction), (pitch, revolutions, spiral)): (CoilAxis, CoilSizing),
+        (taper, (start_end, end_end)): (f64, CoilEnds),
+    ) -> ResolvedSketchCoil<'a> {
+        ResolvedSketchCoil {
             sketch,
             selection: &self.selection,
             axis_origin,
             axis_direction,
             pitch,
             revolutions,
-            taper: if spiral { 0.0 } else { taper },
+            taper,
             spiral,
             handedness: self.handedness,
-            start_end: resolve_end(self.start_end, "start")?,
-            end_end: resolve_end(self.end_end, "end")?,
-        })
+            start_end,
+            end_end,
+        }
+    }
+
+    fn resolve_coil_axis(
+        &self,
+        sketch: &ResolvedDocumentSketch<'_>,
+        datums: &WorkGeometryEvaluation,
+    ) -> Result<([f64; 3], [f64; 3]), String> {
+        let (origin, mut direction) = resolve_axis(self.axis, sketch, datums)?;
+        if self.axis_reversed {
+            direction = direction.map(|v| -v);
+        }
+        Ok((origin, direction))
+    }
+
+    fn resolve_coil_ends(&self, params: &ParameterCollection<u64>) -> Result<CoilEnds, String> {
+        let start = resolve_coil_end(self.start_end, "start", params)?;
+        let end = resolve_coil_end(self.end_end, "end", params)?;
+        Ok((start, end))
+    }
+
+    fn resolve_coil_sizing(
+        &self,
+        params: &ParameterCollection<u64>,
+    ) -> Result<(f64, f64, bool), String> {
+        match self.method {
+            CoilMethod::PitchAndRevolution => self.resolve_pitch_revs(params, false),
+            CoilMethod::RevolutionAndHeight => self.resolve_rev_height(params),
+            CoilMethod::PitchAndHeight => self.resolve_pitch_height(params),
+            CoilMethod::Spiral => self.resolve_pitch_revs(params, true),
+        }
+    }
+
+    fn resolve_pitch_revs(
+        &self,
+        params: &ParameterCollection<u64>,
+        spiral: bool,
+    ) -> Result<(f64, f64, bool), String> {
+        let pitch = resolve_coil_len(self.pitch, "pitch", params)?;
+        let revs = resolve_coil_revs(self.revolutions)?;
+        Ok((pitch, revs, spiral))
+    }
+
+    fn resolve_rev_height(
+        &self,
+        params: &ParameterCollection<u64>,
+    ) -> Result<(f64, f64, bool), String> {
+        let revs = resolve_coil_revs(self.revolutions)?;
+        let height = resolve_coil_len(self.height, "height", params)?;
+        Ok((height / revs, revs, false))
+    }
+
+    fn resolve_pitch_height(
+        &self,
+        params: &ParameterCollection<u64>,
+    ) -> Result<(f64, f64, bool), String> {
+        let pitch = resolve_coil_len(self.pitch, "pitch", params)?;
+        let height = resolve_coil_len(self.height, "height", params)?;
+        Ok((pitch, height / pitch, false))
     }
 
     /// Attribute sketch, axis, Boolean target, and parameter dependencies.
@@ -165,6 +169,86 @@ impl SketchCoilDefinition {
     }
 }
 
+fn resolve_coil_len(
+    value: Option<DatumLength>,
+    name: &str,
+    params: &ParameterCollection<u64>,
+) -> Result<f64, String> {
+    let len = value
+        .ok_or_else(|| format!("coil {name}: expected a positive length"))?
+        .resolve(params)
+        .map_err(|cause| format!("coil {name}: {cause}"))?;
+    if !len.is_finite() || len <= EPSILON {
+        return Err(format!("coil {name} {len}: expected a positive length"));
+    }
+    Ok(len)
+}
+
+fn resolve_coil_revs(revolutions: Option<f64>) -> Result<f64, String> {
+    let revs =
+        revolutions.ok_or_else(|| "coil revolutions: expected a positive turn count".to_owned())?;
+    if !revs.is_finite() || revs <= EPSILON {
+        return Err(format!(
+            "coil revolutions {revs}: expected a positive turn count"
+        ));
+    }
+    Ok(revs)
+}
+
+fn resolve_coil_taper(
+    taper_src: crate::feature::work_geometry::DatumAngle,
+    spiral: bool,
+    params: &ParameterCollection<u64>,
+) -> Result<f64, String> {
+    let taper = taper_src
+        .resolve(params)
+        .map_err(|cause| format!("coil taper: {cause}"))?;
+    if !taper.is_finite() || taper.abs() >= std::f64::consts::FRAC_PI_2 - 1e-4 {
+        return Err(format!(
+            "coil taper {taper}: expected an angle within (-90 deg, 90 deg)"
+        ));
+    }
+    if spiral && taper.abs() > EPSILON {
+        return Err("coil: spiral method does not support taper".into());
+    }
+    Ok(if spiral { 0.0 } else { taper })
+}
+
+fn resolve_coil_end(
+    end: Option<CoilEndTreatment>,
+    label: &str,
+    params: &ParameterCollection<u64>,
+) -> Result<Option<(f64, f64)>, String> {
+    let Some(end) = end else {
+        return Ok(None);
+    };
+    let flat = resolve_end_angle(end.flat_angle, label, "flat", params)?;
+    let trans = resolve_end_angle(end.transition_angle, label, "transition", params)?;
+    if flat < 0.0 || trans < 0.0 {
+        return Err(format!(
+            "coil {label} end angles: expected non-negative finite angles"
+        ));
+    }
+    Ok(Some((flat, trans)))
+}
+
+fn resolve_end_angle(
+    angle: DatumAngle,
+    label: &str,
+    role: &str,
+    params: &ParameterCollection<u64>,
+) -> Result<f64, String> {
+    let value = angle
+        .resolve(params)
+        .map_err(|c| format!("coil {label} {role} angle: {c}"))?;
+    if !value.is_finite() {
+        return Err(format!(
+            "coil {label} end angles: expected non-negative finite angles"
+        ));
+    }
+    Ok(value)
+}
+
 fn resolve_axis(
     axis: CoilAxisSource,
     sketch: &ResolvedDocumentSketch<'_>,
@@ -174,36 +258,45 @@ fn resolve_axis(
         CoilAxisSource::WorkAxis(reference) => {
             let line = reference
                 .line(datums)
-                .map_err(|cause| format!("coil axis: {cause}"))?;
+                .map_err(|c| format!("coil axis: {c}"))?;
             Ok((line.origin(), line.direction()))
         }
-        CoilAxisSource::SketchLine(entity) => {
-            let geometry = sketch.sketch.geometry();
-            let line = geometry
-                .line(entity)
-                .map_err(|cause| format!("coil axis line: {cause}"))?;
-            let p0 = geometry
-                .point(line.endpoints[0])
-                .map_err(|cause| format!("coil axis start: {cause}"))?
-                .position;
-            let p1 = geometry
-                .point(line.endpoints[1])
-                .map_err(|cause| format!("coil axis end: {cause}"))?
-                .position;
-            let start = sketch
-                .plane
-                .to_model(p0)
-                .map_err(|cause| format!("coil axis start: {cause}"))?;
-            let end = sketch
-                .plane
-                .to_model(p1)
-                .map_err(|cause| format!("coil axis end: {cause}"))?;
-            let delta = [end[0] - start[0], end[1] - start[1], end[2] - start[2]];
-            let len = (delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]).sqrt();
-            if !len.is_finite() || len <= EPSILON {
-                return Err("coil axis line: expected a nonzero length line".into());
-            }
-            Ok((start, [delta[0] / len, delta[1] / len, delta[2] / len]))
-        }
+        CoilAxisSource::SketchLine(entity) => resolve_sketch_line_axis(sketch, entity),
     }
+}
+
+fn sketch_point_in_model(
+    sketch: &ResolvedDocumentSketch<'_>,
+    id: crate::sketch::SketchEntityId,
+    role: &str,
+) -> Result<[f64; 3], String> {
+    let p = sketch
+        .sketch
+        .geometry()
+        .point(id)
+        .map_err(|c| format!("coil axis {role}: {c}"))?
+        .position;
+    sketch
+        .plane
+        .to_model(p)
+        .map_err(|c| format!("coil axis {role}: {c}"))
+}
+
+fn resolve_sketch_line_axis(
+    sketch: &ResolvedDocumentSketch<'_>,
+    entity: crate::sketch::SketchEntityId,
+) -> Result<([f64; 3], [f64; 3]), String> {
+    let line = sketch
+        .sketch
+        .geometry()
+        .line(entity)
+        .map_err(|c| format!("coil axis line: {c}"))?;
+    let start = sketch_point_in_model(sketch, line.endpoints[0], "start")?;
+    let end = sketch_point_in_model(sketch, line.endpoints[1], "end")?;
+    let delta = [end[0] - start[0], end[1] - start[1], end[2] - start[2]];
+    let len = (delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]).sqrt();
+    if !len.is_finite() || len <= EPSILON {
+        return Err("coil axis line: expected a nonzero length line".into());
+    }
+    Ok((start, [delta[0] / len, delta[1] / len, delta[2] / len]))
 }

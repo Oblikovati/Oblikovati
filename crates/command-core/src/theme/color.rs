@@ -12,15 +12,11 @@ pub(super) fn parse_hex(value: &str) -> Result<Rgba, String> {
         .iter_mut()
         .zip(digits.as_bytes().as_chunks::<2>().0)
     {
-        *channel = u8::from_str_radix(std::str::from_utf8(pair).expect("validated ASCII"), 16)
-            .expect("validated hex");
+        let text = std::str::from_utf8(pair).expect("validated ASCII");
+        *channel = u8::from_str_radix(text, 16).expect("validated hex");
     }
-    Ok(Rgba {
-        r: channels[0] as f32 / 255.,
-        g: channels[1] as f32 / 255.,
-        b: channels[2] as f32 / 255.,
-        a: channels[3] as f32 / 255.,
-    })
+    let [r, g, b, a] = channels.map(|c| c as f32 / 255.);
+    Ok(Rgba { r, g, b, a })
 }
 pub(super) fn format_hex(color: &Rgba) -> String {
     let bytes = [color.r, color.g, color.b, color.a]

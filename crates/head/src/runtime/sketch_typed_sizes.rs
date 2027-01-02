@@ -6,15 +6,17 @@
 //! size at the pointer. A size that no shape can have stays in its field in red.
 
 use super::{DesktopRuntime, sketch_tool_input::panel_controls};
-use oblikovati_command_core::SketchPickCheck;
 use oblikovati_command_core::{
     KeyInputEvent, PanelControlSpec, PanelValue, PhysicalKey, PropertyPanelSpec,
+    SketchApplicationOptions, SketchPickCheck,
 };
 use oblikovati_workspace::DocumentFiles;
 use std::collections::BTreeSet;
 
 /// The field for a text, a name, or an equation; the other fields are sizes and counts.
 const TEXT_FIELD: &str = "text";
+/// The switch between a length with an angle and two distances.
+const INPUT_MODE: &str = "cartesian";
 
 /// The keys that the user typed for the active tool.
 #[derive(Default)]
@@ -22,10 +24,14 @@ pub(super) struct SizeTyping {
     /// The size field that takes the keys, counted in panel order.
     field: usize,
     typed: String,
+    /// The next character goes here after the key Home; otherwise it goes to the end.
+    caret: Option<usize>,
     /// The next character replaces all of the text.
     replaces: bool,
     /// The field with a size that the tool refused.
     refused: Option<&'static str>,
+    /// True after a zero-radius / degenerate pick without a field error so digits pass to aliases.
+    pub(super) alias_passthrough: bool,
 }
 
 /// One field of the tool panel that takes typed text.
@@ -39,35 +45,52 @@ struct SizeField {
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// Put one key into the size field of the active tool; false when no sketch tool takes keys.
+    /// Put one key into the size field of the active tool; false when no sketch tool takes keys, and
+    /// for the release of a key, which the window must always get to end its key repeat.
     pub(super) fn type_into_sketch_tool(&mut self, event: &KeyInputEvent) -> bool {
         if self.active_sketch_tool().is_none() {
             return false;
         }
-        if !event.pressed {
-            return true;
+        let is_enter = matches!(event.key, PhysicalKey::Enter | PhysicalKey::KeypadEnter);
+        // The keys of a value must not go to the angle that the question covers.
+        let is_covered = self.frame.transform.page.is_some() && !is_enter;
+        if event.pressed && !is_covered {
+            self.handle_sketch_tool_key(event);
         }
+        event.pressed
+    }
+
+    fn handle_sketch_tool_key(&mut self, event: &KeyInputEvent) {
         match event.key {
             PhysicalKey::Tab => self.go_to_next_size(),
-            PhysicalKey::Enter | PhysicalKey::KeypadEnter => self.enter_typed_size(),
+            PhysicalKey::Enter | PhysicalKey::KeypadEnter => {
+                if !self.answer_question_with_key() {
+                    self.enter_typed_size();
+                }
+            }
             PhysicalKey::Backspace => {
-                self.frame.sketch_input.typing.typed.pop();
+                self.frame.sketch_input.typing.remove_character();
                 self.show_typed_size();
             }
-            PhysicalKey::Comma => {
-                let character = self.typed_comma();
-                self.type_character(character);
-            }
+            PhysicalKey::Comma => self.type_character(self.typed_comma()),
             PhysicalKey::A if event.modifiers.ctrl => {
                 self.frame.sketch_input.typing.replaces = true;
             }
+            _ => self.handle_text_key(event),
+        }
+    }
+
+    fn handle_text_key(&mut self, event: &KeyInputEvent) {
+        let typing = &mut self.frame.sketch_input.typing;
+        match event.key {
+            PhysicalKey::Home => typing.caret = Some(0),
+            PhysicalKey::End => typing.caret = None,
             _ => {
                 if let Some(character) = typed_character(event) {
                     self.type_character(character);
                 }
             }
         }
-        true
     }
 
     /// The status names the next field, because the keys go there without a click. A step with one
@@ -79,6 +102,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let typing = &mut self.frame.sketch_input.typing;
         typing.field += 1;
         typing.typed.clear();
+        typing.caret = None;
         typing.replaces = false;
         self.show_sketch_tool_panel();
         let has_next = self.size_fields().len() > 1;
@@ -88,12 +112,65 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn type_character(&mut self, character: char) {
-        let typing = &mut self.frame.sketch_input.typing;
-        if std::mem::take(&mut typing.replaces) {
-            typing.typed.clear();
+        if self.keeps_selected_zero(character) || self.ignores_typed_sizes() {
+            return;
         }
-        typing.typed.push(character);
+        self.frame.sketch_input.typing.add_character(character);
         self.show_typed_size();
+    }
+
+    /// Dimension Input is a part of the heads-up display, thus it is off when the display is off.
+    pub(super) fn takes_size_input(&self) -> bool {
+        let options = self.workspace.sketch_options();
+        options.heads_up_display && options.dimension_input
+    }
+
+    /// Without Dimension Input in the HUD Settings, a size goes only into a field that the user
+    /// clicked. A text is not a size.
+    fn ignores_typed_sizes(&self) -> bool {
+        let is_text = |field: &SizeField| field.id == TEXT_FIELD;
+        !self.takes_size_input() && !self.typed_field().is_some_and(|field| is_text(&field))
+    }
+
+    /// HUD Settings: a tool with a length and an angle takes a horizontal and a vertical distance
+    /// in Cartesian Coordinates.
+    pub(super) fn follow_dimension_input_mode(&mut self) {
+        let options = self.workspace.sketch_options();
+        let is_shown = options.heads_up_display && options.dimension_input;
+        let is_cartesian = is_shown && options.dimension_input_cartesian;
+        let shown = self.size_field_ids();
+        if self.active_sketch_tool().is_none() || shown.is_empty() {
+            return;
+        }
+        let mode = PanelValue::Toggle(is_cartesian);
+        self.workspace.edit_active_tool_field(INPUT_MODE, mode);
+        if self.size_field_ids() != shown {
+            self.show_sketch_tool_panel();
+        }
+    }
+
+    fn size_field_ids(&self) -> Vec<String> {
+        let fields = self.size_fields().into_iter();
+        fields.map(|field| field.id).collect()
+    }
+
+    /// The active tool also follows the new choice.
+    pub(super) fn change_sketch_options(
+        &mut self,
+        options: &SketchApplicationOptions,
+    ) -> Result<(), String> {
+        self.workspace.set_sketch_options(options.clone())?;
+        self.follow_dimension_input_mode();
+        Ok(())
+    }
+
+    /// The zero of Rotate is selected before the user types. A minus in place of the zero has no
+    /// effect (rotate-10); Home and minus make an angle negative.
+    fn keeps_selected_zero(&self, character: char) -> bool {
+        character == '-'
+            && self.frame.sketch_input.typing.typed.is_empty()
+            && self.is_rotating()
+            && self.waits_for_transform_value()
     }
 
     /// Many keyboards and countries use a decimal comma, but the expressions of the application
@@ -120,6 +197,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let fields = self.size_fields();
         let index = self.frame.sketch_input.typing.field % fields.len().max(1);
         fields.get(index).cloned()
+    }
+
+    /// The next key continues the text that a click put into the field, such as `d69`, and does not
+    /// replace it (scale-18).
+    pub(super) fn continue_typed_size(&mut self, field: &str, text: &str) {
+        if self.typed_field().is_some_and(|typed| typed.id == field) {
+            let typing = &mut self.frame.sketch_input.typing;
+            typing.typed = text.to_owned();
+            typing.caret = None;
+            typing.replaces = false;
+        }
     }
 
     fn show_typed_size(&mut self) {
@@ -156,7 +244,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut fields = self.size_fields().into_iter();
         let has_size = typed || fields.any(|field| field.optional && !field.value.is_empty());
         let cursor = self.sketch_cursor();
-        match cursor.filter(|_| has_size && !self.sketch_picks("points").is_empty()) {
+        let has_start = self.offset_waits_for_position() || !self.sketch_picks("points").is_empty();
+        let takes_cursor = has_size && !self.waits_for_transform_value() && has_start;
+        match cursor.filter(|_| takes_cursor) {
             Some(cursor) => self.give_sketch_click(cursor),
             None => self.finish_sketch_tool(typed),
         }
@@ -208,6 +298,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let typing = &mut self.frame.sketch_input.typing;
         typing.refused = field;
         typing.replaces = true;
+        if field.is_none() && reason.is_none() {
+            typing.alias_passthrough = true;
+        }
         self.show_sketch_tool_panel();
         if let Some(reason) = reason {
             self.status_message = reason;
@@ -216,8 +309,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Escape first removes the size that the user types. The next Escape ends the tool.
     pub(super) fn clear_typed_size(&mut self) -> bool {
-        let has_text = !self.frame.sketch_input.typing.typed.is_empty();
-        if !has_text || self.active_sketch_tool().is_none() {
+        let typing = &self.frame.sketch_input.typing;
+        // Enter did not accept this text, thus it is not a size in work: Escape ends Offset at once.
+        let was_refused = self.offset_is_active() && typing.replaces && typing.refused.is_some();
+        if typing.typed.is_empty() || was_refused || self.active_sketch_tool().is_none() {
             return false;
         }
         let Some(field) = self.typed_field().filter(|field| field.optional) else {
@@ -248,35 +343,64 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let refused = self.frame.sketch_input.typing.refused;
         spec.refused_fields.extend(refused.map(str::to_owned));
         spec.locked_fields = self.locked_sizes();
-        spec.live_values = self.frame.sketch_preview.sizes().clone();
+        spec.live_values = self.sizes_for_fields();
+    }
+}
+
+impl SizeTyping {
+    fn add_character(&mut self, character: char) {
+        if std::mem::take(&mut self.replaces) {
+            self.typed.clear();
+            self.caret = None;
+        }
+        let Some(caret) = self.caret.as_mut() else {
+            self.typed.push(character);
+            return;
+        };
+        // The typed characters of a size are letters, digits and operators of one byte or more.
+        self.typed.insert(*caret, character);
+        *caret += character.len_utf8();
+    }
+
+    fn remove_character(&mut self) {
+        let Some(caret) = self.caret else {
+            self.typed.pop();
+            return;
+        };
+        if let Some((start, _)) = self.typed[..caret].char_indices().next_back() {
+            self.typed.remove(start);
+            self.caret = Some(start);
+        }
     }
 }
 
 fn size_field(control: PanelControlSpec) -> Option<SizeField> {
-    match control {
+    let (id, label, value, optional) = match control {
         PanelControlSpec::QuantityInput {
             id,
             label,
             expression,
             ..
-        } => Some(SizeField {
-            id,
-            label,
-            value: expression,
-            optional: false,
-        }),
+        } => (id, label, expression, false),
         PanelControlSpec::TextInput {
             id,
             label,
             value,
             required,
-        } => Some(SizeField {
+        } => (id, label, value, !required),
+        _ => return None,
+    };
+    Some(SizeField::new(id, label, value, optional))
+}
+
+impl SizeField {
+    const fn new(id: String, label: String, value: String, optional: bool) -> Self {
+        Self {
             id,
             label,
             value,
-            optional: !required,
-        }),
-        _ => None,
+            optional,
+        }
     }
 }
 

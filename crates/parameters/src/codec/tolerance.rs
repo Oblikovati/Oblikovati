@@ -35,23 +35,42 @@ pub(super) fn restore_tolerances(
     schema: u32,
 ) -> Result<(), PackageCodecError> {
     // Forward drivers must be resolved before numeric metadata can be validated (#3602).
-    let ids = parameters.ids().to_vec();
-    for (id, record) in ids.into_iter().zip(records) {
-        if super::diagnostics::restore_diagnostic(id, record, parameters, schema)? {
-            continue;
-        }
-        if let Some(tolerance) = &record.tolerance {
-            parameters
-                .set_tolerance(id, tolerance.restore()?)
-                .map_err(parameter_error)?;
-        }
-        if !record.model_value_type.is_empty() {
-            parameters
-                .set_model_value_type(id, model_selection(&record.model_value_type)?)
-                .map_err(parameter_error)?;
-            parameters.model_value(id).map_err(parameter_error)?;
-        }
+    for (id, record) in parameters.ids().to_vec().into_iter().zip(records) {
+        restore_parameter_tolerance(id, record, parameters, schema)?;
     }
+    Ok(())
+}
+
+fn restore_parameter_tolerance(
+    id: u64,
+    record: &ParameterRecipe,
+    parameters: &mut ParameterCollection<u64>,
+    schema: u32,
+) -> Result<(), PackageCodecError> {
+    if super::diagnostics::restore_diagnostic(id, record, parameters, schema)? {
+        return Ok(());
+    }
+    if let Some(tolerance) = &record.tolerance {
+        parameters
+            .set_tolerance(id, tolerance.restore()?)
+            .map_err(parameter_error)?;
+    }
+    restore_model_selection(id, &record.model_value_type, parameters)
+}
+
+fn restore_model_selection(
+    id: u64,
+    selection: &str,
+    parameters: &mut ParameterCollection<u64>,
+) -> Result<(), PackageCodecError> {
+    if selection.is_empty() {
+        return Ok(());
+    }
+    let sel = model_selection(selection)?;
+    parameters
+        .set_model_value_type(id, sel)
+        .map_err(parameter_error)?;
+    parameters.model_value(id).map_err(parameter_error)?;
     Ok(())
 }
 

@@ -98,11 +98,7 @@ impl AffinePreferenceCertificate {
         &self,
         tolerance: f64,
     ) -> Result<Vec<f64>, AffinePreferenceError> {
-        if !tolerance.is_finite() || tolerance < 0.0 {
-            return Err(AffinePreferenceError::Input(format!(
-                "affine rounding tolerance {tolerance:?}: expected finite non-negative tolerance"
-            )));
-        }
+        validate_rounding_tolerance(tolerance)?;
         if self.coordinate_error_upper > tolerance || self.residual_upper > tolerance {
             return Err(AffinePreferenceError::Verification(format!(
                 "affine rounded bounds (coord_err<={:?}, residual<={:?}): expected both <= {tolerance:?}",
@@ -117,6 +113,15 @@ impl AffinePreferenceCertificate {
     }
 }
 
+fn validate_rounding_tolerance(tolerance: f64) -> Result<(), AffinePreferenceError> {
+    if !tolerance.is_finite() || tolerance < 0.0 {
+        return Err(AffinePreferenceError::Input(format!(
+            "affine rounding tolerance {tolerance:?}: expected finite non-negative tolerance"
+        )));
+    }
+    Ok(())
+}
+
 /// Certify a best fit for the exact binary values in `input`.
 /// Example: `certify_affine_preference(input, limits, || false)?`.
 pub fn certify_affine_preference(
@@ -129,11 +134,7 @@ pub fn certify_affine_preference(
     let (matrix, seed) = equations::kkt(&problem, &mut policy)?;
     let solution = elimination::solve(matrix, seed, &mut policy)?;
     equations::verify(&problem, &solution, &mut policy)?;
-    let mut coordinates = Vec::with_capacity(problem.initial.len());
-    for value in &solution[..problem.initial.len()] {
-        policy.poll()?;
-        coordinates.push(enclosure::coordinate(value)?);
-    }
+    let coordinates = enclose_coordinates(&solution[..problem.initial.len()], &mut policy)?;
     let (coordinate_error_upper, residual_upper) =
         equations::rounded_bounds(&problem, &solution, &coordinates, &mut policy)?;
     Ok(AffinePreferenceCertificate {
@@ -141,4 +142,16 @@ pub fn certify_affine_preference(
         coordinate_error_upper,
         residual_upper,
     })
+}
+
+fn enclose_coordinates<F: FnMut() -> bool>(
+    values: &[num_rational::BigRational],
+    policy: &mut policy::Policy<'_, F>,
+) -> Result<Vec<CertifiedCoordinate>, AffinePreferenceError> {
+    let mut coordinates = Vec::with_capacity(values.len());
+    for value in values {
+        policy.poll()?;
+        coordinates.push(enclosure::coordinate(value)?);
+    }
+    Ok(coordinates)
 }

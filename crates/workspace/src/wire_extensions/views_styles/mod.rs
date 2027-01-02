@@ -56,21 +56,15 @@ impl ViewsStylesState {
         method: &str,
         request: &[u8],
     ) -> Option<Result<Vec<u8>, Error>> {
-        match method {
-            METHOD_MODEL_HIGHLIGHT_SET_CREATE => {
-                Some(self.highlight_sets.create_highlight_set(method, request))
-            }
-            METHOD_MODEL_HIGHLIGHT_SET_DELETE => {
-                Some(self.highlight_sets.delete_highlight_set(method, request))
-            }
-            METHOD_MODEL_HIGHLIGHT_SET_ADD_ITEMS => {
-                Some(self.highlight_sets.add_highlight_items(method, request))
-            }
-            METHOD_MODEL_HIGHLIGHT_SET_SET_COLOR => {
-                Some(self.highlight_sets.set_highlight_set_color(method, request))
-            }
-            METHOD_MODEL_HIGHLIGHT_SET_LIST => Some(self.highlight_sets.list_highlight_sets()),
-            _ => None,
-        }
+        let sets = &mut self.highlight_sets;
+        let res = match method {
+            METHOD_MODEL_HIGHLIGHT_SET_CREATE => sets.create_highlight_set(method, request),
+            METHOD_MODEL_HIGHLIGHT_SET_DELETE => sets.delete_highlight_set(method, request),
+            METHOD_MODEL_HIGHLIGHT_SET_ADD_ITEMS => sets.add_highlight_items(method, request),
+            METHOD_MODEL_HIGHLIGHT_SET_SET_COLOR => sets.set_highlight_set_color(method, request),
+            METHOD_MODEL_HIGHLIGHT_SET_LIST => sets.list_highlight_sets(),
+            _ => return None,
+        };
+        Some(res)
     }
 }

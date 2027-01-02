@@ -1,38 +1,39 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Read the `features.add` arguments of the Rail, Square, and Revolve surfaces.
-use super::{super::curve_input::CurveInputs, KIND_RAIL, KIND_REVOLVE, KIND_SQUARE};
+//! Read the `features.add` arguments of the Rail and Square surfaces.
+use super::{super::curve_input::CurveInputs, KIND_SQUARE, rail_options, square_options};
 use crate::{
-    feature::surfacing_feature::{SurfacingOperation, orient_square_quad_curves},
+    feature::surfacing_feature::{
+        SurfacingEvalOptions, SurfacingOperation, orient_square_quad_curves,
+    },
     features::{
         add_registry::AddedFeature,
         arg_schema::{ArgTable, NO_ARGS},
         spec::prelude::*,
-        wire_surfacing_refs::finalize_with_refs,
+        wire_surfacing_refs::{finalize_with_eval_options, finalize_with_refs},
     },
+    surfacing::primary_surfaces::SquareFill,
 };
 use serde_json::Value;
 
 pub(crate) const RAIL_ARGS: ArgTable = ArgTable {
-    text: &["crown"],
+    text: rail_options::TEXT_ARGS,
+    number: rail_options::NUMBER_ARGS,
+    boolean: rail_options::SWITCH_ARGS,
+    list: &["moreProfiles"],
     object: &["profile", "rail1", "rail2"],
     ..NO_ARGS
 };
 
 pub(crate) const SQUARE_ARGS: ArgTable = ArgTable {
-    text: &["crown"],
+    text: square_options::TEXT_ARGS,
+    number: square_options::NUMBER_ARGS,
+    boolean: square_options::SWITCH_ARGS,
     object: &["c0", "c1", "d0", "d1"],
     ..NO_ARGS
 };
 
-pub(crate) const REVOLVE_ARGS: ArgTable = ArgTable {
-    text: &["angle"],
-    list: &["axisOrigin", "axisDirection"],
-    object: &["profile"],
-    ..NO_ARGS
-};
-
 /// Validate the surface now: the feature holds only operations that make a surface.
-fn finish(mut curves: CurveInputs<'_>, operation: SurfacingOperation) -> AddedFeature {
+pub(super) fn finish(mut curves: CurveInputs<'_>, operation: SurfacingOperation) -> AddedFeature {
     let kind = curves.kind;
     let made = operation.build_patch();
     made.map_err(|cause| wire_err(kind, format!("curves that make a surface: {cause}")))?;
@@ -40,30 +41,12 @@ fn finish(mut curves: CurveInputs<'_>, operation: SurfacingOperation) -> AddedFe
     finalize_with_refs(curves.doc, kind, operation, references)
 }
 
-fn crown(curves: &CurveInputs<'_>) -> Result<f64, DomainError> {
+pub(super) fn crown(curves: &CurveInputs<'_>) -> Result<f64, DomainError> {
     let source = curves.source();
     match source.text("crown") {
         None => Ok(0.0),
         Some(_) => source.length(curves.doc, "crown"),
     }
-}
-
-/// Move a profile along one rail, or between two rails.
-pub(crate) fn add_rail(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    args: &Value,
-) -> AddedFeature {
-    let mut curves = CurveInputs::new(doc, eval, args, KIND_RAIL);
-    let operation = SurfacingOperation::Rail {
-        profile: curves.curve("profile")?,
-        rail_1: curves.curve("rail1")?,
-        rail_2: curves.optional_curve("rail2")?,
-        crown: crown(&curves)?,
-        continuity: None,
-        parallel: false,
-    };
-    finish(curves, operation)
 }
 
 /// Fill the region between two opposite curves and the two curves that connect them.
@@ -73,35 +56,31 @@ pub(crate) fn add_square(
     args: &Value,
 ) -> AddedFeature {
     let mut curves = CurveInputs::new(doc, eval, args, KIND_SQUARE);
+    let fill = square_options::read_fill(curves.source(), curves.doc)?;
+    let operation = square_operation(&mut curves, fill)?;
+    let references = curves.references()?;
+    let own = &references.sketch_curve_refs;
+    let options = SurfacingEvalOptions {
+        boundary_options: Some(square_options::neighbours(&mut curves, &fill, own)?),
+        ..Default::default()
+    };
+    finalize_with_eval_options(curves.doc, KIND_SQUARE, operation, references, options)
+}
+
+fn square_operation(
+    curves: &mut CurveInputs<'_>,
+    fill: SquareFill,
+) -> Result<SurfacingOperation, DomainError> {
     let mut side = |key| curves.curve(key);
     let sides = [side("c0")?, side("c1")?, side("d0")?, side("d1")?];
     let (c0, c1, d0, d1) = orient_square_quad_curves(sides.each_ref());
-    let operation = SurfacingOperation::Square {
+    Ok(SurfacingOperation::Square {
         c0,
         c1,
         d0,
         d1,
-        crown: crown(&curves)?,
+        crown: crown(curves)?,
         boundary_continuity: None,
-    };
-    finish(curves, operation)
-}
-
-/// Turn a profile about an axis.
-pub(crate) fn add_revolve(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    args: &Value,
-) -> AddedFeature {
-    let mut curves = CurveInputs::new(doc, eval, args, KIND_REVOLVE);
-    let source = curves.source();
-    let angle = source.text("angle").unwrap_or_default();
-    let angle = eval_angle_expr_rad(curves.doc, angle, &source.label("angle"), 360.0);
-    let operation = SurfacingOperation::Revolve {
-        profile: curves.curve("profile")?,
-        axis_origin: source.vector("axisOrigin")?.unwrap_or_default(),
-        axis_dir: source.vector("axisDirection")?.unwrap_or([0.0, 0.0, 1.0]),
-        angle_rad: angle?,
-    };
-    finish(curves, operation)
+        fill,
+    })
 }

@@ -276,7 +276,12 @@ fn a_bridge_continues_the_direction_of_both_lines() {
     }
     sketch.add_line(Id(3), [Id(1), Id(2)]).expect("line");
     sketch.add_line(Id(6), [Id(4), Id(5)]).expect("line");
-    let made = sketch.insert_bridge_curve(Id(3), Id(6), [2., 0.], [5., 3.], true, ids_from(10));
+    let made = sketch.insert_bridge_curve(
+        [(Id(3), [2., 0.]), (Id(6), [5., 3.])],
+        true,
+        (&ParameterCollection::new(Default::default()), &[]),
+        ids_from(10),
+    );
     let (bridge, vertices) = made.expect("bridge");
     assert_eq!((vertices[0], vertices[3]), (Id(2), Id(4)));
     assert!(sketch.is_construction(bridge).expect("role"));

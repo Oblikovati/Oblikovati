@@ -15,22 +15,29 @@ pub(crate) fn all_files(root: &Path) -> BuildResult<Vec<PathBuf>> {
     walk_files(root, false)
 }
 
+const SKIPPED_SOURCE_DIRS: &[&str] = &[
+    ".git",
+    "target",
+    "node_modules",
+    "dist",
+    "artifacts",
+    "stage",
+    ".tools",
+];
+
+fn should_descend(entry: &walkdir::DirEntry, source_only: bool) -> bool {
+    if !source_only || entry.depth() == 0 {
+        return true;
+    }
+    let worktree = entry.file_type().is_dir() && is_worktree_storage(entry.path());
+    let skipped = SKIPPED_SOURCE_DIRS.contains(&entry.file_name().to_string_lossy().as_ref());
+    !worktree && !skipped
+}
+
 fn walk_files(root: &Path, source_only: bool) -> BuildResult<Vec<PathBuf>> {
-    let entries = WalkDir::new(root).into_iter().filter_entry(|entry| {
-        !source_only
-            || entry.depth() == 0
-            || (!(entry.file_type().is_dir() && is_worktree_storage(entry.path()))
-                && ![
-                    ".git",
-                    "target",
-                    "node_modules",
-                    "dist",
-                    "artifacts",
-                    "stage",
-                    ".tools",
-                ]
-                .contains(&entry.file_name().to_string_lossy().as_ref()))
-    });
+    let entries = WalkDir::new(root)
+        .into_iter()
+        .filter_entry(|e| should_descend(e, source_only));
     let mut files = Vec::new();
     for entry in entries {
         let entry = entry.map_err(|error| format!("source tree {}: {error}", root.display()))?;
@@ -38,9 +45,9 @@ fn walk_files(root: &Path, source_only: bool) -> BuildResult<Vec<PathBuf>> {
             files.push(entry.path().to_path_buf());
         }
         if entry.file_type().is_symlink() {
+            let p = entry.path().display();
             return Err(format!(
-                "source path {}: expected a regular file or directory",
-                entry.path().display()
+                "source path {p}: expected a regular file or directory"
             ));
         }
     }

@@ -1,6 +1,6 @@
 # Rust port status
 
-Last checked: 2026-12-08. Recheck the branch, issues, and scenario source before
+Last checked: 2026-12-27 (commit `5782a70a1`). Recheck the branch, issues, and scenario source before
 using this status; the live scenario directory can change.
 
 ## M51 installers, repositories & self-upgrade (#4312)
@@ -9,25 +9,32 @@ using this status; the live scenario directory can change.
 
 ## M50 architecture cutover (#4276)
 
-- Completed M50 Bounded-Context cutover (T01–T16 / `#4275`): isolated crates
-  (`foundation`, `storage`, `command-core`, `parameters`, `assets`, `sketch`,
-  `part`, `assembly`, `drawing`, `workspace`), declarative `gui/src/declarative/`,
-  thin `head/src/runtime/`, and black-box `crates/bdd` all run cleanly under the
-  4-stage `cargo xtask gate` with zero `#[path]` escapes, zero `archguard`
-  migration ratchets, and strictly `>80%` isolated production line coverage
-  (excluding `crates/bdd`).
-- Legacy strangler surfaces (`model`, `session`, `automation`, and legacy
-  `gui`/`head`) are frozen by `archguard`
-  production file ceilings and non-decreasing coverage floors pending retirement
-  in `#4298`.
+- Completed M50 Bounded-Context cutover (T01–T16 / `#4275`) and legacy strangler
+  retirement (`#4298` / `#4308`): all six legacy strangler crates (`model`,
+  `persistence`, `martensite`, `session`, `automation`, `bdd-legacy`),
+  `DesktopOwner`, `LEGACY_STRANGLER_FLOORS`, `REQUIRED_M50_SUBTREES`, and
+  `FROZEN_LEGACY_SURFACES` are retired and permanently banned by `archguard`
+  (`RETIRED_LEGACY_CRATES`).
+- Isolated Bounded-Context and core crates (`foundation`, `storage`,
+  `command-core`, `parameters`, `assets`, `sketch`, `part`, `assembly`,
+  `drawing`, `workspace`, `updater`, `thumbnailer`, `solve`, `script`,
+  `addin-host`, `cli`, `viewport`, `web`), declarative `gui`, thin `head`, and
+  black-box `crates/bdd` run under the 4-stage `cargo xtask gate` with zero
+  `#[path]` escapes, `step_checks.rs` BDD assertion ratchets, and uniform
+  `>80%` per-crate production line coverage across all non-BDD crates.
 
 ## Start here
 
-- Read `ACTION-PLAN.md`, `REVIEW-2026-11-17.md`, and the applicable `AGENTS.md`.
-- Preserve the user's modified `README.md` and the untracked review file.
+- Read `architecture/rust-port/STATUS.md`,
+  `architecture/rust-port/development-rules.md`, and `AGENTS.md`.
 - Integrate completed work into `rust-work` and push; remove merged task branches,
   worktrees, and task-owned caches after checking them.
-- Use the Go application as the reference and BDD scenarios as acceptance. The released host contract is [Oblikovati.API v0.172.0](https://github.com/Oblikovati/Oblikovati.API/releases/tag/v0.172.0) at `d494a8f`.
+- Use the Go application as the reference and BDD scenarios as acceptance. The
+  released dependency pins in `release.toml` are
+  [Oblikovati.API v0.174.0](https://github.com/Oblikovati/Oblikovati.API/releases/tag/v0.174.0)
+  at `bbabb31d9ba524f58311ddd81a5829a9ac7d74ad` and
+  [Martensite v0.20.0](https://github.com/Oblikovati/Martensite/releases/tag/v0.20.0)
+  at `d2298fa61b136870286abbe8c209256e8612ea7f`.
   Do not change Martensite; report kernel defects to its agent.
 
 ## Current evidence
@@ -58,7 +65,8 @@ using this status; the live scenario directory can change.
 - Workspace Layout (#3897) passed all [53 current cases and 523 steps on Wayland and X11](receipts/2026-11-26-workspace-layout-current-3897/README.md).
   The 52 declarations include two examples in one outline. The older
   foreground X11 check captured the View checklist and Mini-Toolbar with
-  MCPBridge. Rule Log and Rule Automation are disabled under #4185.
+  MCPBridge. `Rule Log` and `Rule Automation` are enabled in the View menu
+  (`crates/gui/src/application/workspace-layout/menus.rs`).
   The [older pinned run](receipts/2026-11-20-workspace-layout-3897/) has 44 R0 baseline records. Strict verification
   still needs a current pin and bounded build and runtime inputs under Issue #3978.
 - Document Tabs (#3900) passed all 41 amended scenarios and 352 steps on Wayland and X11, including the saved preview on a CIFS share.
@@ -397,17 +405,22 @@ using this status; the live scenario directory can change.
   [File Properties](receipts/2026-11-26-file-properties-dock-4073/README.md), and
   [Restored Projects](receipts/2026-11-26-template-projects-dock-4073/README.md) on Wayland and X11.
 - Full 4-stage `cargo xtask gate` is green on `rust-work` with commit-bound
-  `target/quality/gate-receipt.json` provenance (#4275, #4285); legacy
-  strangler retirement and BDD scenario migration continue under #4298.
+  `target/quality/gate-receipt.json` provenance (#4275, #4285); `#4298` and
+  `#4308` completed legacy strangler retirement and black-box `crates/bdd`
+  consolidation with uniform `>80%` production line coverage across all non-BDD
+  crates.
 
 ## Work queue
 
-1. Retire the frozen `#4298` legacy strangler surfaces (`model`, `session`,
-   `automation`, legacy `gui`/`head`) by completing the cutover to black-box
-   `crates/bdd` and `Workspace`/`DesktopRuntime`.
-2. Continue dependency-ready application scenarios, browser row movement (#4077),
-   dock lifecycle checks (#4073), and ledger/milestone exit (#3865, #3861, #3860).
-3. Recheck scenario changes through `cargo xtask bdd sync` and capture source
+1. Complete M50 closure and live black-box `crates/bdd` verification hardening
+   (burn down `step_checks.rs` BDD assertion ratchets and transition
+   `behavior-ledger.json` declarations to `verified`).
+2. Complete M49 unified Class-A surfacing consolidation (`#4261`),
+   dependency-ready application scenarios, browser row movement (#4077), dock
+   lifecycle checks (#4073), and ledger/milestone exit (#3865, #3861, #3860).
+3. Complete M51 R9 publication readiness (`#4320`: CI signing secrets, live
+   Windows/macOS R9 receipts, and `publication-ready = true` in `release.toml`).
+4. Recheck scenario changes through `cargo xtask bdd sync` and capture source
    hashes before and after diagnostics.
 
 ## Evidence and history

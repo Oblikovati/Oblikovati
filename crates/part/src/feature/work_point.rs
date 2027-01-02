@@ -3,14 +3,21 @@
 use crate::{
     document_sketch::SketchFrameTopologyOrigin,
     feature::{
-        FeatureReadFootprint, FeatureReadKey,
-        work_axis::{WorkAxisLine, WorkAxisReference, WorkAxisReferenceExt},
+        FeatureId, FeatureReadFootprint, FeatureReadKey,
+        work_axis::WorkAxisLine,
         work_geometry::{DatumLength, WorkGeometryError, plane_key, validate_position},
-        work_plane::{WorkPlaneReference, WorkPlaneReferenceExt, WorkPlaneResolver},
+        work_plane::{
+            PlainPlaneResolver, WorkPlaneEdgeReference, WorkPlaneExtendedResolver,
+            WorkPlaneReference, WorkPlaneReferenceExt, WorkPlaneResolver,
+            WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
+        },
     },
     parameter::ParameterCollection,
     sketch::SketchPlane,
 };
+
+pub(crate) mod cloud_anchor;
+pub use cloud_anchor::CloudAnchor;
 
 const PARALLEL_EPSILON: f64 = 1.0e-9;
 const SKEW_LINE_TOLERANCE: f64 = 1.0e-5;
@@ -21,16 +28,55 @@ const SKEW_LINE_TOLERANCE: f64 = 1.0e-5;
 pub enum WorkPointConstruction {
     OnVertex(SketchFrameTopologyOrigin),
     LoopCenter(SketchFrameTopologyOrigin),
+    /// The middle of a straight edge or of an arc.
+    MidpointOfEdge(WorkPlaneTopologyRef),
+    /// The center of a sphere or a torus.
+    FaceCenter(WorkPlaneSurfaceReference),
     Grounded([DatumLength; 3]),
     TwoLines {
-        first: WorkAxisReference,
-        second: WorkAxisReference,
+        first: WorkPlaneEdgeReference,
+        second: WorkPlaneEdgeReference,
     },
     PlaneAndLine {
         plane: WorkPlaneReference,
-        line: WorkAxisReference,
+        line: WorkPlaneEdgeReference,
     },
     ThreePlanes([WorkPlaneReference; 3]),
+    /// The center of the length of edges, or of the area of a face (#4432).
+    Centroid(
+        // A tagged value in a tagged value has no form in YAML, thus the part had no save.
+        #[serde(with = "serde_yaml_ng::with::singleton_map")] CentroidSource,
+    ),
+    /// Where a line or an edge meets a plane or a face (#4432).
+    CurveAndEntity {
+        curve: WorkPlaneEdgeReference,
+        entity: WorkPlaneReference,
+        /// Selects the nearest solution; without it, the first one along the curve.
+        near: Option<[f64; 3]>,
+    },
+    /// A point of an attached laser scan (#4432).
+    OnCloud(CloudAnchor),
+    /// The center of a user coordinate system (#4432).
+    OfUcs(FeatureId),
+}
+
+/// What a point at a centroid measures.
+#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+pub enum CentroidSource {
+    Edges(Vec<WorkPlaneTopologyRef>),
+    Face(WorkPlaneSurfaceReference),
+}
+
+impl CentroidSource {
+    fn read_keys(&self) -> Vec<FeatureReadKey> {
+        match self {
+            Self::Edges(edges) => {
+                let sources = edges.iter().map(WorkPlaneTopologyRef::source);
+                sources.map(FeatureReadKey::Feature).collect()
+            }
+            Self::Face(face) => vec![face.read_key()],
+        }
+    }
 }
 
 /// Versioned serialized recipe for an analytic work-point construction.
@@ -39,21 +85,50 @@ pub enum WorkPointConstruction {
 pub struct WorkPointRecipe {
     pub version: u32,
     pub construction: WorkPointConstruction,
+    /// The name of the deleted object that gave the point its place.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub lost_reference: Option<String>,
 }
 
 /// Validated authored work-point definition.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorkPointDefinition {
     construction: WorkPointConstruction,
+    lost_reference: Option<String>,
 }
 
 impl WorkPointDefinition {
     /// Construct and validate a work-point definition; example: `WorkPointDefinition::new(construction)?`.
     pub fn new(construction: WorkPointConstruction) -> Result<Self, WorkGeometryError> {
-        if let WorkPointConstruction::Grounded(coordinates) = construction {
-            validate_position(coordinates)?;
+        match &construction {
+            WorkPointConstruction::Grounded(coordinates) => validate_position(*coordinates)?,
+            WorkPointConstruction::Centroid(CentroidSource::Edges(edges)) if edges.is_empty() => {
+                return Err(refused("centroid of 0 edges: expected one edge or more"));
+            }
+            WorkPointConstruction::CurveAndEntity {
+                near: Some(near), ..
+            } if !near.iter().all(|value| value.is_finite()) => {
+                return Err(refused(format!(
+                    "proximity {near:?}: expected three finite numbers"
+                )));
+            }
+            _ => {}
         }
-        Ok(Self { construction })
+        Ok(Self {
+            construction,
+            lost_reference: None,
+        })
+    }
+
+    /// Mark a point that keeps the place it had on the deleted object `name`; example: `definition.with_lost_reference(Some("Curve1".into()))`.
+    pub fn with_lost_reference(mut self, name: Option<String>) -> Self {
+        self.lost_reference = name;
+        self
+    }
+
+    /// The deleted object that gave the point its place; example: `definition.lost_reference()`.
+    pub fn lost_reference(&self) -> Option<&str> {
+        self.lost_reference.as_deref()
     }
 
     /// Inspect the authored construction variant; example: `definition.construction()`.
@@ -66,6 +141,7 @@ impl WorkPointDefinition {
         WorkPointRecipe {
             version: 1,
             construction: self.construction.clone(),
+            lost_reference: self.lost_reference.clone(),
         }
     }
 
@@ -74,11 +150,16 @@ impl WorkPointDefinition {
         if recipe.version != 1 {
             return Err(WorkGeometryError::RecipeVersion(recipe.version));
         }
-        Self::new(recipe.construction)
+        let point = Self::new(recipe.construction)?;
+        Ok(point.with_lost_reference(recipe.lost_reference))
     }
 
     /// Compare exact authored recipe bits without derived geometry; example: `a.same_recipe(&b)`.
     pub fn same_recipe(&self, other: &Self) -> bool {
+        self.lost_reference == other.lost_reference && self.same_construction(other)
+    }
+
+    fn same_construction(&self, other: &Self) -> bool {
         match (&self.construction, &other.construction) {
             (WorkPointConstruction::Grounded(a), WorkPointConstruction::Grounded(b)) => a
                 .iter()
@@ -90,83 +171,140 @@ impl WorkPointDefinition {
 
     /// True when this work point depends on named solid topology or planar face references.
     pub fn requires_named_part_replay(&self) -> bool {
+        use WorkPointConstruction as C;
         match &self.construction {
-            WorkPointConstruction::OnVertex(_) | WorkPointConstruction::LoopCenter(_) => true,
-            WorkPointConstruction::PlaneAndLine { plane, .. } => plane.is_face(),
-            WorkPointConstruction::ThreePlanes(planes) => {
-                planes.iter().any(WorkPlaneReference::is_face)
+            C::OnVertex(_)
+            | C::LoopCenter(_)
+            | C::MidpointOfEdge(_)
+            | C::FaceCenter(_)
+            | C::Centroid(_)
+            | C::CurveAndEntity { .. } => true,
+            C::PlaneAndLine { plane, line } => plane.is_face() || line.requires_topology(),
+            C::ThreePlanes(planes) => planes.iter().any(WorkPlaneReference::is_face),
+            C::TwoLines { first, second } => {
+                first.requires_topology() || second.requires_topology()
             }
-            WorkPointConstruction::Grounded(_) | WorkPointConstruction::TwoLines { .. } => false,
+            C::Grounded(_) | C::OnCloud(_) | C::OfUcs(_) => false,
         }
     }
 
     /// Attribute every authored dependency for replay ordering; example: `definition.reads()`.
     pub fn reads(&self) -> FeatureReadFootprint {
         let mut keys = Vec::new();
-        match &self.construction {
-            WorkPointConstruction::OnVertex(origin) | WorkPointConstruction::LoopCenter(origin) => {
-                keys.push(FeatureReadKey::Feature(origin.source()));
-            }
-            WorkPointConstruction::Grounded(coordinates) => {
-                for length in coordinates {
-                    if let Some(parameter) = length.parameter() {
-                        keys.push(FeatureReadKey::Parameter(parameter));
-                    }
-                }
-            }
-            WorkPointConstruction::TwoLines { first, second } => {
-                push_axis_key(&mut keys, *first);
-                push_axis_key(&mut keys, *second);
-            }
-            WorkPointConstruction::PlaneAndLine { plane, line } => {
-                if let Some(key) = plane_key(plane) {
-                    keys.push(key);
-                }
-                push_axis_key(&mut keys, *line);
-            }
-            WorkPointConstruction::ThreePlanes(planes) => {
-                for plane in planes {
-                    if let Some(key) = plane_key(plane) {
-                        keys.push(key);
-                    }
-                }
-            }
-        }
+        self.collect_read_keys(&mut keys);
         FeatureReadFootprint::new(keys, false)
+    }
+
+    fn collect_read_keys(&self, keys: &mut Vec<FeatureReadKey>) {
+        use WorkPointConstruction as C;
+        match &self.construction {
+            C::OnVertex(o) | C::LoopCenter(o) => keys.push(FeatureReadKey::Feature(o.source())),
+            C::Grounded(c) => keys.extend(
+                c.iter()
+                    .filter_map(|l| l.parameter().map(FeatureReadKey::Parameter)),
+            ),
+            C::OfUcs(ucs) => keys.push(FeatureReadKey::Feature(*ucs)),
+            C::MidpointOfEdge(edge) => keys.push(FeatureReadKey::Feature(edge.source())),
+            C::FaceCenter(face) => keys.push(face.read_key()),
+            C::Centroid(source) => keys.extend(source.read_keys()),
+            // The document changes the recipe after a change of the scan.
+            C::OnCloud(_) => {}
+            _ => self.collect_intersection_keys(keys),
+        }
+    }
+
+    fn collect_intersection_keys(&self, keys: &mut Vec<FeatureReadKey>) {
+        use WorkPointConstruction as C;
+        match &self.construction {
+            C::TwoLines { first, second } => {
+                keys.extend(first.read_key().into_iter().chain(second.read_key()));
+            }
+            C::PlaneAndLine { plane, line }
+            | C::CurveAndEntity {
+                curve: line,
+                entity: plane,
+                ..
+            } => keys.extend(plane_key(plane).into_iter().chain(line.read_key())),
+            C::ThreePlanes(p) => keys.extend(p.iter().filter_map(plane_key)),
+            _ => {}
+        }
     }
 
     /// Evaluate exact 3D model coordinates without consulting tessellation; example: `definition.evaluate(&params, &resolver)?`.
     pub fn evaluate(
         &self,
         parameters: &ParameterCollection<u64>,
+        resolver: &impl WorkPlaneExtendedResolver,
+    ) -> Result<[f64; 3], WorkGeometryError> {
+        use WorkPointConstruction as C;
+        match &self.construction {
+            C::OnVertex(entity) | C::LoopCenter(entity) => resolver.topology_origin(entity),
+            C::MidpointOfEdge(edge) => resolver.edge_midpoint(edge),
+            C::FaceCenter(face) => resolver.face_center(face),
+            C::Grounded(c) => resolve_grounded(*c, parameters),
+            C::Centroid(source) => resolver.centroid(source),
+            C::OnCloud(anchor) => anchor.resolve(),
+            C::OfUcs(ucs) => Ok(resolver.ucs(*ucs)?.center_point()),
+            C::ThreePlanes(p) => evaluate_three_planes(p, resolver),
+            _ => self.evaluate_intersection(resolver),
+        }
+    }
+
+    fn evaluate_intersection(
+        &self,
+        resolver: &impl WorkPlaneExtendedResolver,
+    ) -> Result<[f64; 3], WorkGeometryError> {
+        use WorkPointConstruction as C;
+        match &self.construction {
+            C::TwoLines { first, second } => {
+                intersect_two_lines(first.resolve(resolver)?, second.resolve(resolver)?)
+            }
+            C::PlaneAndLine { plane, line } => {
+                intersect_plane_and_line(plane.clone().frame(resolver)?, line.resolve(resolver)?)
+            }
+            C::CurveAndEntity {
+                curve,
+                entity,
+                near,
+            } => nearest_meeting(resolver.curve_meetings(curve, entity)?, *near),
+            _ => unreachable!("`evaluate` calculates the other points"),
+        }
+    }
+
+    /// Calculate a point that needs no line, midpoint, or center of a body; example: `definition.evaluate_plain(&params, &resolver)?`.
+    pub fn evaluate_plain(
+        &self,
+        parameters: &ParameterCollection<u64>,
         resolver: &impl WorkPlaneResolver,
     ) -> Result<[f64; 3], WorkGeometryError> {
-        match &self.construction {
-            WorkPointConstruction::OnVertex(origin) | WorkPointConstruction::LoopCenter(origin) => {
-                resolver.topology_origin(origin)
-            }
-            WorkPointConstruction::Grounded(coordinates) => {
-                resolve_grounded(*coordinates, parameters)
-            }
-            WorkPointConstruction::TwoLines { first, second } => {
-                intersect_two_lines(first.line(resolver)?, second.line(resolver)?)
-            }
-            WorkPointConstruction::PlaneAndLine { plane, line } => {
-                intersect_plane_and_line(plane.clone().frame(resolver)?, line.line(resolver)?)
-            }
-            WorkPointConstruction::ThreePlanes(planes) => intersect_three_planes([
-                planes[0].clone().frame(resolver)?,
-                planes[1].clone().frame(resolver)?,
-                planes[2].clone().frame(resolver)?,
-            ]),
-        }
+        self.evaluate(parameters, &PlainPlaneResolver(resolver))
     }
 }
 
-fn push_axis_key(keys: &mut Vec<FeatureReadKey>, reference: WorkAxisReference) {
-    if let WorkAxisReference::Feature(id) = reference {
-        keys.push(FeatureReadKey::Feature(id));
-    }
+fn refused(cause: impl Into<String>) -> WorkGeometryError {
+    WorkGeometryError::BodyReference(cause.into())
+}
+
+fn nearest_meeting(
+    points: Vec<[f64; 3]>,
+    near: Option<[f64; 3]>,
+) -> Result<[f64; 3], WorkGeometryError> {
+    let distance = |at: &[f64; 3]| near.map_or(0.0, |near| norm(sub(*at, near)));
+    let nearest = points
+        .into_iter()
+        .min_by(|a, b| distance(a).total_cmp(&distance(b)));
+    nearest.ok_or_else(|| refused("0 common points: expected a curve that meets the plane or face"))
+}
+
+fn evaluate_three_planes(
+    planes: &[WorkPlaneReference; 3],
+    resolver: &impl WorkPlaneResolver,
+) -> Result<[f64; 3], WorkGeometryError> {
+    intersect_three_planes([
+        planes[0].clone().frame(resolver)?,
+        planes[1].clone().frame(resolver)?,
+        planes[2].clone().frame(resolver)?,
+    ])
 }
 
 fn resolve_grounded(
@@ -190,10 +328,8 @@ pub fn intersect_two_lines(
     first: WorkAxisLine,
     second: WorkAxisLine,
 ) -> Result<[f64; 3], WorkGeometryError> {
-    let p1 = first.origin();
-    let d1 = first.direction();
-    let p2 = second.origin();
-    let d2 = second.direction();
+    let (p1, d1) = (first.origin(), first.direction());
+    let (p2, d2) = (second.origin(), second.direction());
     let n = cross(d1, d2);
     let denom = dot(n, n);
     if !denom.is_finite() || denom <= PARALLEL_EPSILON * PARALLEL_EPSILON {
@@ -202,10 +338,12 @@ pub fn intersect_two_lines(
         ));
     }
     let delta = sub(p2, p1);
-    let s = dot(cross(delta, d2), n) / denom;
-    let t = dot(cross(delta, d1), n) / denom;
-    let q1 = add_scaled(p1, d1, s);
-    let q2 = add_scaled(p2, d2, t);
+    let q1 = add_scaled(p1, d1, dot(cross(delta, d2), n) / denom);
+    let q2 = add_scaled(p2, d2, dot(cross(delta, d1), n) / denom);
+    midpoint_within_skew_tol(q1, q2)
+}
+
+fn midpoint_within_skew_tol(q1: [f64; 3], q2: [f64; 3]) -> Result<[f64; 3], WorkGeometryError> {
     let gap = norm(sub(q1, q2));
     if !gap.is_finite() || gap > SKEW_LINE_TOLERANCE {
         return Err(WorkGeometryError::BodyReference(format!(

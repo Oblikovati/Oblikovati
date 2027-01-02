@@ -10,10 +10,11 @@ mod types;
 
 pub use types::{
     GuiConflictAnswer, GuiConstraintDraft, GuiConstraintKind, GuiConstraintTab, GuiConstraintValue,
-    GuiJointInputs, GuiJointKind, GuiJointRange, GuiRelationshipAction, GuiRelationshipConflict,
-    GuiRelationshipSide, GuiRelationshipWindow,
+    GuiJointInputs, GuiJointKind, GuiJointRange, GuiRecoverWindow, GuiRelationshipAction,
+    GuiRelationshipConflict, GuiRelationshipSide, GuiRelationshipWindow,
 };
 
+use super::modal_frame::{ModalFrame, withdraw};
 use super::rows::button;
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
@@ -54,9 +55,13 @@ impl RelationshipWindowUi {
             return;
         };
         let mut asked = Vec::new();
-        match &window.conflict {
-            Some(warning) => conflict::draw(ui, *warning, &mut asked),
-            None => self.constraint_window(ui, window, &mut asked),
+        if let Some(warning) = &window.conflict {
+            conflict::draw(ui, *warning, &mut asked);
+        } else if let Some(recover) = &window.recover {
+            conflict::draw_recover(ui, recover, &mut asked);
+        } else {
+            withdraw(ui, "Recover");
+            self.constraint_window(ui, window, &mut asked);
         }
         actions.extend(asked.into_iter().map(GuiShellAction::Relationship));
     }
@@ -67,28 +72,67 @@ impl RelationshipWindowUi {
         window: &GuiRelationshipWindow,
         asked: &mut Vec<GuiRelationshipAction>,
     ) {
-        let Some(shown) = &window.draft else {
-            return;
-        };
+        let Some(shown) = &window.draft else { return };
         let (title, size) = title_and_size(window, shown);
         let caption = retitled(title, PLACE);
         Self::fit_dockable(ui, &caption, POSITION, size);
-        let mut draft = shown.clone();
-        let mut open = true;
-        let shell = Self::dockable_window(ui, &caption, &mut open).sized_for(&self.size, size);
-        shell.build(|| {
-            crate::accessibility::record_dialog(ui, title);
-            contents(ui, window, &mut draft, asked);
-        });
-        if draft != *shown {
-            asked.insert(0, GuiRelationshipAction::Change(Box::new(draft)));
-        }
-        if !open {
-            asked.push(GuiRelationshipAction::Close);
-        }
-        if !window.question.is_empty() {
-            joint::question(ui, &window.question, asked);
-        }
+        let (mut draft, mut open) = (shown.clone(), true);
+        Self::dockable_window(ui, &caption, &mut open)
+            .sized_for(&self.size, size)
+            .build(|| {
+                crate::accessibility::record_dialog(ui, title);
+                contents(ui, window, &mut draft, asked);
+            });
+        finish_constraint_window(ui, window, shown, draft, open, asked);
+    }
+}
+
+fn finish_constraint_window(
+    ui: &Ui,
+    window: &GuiRelationshipWindow,
+    shown: &GuiConstraintDraft,
+    draft: GuiConstraintDraft,
+    open: bool,
+    asked: &mut Vec<GuiRelationshipAction>,
+) {
+    if draft != *shown {
+        asked.insert(0, GuiRelationshipAction::Change(Box::new(draft)));
+    }
+    if !open {
+        asked.push(GuiRelationshipAction::Close);
+    }
+    draw_follow_ups(ui, window, asked);
+}
+
+fn draw_follow_ups(
+    ui: &Ui,
+    window: &GuiRelationshipWindow,
+    asked: &mut Vec<GuiRelationshipAction>,
+) {
+    if !window.question.is_empty() {
+        joint::question(ui, &window.question, asked);
+    }
+    if !window.range_warning.is_empty() {
+        range_warning(ui, &window.range_warning, asked);
+    } else {
+        withdraw(ui, "Expression Warning");
+    }
+}
+
+fn range_warning(ui: &Ui, text: &str, asked: &mut Vec<GuiRelationshipAction>) {
+    const TITLE: &str = "Expression Warning";
+    let modal = ModalFrame {
+        title: TITLE,
+        size: [420., 140.],
+        is_new: true,
+    };
+    let done = modal.draw(ui, || {
+        ui.plain_text_wrapped(text);
+        ui.spacing();
+        button(ui, "OK", true).then_some(())
+    });
+    if done.is_some() {
+        asked.push(GuiRelationshipAction::DismissWarning);
     }
 }
 
@@ -118,7 +162,7 @@ fn contents(
         _ => controls::draw(ui, window, draft),
     }
     if !window.refusal.is_empty() {
-        ui.plain_text_wrapped(&window.refusal);
+        ui.colored_text(crate::theme::error_accent(ui), &window.refusal);
     }
     footer(ui, window, draft, asked);
     if draft.expanded {
@@ -133,6 +177,17 @@ fn footer(
     asked: &mut Vec<GuiRelationshipAction>,
 ) {
     ui.separator();
+    footer_actions(ui, window, asked);
+    if matches!(draft.kind, GuiConstraintKind::Joint(_)) {
+        return;
+    }
+    ui.same_line();
+    if button(ui, if draft.expanded { "<<" } else { ">>" }, true) {
+        draft.expanded = !draft.expanded;
+    }
+}
+
+fn footer_actions(ui: &Ui, window: &GuiRelationshipWindow, asked: &mut Vec<GuiRelationshipAction>) {
     if button(ui, "OK", window.can_accept) {
         asked.push(GuiRelationshipAction::Accept);
     }
@@ -145,12 +200,5 @@ fn footer(
         if button(ui, "Apply", window.can_accept) {
             asked.push(GuiRelationshipAction::Apply);
         }
-    }
-    if matches!(draft.kind, GuiConstraintKind::Joint(_)) {
-        return;
-    }
-    ui.same_line();
-    if button(ui, if draft.expanded { "<<" } else { ">>" }, true) {
-        draft.expanded = !draft.expanded;
     }
 }

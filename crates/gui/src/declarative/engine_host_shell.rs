@@ -38,7 +38,9 @@ impl EngineDeclarativeDocks {
             PropertyPanelEvent::Cancel => self.cancel_active_shell_panel(),
             PropertyPanelEvent::SelectorActivated { .. }
             | PropertyPanelEvent::SelectorStyle { .. }
-            | PropertyPanelEvent::OpenParameters
+            | PropertyPanelEvent::OpenParameters { .. }
+            | PropertyPanelEvent::QuantityTool { .. }
+            | PropertyPanelEvent::EditSource(_)
             | PropertyPanelEvent::Preset(_) => {}
         }
     }
@@ -240,6 +242,29 @@ impl GuiFrameEngine {
             sketch_active,
             PromptPreferences::default(),
         )
+    }
+    /// Close a temporary ribbon group panel (for example, a docked group opened via key tips)
+    /// when key tips are not active.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// assert!(!engine.close_temporary_ribbon_group());
+    /// ```
+    pub fn close_temporary_ribbon_group(&mut self) -> bool {
+        if self.ribbon.tips.active()
+            || self.ribbon.display.side_anchor.is_none()
+            || !matches!(
+                self.ribbon.display.temporary,
+                Some(crate::application::ribbon_display::TemporaryPanel::Group(_))
+            )
+        {
+            return false;
+        }
+        self.ribbon.display.temporary = None;
+        self.ribbon.display.side_anchor = None;
+        true
     }
 }
 

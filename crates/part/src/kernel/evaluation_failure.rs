@@ -2,7 +2,7 @@
 //! Structured evaluation failures stay intact until a text-only caller renders them.
 use super::prism_types::PrismFaceRole;
 use martensite_tkernel::standard::Failure;
-use oblikovati_foundation::DatumFeatureId as FeatureId;
+use oblikovati_foundation::{DatumFeatureId as FeatureId, Defect};
 use oblikovati_sketch::{DocumentSketchId, SketchError};
 use std::{error::Error, fmt};
 
@@ -67,6 +67,7 @@ struct FailureDetails {
     prefix: Option<String>,
     message: String,
     cause: Option<EvaluationCause>,
+    defects: Vec<Defect>,
 }
 /// One owned typed cause with stage and source context, retained by feature health and scene state.
 #[derive(Clone, PartialEq)]
@@ -93,14 +94,27 @@ impl EvaluationFailure {
     pub fn sketch(&self) -> Option<DocumentSketchId> {
         self.0.sketch
     }
+    /// The entities that stopped the operation, such as the edges of a blend. The view marks them.
+    /// Example: `failure.defects().is_empty()` when the operation names none.
+    pub fn defects(&self) -> &[Defect] {
+        &self.0.defects
+    }
+    /// Attach the entities that stopped the operation; example: `failure.with_defects(defects)`.
+    pub fn with_defects(mut self, defects: Vec<Defect>) -> Self {
+        self.0.defects = defects;
+        self
+    }
+    /// Attach the replay feature identifier that produced this failure.
     pub fn for_feature(mut self, feature: FeatureId) -> Self {
         self.0.feature = Some(feature);
         self
     }
+    /// Attach the source sketch identifier associated with this failure.
     pub fn with_sketch_identity(mut self, sketch: DocumentSketchId) -> Self {
         self.0.sketch = Some(sketch);
         self
     }
+    /// Attach the source sketch identifier and display prefix for this failure.
     pub fn for_sketch(mut self, sketch: DocumentSketchId, prefix: String) -> Self {
         self.0.sketch = Some(sketch);
         self.0.prefix = Some(prefix);

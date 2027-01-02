@@ -3,10 +3,12 @@
 
 use super::{
     SketchToolKind,
-    tool_arc::middle_at_radius,
+    polygon_shape::{SIDE_RANGE, SIDES},
+    tool_arc::{distance, middle_at_radius, polar},
     tool_direction::typed_end,
+    tool_fields::CENTER_ARC_SIZE,
+    tool_measures::{side_of, width_at},
     tool_recipe::{SketchToolRecipe, ToolPoint},
-    tool_steps::{side_of, width_at},
 };
 use crate::{
     kernel::planar_curve::MartensiteSketchConstruction,
@@ -27,6 +29,8 @@ struct Drawing<'a> {
     primary: Option<f64>,
     secondary: Option<f64>,
     angle: Option<f64>,
+    /// The sweep of a center-point arc or of the center arc of its slot.
+    sweep: Option<f64>,
 }
 
 /// Build the shape of a drawing tool, connected to the sketch points that the user selected.
@@ -42,14 +46,26 @@ pub(super) fn placement(
         primary: recipe.optional("primary", sheet)?,
         secondary: recipe.optional("secondary", sheet)?,
         angle: recipe.optional("angle", sheet)?,
+        sweep: recipe.optional(sweep_field(recipe.kind), sheet)?,
     };
     let mut shape = drawing.shape()?;
     connect(&mut shape, &picked);
+    apply_construction(&mut shape, recipe.construction);
+    Ok(shape)
+}
+
+fn sweep_field(kind: SketchToolKind) -> &'static str {
+    match kind {
+        SketchToolKind::SlotCenterPointArc => CENTER_ARC_SIZE,
+        _ => "secondary",
+    }
+}
+
+fn apply_construction(shape: &mut SketchPlacementRecipe, construction: bool) {
     for member in &mut shape.members {
         let is_point = matches!(member.geometry, SketchPlacementGeometry::Point(_));
-        member.construction |= recipe.construction && !is_point;
+        member.construction |= construction && !is_point;
     }
-    Ok(shape)
 }
 
 /// Use the selected sketch point instead of a new point at the same position.
@@ -77,7 +93,10 @@ impl Drawing<'_> {
             K::MidpointLine => SketchPlacementRecipe::midpoint_line(self.at(0)?, self.at(1)?),
             K::Circle => {
                 let center = self.at(0)?;
-                SketchPlacementRecipe::circle(center, self.radius(center, 1)?)
+                // The typed size of a circle is its diameter (#4430).
+                let radius = self.primary.map(|diameter| Ok(0.5 * diameter));
+                let radius = radius.unwrap_or_else(|| self.radius(center, 1))?;
+                SketchPlacementRecipe::circle(center, radius)
             }
             K::Ellipse => return self.ellipse(),
             K::Polygon => return self.polygon(),
@@ -101,9 +120,16 @@ impl Drawing<'_> {
                 let axis = [self.at(0)?, self.at(1)?];
                 SketchPlacementRecipe::three_point_center_rectangle(axis, self.beside(axis)?)
             }
+            _ => return self.curve_or_slot(),
+        };
+        shape.map_err(SketchError::into_domain_error)
+    }
+
+    fn curve_or_slot(&self) -> Result<SketchPlacementRecipe, DomainError> {
+        use SketchToolKind as K;
+        let shape = match self.recipe.kind {
             K::ThreePointCircle => {
-                let [a, b, c] = self.three_points()?;
-                let (center, radius) = self.circle_through([a, b, c])?;
+                let (center, radius) = self.circle_through(self.three_points()?)?;
                 SketchPlacementRecipe::circle(center, radius)
             }
             K::ThreePointArc => {
@@ -135,18 +161,20 @@ impl Drawing<'_> {
                 let side = self.beside([mirrored(end, center), end])?;
                 SketchPlacementRecipe::center_point_slot(center, end, side)
             }
+            _ => return self.arc_slot(),
+        };
+        shape.map_err(SketchError::into_domain_error)
+    }
+
+    fn arc_slot(&self) -> Result<SketchPlacementRecipe, DomainError> {
+        use SketchToolKind as K;
+        let shape = match self.recipe.kind {
             K::ArcSlot => {
                 let (center, ends, ccw) = self.arc_through_points()?;
                 let width = self.width_about(center, ends[0])?;
                 SketchPlacementRecipe::three_point_arc_slot(center, ends, width, ccw)
             }
-            K::SlotCenterPointArc => {
-                let (center, ends, ccw) = self.arc_from_center()?;
-                let width = self.width_about(center, ends[0])?;
-                let outer = 1.0 + width / 2.0 / distance(center, ends[0]);
-                let side = toward(center, ends[0], outer);
-                SketchPlacementRecipe::center_point_arc_slot(center, ends, side, ccw)
-            }
+            K::SlotCenterPointArc => self.center_point_arc_slot()?,
             other => {
                 return Err(self
                     .recipe
@@ -154,6 +182,17 @@ impl Drawing<'_> {
             }
         };
         shape.map_err(SketchError::into_domain_error)
+    }
+
+    fn center_point_arc_slot(
+        &self,
+    ) -> Result<Result<SketchPlacementRecipe, SketchError>, DomainError> {
+        let (center, ends, ccw) = self.arc_from_center()?;
+        let outer = 1.0 + self.width_about(center, ends[0])? / 2.0 / distance(center, ends[0]);
+        let side = toward(center, ends[0], outer);
+        Ok(SketchPlacementRecipe::center_point_arc_slot(
+            center, ends, side, ccw,
+        ))
     }
 
     fn at(&self, index: usize) -> Result<[f64; 2], DomainError> {
@@ -176,25 +215,30 @@ impl Drawing<'_> {
         let returns = points.len() > 3 && points.first() == points.last();
         if returns {
             points.pop();
-        }
-        // Sizes that the user typed after the last pick belong to the last line.
-        let typed = [self.primary, self.angle];
-        if !returns && typed != [None, None] {
-            let last = points.len() - 1;
-            if self.points[last].ends_arc {
-                return Err(self.recipe.refused("no typed size for a tangent arc"));
-            }
-            points[last] = typed_end(self.recipe, [points[last - 1], points[last]], typed)?;
+        } else {
+            self.apply_typed_last_end(&mut points)?;
         }
         let arcs: Vec<bool> = self.points[1..].iter().map(|end| end.ends_arc).collect();
-        let chain = SketchPlacementRecipe::line_chain(&points, returns || self.recipe.closed);
-        let chain = chain.map_err(SketchError::into_domain_error)?;
+        let err = SketchError::into_domain_error;
+        let chain = SketchPlacementRecipe::line_chain(&points, returns || self.recipe.closed)
+            .map_err(err)?;
         if !arcs.contains(&true) {
             return Ok(chain);
         }
-        chain
-            .with_tangent_arcs(&arcs)
-            .map_err(SketchError::into_domain_error)
+        chain.with_tangent_arcs(&arcs).map_err(err)
+    }
+
+    fn apply_typed_last_end(&self, points: &mut [[f64; 2]]) -> Result<(), DomainError> {
+        let typed = [self.primary, self.angle];
+        if typed == [None, None] {
+            return Ok(());
+        }
+        let last = points.len() - 1;
+        if self.points[last].ends_arc {
+            return Err(self.recipe.refused("no typed size for a tangent arc"));
+        }
+        points[last] = typed_end(self.recipe, [points[last - 1], points[last]], typed)?;
+        Ok(())
     }
 
     fn centerline(&self) -> Result<SketchPlacementRecipe, DomainError> {
@@ -272,7 +316,7 @@ impl Drawing<'_> {
 
     fn polygon(&self) -> Result<SketchPlacementRecipe, DomainError> {
         let center = self.at(0)?;
-        let sides = self.recipe.count("sides", 3..=120)?;
+        let sides = self.recipe.count(SIDES, SIDE_RANGE)?;
         let through = match (self.primary, self.at(1)) {
             (None, picked) => picked?,
             (Some(radius), Err(_)) => [center[0] + radius, center[1]],
@@ -320,24 +364,62 @@ impl Drawing<'_> {
         Ok((center, [start, end], ccw))
     }
 
-    /// The picks are the center, the start, and the direction of the end. The arc is the short way.
+    /// The picks are the center, the start, and the direction of the end. Typed radius, start
+    /// angle, and sweep override the corresponding pick distances/angles.
     fn arc_from_center(&self) -> Result<PlacedArc, DomainError> {
-        let [center, start, end] = self.three_points()?;
-        let (radius, reach) = (distance(center, start), distance(center, end));
-        if radius <= DIRECTION_TOL || reach <= DIRECTION_TOL {
-            let expected = "a start and an end that are not at the arc center";
-            return Err(self.recipe.refused(expected));
+        let [center, start_pick, end_pick] = self.three_points()?;
+        let start = self.arc_start_from_center(center, start_pick)?;
+        let (radius, reach) = (distance(center, start), distance(center, end_pick));
+        // A typed sweep needs no direction of the end pick.
+        let has_end = self.sweep.is_some() || reach > DIRECTION_TOL;
+        if radius <= DIRECTION_TOL || !has_end {
+            return Err(self
+                .recipe
+                .refused("a start and an end that are not at the arc center"));
         }
-        // A picked end that is already on the circle must keep its exact position to connect.
-        let on_circle = (reach - radius).abs() <= DIRECTION_TOL;
-        let end = if on_circle {
-            end
-        } else {
-            toward(center, end, radius / reach)
+        let (end, ccw) = match self.sweep {
+            Some(s) => self.arc_end_with_sweep(center, start, end_pick, radius, s)?,
+            None => arc_end_free(center, start, end_pick, radius, reach),
         };
-        let angle = |p: [f64; 2]| (p[1] - center[1]).atan2(p[0] - center[0]);
-        let ccw = (angle(end) - angle(start)).rem_euclid(2.0 * PI) <= PI;
         Ok((center, [start, end], ccw))
+    }
+
+    fn arc_end_with_sweep(
+        &self,
+        center: [f64; 2],
+        start: [f64; 2],
+        end_pick: [f64; 2],
+        radius: f64,
+        sweep: f64,
+    ) -> Result<([f64; 2], bool), DomainError> {
+        if sweep <= DIRECTION_TOL {
+            return Err(self.recipe.refused("a positive arc sweep angle"));
+        }
+        let start_angle = (start[1] - center[1]).atan2(start[0] - center[0]);
+        let ccw = side_of([center, start], end_pick) >= 0.0;
+        let end_angle = if ccw {
+            start_angle + sweep
+        } else {
+            start_angle - sweep
+        };
+        Ok((polar(center, radius, end_angle), ccw))
+    }
+
+    fn arc_start_from_center(
+        &self,
+        center: [f64; 2],
+        start_pick: [f64; 2],
+    ) -> Result<[f64; 2], DomainError> {
+        let d = distance(center, start_pick);
+        match (self.primary, self.angle) {
+            (Some(r), Some(a)) => Ok(polar(center, r, a)),
+            (Some(r), None) if d > DIRECTION_TOL => Ok(toward(center, start_pick, r / d)),
+            (None, Some(a)) if d > DIRECTION_TOL => Ok(polar(center, d, a)),
+            (None, None) => Ok(start_pick),
+            _ => Err(self
+                .recipe
+                .refused("a start direction away from the center")),
+        }
     }
 
     /// The point on the side of the shape. A typed width keeps the side that the user picked.
@@ -386,8 +468,22 @@ impl Drawing<'_> {
     }
 }
 
-fn distance(a: [f64; 2], b: [f64; 2]) -> f64 {
-    (b[0] - a[0]).hypot(b[1] - a[1])
+fn arc_end_free(
+    center: [f64; 2],
+    start: [f64; 2],
+    end_pick: [f64; 2],
+    radius: f64,
+    reach: f64,
+) -> ([f64; 2], bool) {
+    let on_circle = (reach - radius).abs() <= DIRECTION_TOL;
+    let end = if on_circle {
+        end_pick
+    } else {
+        toward(center, end_pick, radius / reach)
+    };
+    let a0 = (start[1] - center[1]).atan2(start[0] - center[0]);
+    let a1 = (end[1] - center[1]).atan2(end[0] - center[0]);
+    (end, (a1 - a0).rem_euclid(2.0 * PI) <= PI)
 }
 
 /// The point at `share` of the way from `start` to `end`.

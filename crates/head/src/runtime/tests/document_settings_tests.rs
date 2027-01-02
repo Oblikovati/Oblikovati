@@ -68,7 +68,7 @@ fn the_six_pages_change_the_document_in_one_undo_step() {
     assert_eq!(titles[..5], pages);
     assert_eq!(titles[5], "Default Tolerance");
     assert_eq!(spec.actions.ok_label, "Close");
-    assert!(!spec.actions.can_apply && !spec.actions.can_cancel);
+    assert!(!spec.actions.can_apply && spec.actions.can_cancel);
     change(&mut rt, "length_precision", PanelValue::Text("4".into()));
     change(&mut rt, "use_standard_tolerances", PanelValue::Toggle(true));
     let spec = rt.shell().property_panel().spec().expect("panel");

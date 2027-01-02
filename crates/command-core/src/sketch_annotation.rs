@@ -13,6 +13,8 @@ pub struct SketchDimensionLabel {
     pub sketch: u64,
     pub constraint: u64,
     pub at: [f64; 3],
+    /// The user put the text at `at`, thus a view must not move it away from other labels.
+    pub placed: bool,
     /// The ends of the measurement line, when the dimension has one.
     pub line: Option<[[f64; 3]; 2]>,
     /// The points between the ends of a curved line, as for an angle; empty for a straight one.

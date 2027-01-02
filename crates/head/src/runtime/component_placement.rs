@@ -26,22 +26,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         template: &GuiComponentTemplate,
         folder: &str,
     ) -> Result<Option<PathBuf>, String> {
-        if folder.trim().is_empty() {
+        let folder = folder.trim();
+        if folder.is_empty() {
             return Ok(None);
         }
-        let extension = match template.kind {
-            GuiTemplateKind::Assembly => "oad",
-            _ => "opd",
-        };
-        let file = Path::new(folder.trim()).join(format!("{name}.{extension}"));
-        if self
-            .workspace
-            .has_file(&file)
-            .map_err(|cause| cause.to_string())?
-        {
-            let file = file.display();
+        let file = component_file_path(folder, name, template.kind);
+        if self.workspace.has_file(&file).map_err(|c| c.to_string())? {
             return Err(format!(
-                "{file}: expected a new file name, but this file exists"
+                "{}: expected a new file name, but this file exists",
+                file.display()
             ));
         }
         Ok(Some(file))
@@ -65,20 +58,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         item: &str,
         plane: [[f64; 3]; 2],
     ) -> Result<(), String> {
-        let assembly = self.workspace.active_document_id();
-        let assembly = assembly.ok_or("Create In-Place: expected an open assembly, got none")?;
+        let assembly = self
+            .workspace
+            .active_document_id()
+            .ok_or("Create In-Place: expected an open assembly, got none")?;
         let made = self.new_component_document(component);
-        let shown = self.workspace.set_active_document(assembly);
-        shown.map_err(|cause| cause.to_string())?;
-        let made = made?;
+        self.workspace
+            .set_active_document(assembly)
+            .map_err(|c| c.to_string())?;
+        let placed = self.save_and_place_component(made?, component, item, plane)?;
+        self.edit_component(&[placed])
+    }
+
+    fn save_and_place_component(
+        &mut self,
+        made: DocumentId,
+        component: &FileComponent,
+        item: &str,
+        plane: [[f64; 3]; 2],
+    ) -> Result<u64, String> {
         let placed = self
             .save_component(made, component)
             .and_then(|()| self.place_as_one_step(made, component, item, plane));
         if placed.is_err() {
-            let closed = self.workspace.close_document(made, true);
-            closed.map_err(|cause| cause.to_string())?;
+            self.workspace
+                .close_document(made, true)
+                .map_err(|c| c.to_string())?;
         }
-        self.edit_component(&[placed?])
+        placed
     }
 
     fn new_component_document(&mut self, component: &FileComponent) -> Result<DocumentId, String> {
@@ -162,18 +169,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let placed: OccurrenceResult = self.assembly_reply(METHOD_ASSEMBLY_PLACE, &args)?;
         let occurrence = placed.occurrence.id;
+        self.apply_placed_component_options(occurrence, component, item)?;
+        Ok(occurrence)
+    }
+
+    fn apply_placed_component_options(
+        &mut self,
+        occurrence: u64,
+        component: &FileComponent,
+        item: &str,
+    ) -> Result<(), String> {
         if component.structure != BOM_NORMAL {
-            let structure = component.structure.clone();
             let args = SetBOMStructureArgs {
                 occurrence,
-                structure,
+                structure: component.structure.clone(),
             };
             let _ = self.call_assembly_wire(METHOD_ASSEMBLY_SET_BOM_STRUCTURE, &args)?;
         }
         if component.constrain_to_plane {
             self.keep_on_plane(occurrence, item)?;
         }
-        Ok(occurrence)
+        Ok(())
     }
 
     /// The component follows the selected plane when that plane moves.
@@ -199,6 +215,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let reply = self.call_assembly_wire(method, args)?;
         serde_json::from_slice(&reply).map_err(|cause| format!("{method} reply: {cause}"))
     }
+}
+
+fn component_file_path(folder: &str, name: &str, kind: GuiTemplateKind) -> PathBuf {
+    let ext = match kind {
+        GuiTemplateKind::Assembly => "oad",
+        _ => "opd",
+    };
+    Path::new(folder).join(format!("{name}.{ext}"))
 }
 
 /// The XY plane of the component is on the plane, and its X axis is as near as possible to the X

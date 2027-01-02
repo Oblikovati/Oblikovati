@@ -9,9 +9,6 @@ use crate::{
 };
 use imgui::{MouseButton, StyleColor};
 
-/// Commands that this version does not have; they stay visible and disabled.
-const LATER_ROWS: [&str; 1] = ["Recover"];
-
 impl ComponentRows<'_> {
     /// Constraints and joints; example: in the Relationships folder of an assembly.
     pub(crate) fn relationships(
@@ -26,29 +23,31 @@ impl ComponentRows<'_> {
     }
 
     fn relationship(&self, row: &GuiBrowserRelationship, actions: &mut Vec<GuiShellAction>) {
-        let color = self.ui.style_color(StyleColor::TextDisabled);
-        let faded = row.suppressed || !row.healthy;
-        let style = faded.then(|| self.ui.push_style_color(StyleColor::Text, color));
-        let node = self.ui.tree_node_config(shown_text(row));
-        drop(node.leaf(true).push());
-        drop(style);
-        crate::declarative::accessible_values::record_last_value(
-            self.ui,
-            GuiAccessibleRole::TreeItem,
-            &row.name,
-            &shown_value(row),
-            !row.suppressed,
-        );
-        let is_double = self.ui.is_mouse_double_clicked(MouseButton::Left);
-        if self.ui.is_item_hovered() && is_double {
+        self.draw_relationship_node(row);
+        if self.ui.is_item_hovered() && self.ui.is_mouse_double_clicked(MouseButton::Left) {
             actions.push(self.relationship_action(row, GuiRelationshipChoice::Edit));
         }
         self.relationship_menu(row, actions);
         if row.shown {
-            // The mark tells which relationship has its glyph in the view.
             self.ui.same_line();
             self.ui.plain_text("[V]");
         }
+    }
+
+    fn draw_relationship_node(&self, row: &GuiBrowserRelationship) {
+        let color = self.ui.style_color(StyleColor::TextDisabled);
+        let muted = row.suppressed || !row.healthy;
+        let style = muted.then(|| self.ui.push_style_color(StyleColor::Text, color));
+        drop(self.ui.tree_node_config(shown_text(row)).leaf(true).push());
+        drop(style);
+        let value = shown_value(row);
+        crate::declarative::accessible_values::record_last_value(
+            self.ui,
+            GuiAccessibleRole::TreeItem,
+            &row.name,
+            &value,
+            !row.suppressed,
+        );
     }
 
     fn relationship_menu(&self, row: &GuiBrowserRelationship, actions: &mut Vec<GuiShellAction>) {
@@ -64,10 +63,6 @@ impl ComponentRows<'_> {
             if config.enabled(entry.enabled).build() {
                 actions.push(self.relationship_action(row, entry.choice));
             }
-        }
-        self.ui.separator();
-        for label in LATER_ROWS {
-            self.ui.menu_row_config(label).enabled(false).build();
         }
     }
 
@@ -108,27 +103,48 @@ fn switch(
 
 /// The rows that a constraint and a joint have.
 fn change_entries(row: &GuiBrowserRelationship, can_change: bool) -> Vec<MenuEntry> {
-    use GuiRelationshipChoice::{Drive, Edit, Modify, OtherHalf, Repeat, Show, Suppress};
-    let (suppressed, shown, other) = (row.suppressed, row.shown, row.other_half);
+    use GuiRelationshipChoice::{Diagnose, Drive, Edit, Modify, Recover, Show, Suppress};
+    let (sup, shown) = (row.suppressed, row.shown);
     let mut entries = vec![entry("Edit", can_change, Edit)];
-    // A joint without a motion has no Drive at all.
-    if row.drives || row.guards.is_none() {
-        let can_drive = can_change && !suppressed && row.drives;
-        entries.push(entry("Drive", can_drive, Drive));
+    if !row.healthy {
+        entries.push(entry("Diagnose", can_change, Diagnose));
+        entries.push(entry("Recover", can_change, Recover));
     }
-    let repeat = match row.guards {
-        Some(_) => "Repeat Joint",
-        None => "Repeat Constraint",
-    };
-    let half = OtherHalf(other.unwrap_or_default());
+    if row.drives || row.guards.is_none() {
+        let drive_ok = can_change && row.drives && (row.guards.is_none() || !sup);
+        entries.push(entry("Drive", drive_ok, Drive));
+    }
     entries.extend([
         entry("Modify", can_change && row.moves, Modify),
-        switch("Suppress", suppressed, can_change, Suppress(!suppressed)),
+        switch("Suppress", sup, can_change, Suppress(!sup)),
         switch("Visibility", shown, can_change, Show(!shown)),
-        entry("Other Half", other.is_some(), half),
-        entry(repeat, can_change, Repeat),
     ]);
+    append_tail_entries(row, can_change, &mut entries);
     entries
+}
+
+fn append_tail_entries(
+    row: &GuiBrowserRelationship,
+    can_change: bool,
+    entries: &mut Vec<MenuEntry>,
+) {
+    use GuiRelationshipChoice::{LockRotation, OtherHalf, Repeat};
+    if let Some(locked) = row.lock_rotation {
+        let act = LockRotation(!locked);
+        entries.push(switch("Lock Rotation", locked, can_change, act));
+    }
+    let other = row.other_half;
+    let half = OtherHalf(other.unwrap_or_default());
+    entries.push(entry("Other Half", other.is_some(), half));
+    entries.push(entry(repeat_label(row), can_change, Repeat));
+}
+
+fn repeat_label(row: &GuiBrowserRelationship) -> &'static str {
+    if row.guards.is_some() {
+        "Repeat Joint"
+    } else {
+        "Repeat Constraint"
+    }
 }
 
 /// Only a joint has guards.

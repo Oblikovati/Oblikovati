@@ -237,12 +237,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some(section) if shape == Shape::Line => {
                 self.workspace.extend_section_line(section, points, reach)
             }
-            Some(_) => {
-                return Err(format!(
-                    "{}: expected a Line in a cutting line, got {shape:?}",
-                    sketch.name
-                ));
-            }
+            Some(_) => return Err(cutting_line_error(&sketch.name, shape)),
         };
         drawn.map_err(|cause| cause.to_string())
     }
@@ -306,4 +301,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let view = pick::find(&scene, Need::View, click.sheet_mm, reach)?.view?;
         Some(scene.views[view].0.clone())
     }
+}
+
+fn cutting_line_error(name: &str, shape: Shape) -> String {
+    format!("{name}: expected a Line in a cutting line, got {shape:?}")
 }

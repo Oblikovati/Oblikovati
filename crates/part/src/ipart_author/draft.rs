@@ -5,12 +5,13 @@ use crate::{
     document::PartDocument,
     ipart_factory::{IPART_COMPUTE, IpartColumnKind, IpartFactory, IpartMember, suppression_text},
 };
-use oblikovati_api::types::{MODEL_PARAM, USER_PARAM};
+use oblikovati_api::types::{MODEL_PARAM, ModelStatePropertyKey, USER_PARAM};
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{
-    DESIGN_TRACKING, DOCUMENT_SUMMARY, Document, FeatureReadKey, SUMMARY_INFORMATION, USER_DEFINED,
+    DESIGN_TRACKING, DOCUMENT_SUMMARY, Document, SUMMARY_INFORMATION, USER_DEFINED,
 };
 use oblikovati_parameters::ParameterSheet;
+use std::collections::BTreeMap;
 
 pub(crate) const PARAMETERS: &str = "Parameters";
 pub(crate) const PROPERTIES: &str = "Properties";
@@ -117,11 +118,7 @@ impl IpartDraft {
         };
         let wrong = || format!("cell {cell:?}: expected a member and a column of the table");
         let (row, column) = cell.split_once('/').ok_or_else(wrong)?;
-        let position = column.parse::<usize>().ok();
-        let columns = &self.table.columns;
-        let id = position
-            .and_then(|at| columns.get(at))
-            .map(|it| it.id.clone());
+        let id = self.column_id(column);
         let member = self.member(row)?;
         match (column, id) {
             ("name", _) => member.member_name = text,
@@ -134,6 +131,11 @@ impl IpartDraft {
         Ok(())
     }
 
+    fn column_id(&self, column: &str) -> Option<String> {
+        let at = column.parse::<usize>().ok()?;
+        Some(self.table.columns.get(at)?.id.clone())
+    }
+
     fn member(&mut self, row: &str) -> Result<&mut IpartMember, String> {
         let id = row.parse::<u64>().ok();
         let mut members = self.table.members.iter_mut();
@@ -144,37 +146,63 @@ impl IpartDraft {
 
 fn parameter_sources(part: &PartDocument) -> Vec<Source> {
     let sheet = part.parameters();
-    let states = sheet
+    let owners = part.parameter_features();
+    let names = part.features().features().iter();
+    let names: BTreeMap<_, _> = names.map(|own| (own.id().0, own.name())).collect();
+    let owner = |id: &u64| owners.get(id).and_then(|own| names.get(own).copied());
+    sheet
         .ids()
         .iter()
-        .filter_map(|id| Some((*id, sheet.get(*id)?)));
-    let driving = states.filter(|(_, it)| it.kind == MODEL_PARAM || it.kind == USER_PARAM);
-    let source = |(id, state): (u64, _)| {
-        let state: &oblikovati_parameters::ParameterState<u64> = state;
-        let mut features = part.features().features().iter();
-        let owner = features.find(|feature| {
-            let reads = feature.definition().reads();
-            state.kind == MODEL_PARAM && reads.keys().contains(&FeatureReadKey::Parameter(id))
-        });
-        Source {
-            tab: PARAMETERS,
-            label: owner.map_or_else(
-                || state.name.clone(),
-                |feature| format!("{} {}", feature.name(), state.name),
-            ),
-            header: state.name.clone(),
-            kind: IpartColumnKind::Parameter { parameter_id: id },
-            value: state.source.clone(),
-        }
-    };
-    driving.map(source).collect()
+        .filter_map(|id| Some((*id, sheet.get(*id)?)))
+        .filter(|(_, it)| it.kind == MODEL_PARAM || it.kind == USER_PARAM)
+        .map(|(id, state)| parameter_source_entry(owner(&id), id, state))
+        .collect()
 }
 
-fn property_sources(part: &PartDocument) -> Vec<Source> {
+fn parameter_source_entry(
+    owner: Option<&str>,
+    id: u64,
+    state: &oblikovati_parameters::ParameterState<u64>,
+) -> Source {
+    let label = parameter_owner_label(owner, state);
+    Source {
+        tab: PARAMETERS,
+        label,
+        header: state.name.clone(),
+        kind: IpartColumnKind::Parameter { parameter_id: id },
+        value: state.source.clone(),
+    }
+}
+
+fn parameter_owner_label(
+    owner: Option<&str>,
+    state: &oblikovati_parameters::ParameterState<u64>,
+) -> String {
+    let owner = owner.filter(|_| state.kind == MODEL_PARAM);
+    owner.map_or_else(
+        || state.name.clone(),
+        |feature| format!("{feature} {}", state.name),
+    )
+}
+
+/// The properties that a table can have: the part number, the usual ones, and those of the user.
+pub(crate) fn property_keys(part: &PartDocument) -> Vec<ModelStatePropertyKey> {
+    let number = std::iter::once((DESIGN_TRACKING, "Part Number"));
+    let key = |(set, name): (&str, &str)| ModelStatePropertyKey {
+        set: set.to_owned(),
+        name: name.to_owned(),
+    };
+    number.chain(property_names(part)).map(key).collect()
+}
+
+fn property_names(part: &PartDocument) -> impl Iterator<Item = (&str, &str)> {
     let own = part.base().metadata().properties.set(USER_DEFINED);
     let own = own.into_iter().flat_map(|set| set.properties());
     let own = own.map(|property| (USER_DEFINED, property.name.as_str()));
-    let names = PROPERTY_NAMES.iter().copied().chain(own);
+    PROPERTY_NAMES.iter().copied().chain(own)
+}
+
+fn property_sources(part: &PartDocument) -> Vec<Source> {
     let source = |(set, name): (&str, &str)| Source {
         tab: PROPERTIES,
         label: name.to_owned(),
@@ -185,7 +213,7 @@ fn property_sources(part: &PartDocument) -> Vec<Source> {
         },
         value: part.property_text(set, name).unwrap_or_default(),
     };
-    names.map(source).collect()
+    property_names(part).map(source).collect()
 }
 
 fn suppression_sources(part: &PartDocument) -> Vec<Source> {

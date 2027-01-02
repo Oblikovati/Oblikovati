@@ -39,11 +39,7 @@ fn assign_option(
     name: Option<&str>,
     value: OsString,
 ) -> Result<(), String> {
-    let path = if value.is_empty() {
-        None
-    } else {
-        Some(PathBuf::from(value))
-    };
+    let path = (!value.is_empty()).then(|| PathBuf::from(value));
     match name {
         Some("--doc" | "-doc") => parsed.document = path,
         Some("--save" | "-save") => parsed.save = path,

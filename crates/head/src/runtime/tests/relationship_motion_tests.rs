@@ -296,3 +296,38 @@ fn a_drive_stops_at_a_collision_only_when_the_user_asks_for_it() {
     play(&mut rt, GuiDrivePlay::Forward);
     assert_eq!(drive(&mut rt).position, "10.000 mm");
 }
+
+#[test]
+fn expansion_state_persists_across_cancel_and_range_warning_blocks_invalid_limits() {
+    use super::relationship_window_tests::{
+        act, change, constraints, draft, origin, start, window,
+    };
+    use oblikovati_command_core::OriginItem;
+    use oblikovati_gui::GuiRelationshipAction as Action;
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    start(&mut rt);
+    assert!(!draft(&mut rt).expanded);
+    change(&mut rt, |d| d.expanded = true);
+    act(&mut rt, Action::Close);
+    assert_eq!(window(&mut rt), None);
+    start(&mut rt);
+    assert!(draft(&mut rt).expanded);
+
+    change(&mut rt, |d| {
+        d.solution = 1;
+        d.minimum = Some("20 mm".into());
+        d.maximum = Some("10 mm".into());
+    });
+    origin(&mut rt, 0, OriginItem::XyPlane);
+    origin(&mut rt, 1, OriginItem::XyPlane);
+    let open = window(&mut rt).unwrap();
+    assert!(open.refusal.contains("expected range"), "{}", open.refusal);
+    assert!(open.can_accept);
+    act(&mut rt, Action::Accept);
+    let warned = window(&mut rt).unwrap();
+    assert!(warned.range_warning.contains("expected range"));
+    assert!(constraints(&mut rt).is_empty());
+    act(&mut rt, Action::DismissWarning);
+    assert!(window(&mut rt).unwrap().range_warning.is_empty());
+}

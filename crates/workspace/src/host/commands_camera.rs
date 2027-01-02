@@ -117,9 +117,25 @@ fn dispatch_catalog(
 
 fn execute_command(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ExecuteCommandArgs = decode_wire_arguments(METHOD_COMMANDS_EXECUTE, request)?;
+    if NEEDS_WINDOW.contains(&args.id.as_str()) {
+        let id = args.id;
+        return Err(Error(format!(
+            "commands.execute: {id} needs the window of the application"
+        )));
+    }
     ws.run_catalog_command(&args)?;
     ok_reply()
 }
+
+/// The window runs these tools before a request comes to this host, and they have no work without
+/// it: a reply without an error would be false (#4405).
+const NEEDS_WINDOW: [&str; 5] = [
+    "Surface.CenterPivot",
+    "Surface.ConstructionPlane",
+    "Surface.ConstructionPoint",
+    "Surface.ConstructionVector",
+    "Surface.SetPivot",
+];
 
 impl WorkspaceState {
     /// Check a command of the catalog and tell the subscribers about its start and its end.
@@ -250,15 +266,14 @@ pub(super) fn check_new_window(
     if display_mode_name(mode).is_none() {
         return Err(refused_display_mode(method, mode));
     }
-    let projections = [
-        ORTHOGRAPHIC_PROJECTION,
-        PERSPECTIVE_PROJECTION,
-        PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION,
-    ];
-    if projections.contains(&projection) {
+    if is_valid_projection(projection) {
         return Ok(());
     }
-    let known = projections.map(|one| one.0);
+    let known = [
+        ORTHOGRAPHIC_PROJECTION.0,
+        PERSPECTIVE_PROJECTION.0,
+        PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION.0,
+    ];
     Err(Error(format!(
         "{method}: newWindowProjection {}: expected one of {known:?}",
         projection.0
@@ -340,8 +355,8 @@ fn is_valid_projection(proj: ProjectionTypeEnum) -> bool {
         || proj == PERSPECTIVE_WITH_ORTHO_FACES_PROJECTION
 }
 
-fn validate_camera(args: &SetCameraArgs) -> Result<(), Error> {
-    let vals = [
+fn camera_scalars(args: &SetCameraArgs) -> [f64; 10] {
+    [
         args.eye.x,
         args.eye.y,
         args.eye.z,
@@ -352,8 +367,11 @@ fn validate_camera(args: &SetCameraArgs) -> Result<(), Error> {
         args.up.y,
         args.up.z,
         args.fov,
-    ];
-    if vals.iter().any(|v| !v.is_finite()) {
+    ]
+}
+
+fn validate_camera(args: &SetCameraArgs) -> Result<(), Error> {
+    if camera_scalars(args).iter().any(|v| !v.is_finite()) {
         return Err(Error("view.setCamera: non-finite camera component".into()));
     }
     if args.fov <= 0.0 || args.fov >= std::f64::consts::PI {
@@ -372,24 +390,30 @@ fn validate_camera(args: &SetCameraArgs) -> Result<(), Error> {
     Ok(())
 }
 
+fn cross_norm_sq(a: [f64; 3], b: [f64; 3]) -> f64 {
+    let cx = a[1] * b[2] - a[2] * b[1];
+    let cy = a[2] * b[0] - a[0] * b[2];
+    let cz = a[0] * b[1] - a[1] * b[0];
+    cx * cx + cy * cy + cz * cz
+}
+
+fn norm_sq(v: [f64; 3]) -> f64 {
+    v[0] * v[0] + v[1] * v[1] + v[2] * v[2]
+}
+
 fn validate_camera_basis(args: &SetCameraArgs) -> Result<(), Error> {
-    let (dx, dy, dz) = (
-        args.target.x - args.eye.x,
-        args.target.y - args.eye.y,
-        args.target.z - args.eye.z,
-    );
-    let dist_sq = dx * dx + dy * dy + dz * dz;
+    let (e, t, u) = (&args.eye, &args.target, &args.up);
+    let dir = [t.x - e.x, t.y - e.y, t.z - e.z];
+    let dist_sq = norm_sq(dir);
     if dist_sq < CAMERA_VECTOR_SQ_TOL {
         return Err(Error("view.setCamera: eye and target coincide".into()));
     }
-    let up_sq = args.up.x * args.up.x + args.up.y * args.up.y + args.up.z * args.up.z;
+    let up = [u.x, u.y, u.z];
+    let up_sq = norm_sq(up);
     if up_sq < CAMERA_VECTOR_SQ_TOL {
         return Err(Error("view.setCamera: up vector is zero".into()));
     }
-    let cx = dy * args.up.z - dz * args.up.y;
-    let cy = dz * args.up.x - dx * args.up.z;
-    let cz = dx * args.up.y - dy * args.up.x;
-    if cx * cx + cy * cy + cz * cz <= CAMERA_VECTOR_SQ_TOL * dist_sq * up_sq {
+    if cross_norm_sq(dir, up) <= CAMERA_VECTOR_SQ_TOL * dist_sq * up_sq {
         return Err(Error(
             "view.setCamera: up vector is parallel to the view direction".into(),
         ));
@@ -397,51 +421,55 @@ fn validate_camera_basis(args: &SetCameraArgs) -> Result<(), Error> {
     Ok(())
 }
 
-fn orientation_frame(
+fn point3([x, y, z]: [f64; 3]) -> Point {
+    Point { x, y, z }
+}
+
+fn vec3([x, y, z]: [f64; 3]) -> Vector {
+    Vector { x, y, z }
+}
+
+/// The view of the origin from one side, at a distance of 10.
+pub(crate) fn orientation_frame(
     orientation: ViewOrientationTypeEnum,
     current: &CameraView,
 ) -> Option<CameraView> {
-    let d = 10.0;
-    let (eye, up) = match orientation {
-        x if x == FRONT_VIEW_ORIENTATION => ((0.0, 0.0, d), (0.0, 1.0, 0.0)),
-        x if x == BACK_VIEW_ORIENTATION => ((0.0, 0.0, -d), (0.0, 1.0, 0.0)),
-        x if x == RIGHT_VIEW_ORIENTATION => ((d, 0.0, 0.0), (0.0, 1.0, 0.0)),
-        x if x == LEFT_VIEW_ORIENTATION => ((-d, 0.0, 0.0), (0.0, 1.0, 0.0)),
-        x if x == TOP_VIEW_ORIENTATION => ((0.0, d, 0.0), (0.0, 0.0, -1.0)),
-        x if x == BOTTOM_VIEW_ORIENTATION => ((0.0, -d, 0.0), (0.0, 0.0, 1.0)),
-        x if x == ISO_TOP_RIGHT_VIEW_ORIENTATION || x == DEFAULT_VIEW_ORIENTATION => {
-            ((d, d, d), (0.0, 1.0, 0.0))
-        }
-        x if x == ISO_TOP_LEFT_VIEW_ORIENTATION => ((-d, d, d), (0.0, 1.0, 0.0)),
-        x if x == ISO_BOTTOM_RIGHT_VIEW_ORIENTATION => ((d, -d, d), (0.0, 1.0, 0.0)),
-        x if x == ISO_BOTTOM_LEFT_VIEW_ORIENTATION => ((-d, -d, d), (0.0, 1.0, 0.0)),
-        x if x == CURRENT_VIEW_ORIENTATION
-            || x == ARBITRARY_VIEW_ORIENTATION
-            || x == SAVED_CAMERA_VIEW_ORIENTATION =>
-        {
-            return Some(current.clone());
-        }
-        x if is_flat_orientation(x) => ((0.0, 0.0, d), (0.0, 1.0, 0.0)),
-        _ => return None,
-    };
+    if is_unchanged_orientation(orientation) {
+        return Some(current.clone());
+    }
+    let (eye, up) = orientation_eye_up(orientation)?;
     Some(CameraView {
-        eye: Point {
-            x: eye.0,
-            y: eye.1,
-            z: eye.2,
-        },
-        target: Point {
-            x: 0.0,
-            y: 0.0,
-            z: 0.0,
-        },
-        up: Vector {
-            x: up.0,
-            y: up.1,
-            z: up.2,
-        },
+        eye: point3(eye),
+        target: point3([0.0, 0.0, 0.0]),
+        up: vec3(up),
         fov: current.fov,
         projection: current.projection,
+    })
+}
+
+fn is_unchanged_orientation(x: ViewOrientationTypeEnum) -> bool {
+    x == CURRENT_VIEW_ORIENTATION
+        || x == ARBITRARY_VIEW_ORIENTATION
+        || x == SAVED_CAMERA_VIEW_ORIENTATION
+}
+
+fn orientation_eye_up(orientation: ViewOrientationTypeEnum) -> Option<([f64; 3], [f64; 3])> {
+    let d = 10.0;
+    let y_up = [0.0, 1.0, 0.0];
+    Some(match orientation {
+        x if x == FRONT_VIEW_ORIENTATION || is_flat_orientation(x) => ([0.0, 0.0, d], y_up),
+        x if x == BACK_VIEW_ORIENTATION => ([0.0, 0.0, -d], y_up),
+        x if x == RIGHT_VIEW_ORIENTATION => ([d, 0.0, 0.0], y_up),
+        x if x == LEFT_VIEW_ORIENTATION => ([-d, 0.0, 0.0], y_up),
+        x if x == TOP_VIEW_ORIENTATION => ([0.0, d, 0.0], [0.0, 0.0, -1.0]),
+        x if x == BOTTOM_VIEW_ORIENTATION => ([0.0, -d, 0.0], [0.0, 0.0, 1.0]),
+        x if x == ISO_TOP_RIGHT_VIEW_ORIENTATION || x == DEFAULT_VIEW_ORIENTATION => {
+            ([d, d, d], y_up)
+        }
+        x if x == ISO_TOP_LEFT_VIEW_ORIENTATION => ([-d, d, d], y_up),
+        x if x == ISO_BOTTOM_RIGHT_VIEW_ORIENTATION => ([d, -d, d], y_up),
+        x if x == ISO_BOTTOM_LEFT_VIEW_ORIENTATION => ([-d, -d, d], y_up),
+        _ => return None,
     })
 }
 

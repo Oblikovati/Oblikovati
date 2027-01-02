@@ -217,10 +217,9 @@ fn validate_artifact(art: &UpdateArtifact) -> BuildResult<()> {
             art.sha256
         ));
     }
-    if let Some(version) = &art.product_version {
-        validate_version(version)?;
-    }
-    Ok(())
+    art.product_version
+        .as_deref()
+        .map_or(Ok(()), validate_version)
 }
 
 fn enforce_policy(manifest: &UpdateManifest, policy: &VerificationPolicy) -> BuildResult<()> {

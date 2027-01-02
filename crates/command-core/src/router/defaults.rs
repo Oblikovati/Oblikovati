@@ -12,6 +12,7 @@ const PLAIN: Held = [false, false, false];
 const CTRL: Held = [true, false, false];
 const SHIFT: Held = [false, false, true];
 const CTRL_SHIFT: Held = [true, false, true];
+const ALT: Held = [false, true, false];
 
 const DEFAULT_GLOBAL_OPS: &[(&str, &str, &str, TriggerMode, ShortcutChord)] = &[
     (
@@ -85,9 +86,16 @@ const DEFAULT_GLOBAL_OPS: &[(&str, &str, &str, TriggerMode, ShortcutChord)] = &[
         ShortcutChord::constant(PhysicalKey::F6, PLAIN),
     ),
     (
-        "GetStarted.NewPart",
-        "GetStarted.NewPart",
-        "New Part",
+        "View.FindInBrowser",
+        "View.FindInBrowser",
+        "Find in Browser",
+        TriggerMode::PressOnce,
+        ShortcutChord::constant(PhysicalKey::B, CTRL),
+    ),
+    (
+        "File.New",
+        "File.New",
+        "New",
         TriggerMode::PressOnce,
         ShortcutChord::constant(PhysicalKey::N, CTRL),
     ),
@@ -128,6 +136,12 @@ const DEFAULT_ENVIRONMENT_OPS: &[(&str, &str, Environment, ShortcutChord)] = &[
         ShortcutChord::constant(PhysicalKey::F9, PLAIN),
     ),
     (
+        "View.SliceGraphics",
+        "Slice Graphics",
+        SKETCH_ENVIRONMENT,
+        ShortcutChord::constant(PhysicalKey::F7, PLAIN),
+    ),
+    (
         "Sketch3D.ShowAllConstraints",
         "Show All Constraints",
         SKETCH3_D_ENVIRONMENT,
@@ -151,7 +165,33 @@ const DEFAULT_ENVIRONMENT_OPS: &[(&str, &str, Environment, ShortcutChord)] = &[
         BASE_ENVIRONMENT,
         ShortcutChord::constant(PhysicalKey::V, SHIFT),
     ),
+    (
+        "Edit.Copy",
+        "Copy",
+        BASE_ENVIRONMENT,
+        ShortcutChord::constant(PhysicalKey::C, CTRL),
+    ),
+    (
+        "Edit.Cut",
+        "Cut",
+        BASE_ENVIRONMENT,
+        ShortcutChord::constant(PhysicalKey::X, CTRL),
+    ),
+    (
+        "Edit.Paste",
+        "Paste",
+        BASE_ENVIRONMENT,
+        ShortcutChord::constant(PhysicalKey::V, CTRL),
+    ),
 ];
+
+/// The operation, its name, the title of its dialog, and its chord.
+const DEFAULT_DIALOG_OPS: &[(&str, &str, &str, ShortcutChord)] = &[(
+    "Tools.ApplyApplicationOptions",
+    "Apply Application Options",
+    "Application Options",
+    ShortcutChord::constant(PhysicalKey::A, ALT),
+)];
 
 pub(super) fn canonical_default_operations() -> Vec<BindableOperation> {
     let mut ops: Vec<BindableOperation> = DEFAULT_GLOBAL_OPS
@@ -168,7 +208,15 @@ pub(super) fn canonical_default_operations() -> Vec<BindableOperation> {
                 bind(id, id, name, scope, TriggerMode::PressOnce, chord)
             }),
     );
+    ops.extend(dialog_operations());
     ops
+}
+
+fn dialog_operations() -> impl Iterator<Item = BindableOperation> {
+    DEFAULT_DIALOG_OPS.iter().map(|&(id, name, dialog, chord)| {
+        let scope = BindingScope::Dialog(dialog.into());
+        bind(id, id, name, scope, TriggerMode::PressOnce, chord)
+    })
 }
 
 fn bind(
@@ -188,3 +236,7 @@ fn bind(
         default_chord: Some(chord),
     }
 }
+
+#[cfg(test)]
+#[path = "defaults_tests.rs"]
+mod tests;

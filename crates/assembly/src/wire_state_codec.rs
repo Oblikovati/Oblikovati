@@ -2,7 +2,7 @@
 //! The saved form of the assembly state that only wire requests change: constraints, joints,
 //! patterns, features, derives, and representations.
 
-use crate::document_ops::AssemblyWireState;
+use crate::document_ops::{AssemblyWireState, WireAuxState};
 use oblikovati_foundation::DomainError;
 use serde_yaml_ng::{Mapping, Value};
 
@@ -15,9 +15,20 @@ pub(crate) fn write(model: &mut Mapping, state: &AssemblyWireState) -> Result<()
         let _ = model.remove(KEY);
         return Ok(());
     }
-    let value = serde_yaml_ng::to_value(state).map_err(refused)?;
-    let _ = model.insert(KEY.into(), value);
+    let mut merged = to_mapping(state)?;
+    merged.extend(to_mapping(&state.aux)?);
+    let _ = model.insert(KEY.into(), Value::Mapping(merged));
     Ok(())
+}
+
+fn to_mapping<T: serde::Serialize>(item: &T) -> Result<Mapping, DomainError> {
+    match serde_yaml_ng::to_value(item).map_err(refused)? {
+        Value::Mapping(map) => Ok(map),
+        _ => Err(DomainError::Validation {
+            subject: format!("assembly.codec.{KEY}"),
+            expected: "a YAML mapping for assembly wire state".into(),
+        }),
+    }
 }
 
 pub(crate) fn read(model: &Mapping) -> Result<AssemblyWireState, DomainError> {
@@ -28,7 +39,9 @@ pub(crate) fn read(model: &Mapping) -> Result<AssemblyWireState, DomainError> {
 }
 
 fn decode(value: &Value) -> Result<AssemblyWireState, DomainError> {
-    serde_yaml_ng::from_value(value.clone()).map_err(refused)
+    let mut state: AssemblyWireState = serde_yaml_ng::from_value(value.clone()).map_err(refused)?;
+    state.aux = serde_yaml_ng::from_value::<WireAuxState>(value.clone()).map_err(refused)?;
+    Ok(state)
 }
 
 fn refused(cause: serde_yaml_ng::Error) -> DomainError {

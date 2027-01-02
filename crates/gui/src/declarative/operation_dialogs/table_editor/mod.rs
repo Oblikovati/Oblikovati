@@ -95,21 +95,14 @@ impl TableEditorUi {
     }
 
     fn editor(&mut self, ui: &Ui, editor: &GuiTableEditor, asked: &mut Vec<GuiTableAction>) {
-        let shown = &editor.table;
-        let draft = self.draft.get_or_insert_with(|| Draft::new(shown));
-        draft.follow(shown);
+        let draft = self.draft.get_or_insert_with(|| Draft::new(&editor.table));
+        draft.follow(&editor.table);
         Self::fit_dockable(ui, TITLE, POSITION, SIZE);
         let mut open = true;
         let (grid, dialogs) = (&mut self.grid, &mut self.dialogs);
         Self::dockable_window(ui, TITLE, &mut open)
             .without_scroll()
-            .build(|| {
-                crate::accessibility::record_dialog(ui, TITLE);
-                dialogs.show(toolbar(ui, &draft.table, &editor.folder));
-                let footer = ui.frame_height_with_spacing() + 6.;
-                dialogs.show(grid.draw(ui, draft, footer));
-                buttons(ui, draft, asked);
-            });
+            .build(|| draw_editor_contents(ui, draft, &editor.folder, grid, dialogs, asked));
         dialogs.draw(ui, &mut draft.table, asked);
         if !open {
             asked.push(GuiTableAction::Close);
@@ -117,20 +110,32 @@ impl TableEditorUi {
     }
 }
 
+fn draw_editor_contents(
+    ui: &Ui,
+    draft: &mut Draft,
+    folder: &str,
+    grid: &mut grid::GridUi,
+    dialogs: &mut DialogHost,
+    asked: &mut Vec<GuiTableAction>,
+) {
+    crate::accessibility::record_dialog(ui, TITLE);
+    dialogs.show(toolbar(ui, &draft.table, folder));
+    let footer = ui.frame_height_with_spacing() + 6.;
+    dialogs.show(grid.draw(ui, draft, footer));
+    buttons(ui, draft, asked);
+}
+
+type ToolbarDialogEntry = (&'static str, fn(&Table) -> Dialog);
+
+const TOOLBAR_DIALOGS: [ToolbarDialogEntry; 3] = [
+    ("Table Layout", Dialog::layout),
+    ("Column Chooser", Dialog::columns),
+    ("Sort", Dialog::sort),
+];
+
 /// The commands of the editor, and the file that the rows come from.
 fn toolbar(ui: &Ui, table: &Table, folder: &str) -> Option<Dialog> {
-    let mut opened = None;
-    if button(ui, "Table Layout", true) {
-        opened = Some(Dialog::layout(table));
-    }
-    ui.same_line();
-    if button(ui, "Column Chooser", true) {
-        opened = Some(Dialog::columns(table));
-    }
-    ui.same_line();
-    if button(ui, "Sort", true) {
-        opened = Some(Dialog::sort(table));
-    }
+    let mut opened = draw_toolbar_dialogs(ui, table);
     ui.same_line();
     if button(ui, "Export", true) {
         opened = Some(Dialog::export(table, folder));
@@ -139,6 +144,19 @@ fn toolbar(ui: &Ui, table: &Table, folder: &str) -> Option<Dialog> {
         ui.same_line();
         ui.align_text_to_frame_padding();
         ui.plain_text(file);
+    }
+    opened
+}
+
+fn draw_toolbar_dialogs(ui: &Ui, table: &Table) -> Option<Dialog> {
+    let mut opened = None;
+    for (i, (label, make)) in TOOLBAR_DIALOGS.into_iter().enumerate() {
+        if i > 0 {
+            ui.same_line();
+        }
+        if button(ui, label, true) {
+            opened = Some(make(table));
+        }
     }
     opened
 }

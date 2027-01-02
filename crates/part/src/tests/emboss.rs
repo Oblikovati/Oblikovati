@@ -104,6 +104,7 @@ fn block_with_top_circle() -> (DocumentEditHistory, Vec<u8>, Vec<u8>, SketchPris
         holes: Vec::new(),
     };
     let prism = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(1),
         selection: base_selection,
@@ -116,6 +117,7 @@ fn block_with_top_circle() -> (DocumentEditHistory, Vec<u8>, Vec<u8>, SketchPris
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         taper: None,

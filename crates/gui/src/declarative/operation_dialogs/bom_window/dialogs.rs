@@ -116,12 +116,7 @@ impl Dialog {
             Self::ExportView(it) => return it.draw(ui, turn, escape),
             Self::SaveTable(it) => return it.draw(ui, turn, options),
             Self::Customization(it) => return it.draw(ui, turn),
-            Self::Properties(it) => it.fields(ui),
-            Self::Renumber(it) => it.fields(ui),
-            Self::Custom(it) => it.fields(ui),
-            Self::Sort(it) => it.fields(ui),
-            Self::Columns(it) => it.fields(ui),
-            Self::Help => ui.plain_text_wrapped(HELP),
+            _ => self.draw_fields(ui),
         }
         match dialog_buttons(ui, "OK", true, false, escape) {
             Some(DialogEnd::Accepted) => turn.actions.extend(self.change(turn.bill)),
@@ -129,6 +124,18 @@ impl Dialog {
             None => return Step::Stay,
         }
         Step::Done
+    }
+
+    fn draw_fields(&mut self, ui: &Ui) {
+        match self {
+            Self::Properties(it) => it.fields(ui),
+            Self::Renumber(it) => it.fields(ui),
+            Self::Custom(it) => it.fields(ui),
+            Self::Sort(it) => it.fields(ui),
+            Self::Columns(it) => it.fields(ui),
+            Self::Help => ui.plain_text_wrapped(HELP),
+            Self::ExportView(_) | Self::SaveTable(_) | Self::Customization(_) => {}
+        }
     }
 
     /// What OK asks the host to do.
@@ -173,9 +180,7 @@ impl DialogHost {
     pub(super) fn draw(&mut self, ui: &Ui, turn: &mut Turn) {
         self.draw_notice(ui, turn);
         let is_new = std::mem::take(&mut self.is_new);
-        let Some(dialog) = &mut self.open else {
-            return;
-        };
+        let Some(dialog) = &mut self.open else { return };
         let (options, escape) = (&mut self.options, &mut self.escape);
         let frame = ModalFrame {
             title: dialog.title(),

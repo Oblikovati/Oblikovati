@@ -26,26 +26,45 @@ pub(super) fn entity_color_for(
     if selected {
         return palette.selected.clone();
     }
-    if let Some(color) = instance_color {
+    let ov = instance_color.or_else(|| format_override_color(sketch, entity, show_format));
+    if let Some(color) = ov {
         return api_color(color);
     }
-    if show_format
-        && let Some(color) = sketch
-            .geometry
-            .entity_format_overrides()
-            .get(&entity)
-            .map(|format| &format.override_color)
-            .filter(|color| color.source == OVERRIDE_COLOR_SOURCE)
-    {
-        return api_color(color);
-    }
+    default_entity_color(sketch, entity, is_text, palette)
+}
+
+fn default_entity_color(
+    sketch: &ViewportSketchDisplay,
+    entity: SketchEntityId,
+    is_text: bool,
+    palette: &SketchOverlayPalette,
+) -> Rgba {
     if let Some(color) = &sketch.line_color {
         return color.clone();
     }
     if is_text {
         return palette.geometry.clone();
     }
-    match sketch.entity_states.get(&entity) {
+    constraint_state_color(sketch.entity_states.get(&entity).copied(), palette)
+}
+
+fn format_override_color(
+    sketch: &ViewportSketchDisplay,
+    entity: SketchEntityId,
+    show_format: bool,
+) -> Option<&Color> {
+    show_format
+        .then(|| sketch.geometry.entity_format_overrides().get(&entity))
+        .flatten()
+        .map(|format| &format.override_color)
+        .filter(|color| color.source == OVERRIDE_COLOR_SOURCE)
+}
+
+fn constraint_state_color(
+    state: Option<SketchEntityConstraintState>,
+    palette: &SketchOverlayPalette,
+) -> Rgba {
+    match state {
         Some(SketchEntityConstraintState::Projected) => palette.projected.clone(),
         Some(SketchEntityConstraintState::Construction) => palette.construction.clone(),
         Some(SketchEntityConstraintState::OverConstrained) => palette.over_constrained.clone(),
@@ -60,33 +79,49 @@ pub(super) fn entity_line_style_with_override(
     show_format: bool,
     block_override: Option<BlockLineOverride<'_>>,
 ) -> SketchLineStyle {
-    if show_format {
-        if let Some(line) = block_override
-            .and_then(|o| o.instance_line_type)
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-        {
-            return format_line_style(line, entity.construction, entity.centerline);
-        }
-        if let Some(format) = sketch
-            .geometry
-            .entity_format_overrides()
-            .get(&entity.entity)
-        {
-            let line = format.line_type.0.trim();
-            if !line.is_empty() {
-                return format_line_style(line, entity.construction, entity.centerline);
-            }
-        }
-        if let Some(line) = block_override
-            .and_then(|o| o.definition_line_type)
-            .map(str::trim)
-            .filter(|line| !line.is_empty())
-        {
-            return format_line_style(line, entity.construction, entity.centerline);
-        }
+    if show_format && let Some(line) = override_line_type(sketch, entity.entity, block_override) {
+        return format_line_style(line, entity.construction, entity.centerline);
     }
     curve_role_line_style(entity.construction, entity.centerline)
+}
+
+/// The pattern of the line type when the sketch has it from a definition file.
+pub(super) fn loaded_pattern<'a>(
+    sketch: &'a ViewportSketchDisplay,
+    entity: SketchEntityId,
+    show_format: bool,
+    block_override: Option<BlockLineOverride<'a>>,
+) -> Option<&'a [f64]> {
+    let name = override_line_type(sketch, entity, block_override).filter(|_| show_format)?;
+    let loaded = sketch
+        .line_types
+        .iter()
+        .find(|loaded| loaded.name == name)?;
+    Some(&loaded.pattern)
+}
+
+fn non_empty_trimmed(s: &str) -> Option<&str> {
+    let t = s.trim();
+    (!t.is_empty()).then_some(t)
+}
+
+fn override_line_type<'a>(
+    sketch: &'a ViewportSketchDisplay,
+    entity: SketchEntityId,
+    block_override: Option<BlockLineOverride<'a>>,
+) -> Option<&'a str> {
+    let instance = block_override
+        .and_then(|o| o.instance_line_type)
+        .and_then(non_empty_trimmed);
+    let entity_ov = sketch
+        .geometry
+        .entity_format_overrides()
+        .get(&entity)
+        .and_then(|f| non_empty_trimmed(&f.line_type.0));
+    let def = block_override
+        .and_then(|o| o.definition_line_type)
+        .and_then(non_empty_trimmed);
+    instance.or(entity_ov).or(def)
 }
 
 pub(super) fn curve_role_line_style(construction: bool, centerline: bool) -> SketchLineStyle {
@@ -126,26 +161,40 @@ pub(super) fn entity_line_width_with_override(
     if !show_format {
         return 1.0;
     }
-    if let Some(weight) = block_override
-        .and_then(|o| o.instance_line_weight)
-        .filter(|weight| *weight > 0.0)
-    {
-        return (1.0 + f64::from(weight) * 2.0).clamp(1.0, 10.0);
-    }
-    if let Some(format) = sketch
-        .geometry
-        .entity_format_overrides()
-        .get(&entity.entity)
-        .filter(|format| format.line_weight > 0.0)
-    {
-        return (1.0 + format.line_weight * 2.0).clamp(1.0, 10.0);
-    }
-    block_override
-        .and_then(|o| o.definition_line_weight)
-        .filter(|weight| *weight > 0.0)
-        .map_or(1.0, |weight| {
-            (1.0 + f64::from(weight) * 2.0).clamp(1.0, 10.0)
-        })
+    weight_width(effective_line_weight(sketch, entity.entity, block_override))
+}
+
+/// The width in pixels of a line with this weight in millimeters.
+pub(super) fn weight_width(weight: Option<f64>) -> f64 {
+    weight.map_or(1.0, |w| (1.0 + w * 2.0).clamp(1.0, 10.0))
+}
+
+pub(super) fn positive_weight(weight: Option<f64>) -> Option<f64> {
+    weight.filter(|&w| w > 0.0)
+}
+
+fn block_weight(
+    block_override: Option<BlockLineOverride<'_>>,
+    pick: impl FnOnce(BlockLineOverride<'_>) -> Option<f32>,
+) -> Option<f64> {
+    positive_weight(block_override.and_then(pick).map(f64::from))
+}
+
+fn effective_line_weight(
+    sketch: &ViewportSketchDisplay,
+    entity: SketchEntityId,
+    block_override: Option<BlockLineOverride<'_>>,
+) -> Option<f64> {
+    let inst = block_weight(block_override, |o| o.instance_line_weight);
+    let ent = positive_weight(
+        sketch
+            .geometry
+            .entity_format_overrides()
+            .get(&entity)
+            .map(|f| f.line_weight),
+    );
+    let def = block_weight(block_override, |o| o.definition_line_weight);
+    inst.or(ent).or(def)
 }
 
 pub(super) fn sketch_text_color(style: &SketchTextStyle) -> Result<Option<&Color>, String> {

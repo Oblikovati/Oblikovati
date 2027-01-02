@@ -7,19 +7,22 @@ use serde::Serialize;
 
 /// One API call: the method and its JSON body.
 #[derive(Clone, Debug, PartialEq, Eq)]
-pub(super) struct WireRequest {
+pub(in crate::runtime) struct WireRequest {
     pub(super) method: &'static str,
     pub(super) body: Vec<u8>,
 }
 
 impl WireRequest {
-    pub(super) fn new(method: &'static str, args: &impl Serialize) -> Result<Self, String> {
+    pub(in crate::runtime) fn new(
+        method: &'static str,
+        args: &impl Serialize,
+    ) -> Result<Self, String> {
         let body = serde_json::to_vec(args)
             .map_err(|cause| format!("{method}: expected arguments that JSON can hold: {cause}"))?;
         Ok(Self { method, body })
     }
 
-    pub(super) fn without_arguments(method: &'static str) -> Self {
+    pub(in crate::runtime) fn without_arguments(method: &'static str) -> Self {
         let body = b"{}".to_vec();
         Self { method, body }
     }
@@ -33,26 +36,22 @@ pub(super) fn wire_request(action: &GuiShellAction) -> Option<Result<WireRequest
 }
 
 fn document_request(action: &GuiShellAction) -> Option<Result<WireRequest, String>> {
+    use GuiShellAction as A;
     Some(match action {
-        GuiShellAction::LoadFullDocument(id) => WireRequest::new(
+        A::LoadFullDocument(id) => WireRequest::new(
             METHOD_DOCUMENTS_LOAD_FULL,
             &LoadFullDocumentArgs { id: *id },
         ),
-        GuiShellAction::UpdatePart => {
-            WireRequest::new(METHOD_DOCUMENTS_UPDATE, &UpdateDocumentArgs::default())
-        }
-        GuiShellAction::JumpHistoryTo { document, position } => WireRequest::new(
-            METHOD_TRANSACTION_JUMP_TO,
-            &TransactionJumpToArgs {
-                document: *document,
-                position: *position,
-            },
-        ),
-        GuiShellAction::SetDocumentProperty(args) => {
-            WireRequest::new(METHOD_DOCUMENTS_SET_PROPERTY, args)
-        }
+        A::UpdatePart => WireRequest::new(METHOD_DOCUMENTS_UPDATE, &UpdateDocumentArgs::default()),
+        A::JumpHistoryTo { document, position } => jump_history_request(*document, *position),
+        A::SetDocumentProperty(args) => WireRequest::new(METHOD_DOCUMENTS_SET_PROPERTY, args),
         _ => return None,
     })
+}
+
+fn jump_history_request(document: u64, position: i64) -> Result<WireRequest, String> {
+    let args = TransactionJumpToArgs { document, position };
+    WireRequest::new(METHOD_TRANSACTION_JUMP_TO, &args)
 }
 
 fn sketch_request(action: &GuiShellAction) -> Option<Result<WireRequest, String>> {
@@ -106,10 +105,8 @@ pub(super) fn line_style_requests(
             "sketch line type scale {scale}: expected no scale; it is not available in this version"
         ));
     }
-    let color = style
-        .color
-        .map(|[r, g, b]| format!("#{r:02x}{g:02x}{b:02x}"));
-    let weight = style.weight.map(|weight| weight.to_string());
+    let color = style.color.map(format_hex_color);
+    let weight = style.weight.map(|w| w.to_string());
     [
         ("color", color),
         ("lineType", style.line_type.clone()),
@@ -118,4 +115,8 @@ pub(super) fn line_style_requests(
     .into_iter()
     .map(|(property, value)| sketch_property(sketch_index, property, value.unwrap_or_default()))
     .collect()
+}
+
+fn format_hex_color([r, g, b]: [u8; 3]) -> String {
+    format!("#{r:02x}{g:02x}{b:02x}")
 }

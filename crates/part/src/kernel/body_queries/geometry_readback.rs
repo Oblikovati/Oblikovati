@@ -7,13 +7,14 @@ use super::{
     nurbs_extract::{edge_to_bspline_model, face_to_bspline_model},
     strokes::decode_hex_key,
 };
-use crate::kernel::NamedSolid;
+use crate::kernel::{NamedSolid, transient_brep::POLE_EDGE};
 use crate::{
     feature::non_parametric_base::{
-        BrepBodyModel, BrepCurveModel, BrepLoopModel, BrepSurfaceModel,
+        BrepBodyModel, BrepCurveModel, BrepFaceModel, BrepLoopModel, BrepSurfaceModel,
     },
     history::DocumentEditHistory,
     identity::{DocumentGuid, ReferenceEnvelope},
+    surfacing::advanced_ops::is_trimmed,
 };
 use martensite_tkbrep::{
     brep::BRepTool,
@@ -67,14 +68,11 @@ impl NamedSolid {
         document: DocumentGuid,
         edge_index: usize,
     ) -> Result<String, String> {
-        let mut keys = Vec::new();
-        for key in self.subentity_reference_keys(history, document)? {
-            if let Ok(env) = ReferenceEnvelope::decode(&key)
-                && env.kind == 2
-            {
-                keys.push(key);
-            }
-        }
+        let keys: Vec<_> = self
+            .subentity_reference_keys(history, document)?
+            .into_iter()
+            .filter(|k| ReferenceEnvelope::decode(k).is_ok_and(|e| e.kind == 2))
+            .collect();
         let key = keys.get(edge_index).ok_or_else(|| {
             format!(
                 "edgeIndex {edge_index}: expected an index in 0..{}",
@@ -108,8 +106,8 @@ impl NamedSolid {
         let face = topods::face(&face_shape).map_err(|cause| cause.to_string())?;
         let edges = shared_edges(&face_shape)?;
         let read = read_face(&face_shape, &edges, as_nurbs)?;
+        let trimmed = is_face_trimmed(&face, &read);
         let (surface, loops) = (read.surface, read.loops);
-        let trimmed = is_face_trimmed(&face, &loops);
         Ok(BodyFaceGeometryOutput {
             surface,
             trimmed,
@@ -133,41 +131,43 @@ pub(crate) fn extract_edge_geometry(
     edge_shape: &Shape,
     as_nurbs: bool,
 ) -> Result<BodyEdgeGeometryOutput, String> {
-    let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
+    let edge = topods::edge(edge_shape).map_err(|c| c.to_string())?;
     if BRepTool::degenerated(&edge).unwrap_or(false) {
         return Err("cannot read 3D curve geometry of a degenerated edge".into());
     }
-    let adaptor = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;
-    let t0 = adaptor
-        .first_parameter()
-        .map_err(|cause| cause.to_string())?;
-    let t1 = adaptor
-        .last_parameter()
-        .map_err(|cause| cause.to_string())?;
-    let reversed = edge_shape.orientation() == Orientation::Reversed;
-    let form = if adaptor.is_periodic().unwrap_or(false) {
+    let adaptor = BRepAdaptorCurve::with_edge(&edge).map_err(|c| c.to_string())?;
+    let t0 = adaptor.first_parameter().map_err(|c| c.to_string())?;
+    let t1 = adaptor.last_parameter().map_err(|c| c.to_string())?;
+    Ok(BodyEdgeGeometryOutput {
+        curve: edge_curve_model(&edge, &adaptor, t0, t1, as_nurbs)?,
+        param_range: [t0, t1],
+        reversed: edge_shape.orientation() == Orientation::Reversed,
+        form: curve_form_label(&adaptor),
+    })
+}
+
+fn curve_form_label(adaptor: &BRepAdaptorCurve) -> Option<String> {
+    if adaptor.is_periodic().unwrap_or(false) {
         Some("periodic".to_string())
     } else if adaptor.is_closed().unwrap_or(false) {
         Some("closed".to_string())
     } else {
         Some("open".to_string())
-    };
-    let curve = if as_nurbs {
-        let bs = edge_to_bspline_model(&edge, &adaptor, t0, t1)?;
-        BrepCurveModel {
-            kind: "bspline".into(),
-            bspline: Some(bs),
-            ..Default::default()
-        }
+    }
+}
+
+fn edge_curve_model(
+    edge: &Edge,
+    adaptor: &BRepAdaptorCurve,
+    t0: f64,
+    t1: f64,
+    as_nurbs: bool,
+) -> Result<BrepCurveModel, String> {
+    if as_nurbs {
+        extract_bspline_curve(edge, adaptor, t0, t1)
     } else {
-        extract_analytic_or_bspline_curve(&edge, &adaptor, t0, t1)?
-    };
-    Ok(BodyEdgeGeometryOutput {
-        curve,
-        param_range: [t0, t1],
-        reversed,
-        form,
-    })
+        extract_analytic_or_bspline_curve(edge, adaptor, t0, t1)
+    }
 }
 
 fn extract_analytic_or_bspline_curve(
@@ -177,40 +177,59 @@ fn extract_analytic_or_bspline_curve(
     t1: f64,
 ) -> Result<BrepCurveModel, String> {
     match adaptor.get_type().map_err(|cause| cause.to_string())? {
-        CurveType::Line => {
-            let p0 = adaptor.value(t0).map_err(|cause| cause.to_string())?;
-            let p1 = adaptor.value(t1).map_err(|cause| cause.to_string())?;
-            Ok(BrepCurveModel {
-                kind: "lineSegment".into(),
-                points: Some(vec![p0.x(), p0.y(), p0.z(), p1.x(), p1.y(), p1.z()]),
-                ..Default::default()
-            })
-        }
-        CurveType::Circle => {
-            let circ = adaptor.circle().map_err(|cause| cause.to_string())?;
-            let c = circ.location();
-            let n = circ.axis().direction();
-            let r = circ.x_axis().direction();
-            Ok(BrepCurveModel {
-                kind: "arc".into(),
-                center: Some(vec![c.x(), c.y(), c.z()]),
-                normal: Some(vec![n.x(), n.y(), n.z()]),
-                ref_dir: Some(vec![r.x(), r.y(), r.z()]),
-                radius: circ.radius(),
-                start_angle: t0,
-                sweep_angle: t1 - t0,
-                ..Default::default()
-            })
-        }
-        _ => {
-            let bs = edge_to_bspline_model(edge, adaptor, t0, t1)?;
-            Ok(BrepCurveModel {
-                kind: "bspline".into(),
-                bspline: Some(bs),
-                ..Default::default()
-            })
-        }
+        CurveType::Line => extract_line_curve(adaptor, t0, t1),
+        CurveType::Circle => extract_circle_curve(adaptor, t0, t1),
+        _ => extract_bspline_curve(edge, adaptor, t0, t1),
     }
+}
+
+fn extract_line_curve(
+    adaptor: &BRepAdaptorCurve,
+    t0: f64,
+    t1: f64,
+) -> Result<BrepCurveModel, String> {
+    let p0 = adaptor.value(t0).map_err(|cause| cause.to_string())?;
+    let p1 = adaptor.value(t1).map_err(|cause| cause.to_string())?;
+    Ok(BrepCurveModel {
+        kind: "lineSegment".into(),
+        points: Some(vec![p0.x(), p0.y(), p0.z(), p1.x(), p1.y(), p1.z()]),
+        ..Default::default()
+    })
+}
+
+fn extract_circle_curve(
+    adaptor: &BRepAdaptorCurve,
+    t0: f64,
+    t1: f64,
+) -> Result<BrepCurveModel, String> {
+    let circ = adaptor.circle().map_err(|c| c.to_string())?;
+    let c = circ.location();
+    let n = circ.axis().direction();
+    let r = circ.x_axis().direction();
+    Ok(BrepCurveModel {
+        kind: "arc".into(),
+        center: Some(vec![c.x(), c.y(), c.z()]),
+        normal: Some(vec![n.x(), n.y(), n.z()]),
+        ref_dir: Some(vec![r.x(), r.y(), r.z()]),
+        radius: circ.radius(),
+        start_angle: t0,
+        sweep_angle: t1 - t0,
+        ..Default::default()
+    })
+}
+
+fn extract_bspline_curve(
+    edge: &Edge,
+    adaptor: &BRepAdaptorCurve,
+    t0: f64,
+    t1: f64,
+) -> Result<BrepCurveModel, String> {
+    let bs = edge_to_bspline_model(edge, adaptor, t0, t1)?;
+    Ok(BrepCurveModel {
+        kind: "bspline".into(),
+        bspline: Some(bs),
+        ..Default::default()
+    })
 }
 
 pub(super) fn extract_face_surface(
@@ -219,92 +238,109 @@ pub(super) fn extract_face_surface(
 ) -> Result<BrepSurfaceModel, String> {
     let adaptor = BRepAdaptorSurface::with_face(face, true).map_err(|cause| cause.to_string())?;
     if as_nurbs {
-        let bs = face_to_bspline_model(face, &adaptor)?;
-        return Ok(BrepSurfaceModel {
-            kind: "bspline".into(),
-            bspline: Some(bs),
-            ..Default::default()
-        });
+        return extract_bspline_surface(face, &adaptor);
     }
     match adaptor.get_type().map_err(|cause| cause.to_string())? {
-        SurfaceType::Plane => {
-            let pln = adaptor.plane().map_err(|cause| cause.to_string())?;
-            let o = pln.location();
-            let n = pln.axis().direction();
-            Ok(BrepSurfaceModel {
-                kind: "plane".into(),
-                origin: Some(vec![o.x(), o.y(), o.z()]),
-                normal: Some(vec![n.x(), n.y(), n.z()]),
-                ..Default::default()
-            })
-        }
-        SurfaceType::Cylinder => {
-            let cyl = adaptor.cylinder().map_err(|cause| cause.to_string())?;
-            let o = cyl.location();
-            let a = cyl.axis().direction();
-            Ok(BrepSurfaceModel {
-                kind: "cylinder".into(),
-                origin: Some(vec![o.x(), o.y(), o.z()]),
-                axis: Some(vec![a.x(), a.y(), a.z()]),
-                radius: cyl.radius(),
-                ..Default::default()
-            })
-        }
-        SurfaceType::Cone => {
-            let cone = adaptor.cone().map_err(|cause| cause.to_string())?;
-            let o = cone.location();
-            let a = cone.axis().direction();
-            Ok(BrepSurfaceModel {
-                kind: "cone".into(),
-                origin: Some(vec![o.x(), o.y(), o.z()]),
-                axis: Some(vec![a.x(), a.y(), a.z()]),
-                radius: cone.ref_radius(),
-                half_angle: cone.semi_angle(),
-                ..Default::default()
-            })
-        }
-        SurfaceType::Sphere => {
-            let sph = adaptor.sphere().map_err(|cause| cause.to_string())?;
-            let o = sph.location();
-            let a = sph.position().direction();
-            Ok(BrepSurfaceModel {
-                kind: "sphere".into(),
-                origin: Some(vec![o.x(), o.y(), o.z()]),
-                axis: Some(vec![a.x(), a.y(), a.z()]),
-                radius: sph.radius(),
-                ..Default::default()
-            })
-        }
-        SurfaceType::Torus => {
-            let tor = adaptor.torus().map_err(|cause| cause.to_string())?;
-            let o = tor.location();
-            let a = tor.axis().direction();
-            Ok(BrepSurfaceModel {
-                kind: "torus".into(),
-                origin: Some(vec![o.x(), o.y(), o.z()]),
-                axis: Some(vec![a.x(), a.y(), a.z()]),
-                major_radius: tor.major_radius(),
-                minor_radius: tor.minor_radius(),
-                ..Default::default()
-            })
-        }
-        _ => {
-            let bs = face_to_bspline_model(face, &adaptor)?;
-            Ok(BrepSurfaceModel {
-                kind: "bspline".into(),
-                bspline: Some(bs),
-                ..Default::default()
-            })
-        }
+        SurfaceType::Plane => extract_plane_surface(&adaptor),
+        SurfaceType::Cylinder => extract_cylinder_surface(&adaptor),
+        SurfaceType::Cone => extract_cone_surface(&adaptor),
+        SurfaceType::Sphere => extract_sphere_surface(&adaptor),
+        SurfaceType::Torus => extract_torus_surface(&adaptor),
+        _ => extract_bspline_surface(face, &adaptor),
     }
 }
 
-fn is_face_trimmed(face: &Face, loops: &[BrepLoopModel]) -> bool {
-    if loops.len() > 1 {
-        return true;
-    }
-    let Ok(adaptor) = BRepAdaptorSurface::with_face(face, true) else {
-        return !loops.is_empty();
-    };
-    !matches!(adaptor.get_type(), Ok(SurfaceType::BSplineSurface)) && !loops.is_empty()
+fn extract_plane_surface(adaptor: &BRepAdaptorSurface) -> Result<BrepSurfaceModel, String> {
+    let pln = adaptor.plane().map_err(|cause| cause.to_string())?;
+    let (o, n) = (pln.location(), pln.axis().direction());
+    Ok(BrepSurfaceModel {
+        kind: "plane".into(),
+        origin: Some(vec![o.x(), o.y(), o.z()]),
+        normal: Some(vec![n.x(), n.y(), n.z()]),
+        ..Default::default()
+    })
 }
+
+fn extract_cylinder_surface(adaptor: &BRepAdaptorSurface) -> Result<BrepSurfaceModel, String> {
+    let cyl = adaptor.cylinder().map_err(|cause| cause.to_string())?;
+    let (o, a) = (cyl.location(), cyl.axis().direction());
+    Ok(BrepSurfaceModel {
+        kind: "cylinder".into(),
+        origin: Some(vec![o.x(), o.y(), o.z()]),
+        axis: Some(vec![a.x(), a.y(), a.z()]),
+        radius: cyl.radius(),
+        ..Default::default()
+    })
+}
+
+fn extract_cone_surface(adaptor: &BRepAdaptorSurface) -> Result<BrepSurfaceModel, String> {
+    let cone = adaptor.cone().map_err(|cause| cause.to_string())?;
+    let (o, a) = (cone.location(), cone.axis().direction());
+    Ok(BrepSurfaceModel {
+        kind: "cone".into(),
+        origin: Some(vec![o.x(), o.y(), o.z()]),
+        axis: Some(vec![a.x(), a.y(), a.z()]),
+        radius: cone.ref_radius(),
+        half_angle: cone.semi_angle(),
+        ..Default::default()
+    })
+}
+
+fn extract_sphere_surface(adaptor: &BRepAdaptorSurface) -> Result<BrepSurfaceModel, String> {
+    let sph = adaptor.sphere().map_err(|cause| cause.to_string())?;
+    let (o, a) = (sph.location(), sph.position().direction());
+    Ok(BrepSurfaceModel {
+        kind: "sphere".into(),
+        origin: Some(vec![o.x(), o.y(), o.z()]),
+        axis: Some(vec![a.x(), a.y(), a.z()]),
+        radius: sph.radius(),
+        ..Default::default()
+    })
+}
+
+fn extract_torus_surface(adaptor: &BRepAdaptorSurface) -> Result<BrepSurfaceModel, String> {
+    let tor = adaptor.torus().map_err(|cause| cause.to_string())?;
+    let (o, a) = (tor.location(), tor.axis().direction());
+    Ok(BrepSurfaceModel {
+        kind: "torus".into(),
+        origin: Some(vec![o.x(), o.y(), o.z()]),
+        axis: Some(vec![a.x(), a.y(), a.z()]),
+        major_radius: tor.major_radius(),
+        minor_radius: tor.minor_radius(),
+        ..Default::default()
+    })
+}
+
+fn extract_bspline_surface(
+    face: &Face,
+    adaptor: &BRepAdaptorSurface,
+) -> Result<BrepSurfaceModel, String> {
+    let bs = face_to_bspline_model(face, adaptor)?;
+    Ok(BrepSurfaceModel {
+        kind: "bspline".into(),
+        bspline: Some(bs),
+        ..Default::default()
+    })
+}
+
+/// A NURBS surface has natural sides, and a loop on these sides trims nothing. A loop without curves
+/// in U and V counts as a trim. The other surfaces have no sides, thus each edge trims them, but not
+/// the seam of a closed surface.
+fn is_face_trimmed(face: &Face, read: &BrepFaceModel) -> bool {
+    let kind = BRepAdaptorSurface::with_face(face, true).and_then(|it| it.get_type());
+    match kind {
+        Ok(SurfaceType::BSplineSurface) => is_trimmed(read).unwrap_or(true),
+        _ => !is_only_seams(&read.loops),
+    }
+}
+
+/// The loops use a seam two times, one time in each direction. A pole has no length.
+fn is_only_seams(loops: &[BrepLoopModel]) -> bool {
+    let sides = || loops.iter().flat_map(|trim| &trim.uses);
+    let count = |edge: i32| sides().filter(|side| side.edge == edge).count();
+    sides().all(|side| side.edge == POLE_EDGE || count(side.edge) == 2)
+}
+
+#[cfg(test)]
+#[path = "geometry_readback_tests.rs"]
+mod tests;

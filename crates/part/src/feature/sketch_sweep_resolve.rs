@@ -70,6 +70,19 @@ impl SketchSweepDefinition {
         })
     }
 
+    fn resolve_thin(
+        &self,
+        snapshot: &DocumentSnapshot,
+    ) -> Result<Option<crate::feature::thin_feature::ResolvedThinFeature>, SketchSweepError> {
+        self.0
+            .thin_feature
+            .map(|spec| {
+                spec.resolve(&snapshot.parameters)
+                    .map_err(|cause| SketchSweepError::Definition(format!("sweep thin: {cause}")))
+            })
+            .transpose()
+    }
+
     fn resolve_sources<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,
@@ -78,23 +91,16 @@ impl SketchSweepDefinition {
         ) -> Result<ResolvedDocumentSketch<'a>, DocumentSketchPlacementError>,
     ) -> Result<ResolvedSketchSweep<'a>, SketchSweepError> {
         let source = |owner| {
-            resolve(owner).map_err(|cause| SketchSweepError::Placement {
+            resolve(owner).map_err(|c| SketchSweepError::Placement {
                 owner,
-                cause: Box::new(cause),
+                cause: Box::new(c),
             })
         };
         let profile = source(self.0.profile_sketch)?;
         validate_curves(&profile, profile_curves(&self.0.profile))?;
         let path = resolve_sweep_path(snapshot, self.0.path_sketch, &self.0.path, &source)?;
         let (taper, twist) = resolve_sweep_angles(self, snapshot)?;
-        let thin_feature = self
-            .0
-            .thin_feature
-            .map(|spec| {
-                spec.resolve(&snapshot.parameters)
-                    .map_err(|cause| SketchSweepError::Definition(format!("sweep thin: {cause}")))
-            })
-            .transpose()?;
+        let thin_feature = self.resolve_thin(snapshot)?;
         Ok(self.build_resolved_sweep(profile, path, taper, twist, thin_feature))
     }
 

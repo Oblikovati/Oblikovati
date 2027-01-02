@@ -179,6 +179,7 @@ fn build_part_with_cylinder(
         holes: vec![],
     };
     let cyl_def = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(1),
         selection: cyl_selection,
@@ -189,6 +190,7 @@ fn build_part_with_cylinder(
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         extent: None,
@@ -290,6 +292,7 @@ fn add_extrude(
         ExtrudeOp::NewSolid => (None, None),
     };
     let def = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch,
         selection,
@@ -300,6 +303,7 @@ fn add_extrude(
         reversed_normal,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         extent: None,

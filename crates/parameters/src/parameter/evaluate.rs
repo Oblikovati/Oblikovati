@@ -15,6 +15,17 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         };
         let binding = formula.expression.bind(|name| self.find(name));
         let drivers = binding.bound_ids();
+        self.store_binding(id, binding);
+        if let Err(error) = self.graph.replace_drivers(id, &drivers) {
+            self.graph.replace_drivers(id, &[])?;
+            self.fail(id, ParameterFailure::Cycle(error.clone()));
+            return Err(error.into());
+        }
+        self.clear_non_external_failure(id);
+        Ok(())
+    }
+
+    fn store_binding(&mut self, id: Id, binding: BoundExpression<Id>) {
         self.records
             .get_mut(&id)
             .expect("registered parameter")
@@ -22,11 +33,9 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
             .as_mut()
             .expect("numeric parameter")
             .binding = binding;
-        if let Err(error) = self.graph.replace_drivers(id, &drivers) {
-            self.graph.replace_drivers(id, &[])?;
-            self.fail(id, ParameterFailure::Cycle(error.clone()));
-            return Err(error.into());
-        }
+    }
+
+    fn clear_non_external_failure(&mut self, id: Id) {
         let state = &mut self
             .records
             .get_mut(&id)
@@ -39,7 +48,6 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         ) {
             state.health = ParameterHealth::Healthy;
         }
-        Ok(())
     }
 
     pub(super) fn recompute(&mut self, changed: Id) -> Result<(), ParameterError<Id>> {
@@ -98,23 +106,23 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         &self,
         binding: &BoundExpression<Id>,
     ) -> Result<(), ParameterFailure<Id>> {
-        let blocked: Vec<Id> = binding
-            .bound_ids()
-            .into_iter()
-            .filter(|driver| self.records[driver].state.current().is_none())
-            .collect();
+        let ids = binding.bound_ids();
+        let blocked = self.filter_bound(&ids, |s| s.current().is_none());
         if !blocked.is_empty() {
             return Err(ParameterFailure::BlockedBy(blocked));
         }
-        let nonnumeric: Vec<Id> = binding
-            .bound_ids()
-            .into_iter()
-            .filter(|driver| self.records[driver].state.current_value().is_none())
-            .collect();
+        let nonnumeric = self.filter_bound(&ids, |s| s.current_value().is_none());
         if !nonnumeric.is_empty() {
             return Err(ParameterFailure::NonNumeric(nonnumeric));
         }
         Ok(())
+    }
+
+    fn filter_bound(&self, ids: &[Id], predicate: impl Fn(&ParameterState<Id>) -> bool) -> Vec<Id> {
+        ids.iter()
+            .copied()
+            .filter(|id| predicate(&self.records[id].state))
+            .collect()
     }
 
     fn succeed(&mut self, id: Id, value: ParameterValue) {

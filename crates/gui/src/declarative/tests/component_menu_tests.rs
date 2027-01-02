@@ -188,3 +188,90 @@ fn the_suppression_notice_keeps_the_frequency_and_the_answer() {
         "{answer:?}"
     );
 }
+
+#[test]
+fn the_center_of_gravity_message_keeps_the_frequency_only_with_ok() {
+    let _lease = crate::test_context::acquire();
+    let frequency = GuiShellAction::SetPromptFrequency {
+        prompt: oblikovati_command_core::ApplicationPrompt::UpdateCenterOfGravity,
+        frequency: oblikovati_command_core::PromptFrequency::SuppressPermanently,
+    };
+    for (answer, is_kept) in [("OK", true), ("Cancel", false)] {
+        let mut probe = assembly();
+        probe.request.commands.sheet_notice = Some(GuiSheetNotice {
+            title: "Center of Gravity",
+            text: "The center of gravity is out of date. Update now?".into(),
+            answer: "OK",
+        });
+        probe.press("Always show this message", GuiPointerButton::Left);
+        probe.press("Suppress permanently", GuiPointerButton::Left);
+        let actions = probe.press(answer, GuiPointerButton::Left);
+        assert_eq!(actions.contains(&frequency), is_kept, "{actions:?}");
+        assert!(actions.contains(&GuiShellAction::CloseSheetNotice));
+    }
+}
+
+#[test]
+fn a_question_runs_its_command_only_with_ok() {
+    let _lease = crate::test_context::acquire();
+    let command = GuiShellAction::Command("Edit.DeleteModel.Confirm");
+    for (answer, is_run) in [("OK", true), ("Cancel", false)] {
+        let mut probe = assembly();
+        probe.request.commands.sheet_notice = Some(GuiSheetNotice {
+            title: crate::DELETE_MODEL_TITLE,
+            text: "Delete model?".into(),
+            answer: "OK",
+        });
+        let actions = probe.press(answer, GuiPointerButton::Left);
+        assert_eq!(actions.contains(&command), is_run, "{actions:?}");
+        assert!(actions.contains(&GuiShellAction::CloseSheetNotice));
+    }
+}
+
+#[test]
+fn the_message_about_an_outdated_component_offers_its_frequency() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    probe.request.commands.sheet_notice = Some(GuiSheetNotice {
+        title: crate::OUTDATED_COMPONENT_TITLE,
+        text: "Plate needs an update.".into(),
+        answer: "OK",
+    });
+    probe.press("Always show this message", GuiPointerButton::Left);
+    probe.press("Suppress for this session", GuiPointerButton::Left);
+    let actions = probe.press("OK", GuiPointerButton::Left);
+    let frequency = GuiShellAction::SetPromptFrequency {
+        prompt: oblikovati_command_core::ApplicationPrompt::OutdatedComponent,
+        frequency: oblikovati_command_core::PromptFrequency::SuppressForSession,
+    };
+    assert!(actions.contains(&frequency), "{actions:?}");
+    assert!(actions.contains(&GuiShellAction::CloseSheetNotice));
+}
+
+#[test]
+fn the_layout_dialog_shows_its_component_and_gives_each_answer() {
+    let _lease = crate::test_context::acquire();
+    let answers = [
+        ("Browse", GuiLayoutAnswer::Browse),
+        ("OK", GuiLayoutAnswer::Accept),
+        ("Cancel", GuiLayoutAnswer::Cancel),
+    ];
+    for (label, answer) in answers {
+        let mut probe = assembly();
+        probe.request.commands.layout_component = Some("/work/Bolt.opd".into());
+        let name = probe.find("Document Name");
+        assert_eq!(name.value.as_deref(), Some("/work/Bolt.opd"));
+        let actions = probe.press(label, GuiPointerButton::Left);
+        let wanted = GuiShellAction::LayoutComponent(answer);
+        assert!(actions.contains(&wanted), "{actions:?}");
+    }
+}
+
+#[test]
+fn the_layout_dialog_without_a_component_cannot_be_accepted() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    probe.request.commands.layout_component = Some(String::new());
+    assert!(!probe.find("OK").enabled);
+    assert!(probe.find("Browse").enabled);
+}

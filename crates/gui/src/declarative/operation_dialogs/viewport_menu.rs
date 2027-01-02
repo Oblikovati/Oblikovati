@@ -1,11 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The menu of the right mouse button in the viewport. The host owns its commands (#4308, #4422).
 
-use super::marking_flick::MarkingFlick;
+use super::{marking_flick::MarkingFlick, menu_place::MenuPlace};
 use crate::accessible_controls::AccessibleControls;
 use crate::icons::GuiRibbonIcons;
 use crate::{GuiCommandState, GuiShellAction};
-use imgui::{Condition, Ui};
+use imgui::Ui;
 use oblikovati_command_core::MarkingMenuStyle;
 
 const POPUP: &str = "##viewport-menu";
@@ -86,14 +86,17 @@ pub struct GuiViewportMenu {
 pub(crate) struct ViewportMenuLook<'a> {
     pub icons: &'a GuiRibbonIcons,
     pub marking_menu_enabled: bool,
+    pub can_repeat_wheel: bool,
 }
 
-/// The menu that this window opened last.
+/// The menu that this window opened last. It stays known when the host has no menu: the host keeps
+/// the menu of a sketch that closed, and an old menu must not open with the next sketch.
 #[derive(Default)]
 pub(crate) struct ViewportMenuUi {
     opened: Option<u64>,
     is_shown: bool,
-    anchor: [f32; 2],
+    repeat_wheel_requested: bool,
+    place: MenuPlace,
     flick: MarkingFlick,
 }
 
@@ -101,6 +104,11 @@ impl ViewportMenuUi {
     /// The menu was on the screen in the last frame that the window drew.
     pub(crate) fn is_shown(&self) -> bool {
         self.is_shown
+    }
+
+    /// Consume a request from the viewport menu to reopen the navigation wheel.
+    pub(crate) fn take_repeat_wheel_request(&mut self) -> bool {
+        std::mem::take(&mut self.repeat_wheel_requested)
     }
 
     pub(crate) fn draw(
@@ -114,16 +122,14 @@ impl ViewportMenuUi {
         let menu = usable_menu(state, look);
         let token = menu.map(|menu| menu.token);
         let is_new = token.is_some() && token != self.opened;
-        // A press that the window did not show yet would close the new menu.
         if is_new && crate::widget_abi::input_waits(ui) {
             return;
         }
         if self.opened.is_none() && token.is_none() {
-            self.is_shown = false;
-            return;
+            return self.is_shown = false;
         }
         self.show(ui, (state, look), (menu, is_new), actions);
-        self.opened = token;
+        self.opened = token.or(self.opened);
     }
 
     fn show(
@@ -134,15 +140,17 @@ impl ViewportMenuUi {
         actions: &mut Vec<GuiShellAction>,
     ) {
         let flicked = menu.and_then(|menu| self.flicked_action(state, menu, look));
-        let radial = menu.filter(|menu| shows_directions(state, menu, look));
-        self.place(ui, is_new, radial);
+        let radial = menu.is_some_and(|menu| shows_directions(state, menu, look));
+        self.place.prepare(ui, is_new, radial.then_some(ROW_HEIGHT));
         if is_new && flicked.is_none() {
             ui.open_popup(POPUP);
         }
         // A flick or a tool started, or the sketch closed, thus the rows are not valid now.
         let menu = menu.filter(|_| flicked.is_none());
         actions.extend(flicked);
-        self.is_shown = draw_popup(ui, state, menu, look, actions);
+        let repeat = &mut self.repeat_wheel_requested;
+        let size = draw_popup(ui, state, menu, look, repeat, actions);
+        self.is_shown = self.place.note_size(size);
     }
 
     /// The command that a drag of the right button starts. The classic menu has no directions.
@@ -156,20 +164,6 @@ impl ViewportMenuUi {
         let starts = shows_directions(state, menu, look) && is_enabled(row, state);
         starts.then(|| row.action.clone())
     }
-
-    /// Keep the cursor of a new menu, and put the center of the sectors there.
-    fn place(&mut self, ui: &Ui, is_new: bool, radial: Option<&GuiViewportMenu>) {
-        if is_new {
-            self.anchor = ui.io().mouse_pos;
-        }
-        if radial.is_none() {
-            return;
-        }
-        let row = ROW_HEIGHT + ui.clone_style().item_spacing[1];
-        let top = self.anchor[1] - 1.5 * row;
-        let at = [self.anchor[0], top.max(0.)];
-        crate::widget_abi::window_position_with_pivot(ui, at, [0.5, 0.], Condition::Appearing);
-    }
 }
 
 /// A menu without rows and sectors would be an empty window.
@@ -181,27 +175,61 @@ fn usable_menu<'a>(
     menu.filter(|menu| shows_sectors(menu, look) || !menu.rows.is_empty())
 }
 
+/// The answer is the size of the menu window; `None` when the menu is closed.
 fn draw_popup(
     ui: &Ui,
     state: &GuiCommandState,
     menu: Option<&GuiViewportMenu>,
     look: &ViewportMenuLook<'_>,
+    repeat_wheel: &mut bool,
     actions: &mut Vec<GuiShellAction>,
-) -> bool {
-    let Some(_popup) = ui.popup_menu(POPUP) else {
-        return false;
-    };
+) -> Option<[f32; 2]> {
+    let _popup = ui.popup_menu(POPUP)?;
     let Some(menu) = menu else {
         ui.close_current_popup();
-        return false;
+        return None;
     };
+    let body = ui.begin_group();
+    draw_popup_body(ui, state, menu, look, repeat_wheel, actions);
+    body.end();
+    leave_with_escape(ui);
+    let (rows, border) = (ui.item_rect_size(), ui.clone_style().window_padding);
+    Some([0, 1].map(|axis| rows[axis] + 2. * border[axis]))
+}
+
+/// Dear ImGui lets one Escape take back only the open group. A menu of the view closes completely,
+/// but a menu of the ribbon keeps its parent (#4430).
+fn leave_with_escape(ui: &Ui) {
+    if ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+        ui.close_current_popup();
+    }
+}
+
+fn draw_popup_body(
+    ui: &Ui,
+    state: &GuiCommandState,
+    menu: &GuiViewportMenu,
+    look: &ViewportMenuLook<'_>,
+    repeat_wheel: &mut bool,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    draw_repeat_wheel_row(ui, look.can_repeat_wheel, repeat_wheel);
     if shows_sectors(menu, look) {
         draw_sectors(ui, state, menu, look, actions);
     }
     for row in &menu.rows {
         draw_row(ui, state, row, actions);
     }
-    true
+}
+
+fn draw_repeat_wheel_row(ui: &Ui, can_repeat: bool, repeat_wheel: &mut bool) {
+    if !can_repeat {
+        return;
+    }
+    if ui.menu_row("Repeat Navigation Wheel") {
+        *repeat_wheel = true;
+    }
+    ui.separator();
 }
 
 /// The classic menu is a list, thus it has no directions.
@@ -246,15 +274,25 @@ fn draw_grid(
     let style = state.marking_menu_display.style;
     let size = [cell_width(ui, menu, style), ROW_HEIGHT];
     for columns in GRID {
-        for (column, quadrant) in columns.into_iter().enumerate() {
-            if column > 0 {
-                ui.same_line();
-            }
-            let mut sectors = menu.sectors.iter();
-            match sectors.find(|sector| Some(sector.quadrant) == quadrant) {
-                Some(sector) => draw_sector(ui, state, &sector.row, (icons, style, size), actions),
-                None => ui.dummy(size),
-            }
+        draw_grid_row(ui, state, menu, columns, (icons, style, size), actions);
+    }
+}
+
+fn draw_grid_row(
+    ui: &Ui,
+    state: &GuiCommandState,
+    menu: &GuiViewportMenu,
+    columns: [Option<u8>; 3],
+    look: (&GuiRibbonIcons, MarkingMenuStyle, [f32; 2]),
+    actions: &mut Vec<GuiShellAction>,
+) {
+    for (column, quadrant) in columns.into_iter().enumerate() {
+        if column > 0 {
+            ui.same_line();
+        }
+        match menu.sectors.iter().find(|s| Some(s.quadrant) == quadrant) {
+            Some(s) => draw_sector(ui, state, &s.row, look, actions),
+            None => ui.dummy(look.2),
         }
     }
 }
@@ -277,8 +315,21 @@ fn draw_sector(
     actions: &mut Vec<GuiShellAction>,
 ) {
     let _disabled = ui.begin_disabled(!is_enabled(row, state));
-    let glyph = crate::icons::action_glyph(&row.action);
-    let glyph = glyph.filter(|_| style != MarkingMenuStyle::TextOnly);
+    if draw_sector_button(ui, icons, row, style, size) {
+        actions.push(row.action.clone());
+        ui.close_current_popup();
+    }
+}
+
+fn draw_sector_button(
+    ui: &Ui,
+    icons: &GuiRibbonIcons,
+    row: &GuiViewportMenuRow,
+    style: MarkingMenuStyle,
+    size: [f32; 2],
+) -> bool {
+    let glyph =
+        crate::icons::action_glyph(&row.action).filter(|_| style != MarkingMenuStyle::TextOnly);
     let shows_text = style != MarkingMenuStyle::IconOnly;
     let pressed = match glyph {
         Some(glyph) => icons.cell_button(ui, &row.label, glyph, size, shows_text),
@@ -287,10 +338,7 @@ fn draw_sector(
     if !shows_text && ui.is_item_hovered() {
         ui.tip_text(&row.label);
     }
-    if pressed {
-        actions.push(row.action.clone());
-        ui.close_current_popup();
-    }
+    pressed
 }
 
 fn is_enabled(row: &GuiViewportMenuRow, state: &GuiCommandState) -> bool {

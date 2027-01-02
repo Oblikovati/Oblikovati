@@ -17,24 +17,33 @@ impl DrawingDocument {
     pub fn add_revision_cloud(
         &mut self,
         requested_name: &str,
-        [x_mm, y_mm]: [f64; 2],
-        [width_mm, height_mm]: [f64; 2],
+        origin: [f64; 2],
+        size: [f64; 2],
         tag: &str,
     ) -> Result<DrawingAnnotationDefinition, DrawingError> {
         let sheet = self.active_sheet();
         let name = unique_name(requested_name, &self.sheets()[sheet].annotations);
-        let cloud = DrawingAnnotationDefinition::RevisionCloud {
-            name,
-            x_mm,
-            y_mm,
-            width_mm,
-            height_mm,
-            tag: tag.into(),
-            characteristic: None,
-            material_removal: None,
-        };
+        let cloud = build_revision_cloud(name, origin, size, tag);
         self.add_annotation_definition(sheet, cloud.clone())?;
         Ok(cloud)
+    }
+}
+
+fn build_revision_cloud(
+    name: String,
+    [x_mm, y_mm]: [f64; 2],
+    [width_mm, height_mm]: [f64; 2],
+    tag: &str,
+) -> DrawingAnnotationDefinition {
+    DrawingAnnotationDefinition::RevisionCloud {
+        name,
+        x_mm,
+        y_mm,
+        width_mm,
+        height_mm,
+        tag: tag.into(),
+        characteristic: None,
+        material_removal: None,
     }
 }
 
@@ -77,13 +86,8 @@ impl DrawingRevisionCloudPresentation<'_> {
     /// Example: `cloud.visible_segments([420., 297.], 0.3)` for a display at 0.3 mm per pixel.
     pub fn visible_segments(&self, sheet_mm: [f64; 2], mm_per_pixel: f64) -> Vec<[[f64; 2]; 2]> {
         let [x, y] = self.origin_mm;
-        let [width, height] = self.size_mm;
-        let corners = [
-            [x, y],
-            [x + width, y],
-            [x + width, y + height],
-            [x, y + height],
-        ];
+        let [w, h] = self.size_mm;
+        let corners = [[x, y], [x + w, y], [x + w, y + h], [x, y + h]];
         let mut segments = Vec::new();
         for index in 0..4 {
             let axis = index % 2;
@@ -117,24 +121,31 @@ impl ScallopEdge {
     ) {
         let count = scallops(self.length);
         let step = self.length / count;
-        // Below a screen pixel the bumps are indistinguishable. A straight edge also bounds
-        // the rendering cost when viewing unusually large sheets.
+        // Below a screen pixel the bumps are indistinguishable.
         if step < mm_per_pixel {
             segments.push([self.start, self.end]);
             return;
         }
-        let projection = |coordinate| self.direction * (coordinate - self.start[self.axis]);
-        let a = projection(0.);
-        let b = projection(sheet_length);
+        let (first, end) = self.visible_scallop_range(sheet_length, step, count);
+        for scallop in first..end {
+            self.append_scallop(segments, scallop, step);
+        }
+    }
+
+    fn visible_scallop_range(&self, sheet_length: f64, step: f64, count: f64) -> (usize, usize) {
+        let proj = |coord| self.direction * (coord - self.start[self.axis]);
+        let (a, b) = (proj(0.), proj(sheet_length));
         let first = (a.min(b) / step).floor().clamp(0., count) as usize;
         let end = (a.max(b) / step).ceil().clamp(0., count) as usize;
-        for scallop in first..end {
-            let mut from = self.point(scallop, step, 0);
-            for index in 1..=SEGMENTS_PER_SCALLOP {
-                let to = self.point(scallop, step, index);
-                segments.push([from, to]);
-                from = to;
-            }
+        (first, end)
+    }
+
+    fn append_scallop(&self, segments: &mut Vec<[[f64; 2]; 2]>, scallop: usize, step: f64) {
+        let mut from = self.point(scallop, step, 0);
+        for index in 1..=SEGMENTS_PER_SCALLOP {
+            let to = self.point(scallop, step, index);
+            segments.push([from, to]);
+            from = to;
         }
     }
 

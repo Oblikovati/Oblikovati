@@ -5,19 +5,25 @@
 //! selected. Each commit is one undo step, and a refused commit makes none.
 
 use crate::{
+    host::{sketch_rotate_dimensions::turned_dimension_updates, sketch_stretch::stretch},
+    open_document::OpenDocument,
     types::WorkspaceError,
+    workspace_sketch_blocks::group_block,
+    workspace_sketch_chamfer::add_tool_sizes,
     workspace_sketch_choice::RefusedDimension,
+    workspace_sketch_dimension::add_new_dimension,
+    workspace_sketch_fillet::{note_fillet, sketch_session},
+    workspace_sketch_image_change::{has_picks, scale_picked_images},
+    workspace_sketch_pattern::place_pattern,
+    workspace_sketch_relation::add_new_constraint,
     workspace_sketch_reports::{region_report, report_problems, target_sketch},
     workspace_state::WorkspaceState,
 };
 use oblikovati_api::{
-    types::{OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior},
-    wire::{
-        AddConstraintArgs, AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT,
-        METHOD_SKETCH_ADD_DIMENSION,
-    },
+    types::{OVER_CONSTRAINED_PROMPT, OverConstrainedDimensionBehavior, SketchMoveDimensionPolicy},
+    wire::{AddDimensionArgs, METHOD_SKETCH_ADD_CONSTRAINT, METHOD_SKETCH_ADD_DIMENSION},
 };
-use oblikovati_command_core::{CommandSlice, PanelValue, SketchDimensionLabel};
+use oblikovati_command_core::{CommandSlice, PanelValue};
 use oblikovati_foundation::{DocumentId, DomainError};
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{
@@ -41,7 +47,7 @@ pub(crate) fn try_commit(
         usual == OVER_CONSTRAINED_PROMPT
             && PartDocument::refuses_over_constraint(&cause.to_string())
     });
-    state.session_scalars.refused_dimension = choice.then(|| RefusedDimension {
+    state.session_scalars.sketch.refused_dimension = choice.then(|| RefusedDimension {
         document,
         command: command_id.to_owned(),
         values: values.clone(),
@@ -114,7 +120,7 @@ pub(crate) fn edited_sketch(
     state: &WorkspaceState,
     document: DocumentId,
 ) -> Result<DocumentSketchId, WorkspaceError> {
-    let sessions = &state.session_scalars.sketch_wire_sessions;
+    let sessions = &state.session_scalars.sketch.sketch_wire_sessions;
     let edited = sessions
         .get(&document)
         .and_then(|session| session.edited_sketch());
@@ -130,7 +136,7 @@ pub(crate) fn tool_session(
     state: &WorkspaceState,
     document: DocumentId,
 ) -> Result<SketchWireSession, WorkspaceError> {
-    let sessions = &state.session_scalars.sketch_wire_sessions;
+    let sessions = &state.session_scalars.sketch.sketch_wire_sessions;
     let mut session = sessions.get(&document).cloned().unwrap_or_default();
     session.set_settings(state.sketch_settings_of(document));
     Ok(session)
@@ -146,16 +152,30 @@ fn commit_tool(
     (tool, values): (SketchToolSlice, &PanelValues),
     over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<String, WorkspaceError> {
-    let sketch = target_sketch(state, document, (&tool, values))?;
-    if tool.kind() == SketchToolKind::Doctor {
-        return report_problems(state, (document, sketch), (&tool, values));
-    }
-    if tool.uses_contract() {
-        return send_request(state, (document, sketch), (&tool, values));
-    }
+    let target = (document, target_sketch(state, document, (&tool, values))?);
     let label = tool_label(&tool);
-    place(state, (document, sketch), (tool, values), over_constrained)?;
+    match tool.kind() {
+        SketchToolKind::Doctor => return report_problems(state, target, (&tool, values)),
+        _ if tool.uses_contract() => return send_request(state, target, (&tool, values)),
+        SketchToolKind::CloseLoop if leaves_loop(state, target, (&tool, values)) => {}
+        SketchToolKind::CreateBlock => group_block(state, target, (&tool, values))?,
+        SketchToolKind::CircularPattern => place_pattern(state, target, (&tool, values))?,
+        _ => drop(place(state, target, (tool, values), over_constrained)?),
+    }
     Ok(label)
+}
+
+/// The loop has no ends that the tool can join, thus a commit would only add an empty Undo step.
+fn leaves_loop(
+    state: &WorkspaceState,
+    (document, sketch): (DocumentId, DocumentSketchId),
+    (tool, values): (&SketchToolSlice, &PanelValues),
+) -> bool {
+    let placed = state.sketches_of(document).map(|all| all.get(sketch));
+    let (Some(Ok(placed)), Some(sheet)) = (placed, state.sketch_parameters(document)) else {
+        return false;
+    };
+    tool.leaves_loop(values, placed.geometry(), sheet)
 }
 
 /// Draw with the tool as one step of Undo; returns the entities that it made or changed.
@@ -166,15 +186,23 @@ pub(crate) fn place(
     over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<Vec<u64>, WorkspaceError> {
     let session = tool_session(state, document)?;
-    let keeps_sizes = state.shell.sketch_options.create_dimensions_on_value_input;
-    let (made, _) = state.edit_part(document, tool_label(&tool), |part| {
-        let (entities, sizes) = draw(part, sketch, tool, values, &session)?;
-        for size in sizes.iter().filter(|_| keeps_sizes) {
-            part.add_tool_sketch_dimension(sketch, size, over_constrained)?;
-        }
-        Ok(entities)
+    let keeps_sizes = keeps_sizes_of(state, &tool);
+    let ((made, kept), _) = state.edit_part(document, tool.undo_step_name(), |part| {
+        let (made, mut sizes) = change(part, sketch, (tool, values, &session))?;
+        sizes.retain(|_| keeps_sizes);
+        let source = (&tool, values, &session);
+        let kept = add_tool_sizes(part, sketch, source, (&sizes, over_constrained))?;
+        Ok((made, kept))
     })?;
-    Ok(made)
+    sketch_session(state, document).note_chamfer(sketch.0, (&tool, values), kept);
+    note_fillet(state, (document, sketch), (&tool, values), made)
+}
+
+/// The sizes of the tool become dimensions. The option is about sizes that the user types while
+/// drawing; the dimensions of Auto Dimension are its result, thus they always stay (#4430).
+fn keeps_sizes_of(state: &WorkspaceState, tool: &SketchToolSlice) -> bool {
+    tool.kind() == SketchToolKind::AutoDimension
+        || state.shell.sketch_options.create_dimensions_on_value_input
 }
 
 /// Let the contract method of the tool do its work; returns what the user sees.
@@ -183,16 +211,62 @@ fn send_request(
     (document, sketch): (DocumentId, DocumentSketchId),
     (tool, values): (&SketchToolSlice, &PanelValues),
 ) -> Result<String, WorkspaceError> {
-    let part = state.require_part(document)?.document();
+    let session = state.require_part(document)?;
+    let (part, next_change) = (session.document(), session.next_change());
     let placed = part.sketches().get(sketch).map_err(sketch_error)?;
     let index = part.sketches().wire_index(sketch).map_err(sketch_error)?;
     let request = tool.contract_request(index, values, placed.geometry(), part.parameters());
     let (method, body) = request?;
     let units = part.parameters().units().clone();
     let reply = dispatch(state, method, &body)?;
+    name_steps(state, (document, next_change), tool);
     match tool.kind() {
         SketchToolKind::RegionProperties => region_report(&units, &reply),
         _ => Ok(tool_label(tool)),
+    }
+}
+
+/// Give the undo steps from `first` on the name of the tool. The contract method names its step
+/// after itself, but the user knows the tool (#4430).
+fn name_steps(
+    state: &mut WorkspaceState,
+    (document, first): (DocumentId, u64),
+    tool: &SketchToolSlice,
+) {
+    if let Some(OpenDocument::Part(session)) = state.documents.get_mut(&document) {
+        session.name_changes_since(first, &tool.undo_step_name());
+    }
+}
+
+/// The entities that the tool made or changed, and the sizes that can become dimensions.
+fn change(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    (tool, values, session): (SketchToolSlice, &PanelValues, &SketchWireSession),
+) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
+    if let Some((mut images, others)) = scale_picked_images(part, sketch, (&tool, values))? {
+        if !has_picks(&others) {
+            return Ok((images, Vec::new()));
+        }
+        let (made, sizes) = change_geometry(part, sketch, (tool, &others, session))?;
+        images.extend(made);
+        return Ok((images, sizes));
+    }
+    change_geometry(part, sketch, (tool, values, session))
+}
+
+fn change_geometry(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    (tool, values, session): (SketchToolSlice, &PanelValues, &SketchWireSession),
+) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
+    match tool.turned_dimension_policy(values) {
+        Some(policy) if tool.kind() == SketchToolKind::Stretch => {
+            let made = stretch(part, sketch, (tool, values), &policy)?;
+            Ok((made, Vec::new()))
+        }
+        Some(policy) => turn(part, sketch, (tool, values, session), &policy),
+        None => draw(part, sketch, tool, values, session),
     }
 }
 
@@ -216,12 +290,35 @@ fn draw(
     })
 }
 
+/// Rotate or scale, and give the dimensions their new values before the solver sees the new geometry;
+/// otherwise it turns the geometry back.
+fn turn(
+    part: &mut PartDocument,
+    sketch: DocumentSketchId,
+    (tool, values, session): (SketchToolSlice, &PanelValues, &SketchWireSession),
+    policy: &SketchMoveDimensionPolicy,
+) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
+    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
+    let mut turned = placed.geometry().clone();
+    let made = part.edit_sketches_and_parameters(|_, parameters, ids, _| {
+        let session = Some((session, sketch.0));
+        tool.edit_sketch(values, &mut turned, parameters, ids, session)
+    })?;
+    for (name, expression) in
+        turned_dimension_updates(part, &turned, (&made.0, tool.kind()), policy)?
+    {
+        part.set_parameter_expression(&name, &expression)?;
+    }
+    part.replace_sketch_geometry(sketch, turned)?;
+    Ok(made)
+}
+
 fn tool_label(tool: &SketchToolSlice) -> String {
     let descriptor = tool.command_descriptor().into_option();
     descriptor.map_or_else(|| format!("{:?}", tool.kind()), |found| found.display_name)
 }
 
-fn dispatch(
+pub(crate) fn dispatch(
     state: &mut WorkspaceState,
     method: &str,
     body: &serde_json::Value,
@@ -243,11 +340,11 @@ fn commit_constraint(
     over_constrained: OverConstrainedDimensionBehavior,
 ) -> Result<String, WorkspaceError> {
     let sketch = edited_sketch(state, document)?;
-    let label = format!("Add {:?}", slice.kind());
-    state.edit_part(document, label.clone(), |part| {
-        add_new_relation(part, sketch, (slice, values), over_constrained)
+    state.edit_part(document, slice.undo_step_name(), |part| {
+        let values = with_midpoints(part, sketch, values)?;
+        add_new_relation(part, sketch, (slice, &values), over_constrained)
     })?;
-    Ok(label)
+    Ok(format!("Add {:?}", slice.kind()))
 }
 
 /// Add the relation, and refuse one that repeats what the sketch already fixes.
@@ -262,48 +359,40 @@ fn add_new_relation(
     let (method, body) = slice.contract_request(index, values, placed.geometry())?;
     match method {
         METHOD_SKETCH_ADD_CONSTRAINT => {
-            let request: AddConstraintArgs = decode(method, &body)?;
-            part.add_new_sketch_constraint(sketch, &request)?;
+            add_new_constraint(part, sketch, &decode(method, &body)?)?;
         }
         METHOD_SKETCH_ADD_DIMENSION => {
-            let mut request: AddDimensionArgs = decode(method, &body)?;
-            if !has_typed_size(values) {
-                request.expression = part.measured_dimension_source(sketch, &request)?;
-            }
-            part.add_tool_sketch_dimension(sketch, &request, over_constrained)?;
+            add_new_dimension(part, sketch, &body, values, over_constrained)?;
         }
         other => return Err(unknown_relation(other)),
     }
     Ok(())
 }
 
-/// Without a typed size, the dimension keeps the current one.
-fn has_typed_size(values: &PanelValues) -> bool {
-    match values.get("value") {
-        Some(PanelValue::Expression(typed) | PanelValue::Text(typed)) => !typed.trim().is_empty(),
-        _ => false,
-    }
-}
-
-/// The label of the dimension that a click at `place` would make with `values`.
-pub(crate) fn preview_dimension(
-    part: &PartDocument,
+/// The values with a sketch point for each midpoint that the user picked.
+pub(crate) fn with_midpoints(
+    part: &mut PartDocument,
     sketch: DocumentSketchId,
-    (mut values, place): (PanelValues, [f64; 2]),
-) -> Result<SketchDimensionLabel, DomainError> {
-    SketchConstraintSlice::place_dimension_text(&mut values, place);
-    let slice = SketchConstraintSlice::new(SketchConstraintKind::GeneralDimension);
-    let placed = part.sketches().get(sketch).map_err(sketch_error)?;
-    let (method, body) = slice.contract_request(sketch.0 as i64, &values, placed.geometry())?;
-    part.sketch_dimension_preview(sketch, &decode(method, &body)?)
+    values: &PanelValues,
+) -> Result<PanelValues, DomainError> {
+    part.edit_sketches_and_parameters(|sketches, _, ids, _| {
+        let placed = sketches.get(sketch).map_err(sketch_error)?;
+        let mut geometry = placed.geometry().clone();
+        let known = geometry.points().len();
+        let changed = SketchConstraintSlice::with_midpoints(values, &mut geometry, ids)?;
+        if geometry.points().len() > known {
+            let replaced = sketches.replace_geometry(sketch, geometry);
+            replaced.map_err(sketch_error)?;
+        }
+        Ok(changed)
+    })
 }
-
 fn unknown_relation(method: &str) -> DomainError {
     let expected = format!("{METHOD_SKETCH_ADD_CONSTRAINT} or {METHOD_SKETCH_ADD_DIMENSION}");
     crate::workspace_tool_commit::domain_err(method, expected)
 }
 
-fn decode<T: serde::de::DeserializeOwned>(
+pub(crate) fn decode<T: serde::de::DeserializeOwned>(
     method: &str,
     body: &serde_json::Value,
 ) -> Result<T, DomainError> {

@@ -141,15 +141,23 @@ fn settle_cluster(
         relations: &cluster.relations,
         free: &free,
     };
-    let start = whole.oriented(start, &change.oriented);
-    let (reached, kept) = reach_most(whole, start, findings);
+    let (reached, kept) = reach_most(whole, whole.oriented(start, &change.oriented), findings);
     let problem = Problem {
         relations: &kept,
         ..whole
     };
-    let pins = own_pins(model, cluster, change);
-    let reached = travel_to(&problem, reached, &pins)?;
-    Ok(at_rest(&problem, change.placed, reached, pins))
+    finish_cluster(&problem, cluster, reached, change)
+}
+
+fn finish_cluster(
+    problem: &Problem<'_>,
+    cluster: &Cluster,
+    reached: Placements,
+    change: &Change,
+) -> Result<Placements, DomainError> {
+    let pins = own_pins(problem.model, cluster, change);
+    let moved = travel_to(problem, reached, &pins)?;
+    Ok(at_rest(problem, change.placed, moved, pins))
 }
 
 /// Satisfy all relations together, or as many of them as do not contradict each other.
@@ -189,21 +197,28 @@ fn at_rest(
     mut reached: Placements,
     mut held: Vec<Pin>,
 ) -> Placements {
-    let own = placed.filter(|id| problem.has(RelationId::Joint(*id)));
-    let Some(joint) = own.and_then(|id| problem.model.joints.get(&id)) else {
+    let Some(joint) = placed_joint(problem, placed) else {
         return reached;
     };
-    for variable in joint_variables(&joint.row.type_) {
-        let pin = rest_pin(joint, *variable);
-        if held.iter().any(|own| own.is_same_motion(&pin)) {
-            continue;
-        }
-        if let Some(next) = problem.travel(&reached, &held, pin) {
+    for &variable in joint_variables(&joint.row.type_) {
+        let pin = rest_pin(joint, variable);
+        if !held.iter().any(|own| own.is_same_motion(&pin))
+            && let Some(next) = problem.travel(&reached, &held, pin)
+        {
             reached = next;
             held.push(pin);
         }
     }
     reached
+}
+
+fn placed_joint<'a>(
+    problem: &'a Problem<'_>,
+    placed: Option<u64>,
+) -> Option<&'a super::joint::JointModel> {
+    placed
+        .filter(|id| problem.has(RelationId::Joint(*id)))
+        .and_then(|id| problem.model.joints.get(&id))
 }
 
 fn rest_pin(joint: &JointModel, variable: JointVariable) -> Pin {
@@ -244,49 +259,52 @@ fn keep_consistent(
     is_known: bool,
     findings: &mut Findings,
 ) -> (Placements, Vec<usize>) {
-    let mut kept: Vec<usize> = Vec::new();
-    let mut placements = start.clone();
-    for index in whole.relations {
-        kept.push(*index);
-        let part = Problem {
-            relations: &kept,
-            ..whole
-        };
-        // The caller already tried all relations together from this start.
-        let is_tried = !is_known && kept.len() == whole.relations.len() && placements == start;
-        if let Some(reached) = findings.solve_new(&part, &placements, is_tried) {
-            placements = reached;
-            continue;
-        }
-        let _ = kept.pop();
-        let id = whole.model.relations[*index].id;
-        let _ = findings.healths.insert(id, INCONSISTENT);
+    let (mut kept, mut placements) = (Vec::new(), start.clone());
+    for &index in whole.relations {
+        let tried = !is_known && kept.len() + 1 == whole.relations.len() && placements == start;
+        try_keep_relation(whole, (index, tried), &mut kept, &mut placements, findings);
     }
     (placements, kept)
+}
+
+fn try_keep_relation(
+    whole: Problem<'_>,
+    (index, tried): (usize, bool),
+    kept: &mut Vec<usize>,
+    placements: &mut Placements,
+    findings: &mut Findings,
+) {
+    kept.push(index);
+    let part = Problem {
+        relations: kept,
+        ..whole
+    };
+    if let Some(reached) = findings.solve_new(&part, placements, tried) {
+        *placements = reached;
+    } else {
+        kept.pop();
+        let id = whole.model.relations[index].id;
+        findings.healths.insert(id, INCONSISTENT);
+    }
 }
 
 /// Store the results; without a change the document keeps its generation.
 fn record(doc: &mut AssemblyDocument, model: &Model, placements: &Placements, healths: &Healths) {
     let old = doc.wire_state();
     let mut constraints = old.constraints.clone();
-    for row in &mut constraints {
-        row.health = health(healths, RelationId::Constraint(row.id));
-    }
-    let mut joints = old.joints.clone();
-    let mut extras = old.joint_extras.clone();
+    constraints
+        .iter_mut()
+        .for_each(|r| r.health = health(healths, RelationId::Constraint(r.id)));
+    let (mut joints, mut extras) = (old.joints.clone(), old.joint_extras.clone());
     for row in &mut joints {
         row.health = health(healths, RelationId::Joint(row.id));
         if row.health == HEALTHY {
             record_joint(row, &mut extras, model, placements);
         }
     }
-    let is_same =
-        old.constraints == constraints && old.joints == joints && old.joint_extras == extras;
-    if !is_same {
-        doc.mutate_wire_state(|state| {
-            state.constraints = constraints;
-            state.joints = joints;
-            state.joint_extras = extras;
+    if old.constraints != constraints || old.joints != joints || old.joint_extras != extras {
+        doc.mutate_wire_state(|s| {
+            (s.constraints, s.joints, s.joint_extras) = (constraints, joints, extras)
         });
     }
 }

@@ -81,6 +81,8 @@ impl DrawingCodec {
             .map_err(|e| codec_err("properties", e))?;
         pkg.write_document_attributes(&doc.base().metadata().attributes)
             .map_err(|e| codec_err("attributes", e))?;
+        pkg.write_named_views(&doc.base().metadata().named_views)
+            .map_err(|e| codec_err("namedViews", e))?;
         write_saved_views_stream(pkg, doc, saved_views)
     }
 
@@ -99,6 +101,9 @@ impl DrawingCodec {
         doc.base_mut().metadata_mut().attributes = pkg
             .read_document_attributes()
             .map_err(|e| codec_err("attributes", e))?;
+        doc.base_mut().metadata_mut().named_views = pkg
+            .read_named_views()
+            .map_err(|e| codec_err("namedViews", e))?;
         doc.base_mut().mark_clean();
         Ok(doc)
     }

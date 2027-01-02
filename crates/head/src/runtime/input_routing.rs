@@ -46,6 +46,18 @@ pub fn key_input_event(
     }
 }
 
+/// The character of a key that continues a line, but does not start one: a space between two
+/// numbers, or a sign of a number.
+pub(super) fn separator_char(key: PhysicalKey) -> Option<char> {
+    Some(match key {
+        PhysicalKey::Space => ' ',
+        PhysicalKey::Comma => ',',
+        PhysicalKey::Period | PhysicalKey::KeypadDecimal => '.',
+        PhysicalKey::Minus | PhysicalKey::KeypadSubtract => '-',
+        _ => return None,
+    })
+}
+
 /// Extract screen coordinates `[x, y]` when `event` is a primary (left) pointer button press.
 /// Example: a press of the left button at `[480, 320]` gives `Some([480, 320])`.
 pub fn left_button_press_position(event: &ViewportEvent) -> Option<[i32; 2]> {
@@ -117,6 +129,7 @@ fn viewport_input_to_gui(input: &ViewportInput) -> Vec<GuiInputEvent> {
             position,
             modifiers,
         } => pointer_button_gui(*button, *pressed, *position, *modifiers),
+        ViewportInput::RepeatedPress(repeated) => vec![GuiInputEvent::RepeatedPress(*repeated)],
         ViewportInput::Wheel {
             notches, position, ..
         } => pointer_wheel_gui(*position, *notches),

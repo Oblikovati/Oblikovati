@@ -31,17 +31,13 @@ pub(crate) struct BodySelection {
 /// Select the faces that `keys` and `geometry` name.
 pub(crate) fn face_selection(
     ev: &EvaluatedPart,
-    keys: Vec<Vec<u8>>,
+    mut faces: Vec<Vec<u8>>,
     geometry: Option<&[GeomFaceSel]>,
     subject: &str,
 ) -> Result<BodySelection, DomainError> {
-    let mut faces = keys;
     for (index, selector) in geometry.unwrap_or_default().iter().enumerate() {
-        faces.push(face_at(
-            ev,
-            selector,
-            &format!("{subject} facesGeom[{index}]"),
-        )?);
+        let label = format!("{subject} facesGeom[{index}]");
+        faces.push(face_at(ev, selector, &label)?);
     }
     if faces.is_empty() {
         return Err(wire_err(
@@ -61,12 +57,11 @@ pub(crate) struct EdgeSource<'a> {
     pub(crate) args: &'a Value,
 }
 
-/// Select edges directly, or as the boundary of faces.
-pub(crate) fn edge_selection(
+fn collect_edge_keys(
     ev: &EvaluatedPart,
     source: &EdgeSource<'_>,
     subject: &str,
-) -> Result<BodySelection, DomainError> {
+) -> Result<Vec<Vec<u8>>, DomainError> {
     let mut edges = decode_wire_refs(source.refs, "edgeRefs")?;
     edges.extend(edge_geom::edges_at(
         ev,
@@ -75,13 +70,24 @@ pub(crate) fn edge_selection(
     )?);
     edges.extend(edges_of_faces(ev, source.args, subject)?);
     if edges.is_empty() {
-        let expected = "at least one item in edgeRefs, edgesGeom, faceRefs, or facesGeom";
-        return Err(wire_err(subject, expected));
+        let msg = "at least one item in edgeRefs, edgesGeom, faceRefs, or facesGeom";
+        return Err(wire_err(subject, msg));
     }
+    Ok(edges)
+}
+
+/// Select edges directly, or as the boundary of faces.
+pub(crate) fn edge_selection(
+    ev: &EvaluatedPart,
+    source: &EdgeSource<'_>,
+    subject: &str,
+) -> Result<BodySelection, DomainError> {
+    let edges = collect_edge_keys(ev, source, subject)?;
     let picked = on_one_body(ev, edges, &format!("{subject} edges"))?;
-    match tangent_propagation(source.args, subject)? {
-        true => with_tangent_edges(ev, picked, subject),
-        false => Ok(picked),
+    if tangent_propagation(source.args, subject)? {
+        with_tangent_edges(ev, picked, subject)
+    } else {
+        Ok(picked)
     }
 }
 
@@ -150,24 +156,37 @@ fn on_one_body(
     keys: Vec<Vec<u8>>,
     subject: &str,
 ) -> Result<BodySelection, DomainError> {
-    let (scope, guid) = (ev.scope(), ev.document_guid());
-    let refuse = |cause: String| wire_err(subject, cause);
     for body in ev.evaluation().ordered_bodies() {
-        let mut own = body.subentity_reference_keys(scope, guid).map_err(refuse)?;
-        own.extend(body.face_reference_keys(scope, guid).map_err(refuse)?);
-        if keys.iter().all(|key| own.contains(key)) {
+        if let Some(body_key) = matching_owner_body(ev, body, &keys, subject)? {
             return Ok(BodySelection {
-                body: body
-                    .body_reference_key(scope, guid)
-                    .map_err(refuse)?
-                    .to_vec(),
+                body: body_key,
                 keys: without_repeats(keys),
             });
         }
     }
-    let count = keys.len();
     let expected = "one body that has all of them now; read the reference keys again";
-    Err(wire_err(format!("{subject} ({count} selected)"), expected))
+    Err(wire_err(
+        format!("{subject} ({} selected)", keys.len()),
+        expected,
+    ))
+}
+
+fn matching_owner_body(
+    ev: &EvaluatedPart,
+    body: &NamedSolid,
+    keys: &[Vec<u8>],
+    subject: &str,
+) -> Result<Option<Vec<u8>>, DomainError> {
+    let (scope, guid) = (ev.scope(), ev.document_guid());
+    let refuse = |cause: String| wire_err(subject, cause);
+    let mut own = body.subentity_reference_keys(scope, guid).map_err(refuse)?;
+    own.extend(body.face_reference_keys(scope, guid).map_err(refuse)?);
+    if !keys.iter().all(|key| own.contains(key)) {
+        return Ok(None);
+    }
+    body.body_reference_key(scope, guid)
+        .map(|k| Some(k.to_vec()))
+        .map_err(refuse)
 }
 
 fn without_repeats(keys: Vec<Vec<u8>>) -> Vec<Vec<u8>> {

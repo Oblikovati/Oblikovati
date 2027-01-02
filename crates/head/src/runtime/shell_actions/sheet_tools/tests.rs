@@ -195,6 +195,43 @@ fn general_dimension_follows_the_model_and_undo_removes_it() {
     }
 }
 
+fn set_block_height_cm(rt: &mut Runtime, part: u64, drawing: u64, height_cm: f64) {
+    let doc_id = oblikovati_foundation::DocumentId::new(part).unwrap();
+    let oblikovati_workspace::OpenDocument::Part(session) =
+        rt.workspace.documents().get(&doc_id).unwrap()
+    else {
+        panic!("expected part document {part}");
+    };
+    let id = session.document().features().features()[0].id().0;
+    call_wire(rt, METHOD_DOCUMENTS_ACTIVATE, json!({"id": part}));
+    let edit = json!({"id": id, "scalars": [{"index": 0, "value": height_cm.to_string()}]});
+    call_wire(rt, METHOD_FEATURES_EDIT, edit);
+    call_wire(rt, METHOD_DOCUMENTS_ACTIVATE, json!({"id": drawing}));
+    show(rt);
+}
+
+#[test]
+fn general_dimension_updates_when_model_changes_and_undo_removes_it() {
+    let _lease = crate::test_context::acquire();
+    let (mut rt, [part, drawing]) = block_drawing();
+    rt.start_command(GENERAL_DIMENSION).unwrap();
+    rt.frame.places_dimension_only = true;
+    click_sheet(&mut rt, [100.0, 140.0]);
+    click_sheet(&mut rt, [100.0, 160.0]);
+    click_sheet(&mut rt, [135.0, 150.0]);
+    assert_eq!(dimensions(&mut rt)[0]["valueMm"], json!(20.0));
+    set_block_height_cm(&mut rt, part, drawing, 3.5);
+    let updated = dimensions(&mut rt);
+    assert_eq!(
+        (&updated[0]["valueMm"], &updated[0]["text"]),
+        (&json!(35.0), &json!("35.00"))
+    );
+    let sheet = rt.active_sheet().expect("a sheet");
+    assert!(sheet.texts.iter().any(|text| text.text == "35.00"));
+    rt.start_command("Edit.Undo").unwrap();
+    assert!(dimensions(&mut rt).is_empty());
+}
+
 #[test]
 fn a_double_click_on_the_text_opens_the_dimension() {
     let _lease = crate::test_context::acquire();

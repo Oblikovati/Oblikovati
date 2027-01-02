@@ -86,25 +86,28 @@ impl IpartAuthor {
         if let Some(cell) = field.strip_prefix("cell/") {
             return self.draft.edit_cell(cell, value);
         }
+        self.change_table_field(field, value)
+    }
+
+    fn change_table_field(&mut self, field: &str, value: PanelValue) -> Result<(), String> {
         match (field, value) {
-            (OPTIONS, _) => {
-                self.naming = Some(self.draft.table.naming.clone());
-                Ok(())
-            }
-            ("tab", PanelValue::Choice(name)) => self.open_tab(&name),
-            ("item", PanelValue::Choice(label)) => self.choose(&label),
-            ("add", _) => self.draft.add(&self.choice.item),
-            ("remove", _) => self.remove(),
-            ("add_value", _) => {
-                self.choice.item = self.draft.table.add_other_column();
-                Ok(())
-            }
-            ("header", PanelValue::Text(name)) => self.rename(&name),
-            (field, PanelValue::Choice(action)) => match field.strip_prefix("row/") {
-                Some(row) => self.draft.edit_row(row, &action),
-                None => Err(format!("field {field:?}: expected a row of the table")),
-            },
-            (field, value) => Err(format!("field {field:?}: unexpected value {value:?}")),
+            (OPTIONS, _) => self.naming = Some(self.draft.table.naming.clone()),
+            ("tab", PanelValue::Choice(name)) => return self.open_tab(&name),
+            ("item", PanelValue::Choice(label)) => return self.choose(&label),
+            ("add", _) => return self.draft.add(&self.choice.item),
+            ("remove", _) => return self.remove(),
+            ("add_value", _) => self.choice.item = self.draft.table.add_other_column(),
+            ("header", PanelValue::Text(name)) => return self.rename(&name),
+            (f, PanelValue::Choice(act)) => return self.change_row_action(f, &act),
+            (f, val) => return Err(format!("field {f:?}: unexpected value {val:?}")),
+        }
+        Ok(())
+    }
+
+    fn change_row_action(&mut self, field: &str, action: &str) -> Result<(), String> {
+        match field.strip_prefix("row/") {
+            Some(row) => self.draft.edit_row(row, action),
+            None => Err(format!("field {field:?}: expected a row of the table")),
         }
     }
 }

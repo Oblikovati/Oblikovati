@@ -1,0 +1,126 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Sections of a surface: the curves of Contour, and the ones that Dynamic Section leaves (#4405).
+use crate::{
+    steps::{
+        advanced_surfacing::{
+            assertions::live_bodies,
+            edit_panel::set_open_choice,
+            geometry_probe::{Point3, SAME_POINT_CM, body_edges, nearest_on_surface},
+            shared::{add_named_feature, click_ui_widget, send_key},
+            tool_picks::{accept, begin, new_features, pick_face_near},
+            tool_windows::fill_field,
+        },
+        expect,
+    },
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
+use serde_json::json;
+
+const PANEL: &str = "CurvedPanel";
+const LENGTH_CM: f64 = 9.0;
+const STEP_CM: f64 = 1.0;
+
+/// A panel with an arch along X and along Y, from the origin to 9 cm.
+#[given("a curved panel")]
+pub(super) fn given_curved_panel(world: &mut BddWorld) {
+    let row = |y: f64, z: f64| {
+        [
+            [0.0, y, z],
+            [3.0, y, z + 2.0],
+            [6.0, y, z + 2.0],
+            [LENGTH_CM, y, z],
+        ]
+    };
+    let rows = [
+        row(0.0, 0.0),
+        row(3.0, 1.0),
+        row(6.0, 1.0),
+        row(LENGTH_CM, 0.0),
+    ];
+    add_named_feature(world, "networkSurface", json!({ "uCurves": rows }), PANEL);
+}
+
+#[when("I create contours perpendicular to X every 10 mm")]
+fn when_create_contours(world: &mut BddWorld) {
+    make_sections_along_x(world, ["0 mm", "90 mm"]);
+}
+
+/// Cut the panel each 10 mm between the two ends of `range`, across X.
+///
+/// # Example
+/// `make_sections_along_x(world, ["0 mm", "90 mm"]);`
+pub(super) fn make_sections_along_x(world: &mut BddWorld, range: [&str; 2]) {
+    begin(world, "Contour");
+    pick_face_near(world, "Surfaces", [4.5, 4.5, 2.0]);
+    set_open_choice(world, "Direction Type", "X");
+    set_open_choice(world, "Extent", "Range");
+    fill_field(world, "Range Start", range[0]);
+    fill_field(world, "Range End", range[1]);
+    fill_field(world, "Step Size", "10 mm");
+    accept(world);
+}
+
+#[given("a surface examined with 5 planes at step 10 and Persistent Sections on")]
+fn given_persistent_sections(world: &mut BddWorld) {
+    given_curved_panel(world);
+    begin(world, "Dynamic Section");
+    pick_face_near(world, "Surface", [4.5, 4.5, 2.0]);
+    fill_field(world, "Number of Planes", "5");
+    fill_field(world, "Step Size", "10 mm");
+    click_ui_widget(world, "Persistent Sections");
+}
+
+#[when("I exit the tool")]
+fn when_exit_tool(world: &mut BddWorld) {
+    send_key(world, "Escape");
+    expect::dialog_open(world, false);
+}
+
+/// X of each new curve, which is flat across X and lies on the panel; in rising order.
+pub(super) fn section_places(world: &BddWorld) -> Vec<f64> {
+    let made = new_features(world);
+    let bodies = live_bodies(world).into_iter();
+    let bodies = bodies.filter(|body| made.contains(&body.feature_name));
+    let curves: Vec<_> = bodies.flat_map(|body| body_edges(world, body, 9)).collect();
+    let place = |curve: &Vec<Point3>| {
+        let x = curve[0][0];
+        let is_flat = curve.iter().all(|at| (at[0] - x).abs() <= SAME_POINT_CM);
+        assert!(is_flat, "expected a section across X, got {curve:?}");
+        let (gap, _) = nearest_on_surface(world, PANEL, curve);
+        assert!(
+            gap <= SAME_POINT_CM,
+            "the section at X {x} is {gap} cm from the panel"
+        );
+        x
+    };
+    let mut places: Vec<f64> = curves.iter().map(place).collect();
+    places.sort_by(f64::total_cmp);
+    places
+}
+
+fn assert_even_steps(places: &[f64]) {
+    let is_step = |pair: &[f64]| (pair[1] - pair[0] - STEP_CM).abs() <= SAME_POINT_CM;
+    assert!(
+        places.windows(2).all(is_step),
+        "expected steps of 1 cm, got {places:?}"
+    );
+}
+
+/// A panel of 90 mm has at least 8 sections between its two sides.
+#[then("curves-on-surface are created on the panel at 10 mm intervals along X")]
+fn then_sections_each_10_mm(world: &mut BddWorld) {
+    let places = section_places(world);
+    assert_even_steps(&places);
+    assert!(
+        (8..=10).contains(&places.len()),
+        "sections of the full panel: {places:?}"
+    );
+}
+
+#[then("5 curves-on-surface remain")]
+fn then_five_sections(world: &mut BddWorld) {
+    let places = section_places(world);
+    assert_even_steps(&places);
+    assert_eq!(places.len(), 5, "sections at {places:?}");
+}

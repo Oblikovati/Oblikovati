@@ -108,6 +108,19 @@ fn an_axis_comes_from_planes_points_and_lines() {
     let beside = [("edge", selected([&edge])), ("point", selected([CORNER]))];
     part.panel(Kind::WorkAxisFromGeometry, &beside);
     part.assert_axis([2.0, 0.0, 2.0], [0.0, 1.0, 0.0]);
+    let by_entity = json!({
+        "kind": oblikovati_api::types::WORK_AXIS_LINE_BY_ENTITY.0,
+        "refs": [format!("edge:{edge}")],
+    });
+    let reply = PartFeatureSlice::dispatch_wire(
+        &mut part.doc,
+        &mut part.eval,
+        METHOD_WORK_AXES_CREATE,
+        &by_entity.to_string(),
+    )
+    .unwrap();
+    assert!(reply.contains("\"healthy\":true"), "{reply}");
+    part.assert_axis([1.0, 0.0, 2.0], [0.0, 1.0, 0.0]);
 }
 
 #[test]
@@ -208,8 +221,30 @@ fn planes_from_edges_refuse_other_selections() {
     part.assert_panel_refused(Kind::WorkPlaneTwoEdges, &two, "coplanar");
     let one = [("edge", selected([&low]))];
     part.assert_panel_refused(Kind::WorkPlaneTwoEdges, &one, "two straight edges");
-    let far = [("edge", selected([&low])), ("point", selected([CORNER]))];
+    let (mut part, _) = round_part();
+    let middle = 0.75 + 0.25 * 0.5f64.sqrt();
+    let round = part.edge([1.0 + middle, middle, 2.0]);
+    let far = [("edge", selected([&round])), ("point", selected(["1,0,0"]))];
     part.assert_panel_refused(Kind::WorkPlaneNormalToEdge, &far, "a point on the edge");
+}
+
+/// The panel refused each point that was not on the edge (#4432).
+#[test]
+fn a_plane_is_normal_to_a_straight_edge_through_a_point_at_any_place() {
+    let mut part = box_part();
+    let low = part.edge([1.5, 0.0, 0.0]);
+    for (kind, points) in [
+        (Kind::WorkPlaneNormalToEdge, "point"),
+        (Kind::WorkPlaneFromGeometry, "points"),
+    ] {
+        let values = [("edge", selected([&low])), (points, selected([CORNER]))];
+        part.panel(kind, &values);
+        part.assert_linked_plane([1.0, 0.0, 0.0], 2.0);
+        let id = part.newest();
+        let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+        let origin = evaluated.datum_plane(id).unwrap().recipe().origin;
+        assert!(near(origin, [2.0, 1.0, 2.0]), "{origin:?}");
+    }
 }
 
 #[test]

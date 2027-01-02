@@ -3,9 +3,10 @@
 use super::{
     DistanceMeasure, MeasuredDimensionOperands, PlanarConstraint, Sketch2D,
     SketchDimensionalConstraintCreation, SketchEntityId, SketchError,
-    SketchGeometricConstraintCreation,
+    SketchGeometricConstraintCreation, auto_dimension_rank::keep_independent,
 };
 use crate::{
+    parameter::ParameterCollection,
     quantity::{Dimension, Quantity},
     units::UnitsOfMeasure,
 };
@@ -33,14 +34,14 @@ pub struct AutoDimensionPlan {
     pub dimensions: Vec<AutoDimensionEntry>,
 }
 
-impl AutoDimensionPlan {}
-
-/// Plan automatic geometric constraints and dimensions for the target curves in a sketch.
-/// Example: `let plan = plan_auto_dimension(&sketch, &options, &units)?;`.
+/// Plan automatic geometric constraints and dimensions for the target curves in a sketch. The plan
+/// has only additions that take freedom from the sketch, because the others over-constrain it.
+/// Example: `let plan = plan_auto_dimension(&sketch, &options, &units, &parameters)?;`.
 pub fn plan_auto_dimension(
     geometry: &Sketch2D,
     options: &AutoDimensionOptions,
     units: &UnitsOfMeasure,
+    parameters: &ParameterCollection<u64>,
 ) -> Result<AutoDimensionPlan, SketchError> {
     let mut plan = AutoDimensionPlan::default();
     if !options.dimensions && !options.constraints {
@@ -53,7 +54,7 @@ pub fn plan_auto_dimension(
     if options.dimensions {
         collect_dimensions(geometry, &targets, units, &mut plan.dimensions)?;
     }
-    Ok(plan)
+    keep_independent(geometry, parameters, plan)
 }
 
 fn target_curves(geometry: &Sketch2D, selected: &[SketchEntityId]) -> Vec<SketchEntityId> {
@@ -82,32 +83,46 @@ fn collect_geometric_constraints(
     out: &mut Vec<SketchGeometricConstraintCreation>,
 ) -> Result<(), SketchError> {
     for &entity in targets {
-        let Some(line) = geometry.lines().iter().find(|line| line.id == entity) else {
-            continue;
-        };
-        if has_line_orientation_constraint(geometry, line.id, line.endpoints) {
-            continue;
-        }
-        let a = geometry.point(line.endpoints[0])?.position;
-        let b = geometry.point(line.endpoints[1])?.position;
-        let dx = (b[0] - a[0]).abs();
-        let dy = (b[1] - a[1]).abs();
-        let length = dx.hypot(dy);
-        if length <= crate::tolerances::DIRECTION_TOL {
-            continue;
-        }
-        let tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL * length.max(1.0);
-        if dy <= tol {
-            out.push(SketchGeometricConstraintCreation::Relation(
-                PlanarConstraint::LineHorizontal { line: line.id },
-            ));
-        } else if dx <= tol {
-            out.push(SketchGeometricConstraintCreation::Relation(
-                PlanarConstraint::LineVertical { line: line.id },
-            ));
+        if let Some(relation) = infer_line_orientation(geometry, entity)? {
+            out.push(SketchGeometricConstraintCreation::Relation(relation));
         }
     }
     Ok(())
+}
+
+fn infer_line_orientation(
+    geometry: &Sketch2D,
+    entity: SketchEntityId,
+) -> Result<Option<PlanarConstraint>, SketchError> {
+    let Some(line) = geometry.lines().iter().find(|line| line.id == entity) else {
+        return Ok(None);
+    };
+    if has_line_orientation_constraint(geometry, line.id, line.endpoints) {
+        return Ok(None);
+    }
+    let a = geometry.point(line.endpoints[0])?.position;
+    let b = geometry.point(line.endpoints[1])?.position;
+    Ok(classify_line_orientation(line.id, a, b))
+}
+
+fn classify_line_orientation(
+    line: SketchEntityId,
+    a: [f64; 2],
+    b: [f64; 2],
+) -> Option<PlanarConstraint> {
+    let (dx, dy) = ((b[0] - a[0]).abs(), (b[1] - a[1]).abs());
+    let length = dx.hypot(dy);
+    if length <= crate::tolerances::DIRECTION_TOL {
+        return None;
+    }
+    let tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL * length.max(1.0);
+    if dy <= tol {
+        Some(PlanarConstraint::LineHorizontal { line })
+    } else if dx <= tol {
+        Some(PlanarConstraint::LineVertical { line })
+    } else {
+        None
+    }
 }
 
 fn collect_dimensions(
@@ -117,66 +132,127 @@ fn collect_dimensions(
     out: &mut Vec<AutoDimensionEntry>,
 ) -> Result<(), SketchError> {
     for &entity in targets {
-        if let Some(circle) = geometry.circles().iter().find(|c| c.id == entity) {
-            if !has_circular_dimension(geometry, circle.id) {
-                let center = geometry.point(circle.center)?.position;
-                let diameter = 2.0 * circle.radius;
-                let offset = (circle.radius * 1.35).max(0.05);
-                out.push(AutoDimensionEntry {
-                    operands: SketchDimensionalConstraintCreation::Measured(
-                        MeasuredDimensionOperands::Diameter { curve: circle.id },
-                    ),
-                    expression: format_length_expression(diameter, units),
-                    text_point: [center[0] + offset, center[1] + offset],
-                });
-            }
-            continue;
-        }
-        if let Some(line) = geometry.lines().iter().find(|l| l.id == entity) {
-            if !has_line_distance_dimension(geometry, line.endpoints) {
-                let a = geometry.point(line.endpoints[0])?.position;
-                let b = geometry.point(line.endpoints[1])?.position;
-                let dx = b[0] - a[0];
-                let dy = b[1] - a[1];
-                let length = dx.hypot(dy);
-                if length > crate::tolerances::DIRECTION_TOL {
-                    let mid = [(a[0] + b[0]) * 0.5, (a[1] + b[1]) * 0.5];
-                    let nx = -dy / length;
-                    let ny = dx / length;
-                    let offset = (length * 0.15).max(0.5);
-                    out.push(AutoDimensionEntry {
-                        operands: SketchDimensionalConstraintCreation::Measured(
-                            MeasuredDimensionOperands::Distance {
-                                points: line.endpoints,
-                                measure: DistanceMeasure::Aligned,
-                            },
-                        ),
-                        expression: format_length_expression(length, units),
-                        text_point: [mid[0] + nx * offset, mid[1] + ny * offset],
-                    });
-                }
-            }
-            continue;
-        }
-        if let Some(arc) = geometry.arcs().iter().find(|a| a.id == entity)
-            && !has_circular_dimension(geometry, arc.id)
-        {
-            let center = geometry.point(arc.center)?.position;
-            let start = geometry.point(arc.start)?.position;
-            let radius = (start[0] - center[0]).hypot(start[1] - center[1]);
-            if radius > crate::tolerances::DIRECTION_TOL {
-                let offset = (radius * 1.35).max(0.05);
-                out.push(AutoDimensionEntry {
-                    operands: SketchDimensionalConstraintCreation::Measured(
-                        MeasuredDimensionOperands::Radius { curve: arc.id },
-                    ),
-                    expression: format_length_expression(radius, units),
-                    text_point: [center[0] + offset, center[1] + offset],
-                });
-            }
+        if let Some(entry) = plan_entity_dimension(geometry, entity, units)? {
+            out.push(entry);
         }
     }
     Ok(())
+}
+
+fn plan_entity_dimension(
+    geometry: &Sketch2D,
+    entity: SketchEntityId,
+    units: &UnitsOfMeasure,
+) -> Result<Option<AutoDimensionEntry>, SketchError> {
+    if let Some(circle) = geometry.circles().iter().find(|c| c.id == entity) {
+        return plan_circle_dimension(geometry, circle, units);
+    }
+    if let Some(line) = geometry.lines().iter().find(|l| l.id == entity) {
+        return plan_line_dimension(geometry, line, units);
+    }
+    if let Some(arc) = geometry.arcs().iter().find(|a| a.id == entity) {
+        return plan_arc_dimension(geometry, arc, units);
+    }
+    Ok(None)
+}
+
+fn plan_circle_dimension(
+    geometry: &Sketch2D,
+    circle: &super::SketchCircle2D,
+    units: &UnitsOfMeasure,
+) -> Result<Option<AutoDimensionEntry>, SketchError> {
+    if has_circular_dimension(geometry, circle.id) {
+        return Ok(None);
+    }
+    let center = geometry.point(circle.center)?.position;
+    let offset = (circle.radius * 1.35).max(0.05);
+    Ok(Some(AutoDimensionEntry {
+        operands: SketchDimensionalConstraintCreation::Measured(
+            MeasuredDimensionOperands::Diameter { curve: circle.id },
+        ),
+        expression: format_length_expression(2.0 * circle.radius, units),
+        text_point: [center[0] + offset, center[1] + offset],
+    }))
+}
+
+fn plan_line_dimension(
+    geometry: &Sketch2D,
+    line: &super::SketchLine2D,
+    units: &UnitsOfMeasure,
+) -> Result<Option<AutoDimensionEntry>, SketchError> {
+    if has_line_distance_dimension(geometry, line.endpoints) {
+        return Ok(None);
+    }
+    let a = geometry.point(line.endpoints[0])?.position;
+    let b = geometry.point(line.endpoints[1])?.position;
+    Ok(build_line_dimension(line.endpoints, a, b, units))
+}
+
+fn build_line_dimension(
+    points: [SketchEntityId; 2],
+    a: [f64; 2],
+    b: [f64; 2],
+    units: &UnitsOfMeasure,
+) -> Option<AutoDimensionEntry> {
+    let (dx, dy) = (b[0] - a[0], b[1] - a[1]);
+    let length = dx.hypot(dy);
+    if length <= crate::tolerances::DIRECTION_TOL {
+        return None;
+    }
+    let place = line_dim_text_point(a, b, dx, dy, length);
+    let ops = MeasuredDimensionOperands::Distance {
+        points,
+        measure: DistanceMeasure::Aligned,
+    };
+    Some(measured_entry(ops, length, place, units))
+}
+
+fn line_dim_text_point(a: [f64; 2], b: [f64; 2], dx: f64, dy: f64, length: f64) -> [f64; 2] {
+    let offset = (length * 0.15).max(0.5);
+    [
+        (a[0] + b[0]) * 0.5 - (dy / length) * offset,
+        (a[1] + b[1]) * 0.5 + (dx / length) * offset,
+    ]
+}
+
+fn plan_arc_dimension(
+    geometry: &Sketch2D,
+    arc: &super::SketchArc2D,
+    units: &UnitsOfMeasure,
+) -> Result<Option<AutoDimensionEntry>, SketchError> {
+    if has_circular_dimension(geometry, arc.id) {
+        return Ok(None);
+    }
+    let (center, radius) = arc_center_radius(geometry, arc)?;
+    if radius <= crate::tolerances::DIRECTION_TOL {
+        return Ok(None);
+    }
+    let offset = (radius * 1.35).max(0.05);
+    let ops = MeasuredDimensionOperands::Radius { curve: arc.id };
+    let place = [center[0] + offset, center[1] + offset];
+    Ok(Some(measured_entry(ops, radius, place, units)))
+}
+
+fn arc_center_radius(
+    geometry: &Sketch2D,
+    arc: &super::SketchArc2D,
+) -> Result<([f64; 2], f64), SketchError> {
+    let center = geometry.point(arc.center)?.position;
+    let start = geometry.point(arc.start)?.position;
+    Ok((center, (start[0] - center[0]).hypot(start[1] - center[1])))
+}
+
+fn measured_entry(
+    operands: MeasuredDimensionOperands,
+    length: f64,
+    text_point: [f64; 2],
+    units: &UnitsOfMeasure,
+) -> AutoDimensionEntry {
+    AutoDimensionEntry {
+        operands: SketchDimensionalConstraintCreation::Measured(operands),
+        expression: format_length_expression(length, units),
+        text_point,
+    }
 }
 
 fn format_length_expression(working_length: f64, units: &UnitsOfMeasure) -> String {

@@ -27,31 +27,42 @@ impl Sketch2D {
         &mut self,
         id: SketchEntityId,
         center: SketchEntityId,
-        endpoints: [SketchEntityId; 2],
+        [start, end]: [SketchEntityId; 2],
         counter_clockwise: bool,
     ) -> Result<(), SketchError> {
         self.require_new_entity(id)?;
-        for point in [center, endpoints[0], endpoints[1]] {
-            self.point(point)?;
-        }
+        self.require_points([center, start, end])?;
         self.arcs.push(SketchArc2D {
             id,
             center,
-            start: endpoints[0],
-            end: endpoints[1],
+            start,
+            end,
             counter_clockwise,
         });
         self.entity_order.push(id);
         Ok(())
     }
+
+    fn require_points(&self, pts: [SketchEntityId; 3]) -> Result<(), SketchError> {
+        pts.into_iter().try_for_each(|p| self.point(p).map(|_| ()))
+    }
     /// Derive radius from center and start without an independent scalar; example: `sketch.arc_radius(id)?`.
     pub fn arc_radius(&self, id: SketchEntityId) -> Result<f64, SketchError> {
         let arc = self.arc(id)?;
-        derived_radius(
-            id,
-            self.point(arc.center)?.position,
-            self.point(arc.start)?.position,
-        )
+        let [center, start] = [self.point(arc.center)?, self.point(arc.start)?];
+        self.radius_of_ends(id, center.position, start.position)
+    }
+    /// Only the collapsed side of a slot is a valid arc of the radius zero (#4430).
+    pub(super) fn radius_of_ends(
+        &self,
+        id: SketchEntityId,
+        center: [f64; 2],
+        start: [f64; 2],
+    ) -> Result<f64, SketchError> {
+        if center == start && self.is_collapsed_slot_side(id) {
+            return Ok(0.0);
+        }
+        derived_radius(id, center, start)
     }
     pub(super) fn arc_columns(&self, arc: &SketchArc2D) -> Result<Vec<usize>, SketchError> {
         [arc.center, arc.start, arc.end]

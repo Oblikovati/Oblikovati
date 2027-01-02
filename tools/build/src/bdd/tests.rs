@@ -117,7 +117,8 @@ fn parses_bdd_args_and_rejects_invalid_areas_and_compositors() {
         "--software-vulkan",
     ])
     .unwrap();
-    assert_eq!(run_opts.area, Some(BddArea::SolidModel));
+    assert_eq!(run_opts.area(), Some(BddArea::SolidModel));
+    assert!(!run_opts.uses_queue());
     assert_eq!(run_opts.compositor, Compositor::WaylandWeston);
     assert!(run_opts.diagnostic && run_opts.taskbar && run_opts.software_vulkan);
 
@@ -246,7 +247,7 @@ fn allocates_distinct_report_dirs_switches_to_oblikovati_bdd_and_drives_composit
         (3, "sketch3d_scenarios_"),
     ] {
         assert!(calls[idx].windows(2).any(|w| w == ["-p", "oblikovati-bdd"]));
-        assert!(calls[idx].contains(&"--tests".into()));
+        assert!(calls[idx].windows(2).any(|w| w == ["--test", "bdd_suite"]));
         assert!(calls[idx].contains(&expected_test.into()));
         assert!(calls[idx].contains(&"--test-threads=1".into()));
     }

@@ -292,3 +292,35 @@ fn a_slide_can_have_one_limit() {
     let linear = changed(&mut probe, "Start").joint.linear;
     assert_eq!((linear.start, linear.end), (Some("0.000 mm".into()), None));
 }
+
+#[test]
+fn suppress_disables_preview_and_limits_disable_value_until_resting() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    let draft = open.draft.as_mut().unwrap();
+    draft.suppressed = true;
+    draft.expanded = true;
+    draft.maximum = Some("10.000 mm".into());
+    let mut probe = probe(open.clone());
+    assert!(!probe.find("Preview").enabled);
+    assert!(!probe.find("Offset").enabled);
+    let draft = open.draft.as_mut().unwrap();
+    draft.suppressed = false;
+    draft.resting = true;
+    probe.request.commands.relationship_window = Some(open);
+    assert!(probe.find("Preview").enabled);
+    assert!(probe.find("Offset").enabled);
+}
+
+#[test]
+fn range_warning_modal_dismisses_back_to_constraint_dialog() {
+    let _lease = crate::test_context::acquire();
+    let mut open = window();
+    open.range_warning = "The expression evaluates outside the expected range.".into();
+    let mut probe = probe(open);
+    assert!(probe.find("Expression Warning").enabled);
+    assert_eq!(
+        asked(&mut probe, "OK"),
+        [GuiRelationshipAction::DismissWarning]
+    );
+}

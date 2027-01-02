@@ -10,16 +10,13 @@ pub(super) fn derive(
     point: &[SketchIntervalEquation],
     anchor: &[f64],
 ) -> Result<Rows, SketchAffineError> {
-    if domain.len() != point.len() {
-        return Err(SketchAffineError::Input(format!(
-            "affine rows: {} domain and {} anchor rows; expected equal lengths",
-            domain.len(),
-            point.len()
-        )));
-    }
-    let mut coefficients = Vec::with_capacity(domain.len());
-    let mut rhs = Vec::with_capacity(domain.len());
-    let mut relations = Vec::with_capacity(domain.len());
+    require_equal_row_counts(domain.len(), point.len())?;
+    let n = domain.len();
+    let (mut coefficients, mut rhs, mut relations) = (
+        Vec::with_capacity(n),
+        Vec::with_capacity(n),
+        Vec::with_capacity(n),
+    );
     for (domain, point) in domain.iter().zip(point) {
         let row = coefficients_for(domain, point, anchor.len())?;
         rhs.push(intercept(&row, point, anchor)?);
@@ -29,11 +26,34 @@ pub(super) fn derive(
     Ok((coefficients, rhs, relations))
 }
 
+fn require_equal_row_counts(domain: usize, point: usize) -> Result<(), SketchAffineError> {
+    if domain != point {
+        return Err(SketchAffineError::Input(format!(
+            "affine rows: {domain} domain and {point} anchor rows; expected equal lengths"
+        )));
+    }
+    Ok(())
+}
+
 fn coefficients_for(
     domain: &SketchIntervalEquation,
     point: &SketchIntervalEquation,
     columns: usize,
 ) -> Result<Vec<f64>, SketchAffineError> {
+    require_matching_row_shape(domain, point, columns)?;
+    domain
+        .jacobian
+        .iter()
+        .zip(&point.jacobian)
+        .map(|(&interval, &at_point)| singleton_derivative(domain, interval, at_point))
+        .collect()
+}
+
+fn require_matching_row_shape(
+    domain: &SketchIntervalEquation,
+    point: &SketchIntervalEquation,
+    columns: usize,
+) -> Result<(), SketchAffineError> {
     if domain.relation != point.relation
         || domain.equation != point.equation
         || domain.jacobian.len() != columns
@@ -44,23 +64,24 @@ fn coefficients_for(
             domain.relation, domain.equation, point.relation, point.equation
         )));
     }
-    domain
-        .jacobian
-        .iter()
-        .zip(&point.jacobian)
-        .map(|(&interval, &at_point)| {
-            let value = singleton(domain, "derivative", interval)?;
-            if at_point != [value, value] {
-                return Err(SketchAffineError::Indeterminate {
-                    relation: domain.relation,
-                    equation: domain.equation,
-                    field: "anchor derivative",
-                    bounds: at_point,
-                });
-            }
-            Ok(value)
-        })
-        .collect()
+    Ok(())
+}
+
+fn singleton_derivative(
+    domain: &SketchIntervalEquation,
+    interval: [f64; 2],
+    at_point: [f64; 2],
+) -> Result<f64, SketchAffineError> {
+    let value = singleton(domain, "derivative", interval)?;
+    if at_point != [value, value] {
+        return Err(SketchAffineError::Indeterminate {
+            relation: domain.relation,
+            equation: domain.equation,
+            field: "anchor derivative",
+            bounds: at_point,
+        });
+    }
+    Ok(value)
 }
 
 fn intercept(

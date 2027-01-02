@@ -34,20 +34,12 @@ pub fn segment_plane_intersection_3d(
     plane_origin: [f64; 3],
     plane_normal: [f64; 3],
 ) -> Option<(f64, [f64; 3])> {
-    let dir = sub3(a1, a0);
-    let normal_len_sq = dot3(plane_normal, plane_normal);
-    if normal_len_sq <= PARALLEL_DENOM_EPS {
-        return None;
-    }
-    let denom = dot3(dir, plane_normal);
-    if denom.abs() <= PARALLEL_DENOM_EPS {
+    let denom = dot3(sub3(a1, a0), plane_normal);
+    if dot3(plane_normal, plane_normal) <= PARALLEL_DENOM_EPS || denom.abs() <= PARALLEL_DENOM_EPS {
         return None;
     }
     let t = dot3(sub3(plane_origin, a0), plane_normal) / denom;
-    if t <= PARAM_EPS || t >= 1.0 - PARAM_EPS {
-        return None;
-    }
-    Some((t, lerp3(a0, a1, t)))
+    (t > PARAM_EPS && t < 1.0 - PARAM_EPS).then(|| (t, lerp3(a0, a1, t)))
 }
 
 /// Compute where `line_id` splits near `pick_point` against sketch curves and planar boundaries.
@@ -106,35 +98,49 @@ impl SpatialSketch {
     where
         F: FnMut() -> Result<SketchEntityId, String>,
     {
-        let Some(outcome) = plan_line_split_with_planes(self, line_id, pick_point, planes, tol)
+        let Some(SpatialLineSplitOutcome::SplitAt { point, .. }) =
+            plan_line_split_with_planes(self, line_id, pick_point, planes, tol)
         else {
             return Ok(None);
         };
-        let SpatialLineSplitOutcome::SplitAt { point, .. } = outcome else {
-            return Ok(None);
-        };
+        self.apply_line_split(line_id, point, &mut alloc_id)
+            .map(Some)
+    }
+
+    fn apply_line_split(
+        &self,
+        line_id: SketchEntityId,
+        point: [f64; 3],
+        alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
+    ) -> Result<Self, String> {
         let target = self
             .line(line_id)
             .copied()
             .ok_or_else(|| format!("spatial line {line_id:?}: not found"))?;
-        let mut points = self.points.clone();
-        let mut lines = self.lines.clone();
-        let split_pt = find_or_insert_point(&mut points, point, &mut alloc_id)?;
-        let new_line_id = alloc_id()?;
-        if let Some(slot) = lines.iter_mut().find(|l| l.id == line_id) {
-            slot.endpoints[1] = split_pt;
-        }
-        lines.push(SpatialSketchLine {
-            id: new_line_id,
-            endpoints: [split_pt, target.endpoints[1]],
-            construction: target.construction,
-        });
         let mut next = self.clone();
-        next.points = points;
-        next.lines = lines;
+        split_line_record(&mut next, target, point, alloc_id)?;
         next.length_annotations.retain(|ann| ann.line != line_id);
-        Ok(Some(next.rebuild_core_validated()?))
+        next.rebuild_core_validated()
     }
+}
+
+fn split_line_record(
+    next: &mut SpatialSketch,
+    target: SpatialSketchLine,
+    point: [f64; 3],
+    alloc_id: &mut impl FnMut() -> Result<SketchEntityId, String>,
+) -> Result<(), String> {
+    let split_pt = find_or_insert_point(&mut next.points, point, alloc_id)?;
+    let new_line_id = alloc_id()?;
+    if let Some(slot) = next.lines.iter_mut().find(|l| l.id == target.id) {
+        slot.endpoints[1] = split_pt;
+    }
+    next.lines.push(SpatialSketchLine {
+        id: new_line_id,
+        endpoints: [split_pt, target.endpoints[1]],
+        construction: target.construction,
+    });
+    Ok(())
 }
 
 fn interior_intersections(

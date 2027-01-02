@@ -82,22 +82,7 @@ impl<'a> SourceBounds<'a> {
         Ok(bound)
     }
     fn evaluate_uncached(&mut self, id: u64) -> Result<ConditionalValue, String> {
-        let state = self
-            .parameters
-            .get(id)
-            .ok_or_else(|| format!("parameter {id}: expected an existing source"))?;
-        if !matches!(state.kind, MODEL_PARAM | USER_PARAM)
-            || state.model_value_type != MODEL_VALUE_NOMINAL
-        {
-            return Err(format!(
-                "parameter {id}: expected an authored nominal model or user parameter"
-            ));
-        }
-        let value = state
-            .current_value()
-            .filter(|value| value.value.is_finite())
-            .ok_or_else(|| format!("parameter {id}: expected a healthy finite value"))?;
-        let source = state.source.clone();
+        let (source, value) = self.validated_source_state(id)?;
         self.sources.push((id, source.clone()));
         let mut referenced = BTreeSet::new();
         let result = conditional_expression(&source, self.parameters.units(), |name| {
@@ -108,6 +93,22 @@ impl<'a> SourceBounds<'a> {
             bounds: result.bounds.include(value.value)?,
             dimension: result.dimension,
         })
+    }
+
+    fn validated_source_state(
+        &self,
+        id: u64,
+    ) -> Result<(String, crate::quantity::Quantity), String> {
+        let state = self
+            .parameters
+            .get(id)
+            .ok_or_else(|| format!("parameter {id}: expected an existing source"))?;
+        require_nominal_source(id, state.kind, state.model_value_type)?;
+        let value = state
+            .current_value()
+            .filter(|v| v.value.is_finite())
+            .ok_or_else(|| format!("parameter {id}: expected a healthy finite value"))?;
+        Ok((state.source.clone(), value))
     }
     fn reference(
         &mut self,
@@ -147,4 +148,17 @@ impl<'a> SourceBounds<'a> {
         }
         Ok(())
     }
+}
+
+fn require_nominal_source(
+    id: u64,
+    kind: oblikovati_api::types::ParameterKind,
+    value_type: oblikovati_api::types::ModelValueType,
+) -> Result<(), String> {
+    if !matches!(kind, MODEL_PARAM | USER_PARAM) || value_type != MODEL_VALUE_NOMINAL {
+        return Err(format!(
+            "parameter {id}: expected an authored nominal model or user parameter"
+        ));
+    }
+    Ok(())
 }

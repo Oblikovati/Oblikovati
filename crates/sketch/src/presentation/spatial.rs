@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Strokes of one 3D sketch (#4308).
 
+use super::spatial_style::{SpatialCurveLook, SpatialCurveLooks};
 use super::types::{
     SketchLineStyle, SketchOverlayPalette, SketchPointStyle, SketchRenderBatch,
     SketchRenderDecline, SketchRenderItem, SketchRenderPrimitive,
@@ -28,41 +29,39 @@ impl SpatialStrokes {
     pub(super) fn append(
         &self,
         deflection: f64,
-        palette: &SketchOverlayPalette,
+        (palette, formats_hidden): (&SketchOverlayPalette, bool),
         batch: &mut SketchRenderBatch,
     ) {
         let sketch = self.0.id().0;
+        let looks = SpatialCurveLooks::read(&self.0, formats_hidden);
         for (entity, stroke) in self.strokes(deflection) {
-            match stroke {
-                Ok(points) => batch.items.push(SketchRenderItem {
-                    entity_key: Some((sketch, entity.0)),
-                    is_text: false,
-                    primitive: path(points, palette),
-                }),
-                Err(cause) => batch.declines.push(SketchRenderDecline {
-                    sketch,
-                    entity: entity.0,
-                    cause,
-                }),
-            }
+            append_spatial_stroke(sketch, entity, stroke, looks.of(entity, palette), batch);
         }
+        self.append_axes_and_points(sketch, palette, batch);
+    }
+
+    fn append_axes_and_points(
+        &self,
+        sketch: u64,
+        palette: &SketchOverlayPalette,
+        batch: &mut SketchRenderBatch,
+    ) {
+        for helix in self.0.helices() {
+            batch.items.push(helix_axis_item(sketch, helix, palette));
+        }
+        super::spatial_spline_aids::append(&self.0, palette, batch);
+        // A hidden polygon hides its vertices, and no click finds them.
         let points = self.0.points().iter();
-        batch.items.extend(points.map(|point| SketchRenderItem {
-            entity_key: Some((sketch, point.id.0)),
-            is_text: false,
-            primitive: SketchRenderPrimitive::Point3D {
-                position: point.position,
-                style: SketchPointStyle::Dot,
-                color: palette.geometry.clone(),
-                transient: false,
-            },
-        }));
+        for point in points.filter(|it| !self.0.is_hidden_spline_interior_vertex(it.id)) {
+            batch.items.push(spatial_point_item(sketch, point, palette));
+        }
     }
 
     pub(super) fn strokes(&self, deflection: f64) -> Vec<(SketchEntityId, Stroke)> {
         let mut strokes = self.straight_and_round(deflection);
         strokes.extend(self.freeform());
-        strokes.extend(self.derived());
+        strokes.extend(self.surface_curves());
+        strokes.extend(self.included_and_silhouettes());
         strokes
     }
 
@@ -72,15 +71,10 @@ impl SpatialStrokes {
             let ends = sketch.line_endpoints(line).map(|(a, b)| vec![a, b]);
             (line.id, ends.ok_or_else(missing_points))
         });
-        let arcs = sketch.arcs().iter().map(|arc| {
-            let fraction = arc.sweep_radians.abs() / std::f64::consts::TAU;
-            let full = circle_segments(arc.radius, deflection) as f64;
-            let segments = (full * fraction).ceil() as usize;
-            let points = sketch.arc_points(arc);
-            let points =
-                points.map(|(center, start, _)| arc.sample_points(center, start, segments));
-            (arc.id, points.ok_or_else(missing_points))
-        });
+        let arcs = sketch
+            .arcs()
+            .iter()
+            .map(|arc| sample_spatial_arc(sketch, arc, deflection));
         let circles = sketch.circles().iter().map(|circle| {
             let segments = circle_segments(circle.radius, deflection);
             (circle.id, Ok(circle.sample_points(segments)))
@@ -91,8 +85,7 @@ impl SpatialStrokes {
     fn freeform(&self) -> Vec<(SketchEntityId, Stroke)> {
         let sketch = &self.0;
         let splines = sketch.splines().iter().map(|spline| {
-            let vertices = sketch.spline_control_positions(spline);
-            let points = vertices.map(|points| spline.sample_points(&points, FREEFORM_SEGMENTS));
+            let points = sketch.sample_spline_points(spline, FREEFORM_SEGMENTS);
             (spline.id, points.ok_or_else(missing_points))
         });
         let helices = sketch.helices().iter();
@@ -102,38 +95,116 @@ impl SpatialStrokes {
         splines.chain(helices).chain(equations).collect()
     }
 
-    fn derived(&self) -> Vec<(SketchEntityId, Stroke)> {
+    fn surface_curves(&self) -> Vec<(SketchEntityId, Stroke)> {
         let sketch = &self.0;
-        let intersections = sketch.intersection_curves().iter().map(|curve| {
-            let points = sketch.intersection_path(curve);
-            (curve.id, points.ok_or_else(missing_points))
+        let intersections = sketch
+            .intersection_curves()
+            .iter()
+            .map(|c| (c.id, sketch.intersection_path(c).ok_or_else(missing_points)));
+        let on_faces = sketch.curves_on_face().iter().map(|c| {
+            (
+                c.id,
+                sketch.curve_on_face_samples(c).ok_or_else(missing_points),
+            )
         });
-        let on_faces = sketch.curves_on_face().iter();
-        let on_faces = on_faces.map(|curve| {
-            let points = sketch.curve_on_face_samples(curve);
-            (curve.id, points.ok_or_else(missing_points))
+        let projected = sketch
+            .projected_curves()
+            .iter()
+            .map(|c| (c.id, Ok(c.projected_points.clone())));
+        intersections.chain(on_faces).chain(projected).collect()
+    }
+
+    fn included_and_silhouettes(&self) -> Vec<(SketchEntityId, Stroke)> {
+        let sketch = &self.0;
+        let included = sketch.included_curves().iter().map(|c| {
+            (
+                c.id,
+                sketch.included_curve_samples(c).ok_or_else(missing_points),
+            )
         });
-        let projected = sketch.projected_curves().iter();
-        let projected = projected.map(|curve| (curve.id, Ok(curve.projected_points.clone())));
-        let included = sketch.included_curves().iter().map(|curve| {
-            let points = sketch.included_curve_samples(curve);
-            (curve.id, points.ok_or_else(missing_points))
-        });
-        let silhouettes = sketch.silhouette_curves().iter().flat_map(|curve| {
-            let paths = curve.paths();
-            paths.map(|path| (curve.id, Ok(path)))
-        });
-        let on_surfaces = intersections.chain(on_faces).chain(projected);
-        on_surfaces.chain(included).chain(silhouettes).collect()
+        let silhouettes = sketch
+            .silhouette_curves()
+            .iter()
+            .flat_map(|c| c.paths().map(|path| (c.id, Ok(path))));
+        included.chain(silhouettes).collect()
     }
 }
 
-fn path(points: Vec<[f64; 3]>, palette: &SketchOverlayPalette) -> SketchRenderPrimitive {
+fn append_spatial_stroke(
+    sketch: u64,
+    entity: SketchEntityId,
+    stroke: Stroke,
+    look: SpatialCurveLook,
+    batch: &mut SketchRenderBatch,
+) {
+    match stroke {
+        Ok(points) => batch.items.push(SketchRenderItem {
+            entity_key: Some((sketch, entity.0)),
+            is_text: false,
+            primitive: path(points, look),
+        }),
+        Err(cause) => batch.declines.push(SketchRenderDecline {
+            sketch,
+            entity: entity.0,
+            cause,
+        }),
+    }
+}
+
+fn helix_axis_item(
+    sketch: u64,
+    helix: &crate::spatial_sketch::SpatialSketchHelix,
+    palette: &SketchOverlayPalette,
+) -> SketchRenderItem {
+    SketchRenderItem {
+        entity_key: Some((sketch, helix.id.0)),
+        is_text: false,
+        primitive: SketchRenderPrimitive::Paths3D {
+            paths: vec![vec![helix.axis_start, helix.axis_end]],
+            color: palette.construction.clone(),
+            line_style: SketchLineStyle::Dot,
+            width: 1.0,
+            transient: false,
+        },
+    }
+}
+
+fn spatial_point_item(
+    sketch: u64,
+    point: &crate::spatial_sketch::SpatialSketchPoint,
+    palette: &SketchOverlayPalette,
+) -> SketchRenderItem {
+    SketchRenderItem {
+        entity_key: Some((sketch, point.id.0)),
+        is_text: false,
+        primitive: SketchRenderPrimitive::Point3D {
+            position: point.position,
+            style: SketchPointStyle::Dot,
+            color: palette.geometry.clone(),
+            transient: false,
+        },
+    }
+}
+
+fn sample_spatial_arc(
+    sketch: &SpatialSketch,
+    arc: &crate::spatial_sketch::SpatialSketchArc,
+    deflection: f64,
+) -> (SketchEntityId, Stroke) {
+    let fraction = arc.sweep_radians.abs() / std::f64::consts::TAU;
+    let segments = (circle_segments(arc.radius, deflection) as f64 * fraction).ceil() as usize;
+    let points = sketch
+        .arc_points(arc)
+        .map(|(center, start, _)| arc.sample_points(center, start, segments));
+    (arc.id, points.ok_or_else(missing_points))
+}
+
+fn path(points: Vec<[f64; 3]>, look: SpatialCurveLook) -> SketchRenderPrimitive {
     SketchRenderPrimitive::Paths3D {
         paths: vec![points],
-        color: palette.geometry.clone(),
-        line_style: SketchLineStyle::Solid,
-        width: 1.0,
+        color: look.color,
+        line_style: look.line_style,
+        width: look.width,
         transient: false,
     }
 }

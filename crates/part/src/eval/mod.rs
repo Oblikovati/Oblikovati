@@ -6,6 +6,7 @@ pub(crate) mod body_display;
 mod body_outline;
 #[cfg(test)]
 mod body_outline_tests;
+mod body_pick;
 pub(crate) mod body_wire;
 mod datum_pick;
 mod datum_shapes;
@@ -15,29 +16,41 @@ mod dress_up_tests;
 mod edge_groups;
 #[cfg(test)]
 mod edge_groups_tests;
+mod entity_places;
 mod evaluated;
 #[cfg(test)]
 mod evaluated_tests;
 mod export;
 #[cfg(test)]
 mod export_tests;
+mod face_chains;
+#[cfg(test)]
+mod face_chains_tests;
 mod face_curves;
 mod face_wire;
 mod health_text;
 mod hlr_curves;
+mod iso_pick;
 mod item_outline;
 mod item_pick;
+#[cfg(test)]
+mod item_pick_tests;
 mod item_plane;
+mod key_strokes;
+mod keypoint_pick;
 mod machining;
 #[cfg(test)]
 mod machining_tests;
 mod mass;
+mod mesh_export;
 mod named_edge_curves;
+mod origin_shapes;
 mod overlap;
 #[cfg(test)]
 mod overlap_tests;
 mod part_pattern;
 mod profile_side;
+mod projected_curves;
 mod reference_mesh;
 mod reference_shape;
 #[cfg(test)]
@@ -50,6 +63,7 @@ mod surface_pick;
 #[cfg(test)]
 mod surface_pick_tests;
 mod text_item;
+mod vertex_point;
 mod view_cut_curves;
 #[cfg(test)]
 mod view_edges_tests;
@@ -65,13 +79,14 @@ use crate::{
     kernel::{
         EvaluationFailure, NamedSolid, PartKernelEvaluator, PrismResolution, PrismResolutionPolicy,
     },
+    locators::LocatorCache,
 };
 use oblikovati_api::wire::{FacetSetResult, StrokeSetResult};
 use oblikovati_foundation::{DocumentGuid, DomainError, EvaluationScope};
 use std::{
     collections::BTreeMap,
     sync::{
-        Arc,
+        Arc, Mutex,
         atomic::{AtomicU64, Ordering},
     },
 };
@@ -90,6 +105,7 @@ pub struct PartEvaluationService {
     transient_brep: crate::kernel::TransientBrepRegistry,
     facet_cache: BTreeMap<(usize, u64), FacetSetResult>,
     stroke_cache: BTreeMap<(usize, u64), StrokeSetResult>,
+    locators: Arc<Mutex<LocatorCache>>,
 }
 
 pub(crate) fn default_part_policy() -> PrismResolutionPolicy {
@@ -115,6 +131,14 @@ impl Default for PartEvaluationService {
     }
 }
 
+/// A replay finds the body places itself; the places of the last evaluation can be wrong now.
+fn replay_snapshot(doc: &PartDocument) -> PartEvalSnapshot {
+    PartEvalSnapshot {
+        sketch_frames: Default::default(),
+        ..doc.to_eval_snapshot()
+    }
+}
+
 impl PartEvaluationService {
     /// Construct a service with the default certified Martensite resolution policy.
     pub fn new() -> Self {
@@ -136,6 +160,7 @@ impl PartEvaluationService {
             transient_brep: crate::kernel::TransientBrepRegistry::new(),
             facet_cache: BTreeMap::new(),
             stroke_cache: BTreeMap::new(),
+            locators: Default::default(),
         }
     }
 
@@ -219,22 +244,34 @@ impl PartEvaluationService {
         if self.is_exact_cache_hit(doc)
             && let Some(cached) = &self.published_result
         {
-            return Ok(self.cache_hit_result(doc, cached));
+            let result = self.cache_hit_result(doc, cached);
+            doc.keep_sketch_frames(result.evaluation().sketch_frames());
+            return Ok(result);
         }
         self.reset_if_foreign_document(doc.guid());
-        let snapshot = doc.to_eval_snapshot();
+        let snapshot = replay_snapshot(doc);
         let (checkpoints, solved_sketches, kernel_evals, evaluated_features) =
             self.run_incremental(doc.guid(), doc.derived_sources(), &snapshot)?;
         doc.adopt_solved_sketches(solved_sketches);
         self.total_feature_evaluations += kernel_evals;
         let result = self.build_result(doc, &checkpoints, evaluated_features);
+        self.publish_evaluation(doc, checkpoints, &result);
+        doc.keep_evaluated_places(&result);
+        Ok(result)
+    }
+
+    fn publish_evaluation(
+        &mut self,
+        doc: &PartDocument,
+        checkpoints: PartReplayCheckpoints<NamedSolid, EvaluationFailure>,
+        result: &EvaluatedPart,
+    ) {
         self.checkpoints = Some(checkpoints);
         self.published_revision = Some(doc.revision().clone());
         self.published_sources = Some(Arc::clone(doc.derived_sources()));
         self.published_result = Some(result.clone());
         self.facet_cache.clear();
         self.stroke_cache.clear();
-        Ok(result)
     }
 
     /// Preview a candidate edit by reusing clean prefix checkpoints WITHOUT mutating the
@@ -244,7 +281,7 @@ impl PartEvaluationService {
         candidate: &mut PartDocument,
     ) -> Result<EvaluatedPart, DomainError> {
         candidate.solve_dirty_sketches()?;
-        let snapshot = candidate.to_eval_snapshot();
+        let snapshot = replay_snapshot(candidate);
         let (checkpoints, _, kernel_evals, evaluated_features) =
             self.run_incremental(candidate.guid(), candidate.derived_sources(), &snapshot)?;
         self.total_feature_evaluations += kernel_evals;
@@ -315,14 +352,16 @@ impl PartEvaluationService {
         evaluated_features: usize,
     ) -> EvaluatedPart {
         let stats = self.make_stats(checkpoints.result().health().len(), evaluated_features);
-        EvaluatedPart::new(
+        let mut result = EvaluatedPart::new(
             doc.generation(),
             doc.guid(),
             Arc::clone(&self.scope_owner),
             self.current_scope(),
             checkpoints.result().clone(),
             stats,
-        )
+        );
+        result.locators = Arc::clone(&self.locators);
+        result.with_names_of(doc)
     }
 
     fn make_stats(&self, total: usize, evaluated_features: usize) -> EvaluationStats {

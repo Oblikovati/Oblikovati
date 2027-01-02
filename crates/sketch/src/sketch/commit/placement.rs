@@ -64,19 +64,27 @@ impl SketchPlacementRecipe {
         points: &[SketchEntityId],
         ids: &mut RecipeIdAllocator,
     ) -> Result<Vec<SketchEntityId>, SketchError> {
-        let commit = |member: &super::super::SketchPlacementMember| {
-            let input =
-                member
-                    .geometry
-                    .primitive(points, member.construction, member.centerline)?;
-            match input {
-                PlacementPrimitive::Curve(curve) => append_primitive(sketch, &curve, ids),
-                PlacementPrimitive::Point(id) => {
-                    sketch.expose_defining_point(id)?;
-                    Ok(id)
-                }
-            }
-        };
-        self.members.iter().map(commit).collect()
+        self.members
+            .iter()
+            .map(|m| commit_one_member(m, sketch, points, ids))
+            .collect()
+    }
+}
+
+fn commit_one_member(
+    member: &super::super::SketchPlacementMember,
+    sketch: &mut Sketch2D,
+    points: &[SketchEntityId],
+    ids: &mut RecipeIdAllocator,
+) -> Result<SketchEntityId, SketchError> {
+    let input = member
+        .geometry
+        .primitive(points, member.construction, member.centerline)?;
+    match input {
+        PlacementPrimitive::Curve(curve) => append_primitive(sketch, &curve, ids),
+        PlacementPrimitive::Point(id) => {
+            sketch.expose_defining_point(id)?;
+            Ok(id)
+        }
     }
 }

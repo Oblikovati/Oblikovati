@@ -76,7 +76,7 @@ fn variadic_functions_preserve_dimensions_and_reject_mixed_inputs() {
         Quantity::new(0.1, Length)
     );
     assert_eq!(
-        evaluate("max(3 mm, 1 mm, 5 mm)"),
+        evaluate("max(3 mm; 1 mm; 5 mm)"),
         Quantity::new(0.5, Length)
     );
     assert_eq!(evaluate("sqrt(2 cm * 2 cm)"), Quantity::new(2.0, Length));

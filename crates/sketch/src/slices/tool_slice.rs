@@ -4,7 +4,8 @@
 use super::{
     SketchEvalContext, SketchEvalOutput, SketchToolKind, SketchToolRecipe,
     line_inference::LineInference,
-    tool_eval::{draws_shape, edit_sketch, evaluate_tool_recipe},
+    new_curve_format::NewCurveFormat,
+    tool_eval::{ToolEdit, draws_shape, edit_sketch, evaluate_tool_recipe},
     tool_frame::frame_sketch,
     tool_meta::meta_for,
     tool_panel::build_tool_panel,
@@ -18,7 +19,7 @@ use oblikovati_command_core::{
     CommandSlice, FeatureSlice, InteractiveTool, PanelValue, PropertyPanelSpec, RecipeCodec,
     ShortcutChord, Surface, ToolLaunchMode, TriggerMode, WireEndpoint,
 };
-use oblikovati_foundation::{DomainError, FeatureId, RecipeIdAllocator};
+use oblikovati_foundation::{Diagnostic, DomainError, FeatureId, RecipeIdAllocator};
 use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
 
@@ -37,6 +38,21 @@ impl SketchToolSlice {
     /// ```
     pub const fn new(kind: SketchToolKind) -> Self {
         Self { kind }
+    }
+
+    /// Whether 2D Mirror's `Self Symmetric` option is enabled for `entities` (source curves
+    /// followed by the mirror line) in `sketch`.
+    ///
+    /// # Example
+    /// ```no_run
+    /// use oblikovati_sketch::{Sketch2D, SketchToolSlice};
+    /// assert!(!SketchToolSlice::mirror_allows_self_symmetric(&Sketch2D::default(), &[]));
+    /// ```
+    pub fn mirror_allows_self_symmetric(
+        sketch: &crate::Sketch2D,
+        entities: &[crate::SketchEntityId],
+    ) -> bool {
+        super::tool_panel::mirror_allows_self_symmetric(sketch, entities)
     }
 
     /// Return the underlying [`SketchToolKind`].
@@ -100,7 +116,36 @@ impl SketchToolSlice {
     /// ```
     pub fn draws_geometry(&self) -> bool {
         let empty = SketchToolRecipe::from_values(self.kind, &BTreeMap::new());
-        !uses_contract(self.kind) && draws_shape(&empty)
+        !uses_contract(self.kind)
+            && (draws_shape(&empty)
+                || matches!(
+                    self.kind,
+                    SketchToolKind::Spline
+                        | SketchToolKind::SplineControlVertex
+                        | SketchToolKind::TangentArc
+                ))
+    }
+
+    /// The name of the undo step of this tool, which the history shows. A tool that draws gives
+    /// `Create` and its label, because the label alone names the geometry and not the change.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
+    /// let line = SketchToolSlice::new(SketchToolKind::Line);
+    /// assert_eq!(line.undo_step_name(), "Create Line");
+    /// ```
+    pub fn undo_step_name(&self) -> String {
+        let label = meta_for(self.kind).label;
+        // A contract method makes these curves, thus `draws_geometry` does not include them.
+        let creates = matches!(
+            self.kind,
+            SketchToolKind::Text | SketchToolKind::EquationCurve | SketchToolKind::BridgeCurve
+        );
+        match creates || self.draws_geometry() {
+            true => format!("Create {label}"),
+            false => label.into(),
+        }
     }
 
     /// True when a contract method does the work of this tool; see [`Self::contract_request`].
@@ -108,7 +153,7 @@ impl SketchToolSlice {
     /// # Example
     /// ```
     /// use oblikovati_sketch::{SketchToolKind, SketchToolSlice};
-    /// assert!(SketchToolSlice::new(SketchToolKind::Offset).uses_contract());
+    /// assert!(SketchToolSlice::new(SketchToolKind::Mirror).uses_contract());
     /// assert!(!SketchToolSlice::new(SketchToolKind::Line).uses_contract());
     /// ```
     pub fn uses_contract(&self) -> bool {
@@ -122,11 +167,11 @@ impl SketchToolSlice {
     /// use oblikovati_sketch::{Sketch2D, SketchToolKind, SketchToolSlice};
     /// use std::collections::BTreeMap;
     /// let sheet = oblikovati_parameters::ParameterSheet::new(Default::default());
-    /// let slice = SketchToolSlice::new(SketchToolKind::AutoDimension);
+    /// let slice = SketchToolSlice::new(SketchToolKind::ProjectGeometry);
     /// let (method, _) = slice
     ///     .contract_request(1, &BTreeMap::new(), &Sketch2D::default(), &sheet)
     ///     .unwrap();
-    /// assert_eq!(method, "sketch.autoDimension");
+    /// assert_eq!(method, "sketch.project");
     /// ```
     pub fn contract_request(
         &self,
@@ -136,22 +181,28 @@ impl SketchToolSlice {
         parameters: &ParameterSheet,
     ) -> Result<(&'static str, serde_json::Value), DomainError> {
         let recipe = SketchToolRecipe::from_values(self.kind, values);
-        let (method, mut arguments) = if self.kind == SketchToolKind::ProjectGeometry {
-            project_request(&recipe)
-        } else {
-            let points = recipe.resolve_points(sketch, parameters)?;
-            let entities = recipe.resolve_entities(parameters)?;
-            tool_request(&recipe, &points, &entities, parameters)?
-        };
-        let index = if self.kind == SketchToolKind::CreateBlock {
-            "sourceSketchIndex"
-        } else {
-            "sketchIndex"
-        };
-        arguments[index] = sketch_index.into();
+        let (method, mut arguments) =
+            build_contract_request(self.kind, &recipe, sketch, parameters)?;
+        arguments["sketchIndex"] = sketch_index.into();
         Ok((method, arguments))
     }
+}
 
+fn build_contract_request(
+    kind: SketchToolKind,
+    recipe: &SketchToolRecipe,
+    sketch: &crate::Sketch2D,
+    parameters: &ParameterSheet,
+) -> Result<(&'static str, serde_json::Value), DomainError> {
+    if kind == SketchToolKind::ProjectGeometry {
+        return Ok(project_request(recipe));
+    }
+    let points = recipe.resolve_points(sketch, parameters)?;
+    let entities = recipe.resolve_entities(parameters)?;
+    tool_request(recipe, &points, &entities, parameters)
+}
+
+impl SketchToolSlice {
     /// Do in `sketch` what the user gave to this tool. The first list has the entities that it made
     /// or changed; the second has the typed sizes, as dimensions of these entities. The sketch stays unchanged when the tool refuses an input.
     ///
@@ -178,15 +229,16 @@ impl SketchToolSlice {
         session: Option<(&super::SketchWireSession, u64)>,
     ) -> Result<(Vec<u64>, Vec<AddDimensionArgs>), DomainError> {
         let recipe = SketchToolRecipe::from_values(self.kind, values);
+        let format = NewCurveFormat::of(session.map(|(session, _)| session), &recipe, sketch);
         let mut context = SketchEvalContext {
             sketch,
             parameters,
             ids,
             inference: inference_of(session)?,
+            fillet_anchor: session.and_then(|(session, sketch)| session.fillet_anchor(sketch)),
         };
         let edit = edit_sketch(&recipe, &mut context)?;
-        let entities = edit.entities.into_iter().map(|id| id.0).collect();
-        Ok((entities, edit.sizes))
+        NewCurveFormat::give(format, sketch).map(|()| numbers_of(edit))
     }
 
     /// The number of the finished sketch that the user gave to `Sketch.EditCoordinateSystem`.
@@ -224,6 +276,66 @@ impl SketchToolSlice {
         let recipe = SketchToolRecipe::from_values(SketchToolKind::Doctor, values);
         super::doctor::examine(sketch, recipe.text("check"))
     }
+
+    /// The code and the name of each test of Sketch Doctor, in the order of its dialog.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::SketchToolSlice;
+    /// let tests = SketchToolSlice::doctor_tests();
+    /// assert_eq!(tests[3], ("sketch.open-loop", "Open loops"));
+    /// ```
+    pub fn doctor_tests() -> [(&'static str, &'static str); 5] {
+        super::doctor::tests()
+    }
+
+    /// The problems of `sketch` that the tests with these codes find. The message tells what is
+    /// wrong and how to correct it, and the defect has the name of the problem.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchToolSlice};
+    /// let codes = SketchToolSlice::doctor_tests().map(|(code, _)| code);
+    /// assert!(SketchToolSlice::diagnose(&Sketch2D::default(), &codes).unwrap().is_empty());
+    /// ```
+    pub fn diagnose(
+        sketch: &crate::Sketch2D,
+        tests: &[&str],
+    ) -> Result<Vec<Diagnostic>, DomainError> {
+        super::doctor::diagnose(sketch, tests)
+    }
+
+    /// The entities that have `problem`; none when it is not from [`Self::diagnose`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{Diagnostic, Severity};
+    /// use oblikovati_sketch::SketchToolSlice;
+    /// let other = Diagnostic::new(Severity::Error, "E1", "Zero length");
+    /// assert!(SketchToolSlice::entities_of_problem(&other).is_empty());
+    /// ```
+    pub fn entities_of_problem(problem: &Diagnostic) -> Vec<u64> {
+        super::doctor::entities_of(problem)
+    }
+
+    /// Close Loop is a treatment for `problem`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{Diagnostic, Severity};
+    /// use oblikovati_sketch::SketchToolSlice;
+    /// let open = Diagnostic::new(Severity::Warning, "sketch.open-loop", "Open");
+    /// assert!(SketchToolSlice::can_close_loop(&open));
+    /// ```
+    pub fn can_close_loop(problem: &Diagnostic) -> bool {
+        super::doctor::can_close(problem)
+    }
+}
+
+/// The numbers of the entities that the tool made or changed, and the typed sizes.
+fn numbers_of(edit: ToolEdit) -> (Vec<u64>, Vec<AddDimensionArgs>) {
+    let entities = edit.entities.into_iter().map(|id| id.0);
+    (entities.collect(), edit.sizes)
 }
 
 fn inference_of(

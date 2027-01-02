@@ -29,13 +29,8 @@ impl ColumnPivotedQr {
         reference_first: Option<f64>,
     ) -> Result<Self, LinearAlgebraError> {
         validate_rank_tolerance(relative_tolerance)?;
-        let triangular = matrix
-            .rows
-            .iter()
-            .map(|row| row.iter().map(|entry| entry / scale).collect())
-            .collect();
         let mut factor = Self {
-            triangular,
+            triangular: scale_rows(&matrix.rows, scale),
             permutation: (0..matrix.columns).collect(),
             reflectors: vec![],
             scale,
@@ -50,17 +45,13 @@ impl ColumnPivotedQr {
         reference_first: Option<f64>,
     ) -> Result<(), LinearAlgebraError> {
         let columns = self.permutation.len();
-        let mut norms: Vec<f64> = (0..columns)
-            .map(|col| column_norm(&self.triangular, 0, col))
-            .collect();
+        let mut norms = initial_column_norms(&self.triangular, columns);
         let mut dirty = vec![false; columns];
-        let mut first = reference_first.unwrap_or(0.0);
+        let mut first = reference_first;
         for pivot in 0..self.triangular.len().min(columns) {
             let norm = self.pivot_column(pivot, &mut norms);
-            if reference_first.is_none() && pivot == 0 {
-                first = norm;
-            }
-            if norm == 0.0 || first == 0.0 || norm / first < tolerance {
+            let leading = *first.get_or_insert(norm);
+            if norm == 0.0 || leading == 0.0 || norm / leading < tolerance {
                 break;
             }
             self.eliminate_pivot(pivot, norm, &mut norms, &mut dirty)?;
@@ -103,6 +94,16 @@ impl ColumnPivotedQr {
         }
         norm
     }
+}
+
+fn scale_rows(rows: &[Vec<f64>], scale: f64) -> Vec<Vec<f64>> {
+    rows.iter()
+        .map(|row| row.iter().map(|entry| entry / scale).collect())
+        .collect()
+}
+
+fn initial_column_norms(rows: &[Vec<f64>], columns: usize) -> Vec<f64> {
+    (0..columns).map(|col| column_norm(rows, 0, col)).collect()
 }
 
 fn matrix_scale(rows: &[Vec<f64>]) -> f64 {

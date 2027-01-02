@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Incremental geometric validation and per-face analytic volume caching for Booleans (#4217).
+use super::{body_closure, face_volume::FaceVolumeReference};
 use crate::kernel::ReleaseProbeProperties;
 use martensite_tkbrep::{
     brep::{BRepBuilder, BRepTool},
@@ -9,15 +10,10 @@ use martensite_tkbrep::{
 };
 use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
 use martensite_tkgeombase::gprop::GProps;
-use martensite_tkmath::gp::{Direction3, Plane3, Point3};
-use martensite_tktopalgo::{
-    brep_builder_api::BRepBuilderAPICopy,
-    brep_check::BRepCheckAnalyzer,
-    brep_gprop::{BRepGProp, VolumeGKFlags},
-};
+use martensite_tktopalgo::{brep_builder_api::BRepBuilderAPICopy, brep_check::BRepCheckAnalyzer};
 use std::sync::Arc;
 
-/// Cached per-face analytic volume contribution relative to the world XY plane (z = 0).
+/// Cached per-face analytic volume contribution relative to the plane of its [`FaceVolumeCache`].
 #[derive(Clone)]
 pub(in crate::kernel::prism::named) struct FaceVolumeEntry {
     pub(crate) shape: Shape,
@@ -25,10 +21,22 @@ pub(in crate::kernel::prism::named) struct FaceVolumeEntry {
     pub(crate) props: GProps,
 }
 
+impl FaceVolumeEntry {
+    fn new(face: &Shape, props: GProps) -> Self {
+        Self {
+            shape: face.clone(),
+            orientation: face.orientation(),
+            props,
+        }
+    }
+}
+
 /// Reusable per-face volume cache attached to a validated solid topology.
 #[derive(Clone, Default)]
 pub(in crate::kernel::prism::named) struct FaceVolumeCache {
     entries: Vec<FaceVolumeEntry>,
+    /// The height of the plane of all the entries.
+    height: Option<f64>,
 }
 
 impl std::fmt::Debug for FaceVolumeCache {
@@ -59,7 +67,10 @@ impl FaceVolumeCache {
                 });
             }
         }
-        Self { entries }
+        Self {
+            entries,
+            height: self.height,
+        }
     }
 }
 
@@ -169,54 +180,79 @@ fn read_vertex_tol(shape: &Shape) -> f64 {
 
 /// Validate a Boolean result solid incrementally against a pre-Boolean target snapshot.
 ///
-/// Runs full topological validation on `result` (solid/shell closedness and orientation,
-/// all face/wire/edge/vertex topology) and full exact geometric validation (`geom_controls = true`,
-/// `is_exact = true`) on every face in `result` that is new, modified, or incident to a
-/// new/tolerance-modified edge or vertex.
+/// Examines the closedness and orientation of each solid and shell in `result`, and runs the full
+/// topological and exact geometric validation (`geom_controls = true`, `is_exact = true`) on
+/// every face in `result` that is new, modified, or incident to a new/tolerance-modified edge or
+/// vertex. The other faces are those of the target. When no Boolean made the target
+/// (`is_target_checked` is false, for example an imported body), it examines these faces also.
 pub(crate) fn validate_boolean_geometry(
     target: &TargetTopologySnapshot,
     result: &Shape,
+    is_target_checked: bool,
     context: &str,
 ) -> Result<(), String> {
     let parallel = crate::kernel::checked_shape::kernel_parallel_enabled();
-    let topo_valid = BRepCheckAnalyzer::new(result, false, parallel, false)
-        .and_then(|checker| checker.is_valid())
-        .map_err(|cause| format!("{context}: expected topological validity: {cause}"))?;
-    if !topo_valid {
-        return Err(format!(
-            "{context}: expected a topologically valid B-rep solid"
-        ));
+    if is_target_checked {
+        body_closure::require_closed_solids(result, context)?;
+    } else {
+        body_closure::require_valid_topology(result, context)?;
     }
-
-    let mut result_faces = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(result, ShapeEnum::Face, &mut result_faces)
-        .map_err(|cause| format!("{context}: map result faces: {cause}"))?;
-
-    let builder = BRepBuilder::default();
-    let mut changed = Compound::default();
-    builder.make_compound(&mut changed);
-    let mut changed_count = 0usize;
-
-    for index in 1..=result_faces.extent() {
-        let face = result_faces
-            .find_key(index)
-            .map_err(|cause| format!("{context}: result face {index}: {cause}"))?;
-        if !face_unchanged_from_target(face, target)? {
-            builder
-                .add(&mut changed, face)
-                .map_err(|cause| format!("{context}: add changed face: {cause}"))?;
-            changed_count += 1;
-        }
-    }
-
+    let (changed, changed_count) = collect_changed_faces(result, target, context)?;
     if changed_count > 0 {
-        let compound_shape: Shape = changed.into();
-        let geom_valid = BRepCheckAnalyzer::new(&compound_shape, true, parallel, true)
-            .and_then(|checker| checker.is_valid())
-            .map_err(|cause| format!("{context}: expected geometric validity: {cause}"))?;
-        if !geom_valid {
-            return Err(format!("{context}: expected a geometrically valid B-rep"));
+        check_compound_geometry(changed, parallel, context)?;
+    }
+    Ok(())
+}
+
+fn collect_changed_faces(
+    result: &Shape,
+    target: &TargetTopologySnapshot,
+    context: &str,
+) -> Result<(Compound, usize), String> {
+    let faces = map_shapes_of_kind(result, ShapeEnum::Face, context)?;
+    let (builder, mut changed, mut count) = (BRepBuilder::default(), Compound::default(), 0usize);
+    builder.make_compound(&mut changed);
+    for idx in 1..=faces.extent() {
+        let face = faces
+            .find_key(idx)
+            .map_err(|c| format!("{context}: result face {idx}: {c}"))?;
+        if !face_unchanged_from_target(face, target)? {
+            add_changed_face(&builder, &mut changed, face, context)?;
+            count += 1;
         }
+    }
+    Ok((changed, count))
+}
+
+fn add_changed_face(
+    builder: &BRepBuilder,
+    changed: &mut Compound,
+    face: &Shape,
+    context: &str,
+) -> Result<(), String> {
+    builder
+        .add(changed, face)
+        .map_err(|c| format!("{context}: add changed face: {c}"))
+}
+
+fn map_shapes_of_kind(
+    shape: &Shape,
+    kind: ShapeEnum,
+    context: &str,
+) -> Result<IndexedMapOfShape, String> {
+    let mut map = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(shape, kind, &mut map)
+        .map_err(|cause| format!("{context}: map result faces: {cause}"))?;
+    Ok(map)
+}
+
+fn check_compound_geometry(changed: Compound, parallel: bool, context: &str) -> Result<(), String> {
+    let compound_shape: Shape = changed.into();
+    let geom_valid = BRepCheckAnalyzer::new(&compound_shape, true, parallel, true)
+        .and_then(|checker| checker.is_valid())
+        .map_err(|cause| format!("{context}: expected geometric validity: {cause}"))?;
+    if !geom_valid {
+        return Err(format!("{context}: expected a geometrically valid B-rep"));
     }
     Ok(())
 }
@@ -226,57 +262,49 @@ fn face_unchanged_from_target(
     target: &TargetTopologySnapshot,
 ) -> Result<bool, String> {
     let face_idx = target.faces.find_index(face);
-    if face_idx == 0 {
+    if face_idx == 0 || target.face_orientations.get(face_idx - 1) != Some(&face.orientation()) {
         return Ok(false);
     }
-    if target.face_orientations.get(face_idx - 1) != Some(&face.orientation()) {
-        return Ok(false);
-    }
-    let mut edges = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(face, ShapeEnum::Edge, &mut edges)
-        .map_err(|cause| cause.to_string())?;
-    for idx in 1..=edges.extent() {
-        let edge = edges.find_key(idx).map_err(|cause| cause.to_string())?;
-        let target_idx = target.edges.find_index(edge);
-        if target_idx == 0 {
-            return Ok(false);
-        }
-        let Some(&prev_tol) = target.edge_tolerances.get(target_idx - 1) else {
-            return Ok(false);
-        };
-        let Ok(e1) = topods::edge(edge) else {
-            return Ok(false);
-        };
-        let Ok(curr_tol) = BRepTool::edge_tolerance(&e1) else {
-            return Ok(false);
-        };
-        if !prev_tol.is_finite() || (curr_tol - prev_tol).abs() > 0.0 {
-            return Ok(false);
-        }
-    }
-    let mut vertices = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(face, ShapeEnum::Vertex, &mut vertices)
-        .map_err(|cause| cause.to_string())?;
-    for idx in 1..=vertices.extent() {
-        let vertex = vertices.find_key(idx).map_err(|cause| cause.to_string())?;
-        let target_idx = target.vertices.find_index(vertex);
-        if target_idx == 0 {
-            return Ok(false);
-        }
-        let Some(&prev_tol) = target.vertex_tolerances.get(target_idx - 1) else {
-            return Ok(false);
-        };
-        let Ok(v1) = topods::vertex(vertex) else {
-            return Ok(false);
-        };
-        let Ok(curr_tol) = BRepTool::vertex_tolerance(&v1) else {
-            return Ok(false);
-        };
-        if !prev_tol.is_finite() || (curr_tol - prev_tol).abs() > 0.0 {
+    let edges = (&target.edges, target.edge_tolerances.as_slice());
+    let verts = (&target.vertices, target.vertex_tolerances.as_slice());
+    Ok(
+        entities_unchanged(face, ShapeEnum::Edge, edges, read_edge_tol)?
+            && entities_unchanged(face, ShapeEnum::Vertex, verts, read_vertex_tol)?,
+    )
+}
+
+fn entities_unchanged(
+    face: &Shape,
+    kind: ShapeEnum,
+    (target_map, target_tols): (&IndexedMapOfShape, &[f64]),
+    read_tol: fn(&Shape) -> f64,
+) -> Result<bool, String> {
+    let mut entities = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(face, kind, &mut entities).map_err(|c| c.to_string())?;
+    for idx in 1..=entities.extent() {
+        let entity = entities.find_key(idx).map_err(|c| c.to_string())?;
+        if !entity_tol_unchanged(entity, target_map, target_tols, read_tol) {
             return Ok(false);
         }
     }
     Ok(true)
+}
+
+fn entity_tol_unchanged(
+    entity: &Shape,
+    target_map: &IndexedMapOfShape,
+    target_tols: &[f64],
+    read_tol: fn(&Shape) -> f64,
+) -> bool {
+    let Some(&prev) = target_map
+        .find_index(entity)
+        .checked_sub(1)
+        .and_then(|i| target_tols.get(i))
+    else {
+        return false;
+    };
+    let curr = read_tol(entity);
+    prev.is_finite() && curr.is_finite() && (curr - prev).abs() == 0.0
 }
 
 struct IncrementalVolumeContext<'a> {
@@ -284,40 +312,38 @@ struct IncrementalVolumeContext<'a> {
     result_faces: &'a IndexedMapOfShape,
     cached_map: &'a IndexedMapOfShape,
     cached_entries: &'a [FaceVolumeEntry],
-    xy_plane: Plane3,
-    flags: VolumeGKFlags,
+    reference: FaceVolumeReference,
     context: &'a str,
 }
 
 /// Compute exact analytic volume & centroid incrementally by reusing cached per-face
-/// world-XY-plane Gauss-Kronrod integrals for faces unchanged from `target`.
+/// Gauss-Kronrod integrals for faces unchanged from `target`.
 pub(crate) fn incremental_analytic_properties(
     result: &Shape,
     remapped_cache: Option<&FaceVolumeCache>,
     context: &str,
 ) -> Result<(ReleaseProbeProperties, Arc<FaceVolumeCache>), String> {
-    let (cached_map, cached_entries) = build_cached_face_map(remapped_cache);
-    let mut result_faces = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(result, ShapeEnum::Face, &mut result_faces)
-        .map_err(|cause| format!("{context}: map result faces: {cause}"))?;
+    let previous = remapped_cache.and_then(|cache| cache.height);
+    let reference = FaceVolumeReference::outside(result, previous, context)?;
+    let usable = remapped_cache.filter(|cache| cache.height == Some(reference.height()));
+    let (cached_map, cached_entries) = build_cached_face_map(usable);
+    let result_faces = faces_of(result, context)?;
     let ctx = IncrementalVolumeContext {
         result,
         result_faces: &result_faces,
         cached_map: &cached_map,
         cached_entries,
-        xy_plane: world_xy_plane()?,
-        flags: volume_gk_flags(),
+        reference,
         context,
     };
     accumulate_incremental_faces(&ctx)
 }
 
-fn volume_gk_flags() -> VolumeGKFlags {
-    VolumeGKFlags {
-        cg_flag: true,
-        i_flag: false,
-        ..VolumeGKFlags::default()
-    }
+fn faces_of(result: &Shape, context: &str) -> Result<IndexedMapOfShape, String> {
+    let mut faces = IndexedMapOfShape::default();
+    topexp::map_shapes_of_type(result, ShapeEnum::Face, &mut faces)
+        .map_err(|cause| format!("{context}: map result faces: {cause}"))?;
+    Ok(faces)
 }
 
 fn build_cached_face_map(
@@ -333,15 +359,9 @@ fn build_cached_face_map(
     (cached_map, &cache.entries)
 }
 
-fn world_xy_plane() -> Result<Plane3, String> {
-    let dir = Direction3::new(0.0, 0.0, 1.0).map_err(|cause| cause.to_string())?;
-    Plane3::new(Point3::new(0.0, 0.0, 0.0), dir).map_err(|cause| cause.to_string())
-}
-
 fn accumulate_incremental_faces(
     ctx: &IncrementalVolumeContext<'_>,
 ) -> Result<(ReleaseProbeProperties, Arc<FaceVolumeCache>), String> {
-    let mut total = GProps::with_location(Point3::new(0.0, 0.0, 0.0));
     let mut entries = Vec::with_capacity(ctx.result_faces.extent());
     for index in 1..=ctx.result_faces.extent() {
         let face = ctx
@@ -351,28 +371,12 @@ fn accumulate_incremental_faces(
         let Some(props) = resolve_face_volume_props(face, ctx) else {
             return fallback_full_properties(ctx.result, ctx.context);
         };
-        record_face_volume(&mut total, &mut entries, face, props, ctx.context)?;
+        entries.push(FaceVolumeEntry::new(face, props));
     }
+    let total = ctx.reference.sum(entries.iter().map(|it| &it.props));
     let props = crate::kernel::analytic_body::geometry_integrals(&total, ctx.context)?;
-    Ok((props, Arc::new(FaceVolumeCache { entries })))
-}
-
-fn record_face_volume(
-    total: &mut GProps,
-    next_entries: &mut Vec<FaceVolumeEntry>,
-    face: &Shape,
-    props: GProps,
-    context: &str,
-) -> Result<(), String> {
-    total
-        .add(&props, 1.0)
-        .map_err(|cause| format!("{context}: accumulate face volume: {cause}"))?;
-    next_entries.push(FaceVolumeEntry {
-        shape: face.clone(),
-        orientation: face.orientation(),
-        props,
-    });
-    Ok(())
+    let height = Some(ctx.reference.height());
+    Ok((props, Arc::new(FaceVolumeCache { entries, height })))
 }
 
 fn fallback_full_properties(
@@ -392,16 +396,7 @@ fn resolve_face_volume_props(face: &Shape, ctx: &IncrementalVolumeContext<'_>) -
     {
         return Some(entry.props);
     }
-    let mut fp = GProps::new();
-    let status = BRepGProp::volume_properties_gk_plane(
-        face,
-        &mut fp,
-        ctx.xy_plane,
-        crate::tolerances::COARSE_SOLVER_TOL,
-        false,
-        ctx.flags,
-    );
-    matches!(status, Ok(err) if err >= 0.0).then_some(fp)
+    ctx.reference.properties(face)
 }
 
 #[cfg(test)]

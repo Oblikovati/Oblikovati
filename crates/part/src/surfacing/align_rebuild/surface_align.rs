@@ -1,228 +1,29 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Surface-to-surface boundary continuity measurement (`G0..G3`) and exact CV-row
-//! alignment (`align_surface_edge`) for Class-A NURBS patches (Milestone M49 P2, #4254).
+//! Exact CV-row alignment (`align_surface_edge`) of a surface edge at `G0..G3` for Class-A NURBS patches (Milestone M49 P2, #4254).
 
+use super::align_both::AlignSide;
+pub use super::align_direction::AlignDirection;
+use super::align_direction::{require_direction, turn};
+use super::align_locks::{LockedRows, locked_rows, require_free_rows};
+use super::align_options::validate_align_options;
+pub use super::align_options::{AlignModifyMode, AlignSurfaceOptions};
+use super::align_spread::{AlignedPart, blend_rows, require_spread, with_part_knots};
+use super::align_tangents::with_scale_degree;
 use super::curve_edit::{collocation_matrix, greville_abscissae};
 use super::surface_align_helpers::{
     DERIV_EPS, boundary_derivative_matrix, continuity_rank, edge_curve_end, edge_layout, end_param,
     estimate_cross_scale, read_boundary_row, write_boundary_row,
 };
 use super::surface_align_refine::{
-    closest_param_on_curve_norm, estimate_edge_param_range, extract_boundary_curve,
-    max_patch_displacement, refine_slave_to_match_master_edge,
+    estimate_edge_param_range, extract_boundary_curve, refine_slave_to_match_master_edge,
 };
-use crate::surfacing::blend_curve::{CurveEnd, measure_curve_junction_continuity};
+use crate::surfacing::blend_curve::CurveEnd;
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::curves_math::{basis_funs_ders, find_span, solve_linear_system_3d};
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::surfacing::symmetry::SurfaceBoundaryEdge;
-use crate::surfacing::tool_contract::{ClassAContinuityTolerances, ContinuityOrder};
+use crate::surfacing::tool_contract::ContinuityOrder;
 use crate::vec3;
-use serde::{Deserialize, Serialize};
-
-fn default_align_scale() -> f64 {
-    1.0
-}
-
-/// Strategy controlling how `align_surface_edge_with_options` modifies slave CVs (Section 5o).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum AlignModifyMode {
-    /// Project boundary displacement smoothly into interior CV rows with falloff.
-    #[default]
-    Project,
-    /// Modify only the boundary CV rows required for the requested continuity order.
-    Edge,
-}
-
-/// Alias-parity alignment options for `align_surface_edge_with_options` (Section 5o).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AlignSurfaceOptions {
-    #[serde(default)]
-    pub modify: AlignModifyMode,
-    #[serde(default = "default_align_scale")]
-    pub tangent_scale: f64,
-    #[serde(default = "default_align_scale")]
-    pub curvature_scale: f64,
-}
-
-impl Default for AlignSurfaceOptions {
-    fn default() -> Self {
-        Self {
-            modify: AlignModifyMode::Edge,
-            tangent_scale: 1.0,
-            curvature_scale: 1.0,
-        }
-    }
-}
-
-/// Aggregated worst-case continuity metrics measured along a shared surface edge.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct SurfaceEdgeContinuityReport {
-    /// Number of parameter samples evaluated along the shared edge.
-    pub samples: usize,
-    /// Maximum Euclidean position gap across the edge in millimetres (`cm * 10`).
-    pub max_position_gap_mm: f64,
-    /// Maximum cross-boundary tangent angle deviation in degrees (`0.0..=180.0`).
-    pub max_tangent_angle_deg: f64,
-    /// Maximum relative curvature-vector error (`||k_m - k_s|| / max(||k_m||, ||k_s||)`).
-    pub max_curvature_rel_err: f64,
-    /// Maximum relative curvature-rate error for G3 verification.
-    pub max_curvature_rate_rel_err: f64,
-}
-
-impl SurfaceEdgeContinuityReport {
-    /// Return whether every sampled point along the edge satisfies `order` within `tolerances`.
-    /// Example: `report.meets(ContinuityOrder::G2Curvature, ClassAContinuityTolerances::default())`.
-    pub fn meets(&self, order: ContinuityOrder, tolerances: ClassAContinuityTolerances) -> bool {
-        let Some(rank) = continuity_rank(order) else {
-            return true;
-        };
-        if !tolerances.passes_g0(self.max_position_gap_mm) {
-            return false;
-        }
-        if rank >= 1 && !tolerances.passes_g1(self.max_tangent_angle_deg) {
-            return false;
-        }
-        if rank >= 2
-            && (!self.max_curvature_rel_err.is_finite()
-                || self.max_curvature_rel_err > tolerances.curvature_ratio)
-        {
-            return false;
-        }
-        if rank >= 3
-            && (!self.max_curvature_rate_rel_err.is_finite()
-                || self.max_curvature_rate_rel_err > tolerances.curvature_rate_ratio)
-        {
-            return false;
-        }
-        true
-    }
-}
-
-/// Measure worst-case G0/G1/G2/G3 continuity between `(master, master_edge)` and
-/// `(slave, slave_edge)` across `samples` evenly spaced parameter stations along the edge.
-/// Example: `let report = measure_surface_edge_continuity(&m, SurfaceBoundaryEdge::UMax, &s, SurfaceBoundaryEdge::UMin, 17)?;`.
-pub fn measure_surface_edge_continuity(
-    master: &NurbsSurfacePatch,
-    master_edge: SurfaceBoundaryEdge,
-    slave: &NurbsSurfacePatch,
-    slave_edge: SurfaceBoundaryEdge,
-    samples: usize,
-) -> Result<SurfaceEdgeContinuityReport, String> {
-    let n = samples.max(2);
-    let end_m = edge_curve_end(master_edge);
-    let end_s = edge_curve_end(slave_edge);
-    let master_bdy = extract_boundary_curve(master, master_edge)?;
-    let slave_bdy = extract_boundary_curve(slave, slave_edge)?;
-    let (ts0, ts1) = slave_bdy.domain();
-
-    let mut max_position_gap_mm = 0.0_f64;
-    let mut max_tangent_angle_deg = 0.0_f64;
-    let mut max_curvature_rel_err = 0.0_f64;
-    let mut max_curvature_rate_rel_err = 0.0_f64;
-
-    for i in 0..n {
-        let s_s = i as f64 / (n - 1) as f64;
-        let p_s = slave_bdy.eval(ts0 + s_s * (ts1 - ts0));
-        let s_m = closest_param_on_curve_norm(&master_bdy, p_s);
-        let iso_m = extract_cross_isoparm(master, master_edge, s_m)?;
-        let iso_s = extract_cross_isoparm(slave, slave_edge, s_s)?;
-        let junction = measure_curve_junction_continuity(&iso_m, end_m, &iso_s, end_s);
-        max_position_gap_mm = max_position_gap_mm.max(junction.position_gap_mm);
-        max_tangent_angle_deg = max_tangent_angle_deg.max(junction.tangent_angle_deg);
-        max_curvature_rel_err = max_curvature_rel_err.max(junction.curvature_relative_dev);
-        max_curvature_rate_rel_err =
-            max_curvature_rate_rel_err.max(junction.curvature_rate_relative_dev);
-    }
-
-    Ok(SurfaceEdgeContinuityReport {
-        samples: n,
-        max_position_gap_mm,
-        max_tangent_angle_deg,
-        max_curvature_rel_err,
-        max_curvature_rate_rel_err,
-    })
-}
-
-/// Before/after continuity and CV displacement summary for `alignSurface` (Gap 20, #4254).
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct AlignSurfaceReport {
-    /// Maximum Euclidean position gap along the shared edge before alignment (patch units).
-    pub gap_before: f64,
-    /// Maximum Euclidean position gap along the shared edge after alignment (patch units).
-    pub gap_after: f64,
-    /// Maximum cross-boundary tangent angle deviation before alignment (degrees).
-    pub angle_before_deg: f64,
-    /// Maximum cross-boundary tangent angle deviation after alignment (degrees).
-    pub angle_after_deg: f64,
-    /// Maximum Euclidean displacement applied to any slave control vertex (patch units).
-    pub max_cv_delta: f64,
-}
-
-/// Compute before/after edge continuity and max CV displacement for an alignment operation.
-pub fn compute_align_surface_report(
-    master: &NurbsSurfacePatch,
-    master_edge: SurfaceBoundaryEdge,
-    slave_before: &NurbsSurfacePatch,
-    slave_after: &NurbsSurfacePatch,
-    slave_edge: SurfaceBoundaryEdge,
-    samples: usize,
-) -> Result<AlignSurfaceReport, String> {
-    let before =
-        measure_surface_edge_continuity(master, master_edge, slave_before, slave_edge, samples)?;
-    let after =
-        measure_surface_edge_continuity(master, master_edge, slave_after, slave_edge, samples)?;
-    let max_cv_delta = max_patch_displacement(slave_before, slave_after);
-    Ok(AlignSurfaceReport {
-        gap_before: before.max_position_gap_mm * 0.1,
-        gap_after: after.max_position_gap_mm * 0.1,
-        angle_before_deg: before.max_tangent_angle_deg,
-        angle_after_deg: after.max_tangent_angle_deg,
-        max_cv_delta,
-    })
-}
-
-/// Align `slave` along `slave_edge` to match `master` along `master_edge` and return both the
-/// aligned patch and its before/after [`AlignSurfaceReport`].
-pub fn align_surface_edge_with_report(
-    master: &NurbsSurfacePatch,
-    master_edge: SurfaceBoundaryEdge,
-    slave: &NurbsSurfacePatch,
-    slave_edge: SurfaceBoundaryEdge,
-    order: ContinuityOrder,
-    options: AlignSurfaceOptions,
-) -> Result<(NurbsSurfacePatch, AlignSurfaceReport), String> {
-    let aligned =
-        align_surface_edge_with_options(master, master_edge, slave, slave_edge, order, options)?;
-    let report =
-        compute_align_surface_report(master, master_edge, slave, &aligned, slave_edge, 17)?;
-    Ok((aligned, report))
-}
-
-/// Align `slave` along `slave_edge` to match `master` along `master_edge` at continuity `order`.
-/// Adjusts slave boundary CV rows: row `0` for G0, rows `0..=1` for G1, rows `0..=2` for G2,
-/// and rows `0..=3` for G3, solving exact cross-boundary derivatives at the Greville abscissae.
-/// Example: `let aligned = align_surface_edge(&m, SurfaceBoundaryEdge::UMax, &s, SurfaceBoundaryEdge::UMin, ContinuityOrder::G2Curvature)?;`.
-pub fn align_surface_edge(
-    master: &NurbsSurfacePatch,
-    master_edge: SurfaceBoundaryEdge,
-    slave: &NurbsSurfacePatch,
-    slave_edge: SurfaceBoundaryEdge,
-    order: ContinuityOrder,
-) -> Result<NurbsSurfacePatch, String> {
-    align_surface_edge_with_options(
-        master,
-        master_edge,
-        slave,
-        slave_edge,
-        order,
-        AlignSurfaceOptions::default(),
-    )
-}
 
 /// Align `slave` along `slave_edge` to match `master` along `master_edge` at continuity `order`,
 /// applying Alias `modify` (`Project` vs `Edge`), `tangent_scale`, and `curvature_scale` options.
@@ -234,131 +35,329 @@ pub fn align_surface_edge_with_options(
     order: ContinuityOrder,
     options: AlignSurfaceOptions,
 ) -> Result<NurbsSurfacePatch, String> {
-    if !options.tangent_scale.is_finite() || options.tangent_scale <= 0.0 {
-        return Err(format!(
-            "align tangent_scale ({}) must be finite and > 0",
-            options.tangent_scale
-        ));
+    let sides = [(master, master_edge), (slave, slave_edge)];
+    match Joint::prepared(sides, order, options)? {
+        Some(joint) => joint.aligned(),
+        None => Ok(slave.clone()),
     }
-    if !options.curvature_scale.is_finite() || options.curvature_scale <= 0.0 {
-        return Err(format!(
-            "align curvature_scale ({}) must be finite and > 0",
-            options.curvature_scale
-        ));
+}
+
+/// The moved surface with the knots that the alignment needs, but with its old shape, and what the
+/// alignment must know about its edge.
+pub(super) struct Joint<'a> {
+    fixed: AlignSide<'a>,
+    work: NurbsSurfacePatch,
+    edge: SurfaceBoundaryEdge,
+    /// The number of derivatives across the edge that the two surfaces must share.
+    pub(super) rank: usize,
+    /// The part of the edge of the fixed surface beside the complete edge of `work`.
+    range: (f64, f64),
+    pub(super) part: AlignedPart,
+    options: AlignSurfaceOptions,
+}
+
+impl<'a> Joint<'a> {
+    /// `None` for an open edge, which needs no alignment.
+    pub(super) fn prepared(
+        [fixed, moved]: [AlignSide<'a>; 2],
+        order: ContinuityOrder,
+        options: AlignSurfaceOptions,
+    ) -> Result<Option<Self>, String> {
+        validate_align_options(options)?;
+        let Some(rank) = continuity_rank(order) else {
+            return Ok(None);
+        };
+        let edge = moved.1;
+        let (moved, rank) = options.structure.applied(moved.0, edge, rank)?;
+        require_free_rows(&moved, edge, rank, options)?;
+        require_direction(options, order, [fixed, (&moved, edge)])?;
+        let refined = refined_slave(fixed, (&moved, edge), rank)?;
+        Self::with_knots(fixed, (refined, edge), (rank, options)).map(Some)
     }
-    let Some(rank) = continuity_rank(order) else {
-        return Ok(slave.clone());
+
+    /// Add the knots for the part of the edge and for the tangent scales.
+    fn with_knots(
+        fixed: AlignSide<'a>,
+        ((work, range), edge): ((NurbsSurfacePatch, (f64, f64)), SurfaceBoundaryEdge),
+        (rank, options): (usize, AlignSurfaceOptions),
+    ) -> Result<Self, String> {
+        let work = with_scale_degree(work, edge, (rank, options))?;
+        let (work, part) = with_part_knots(work, edge, options.spread.fractions())?;
+        require_spread(&work, edge, (rank, options))?;
+        Ok(Self {
+            fixed,
+            work,
+            edge,
+            rank,
+            range,
+            part,
+            options,
+        })
+    }
+
+    fn aligned(self) -> Result<NurbsSurfacePatch, String> {
+        let mut rows = self.solve_rows()?;
+        let extra = self.options.spread.extra_rows;
+        blend_rows(&self.work, self.edge, &mut rows, (self.rank, extra));
+        self.part.limit(&self.work, self.edge, &mut rows);
+        let (cv, wt) = apply_solved_rows(
+            &self.work,
+            self.edge,
+            rows,
+            (self.rank, self.options.modify),
+        );
+        let work = self.work;
+        let (u, v) = (work.u_knots, work.v_knots);
+        NurbsSurfacePatch::new(work.u_degree, work.v_degree, u, v, cv, wt)
+            .map_err(|e| e.to_string())
+    }
+
+    /// The first derivative across the edge is this number of times the step between two CV rows.
+    pub(super) fn derivative_matrix(&self) -> Result<Vec<Vec<f64>>, String> {
+        let (degree, knots, poles, ..) = edge_layout(&self.work, self.edge);
+        boundary_derivative_matrix(degree, knots, poles, self.edge, self.rank)
+    }
+
+    fn solve_rows(&self) -> Result<Vec<SolvedRow>, String> {
+        let (.., degree, knots, poles) = edge_layout(&self.work, self.edge);
+        let params = greville_abscissae(poles, degree, knots);
+        let locked = locked_rows(&self.work, self.edge, &params, self.options)?;
+        let scales = self.part.scales(self.options.tangent_scales(), &params);
+        let derivatives = self.targets(&params, &scales)?;
+        let targets = rows_from_derivatives(&derivatives, (&self.derivative_matrix()?, &locked));
+        free_rows(
+            &collocation_matrix(&params, degree, knots),
+            targets,
+            &locked,
+        )
+    }
+
+    /// A scale of 1 keeps the mean length of the tangents of the moved surface.
+    fn lengths(&self, scales: &[f64]) -> Result<Vec<f64>, String> {
+        let (fixed, side) = self.fixed;
+        let length = estimate_cross_scale(fixed, side, &self.work, self.edge, self.range)?;
+        Ok(scales.iter().map(|scale| length * scale).collect())
+    }
+
+    /// The position and the derivatives across the edge that the moved surface must have at each of
+    /// `params`, with the tangent scale there.
+    pub(super) fn targets(
+        &self,
+        params: &[f64],
+        scales: &[f64],
+    ) -> Result<Vec<Vec<[f64; 3]>>, String> {
+        let (.., degree, knots, poles) = edge_layout(&self.work, self.edge);
+        let lengths = self.lengths(scales)?;
+        let places = master_places((knots, degree, poles), params, self.range);
+        let across = CrossScales {
+            sign: edge_flow_sign(self.fixed.1, self.edge),
+            lengths: &lengths,
+            curvature: self.options.curvature_scale,
+        };
+        let mut derivatives = target_derivatives(self.fixed, &places, across, self.rank)?;
+        let along = edge_directions(self.fixed, &places)?;
+        let away = away_sign(self.edge);
+        turn(&mut derivatives, self.options.direction, away, &along)?;
+        Ok(derivatives)
+    }
+}
+
+/// How the derivatives across the edge of the fixed surface become those of the moved one.
+struct CrossScales<'a> {
+    /// -1 when the parameters across the two edges have opposite directions.
+    sign: f64,
+    /// One number for each place.
+    lengths: &'a [f64],
+    curvature: f64,
+}
+
+/// The surface to align with the knots that the alignment needs, but with its old shape, and the
+/// part of the edge of `master` that is beside it.
+pub(super) fn refined_slave(
+    (master, m_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
+    (slave, s_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
+    rank: usize,
+) -> Result<(NurbsSurfacePatch, (f64, f64)), String> {
+    let range = aligned_master_range(master, m_edge, slave, s_edge)?;
+    let work = refine_slave_to_match_master_edge(master, m_edge, slave, s_edge, rank, range)?;
+    Ok((work, range))
+}
+
+fn aligned_master_range(
+    master: &NurbsSurfacePatch,
+    m_edge: SurfaceBoundaryEdge,
+    slave: &NurbsSurfacePatch,
+    s_edge: SurfaceBoundaryEdge,
+) -> Result<(f64, f64), String> {
+    let mb = extract_boundary_curve(master, m_edge)?;
+    let sb = extract_boundary_curve(slave, s_edge)?;
+    Ok(estimate_edge_param_range(&mb, &sb))
+}
+
+/// The distance of a CV row from the edge in rows, and its CVs.
+pub(super) type SolvedRow = (usize, Vec<[f64; 3]>);
+type AlignGridResult = (Vec<Vec<[f64; 3]>>, Option<Vec<Vec<f64>>>);
+
+/// The CVs of each row that the alignment moves. A locked row keeps its CVs without a difference
+/// from the solution.
+fn free_rows(
+    mat: &[Vec<f64>],
+    targets: Vec<Vec<[f64; 3]>>,
+    locked: &LockedRows,
+) -> Result<Vec<SolvedRow>, String> {
+    let is_free = |depth: &usize| locked.get(*depth).is_none_or(Option::is_none);
+    let targets = targets.into_iter().enumerate();
+    let free = targets.filter(|(depth, _)| is_free(depth));
+    free.map(|(depth, rhs)| Ok((depth, solve_linear_system_3d(mat.to_vec(), rhs)?)))
+        .collect()
+}
+
+/// -1 when the parameter of the surface rises to the edge.
+fn away_sign(edge: SurfaceBoundaryEdge) -> f64 {
+    match edge_curve_end(edge) {
+        CurveEnd::Start => 1.0,
+        CurveEnd::End => -1.0,
+    }
+}
+
+fn edge_flow_sign(master_edge: SurfaceBoundaryEdge, slave_edge: SurfaceBoundaryEdge) -> f64 {
+    -away_sign(master_edge) * away_sign(slave_edge)
+}
+
+/// The places on the edge of the fixed surface, from 0 to 1, that belong to `params`.
+fn master_places(
+    (ak, ad, ap): (&[f64], usize, usize),
+    params: &[f64],
+    (sm0, sm1): (f64, f64),
+) -> Vec<f64> {
+    let (a_min, a_span) = (ak[ad], (ak[ap] - ak[ad]).max(DERIV_EPS));
+    let part = |s_val: &f64| ((s_val - a_min) / a_span).clamp(0.0, 1.0);
+    let place = |s_val| (sm0 + part(s_val) * (sm1 - sm0)).clamp(0.0, 1.0);
+    params.iter().map(place).collect()
+}
+
+/// At each place: the position and the derivatives across the edge that the moved surface needs.
+fn target_derivatives(
+    (master, m_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
+    places: &[f64],
+    scales: CrossScales<'_>,
+    rank: usize,
+) -> Result<Vec<Vec<[f64; 3]>>, String> {
+    let end_m = edge_curve_end(m_edge);
+    let at = |(place, length): (&f64, &f64)| {
+        let iso = extract_cross_isoparm(master, m_edge, *place)?;
+        let across = iso.derivatives(end_param(&iso, end_m), rank);
+        let scales = (scales.sign, *length, scales.curvature);
+        Ok(scaled_target_derivs(&across, rank, scales))
     };
+    places.iter().zip(scales.lengths).map(at).collect()
+}
 
-    let master_bdy = extract_boundary_curve(master, master_edge)?;
-    let slave_bdy = extract_boundary_curve(slave, slave_edge)?;
-    let master_range = estimate_edge_param_range(&master_bdy, &slave_bdy);
-    let work_slave = refine_slave_to_match_master_edge(
-        master,
-        master_edge,
-        slave,
-        slave_edge,
-        rank,
-        master_range,
-    )?;
+/// The first derivative along the edge of the fixed surface at each place.
+fn edge_directions(
+    (master, m_edge): (&NurbsSurfacePatch, SurfaceBoundaryEdge),
+    places: &[f64],
+) -> Result<Vec<[f64; 3]>, String> {
+    let edge = extract_boundary_curve(master, m_edge)?;
+    let (start, end) = edge.domain();
+    let at = |place: &f64| edge.derivatives(start + place * (end - start), 1)[1];
+    Ok(places.iter().map(at).collect())
+}
 
-    let (cross_deg, cross_knots, cross_poles, along_deg, along_knots, along_poles) =
-        edge_layout(&work_slave, slave_edge);
-
-    let d_mat = boundary_derivative_matrix(cross_deg, cross_knots, cross_poles, slave_edge, rank)?;
-    let end_m = edge_curve_end(master_edge);
-    let end_s = edge_curve_end(slave_edge);
-    let flow_m = if end_m == CurveEnd::End { 1.0 } else { -1.0 };
-    let flow_s = if end_s == CurveEnd::Start { 1.0 } else { -1.0 };
-    let sigma = flow_m * flow_s;
-    let lambda = estimate_cross_scale(master, master_edge, &work_slave, slave_edge, master_range)?;
-    let lambda_t = lambda * options.tangent_scale;
-
-    let along_params = greville_abscissae(along_poles, along_deg, along_knots);
-    let along_min = along_knots[along_deg];
-    let along_max = along_knots[along_poles];
-    let along_span = (along_max - along_min).max(DERIV_EPS);
-    let (s_m0, s_m1) = master_range;
-
-    let mut target_rows = vec![vec![[0.0; 3]; along_poles]; rank + 1];
-    for (k, &s_val) in along_params.iter().enumerate() {
-        let s_norm = ((s_val - along_min) / along_span).clamp(0.0, 1.0);
-        let s_m = (s_m0 + s_norm * (s_m1 - s_m0)).clamp(0.0, 1.0);
-        let iso_m = extract_cross_isoparm(master, master_edge, s_m)?;
-        let t_m = end_param(&iso_m, end_m);
-        let dm = iso_m.derivatives(t_m, rank);
-
-        let mut f_target = vec![[0.0; 3]; rank + 1];
-        f_target[0] = dm[0];
-        if rank >= 1 {
-            f_target[1] = vec3::scale(dm[1], sigma * lambda_t);
-        }
-        if rank >= 2 {
-            let scaled_d2 = vec3::scale(dm[2], lambda_t * lambda_t * options.curvature_scale);
-            let tangent_tension = vec3::scale(
-                dm[1],
-                sigma * lambda_t * (options.curvature_scale - 1.0) * 0.5,
-            );
-            f_target[2] = vec3::add(scaled_d2, tangent_tension);
-        }
-        if rank >= 3 {
-            f_target[3] = vec3::scale(
-                dm[3],
-                sigma * lambda_t * lambda_t * lambda_t * options.curvature_scale,
-            );
-        }
-
-        // Forward-substitute lower-triangular boundary basis derivative matrix for CV depths 0..=rank.
-        let mut q = vec![[0.0; 3]; rank + 1];
-        for r in 0..=rank {
-            let mut rhs = f_target[r];
-            for j in 0..r {
-                rhs = vec3::sub(rhs, vec3::scale(q[j], d_mat[r][j]));
-            }
-            q[r] = vec3::scale(rhs, 1.0 / d_mat[r][r]);
-            target_rows[r][k] = q[r];
-        }
+fn rows_from_derivatives(
+    derivatives: &[Vec<[f64; 3]>],
+    (d_mat, locked): (&[Vec<f64>], &LockedRows),
+) -> Vec<Vec<[f64; 3]>> {
+    let mut rows = vec![vec![[0.0; 3]; derivatives.len()]; d_mat.len()];
+    for (col, target) in derivatives.iter().enumerate() {
+        forward_substitute_depth(target, (d_mat, locked), &mut rows, col);
     }
+    rows
+}
 
-    let mut cv_grid = work_slave.cv_grid.clone();
-    let mut weights = work_slave.weights.clone();
-    let mat = collocation_matrix(&along_params, along_deg, along_knots);
-    let mut solved_rows = Vec::with_capacity(rank + 1);
-
-    for (depth, rhs) in target_rows.into_iter().enumerate() {
-        let solved = solve_linear_system_3d(mat.clone(), rhs)?;
-        write_boundary_row(&mut cv_grid, weights.as_mut(), slave_edge, depth, &solved);
-        solved_rows.push(solved);
+fn scaled_target_derivs(
+    dm: &[[f64; 3]],
+    rank: usize,
+    (sigma, lt, cs): (f64, f64, f64),
+) -> Vec<[f64; 3]> {
+    let mut f = vec![[0.0; 3]; rank + 1];
+    f[0] = dm[0];
+    if rank >= 1 {
+        f[1] = vec3::scale(dm[1], sigma * lt);
     }
+    if rank >= 2 {
+        let d2 = vec3::scale(dm[2], lt * lt * cs);
+        let tension = vec3::scale(dm[1], sigma * lt * (cs - 1.0) * 0.5);
+        f[2] = vec3::add(d2, tension);
+    }
+    if rank >= 3 {
+        f[3] = vec3::scale(dm[3], sigma * lt * lt * lt * cs);
+    }
+    f
+}
 
-    if options.modify == AlignModifyMode::Project && cross_poles > rank + 1 {
-        let orig_row0 = read_boundary_row(&work_slave.cv_grid, slave_edge, 0);
-        let deltas: Vec<[f64; 3]> = solved_rows[0]
-            .iter()
-            .zip(orig_row0.iter())
-            .map(|(&new_p, &old_p)| vec3::sub(new_p, old_p))
-            .collect();
-        let rem = (cross_poles - rank) as f64;
-        for depth in (rank + 1)..cross_poles {
-            let falloff = 0.5 * (1.0 - (depth - rank) as f64 / rem);
-            let shifted: Vec<[f64; 3]> = read_boundary_row(&cv_grid, slave_edge, depth)
-                .into_iter()
-                .zip(deltas.iter())
-                .map(|(p, &d)| vec3::add(p, vec3::scale(d, falloff)))
-                .collect();
-            write_boundary_row(&mut cv_grid, None, slave_edge, depth, &shifted);
+fn forward_substitute_depth(
+    f_target: &[[f64; 3]],
+    (d_mat, locked): (&[Vec<f64>], &LockedRows),
+    target_rows: &mut [Vec<[f64; 3]>],
+    col: usize,
+) {
+    let mut q = vec![[0.0; 3]; f_target.len()];
+    for r in 0..f_target.len() {
+        let mut rhs = f_target[r];
+        for j in 0..r {
+            rhs = vec3::sub(rhs, vec3::scale(q[j], d_mat[r][j]));
         }
+        let kept = locked.get(r).and_then(Option::as_ref);
+        q[r] = kept.map_or_else(|| vec3::scale(rhs, 1.0 / d_mat[r][r]), |row| row[col]);
+        target_rows[r][col] = q[r];
     }
+}
 
-    NurbsSurfacePatch::new(
-        work_slave.u_degree,
-        work_slave.v_degree,
-        work_slave.u_knots.clone(),
-        work_slave.v_knots.clone(),
-        cv_grid,
-        weights,
-    )
-    .map_err(|e| e.to_string())
+fn apply_solved_rows(
+    work: &NurbsSurfacePatch,
+    edge: SurfaceBoundaryEdge,
+    rows: Vec<SolvedRow>,
+    (rank, modify): (usize, AlignModifyMode),
+) -> AlignGridResult {
+    let (_, _, cp, ..) = edge_layout(work, edge);
+    let (mut cv, mut wt) = (work.cv_grid.clone(), work.weights.clone());
+    for (depth, row) in rows {
+        write_boundary_row(&mut cv, wt.as_mut(), edge, depth, &row);
+    }
+    let row0 = read_boundary_row(&cv, edge, 0);
+    if modify == AlignModifyMode::Project && cp > rank + 1 {
+        project_interior_rows(work, &mut cv, edge, &row0, (rank, cp));
+    }
+    (cv, wt)
+}
+
+fn project_interior_rows(
+    work: &NurbsSurfacePatch,
+    cv: &mut [Vec<[f64; 3]>],
+    edge: SurfaceBoundaryEdge,
+    solved0: &[[f64; 3]],
+    (rank, cp): (usize, usize),
+) {
+    let orig0 = read_boundary_row(&work.cv_grid, edge, 0);
+    let deltas: Vec<_> = solved0
+        .iter()
+        .zip(&orig0)
+        .map(|(&n, &o)| vec3::sub(n, o))
+        .collect();
+    let rem = (cp - rank) as f64;
+    for depth in (rank + 1)..cp {
+        let f = 0.5 * (1.0 - (depth - rank) as f64 / rem);
+        let shifted = shift_row(&read_boundary_row(cv, edge, depth), &deltas, f);
+        write_boundary_row(cv, None, edge, depth, &shifted);
+    }
+}
+
+pub(super) fn shift_row(row: &[[f64; 3]], deltas: &[[f64; 3]], factor: f64) -> Vec<[f64; 3]> {
+    row.iter()
+        .zip(deltas)
+        .map(|(&p, &d)| vec3::add(p, vec3::scale(d, factor)))
+        .collect()
 }
 
 /// Extract the exact cross-boundary isoparm `NurbsCurve3D` at normalized along-edge parameter
@@ -368,70 +367,90 @@ pub(crate) fn extract_cross_isoparm(
     edge: SurfaceBoundaryEdge,
     s_norm: f64,
 ) -> Result<NurbsCurve3D, String> {
-    let s_clamped = s_norm.clamp(0.0, 1.0);
-    let is_rational = patch.weights.is_some();
-    match edge {
-        SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::UMax => {
-            let (v_min, v_max) = patch.v_domain();
-            let v = v_min + s_clamped * (v_max - v_min);
-            let vspan = find_span(patch.poles_v() - 1, patch.v_degree, v, &patch.v_knots);
-            let bv = &basis_funs_ders(vspan, v, patch.v_degree, 0, &patch.v_knots)[0];
-            let nu = patch.poles_u();
-            let mut cvs = Vec::with_capacity(nu);
-            let mut ws = is_rational.then(|| Vec::with_capacity(nu));
-            for iu in 0..nu {
-                let mut num = [0.0; 3];
-                let mut den = 0.0;
-                for (b, &nb) in bv.iter().enumerate() {
-                    let iv = vspan - patch.v_degree + b;
-                    let w = patch.weights.as_ref().map_or(1.0, |wg| wg[iu][iv]);
-                    let coeff = nb * w;
-                    let p = patch.cv_grid[iu][iv];
-                    num[0] += coeff * p[0];
-                    num[1] += coeff * p[1];
-                    num[2] += coeff * p[2];
-                    den += coeff;
-                }
-                if den.abs() <= DERIV_EPS {
-                    return Err("degenerate rational weight along U isoparm".into());
-                }
-                cvs.push([num[0] / den, num[1] / den, num[2] / den]);
-                if let Some(ref mut w_vec) = ws {
-                    w_vec.push(den);
-                }
-            }
-            NurbsCurve3D::from_explicit(patch.u_degree, cvs, ws, patch.u_knots.clone())
-        }
-        SurfaceBoundaryEdge::VMin | SurfaceBoundaryEdge::VMax => {
-            let (u_min, u_max) = patch.u_domain();
-            let u = u_min + s_clamped * (u_max - u_min);
-            let uspan = find_span(patch.poles_u() - 1, patch.u_degree, u, &patch.u_knots);
-            let bu = &basis_funs_ders(uspan, u, patch.u_degree, 0, &patch.u_knots)[0];
-            let nv = patch.poles_v();
-            let mut cvs = Vec::with_capacity(nv);
-            let mut ws = is_rational.then(|| Vec::with_capacity(nv));
-            for iv in 0..nv {
-                let mut num = [0.0; 3];
-                let mut den = 0.0;
-                for (a, &na) in bu.iter().enumerate() {
-                    let iu = uspan - patch.u_degree + a;
-                    let w = patch.weights.as_ref().map_or(1.0, |wg| wg[iu][iv]);
-                    let coeff = na * w;
-                    let p = patch.cv_grid[iu][iv];
-                    num[0] += coeff * p[0];
-                    num[1] += coeff * p[1];
-                    num[2] += coeff * p[2];
-                    den += coeff;
-                }
-                if den.abs() <= DERIV_EPS {
-                    return Err("degenerate rational weight along V isoparm".into());
-                }
-                cvs.push([num[0] / den, num[1] / den, num[2] / den]);
-                if let Some(ref mut w_vec) = ws {
-                    w_vec.push(den);
-                }
-            }
-            NurbsCurve3D::from_explicit(patch.v_degree, cvs, ws, patch.v_knots.clone())
-        }
+    let s = s_norm.clamp(0.0, 1.0);
+    let along_u = matches!(edge, SurfaceBoundaryEdge::UMin | SurfaceBoundaryEdge::UMax);
+    let ((d0, d1), nf, df, kf) = fixed_axis_info(patch, along_u);
+    let param = d0 + s * (d1 - d0);
+    let span = find_span(nf - 1, df, param, kf);
+    let basis = &basis_funs_ders(span, param, df, 0, kf)[0];
+    let (cvs, ws) = eval_isoparm_poles(patch, along_u, span - df, basis)?;
+    let (deg, knots) = if along_u {
+        (patch.u_degree, &patch.u_knots)
+    } else {
+        (patch.v_degree, &patch.v_knots)
+    };
+    NurbsCurve3D::from_explicit(deg, cvs, ws, knots.clone())
+}
+
+fn fixed_axis_info(patch: &NurbsSurfacePatch, along_u: bool) -> ((f64, f64), usize, usize, &[f64]) {
+    if along_u {
+        (
+            patch.v_domain(),
+            patch.poles_v(),
+            patch.v_degree,
+            &patch.v_knots,
+        )
+    } else {
+        (
+            patch.u_domain(),
+            patch.poles_u(),
+            patch.u_degree,
+            &patch.u_knots,
+        )
     }
+}
+
+type IsoparmPoles = (Vec<[f64; 3]>, Option<Vec<f64>>);
+
+fn eval_isoparm_poles(
+    patch: &NurbsSurfacePatch,
+    along_u: bool,
+    base: usize,
+    basis: &[f64],
+) -> Result<IsoparmPoles, String> {
+    let n = if along_u {
+        patch.poles_u()
+    } else {
+        patch.poles_v()
+    };
+    let pairs: Vec<_> = (0..n)
+        .map(|k| isoparm_pole_at(patch, along_u, k, base, basis))
+        .collect::<Result<_, _>>()?;
+    let (cvs, ws): (Vec<_>, Vec<_>) = pairs.into_iter().unzip();
+    Ok((cvs, patch.weights.is_some().then_some(ws)))
+}
+
+fn isoparm_pole_at(
+    patch: &NurbsSurfacePatch,
+    along_u: bool,
+    k: usize,
+    base: usize,
+    basis: &[f64],
+) -> Result<([f64; 3], f64), String> {
+    let (num, den) = accumulate_isoparm_pole(patch, (along_u, k, base), basis);
+    if den.abs() <= DERIV_EPS {
+        let axis = if along_u { "U" } else { "V" };
+        return Err(format!("degenerate rational weight along {axis} isoparm"));
+    }
+    Ok(([num[0] / den, num[1] / den, num[2] / den], den))
+}
+
+fn accumulate_isoparm_pole(
+    patch: &NurbsSurfacePatch,
+    (along_u, k, base): (bool, usize, usize),
+    basis: &[f64],
+) -> ([f64; 3], f64) {
+    let (mut num, mut den) = ([0.0; 3], 0.0);
+    for (j, &nj) in basis.iter().enumerate() {
+        let (iu, iv) = if along_u {
+            (k, base + j)
+        } else {
+            (base + j, k)
+        };
+        let c = nj * patch.weights.as_ref().map_or(1.0, |wg| wg[iu][iv]);
+        let p = patch.cv_grid[iu][iv];
+        num = [num[0] + c * p[0], num[1] + c * p[1], num[2] + c * p[2]];
+        den += c;
+    }
+    (num, den)
 }

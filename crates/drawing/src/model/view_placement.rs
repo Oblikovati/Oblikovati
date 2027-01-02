@@ -104,17 +104,28 @@ fn move_with_followers(
         if std::mem::replace(&mut moved[index], true) {
             continue;
         }
-        for (child, view) in sheet.views.iter().enumerate() {
-            if view.parent_view.as_deref() != Some(sheet.views[index].name.as_str()) {
-                continue;
-            }
-            if let Some(line) = shared_line(&sheet.views[index], view)? {
-                let along = shift[0] * line[0] + shift[1] * line[1];
-                moves.push((child, [0, 1].map(|k| shift[k] - along * line[k])));
-            }
-        }
+        queue_follower_moves(&sheet.views, index, shift, &mut moves)?;
         sheet.views[index].center_x_mm += shift[0];
         sheet.views[index].center_y_mm += shift[1];
+    }
+    Ok(())
+}
+
+fn queue_follower_moves(
+    views: &[DrawingBaseViewDefinition],
+    parent_idx: usize,
+    shift: [f64; 2],
+    moves: &mut Vec<(usize, [f64; 2])>,
+) -> Result<(), DrawingError> {
+    let parent = &views[parent_idx];
+    for (child, view) in views.iter().enumerate() {
+        if view.parent_view.as_deref() != Some(parent.name.as_str()) {
+            continue;
+        }
+        if let Some(line) = shared_line(parent, view)? {
+            let along = shift[0] * line[0] + shift[1] * line[1];
+            moves.push((child, [0, 1].map(|k| shift[k] - along * line[k])));
+        }
     }
     Ok(())
 }

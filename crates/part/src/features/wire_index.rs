@@ -16,6 +16,20 @@ pub(crate) enum WorkList {
     Points,
 }
 
+impl PartDocument {
+    /// The name of the next work plane, whatever other features exist.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// let part = oblikovati_part::PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert_eq!(part.next_work_plane_name(), "Work Plane1");
+    /// ```
+    pub fn next_work_plane_name(&self) -> String {
+        WorkList::Planes.next_name(self)
+    }
+}
+
 impl WorkList {
     fn kind(self) -> &'static str {
         match self {
@@ -31,6 +45,19 @@ impl WorkList {
             Self::Planes | Self::Axes => 3,
             Self::Points => 1,
         }
+    }
+
+    /// The name of a new feature: `Work Plane2` after `Work Plane1`, whatever other features exist.
+    pub(crate) fn next_name(self, doc: &PartDocument) -> String {
+        let label = match self {
+            Self::Planes => "Work Plane",
+            Self::Axes => "Work Axis",
+            Self::Points => "Work Point",
+        };
+        let number = |name: &str| name.strip_prefix(label)?.trim().parse::<u32>().ok();
+        let features = doc.features().features().iter();
+        let last = features.filter_map(|feature| number(feature.name())).max();
+        format!("{label}{}", last.unwrap_or(0).saturating_add(1))
     }
 
     fn user_features(self, doc: &PartDocument) -> impl Iterator<Item = FeatureId> + '_ {

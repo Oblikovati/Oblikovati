@@ -87,10 +87,8 @@ pub(crate) fn render_msi_trampoline_script(req: &ApplyRequest, per_user: bool) -
         "Start-Sleep -Seconds 2\n\
          $install = Start-Process -FilePath msiexec.exe -Wait -PassThru -ArgumentList '/i','{staged}','{scope}','/qb-'\n\
          $ok = ($install.ExitCode -eq 0)\n\
-         if ($ok) {{\n\
-           $out = & '{verify}' --version 2>&1 | Out-String\n\
-           $ok = ($LASTEXITCODE -eq 0) -and ($out -like '*{version}*')\n\
-         }}\n\
+         if ($ok) {{ $out = & '{verify}' --version 2>&1 | Out-String; \
+           $ok = ($LASTEXITCODE -eq 0) -and ($out -like '*{version}*') }}\n\
          if (-not $ok) {{\n\
            Start-Process -FilePath msiexec.exe -Wait -ArgumentList '/x','{staged}','/qn'\n\
            Start-Process -FilePath msiexec.exe -Wait -ArgumentList '/i','{backup}','{scope}','/qn'\n\
@@ -99,28 +97,23 @@ pub(crate) fn render_msi_trampoline_script(req: &ApplyRequest, per_user: bool) -
     )
 }
 
+const PS_HIDDEN_ARGS: &[&str] = &[
+    "-NoProfile",
+    "-NonInteractive",
+    "-WindowStyle",
+    "Hidden",
+    "-Command",
+];
+
 fn spawn_detached_trampoline(
     script_path: &Path,
     per_user: bool,
     cmd: &dyn CommandExecutor,
 ) -> Result<(), UpdaterError> {
-    let escaped = ps_escape(&script_path.to_string_lossy());
-    let verb = if per_user { "" } else { " -Verb RunAs" };
-    let launch = format!(
-        "Start-Process -FilePath powershell{verb} -WindowStyle Hidden \
-         -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','{escaped}'"
-    );
-    let out = cmd.run(
-        "powershell",
-        &[
-            "-NoProfile",
-            "-NonInteractive",
-            "-WindowStyle",
-            "Hidden",
-            "-Command",
-            &launch,
-        ],
-    )?;
+    let launch = detached_launch_command(script_path, per_user);
+    let mut args = PS_HIDDEN_ARGS.to_vec();
+    args.push(&launch);
+    let out = cmd.run("powershell", &args)?;
     if out.status != 0 {
         return Err(UpdaterError::UpgradeFailed(format!(
             "detached MSI trampoline launch failed (exit {}): {}",
@@ -128,6 +121,15 @@ fn spawn_detached_trampoline(
         )));
     }
     Ok(())
+}
+
+fn detached_launch_command(script_path: &Path, per_user: bool) -> String {
+    let escaped = ps_escape(&script_path.to_string_lossy());
+    let verb = if per_user { "" } else { " -Verb RunAs" };
+    format!(
+        "Start-Process -FilePath powershell{verb} -WindowStyle Hidden \
+         -ArgumentList '-NoProfile','-ExecutionPolicy','Bypass','-File','{escaped}'"
+    )
 }
 
 fn reinstall_cached_msi(

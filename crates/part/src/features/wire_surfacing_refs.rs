@@ -7,20 +7,22 @@ mod lookup;
 
 pub(in crate::features) use lookup::{
     eval_length_expr, eval_length_expr_or, eval_scalar_expr, eval_scalar_expr_or,
-    parse_canonical_points, parse_continuity_str, resolve_sketch_curve_input,
+    locate_surface_slot, parse_canonical_points, parse_continuity_str, resolve_sketch_curve_input,
+    resolve_sketch_item,
 };
 
 use crate::{
     document::PartDocument,
-    eval::PartEvaluationService,
+    eval::{EvaluatedPart, PartEvaluationService},
+    eval_source::PartEvalSnapshot,
     feature::{
         FeatureId,
-        non_parametric_base::{BrepBodyModel, BsplineCurveModel},
+        non_parametric_base::BrepBodyModel,
         part::PartFeatureDefinition,
         surfacing_feature::{
             CurveEditRecipe, MeshFeatureOptions, SurfacingEvalOptions, SurfacingFeatureDefinition,
-            SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation, resolve_curve_ref_before,
-            resolve_surface_body_ref_before,
+            SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation, edge_nurbs,
+            resolve_curve_ref_before, resolve_surface_body_ref_before,
         },
     },
     features::wire_helpers::wire_err,
@@ -43,6 +45,18 @@ pub(super) struct ResolvedSurfaceInput {
     pub(super) patch: NurbsSurfacePatch,
     pub(super) body: Option<BrepBodyModel>,
     pub(super) geom_ref: Option<SurfacingGeometryRef>,
+}
+
+impl ResolvedSurfaceInput {
+    /// Whether the selected face is only a part of its surface.
+    pub(super) fn is_trimmed(&self) -> bool {
+        let place = match &self.geom_ref {
+            Some(SurfacingGeometryRef::SurfaceBody { face_index, .. }) => *face_index,
+            _ => 0,
+        };
+        let face = self.body.as_ref().and_then(|body| body.faces.get(place));
+        face.is_some_and(|face| !face.loops.is_empty())
+    }
 }
 
 /// Resolved 3D curve input with its bound `(FeatureId, ReferenceKey)` or sketch reference.
@@ -105,19 +119,15 @@ pub(super) fn finalize_surfacing_def(
     curve_recipe: Option<CurveEditRecipe>,
     eval_options: SurfacingEvalOptions,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let prefix = op.default_feature_prefix();
-    let snap = doc.to_eval_snapshot();
+    let prefix = op.default_feature_prefix().to_owned();
     let mut def = SurfacingFeatureDefinition::new_with_eval_options(op, input_refs, eval_options)
         .map_err(|e| wire_err(kind, e))?
-        .with_bound_ids(&snap)
+        .with_bound_ids(&doc.to_eval_snapshot())
         .with_tool(kind);
     if let Some(recipe) = curve_recipe {
         def = def.with_curve_edit_recipe(recipe);
     }
-    Ok((
-        prefix.to_owned(),
-        PartFeatureDefinition::Surfacing(Box::new(def)),
-    ))
+    Ok((prefix, PartFeatureDefinition::Surfacing(Box::new(def))))
 }
 
 /// Collect optional geometry refs into a `Vec<SurfacingGeometryRef>`.
@@ -135,7 +145,8 @@ pub(super) fn resolve_surface_input(
     label: &str,
 ) -> Result<ResolvedSurfaceInput, DomainError> {
     let geom_ref = surface_reference(doc, eval, selector, label)?;
-    build_resolved_surface(doc, geom_ref, label)
+    let snap = live_sources(doc, eval)?;
+    build_resolved_surface((doc, &snap), geom_ref, label)
 }
 
 /// The reference of a selected body or face. The body can be a mesh, which has no NURBS surface.
@@ -146,8 +157,17 @@ pub(super) fn surface_reference(
     label: &str,
 ) -> Result<SurfacingGeometryRef, DomainError> {
     let evaluated = eval.evaluate(doc)?;
+    surface_reference_in((doc, &evaluated), selector, label)
+}
+
+/// As [`surface_reference`], in a part that is evaluated already.
+pub(super) fn surface_reference_in(
+    (doc, evaluated): (&PartDocument, &EvaluatedPart),
+    selector: &SurfacingEntityRef,
+    label: &str,
+) -> Result<SurfacingGeometryRef, DomainError> {
     let (fid, face_index, resolved_key) =
-        lookup::locate_surface_slot(doc, &evaluated, selector, label)?;
+        lookup::locate_surface_slot(doc, evaluated, selector, label)?;
     let feat_name = lookup::feature_name(doc, fid, label)?;
     Ok(SurfacingGeometryRef::SurfaceBody {
         feature: feat_name,
@@ -157,13 +177,23 @@ pub(super) fn surface_reference(
     })
 }
 
+/// As [`resolve_surface_input`], in a part that is evaluated already.
+pub(super) fn resolve_surface_in(
+    (doc, evaluated): (&PartDocument, &EvaluatedPart),
+    selector: &SurfacingEntityRef,
+    label: &str,
+) -> Result<ResolvedSurfaceInput, DomainError> {
+    let geom_ref = surface_reference_in((doc, evaluated), selector, label)?;
+    let snap = live_snapshot(doc, evaluated, &[]);
+    build_resolved_surface((doc, &snap), geom_ref, label)
+}
+
 fn build_resolved_surface(
-    doc: &PartDocument,
+    (doc, snap): (&PartDocument, &PartEvalSnapshot),
     geom_ref: SurfacingGeometryRef,
     label: &str,
 ) -> Result<ResolvedSurfaceInput, DomainError> {
-    let snap = doc.to_eval_snapshot();
-    let found = resolve_surface_body_ref_before(&snap, &geom_ref, doc.first_rolled_back());
+    let found = resolve_surface_body_ref_before(snap, &geom_ref, doc.first_rolled_back());
     let (patch, body) = found.map_err(|e| wire_err(label, e))?;
     Ok(ResolvedSurfaceInput {
         patch,
@@ -191,15 +221,56 @@ pub(super) fn resolve_curve_input(
         edge_index,
         reference_key: Some(resolved_key),
     };
-    build_resolved_curve(doc, geom_ref, label)
+    build_resolved_curve(doc, &evaluated, geom_ref, label)
+}
+
+/// The feature that has the edge with the reference key `key`.
+pub(super) fn feature_of_edge(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
+    key: &str,
+) -> Option<FeatureId> {
+    let edge = SurfacingEntityRef {
+        reference_key: key.to_owned(),
+        ..Default::default()
+    };
+    let found = lookup::locate_curve_slot(doc, evaluated, &edge, "edge");
+    found.ok().map(|(feature, _, _)| feature)
+}
+
+/// The inputs of `doc` with the geometry of its evaluated bodies.
+pub(super) fn live_sources(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+) -> Result<PartEvalSnapshot, DomainError> {
+    let evaluated = eval.evaluate(doc)?;
+    Ok(live_snapshot(doc, &evaluated, &[]))
+}
+
+/// The inputs of `doc` with the geometry of its evaluated bodies, and with the exact curves of the
+/// model edges in `references`.
+pub(super) fn live_snapshot(
+    doc: &PartDocument,
+    evaluated: &EvaluatedPart,
+    references: &[SurfacingGeometryRef],
+) -> PartEvalSnapshot {
+    let place: (&crate::history::DocumentEditHistory, _) =
+        (evaluated.scope(), evaluated.document_guid());
+    let mut snapshot = doc.to_eval_snapshot();
+    snapshot.live_inputs =
+        evaluated
+            .evaluation()
+            .live_inputs_for(place, doc.first_rolled_back(), references);
+    snapshot
 }
 
 fn build_resolved_curve(
     doc: &PartDocument,
+    evaluated: &EvaluatedPart,
     geom_ref: SurfacingGeometryRef,
     label: &str,
 ) -> Result<ResolvedCurveInput, DomainError> {
-    let snap = doc.to_eval_snapshot();
+    let snap = live_snapshot(doc, evaluated, std::slice::from_ref(&geom_ref));
     let curve = resolve_curve_ref_before(&snap, &geom_ref, doc.first_rolled_back());
     let curve = curve.map_err(|e| wire_err(label, e))?;
     Ok(ResolvedCurveInput {
@@ -365,7 +436,7 @@ fn lookup_evaluated_edge_and_surface(
         return (None, None);
     };
     let ctx = (evaluated.scope(), evaluated.document_guid());
-    let curve = extract_edge_nurbs(solid, ctx, edge_key);
+    let curve = edge_nurbs(solid, (ctx.0, ctx.1), edge_key);
     let adj = adjacent_from_solid(solid, ctx, (feature, fid), edge_key);
     (curve, adj)
 }
@@ -385,15 +456,6 @@ type EvalCtx<'a> = (
     &'a oblikovati_foundation::EvaluationScope,
     oblikovati_foundation::DocumentGuid,
 );
-
-fn extract_edge_nurbs(
-    solid: &crate::kernel::NamedSolid,
-    (scope, guid): EvalCtx<'_>,
-    edge_key: &str,
-) -> Option<NurbsCurve3D> {
-    let geom = solid.body_edge_geometry(scope, guid, edge_key, true).ok()?;
-    nurbs_from_bspline_curve(geom.curve.bspline.as_ref()?).ok()
-}
 
 fn adjacent_from_solid(
     solid: &crate::kernel::NamedSolid,
@@ -419,10 +481,4 @@ fn surface_body_ref(feature: &str, fid: FeatureId, face_key: String) -> Surfacin
         face_index: 0,
         reference_key: Some(face_key),
     }
-}
-
-fn nurbs_from_bspline_curve(bs: &BsplineCurveModel) -> Result<NurbsCurve3D, String> {
-    let deg = usize::try_from(bs.degree).map_err(|_| "negative curve degree".to_string())?;
-    let pts: Vec<[f64; 3]> = bs.poles.iter().map(|p| [p.x, p.y, p.z]).collect();
-    NurbsCurve3D::from_explicit(deg, pts, bs.weights.clone(), bs.knots.clone())
 }

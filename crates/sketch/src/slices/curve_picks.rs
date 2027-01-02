@@ -10,7 +10,7 @@ use oblikovati_foundation::RecipeIdAllocator;
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_solve::nonlinear::SolveOptions;
 
-/// Relate each new point of `placed` to the curve that the user picked there.
+/// Relate each new point of `placed` to the curve or to the sketch point that the user picked there.
 ///
 /// A point of the sketch keeps its own relations. An ellipse and a spline have no such relation in
 /// the solver, thus a point on them only has its position.
@@ -22,16 +22,31 @@ pub(super) fn keep_on_curves(
     ids: &mut RecipeIdAllocator,
 ) -> Result<(), SketchError> {
     for pick in picked {
-        let Some(curve) = pick.curve else { continue };
         let index = shape.points.iter().position(|at| *at == pick.at);
-        let Some(&point) = index.and_then(|index| placed.points.get(index)) else {
-            continue;
-        };
-        if let Some(relation) = point_on(sketch, point, curve) {
+        let point = index.and_then(|index| placed.points.get(index));
+        let relation = point.and_then(|point| relation_to_pick(sketch, *point, pick));
+        if let Some(relation) = relation {
             add_unless_repeated(sketch, relation, parameters, ids)?;
         }
     }
     Ok(())
+}
+
+fn relation_to_pick(
+    sketch: &Sketch2D,
+    point: SketchEntityId,
+    pick: &ToolPoint,
+) -> Option<PlanarConstraint> {
+    let on_curve = pick.curve.and_then(|curve| point_on(sketch, point, curve));
+    on_curve.or_else(|| same_place(point, pick.owned))
+}
+
+/// A shape that uses the picked point as its own needs no relation.
+fn same_place(point: SketchEntityId, picked: Option<SketchEntityId>) -> Option<PlanarConstraint> {
+    let picked = picked.filter(|picked| *picked != point)?;
+    Some(PlanarConstraint::Coincident {
+        points: [picked, point],
+    })
 }
 
 fn point_on(

@@ -13,9 +13,10 @@ mod activity;
 pub mod addin_ui;
 mod application;
 mod application_exports;
-#[cfg(any(test, feature = "test-support"))]
+mod context_lease;
+#[cfg(test)]
 #[allow(dead_code)]
-pub mod test_context;
+mod test_context;
 pub use application_exports::*;
 mod appearance_choice;
 mod asset_choice;
@@ -23,43 +24,44 @@ pub use asset_choice::{GuiAppearancePreview, GuiAssetChoice, GuiAssetLibrary, Gu
 mod browser;
 pub use browser::{
     GuiAssemblyFeature, GuiAssemblyFeatureChoice, GuiBrowserBlockInstance, GuiBrowserBody,
-    GuiBrowserCircularPattern, GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature,
-    GuiBrowserKind, GuiBrowserLayer, GuiBrowserOccurrence, GuiBrowserProjected2dSketch,
-    GuiBrowserProjectedCurve, GuiBrowserRectangularPattern, GuiBrowserRelationship,
-    GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiComponentPattern, GuiEditedLevel,
-    GuiJointGuards, GuiMaterialChoice, GuiModelBrowser, GuiOccurrencePath, GuiPartSelectOther,
-    GuiPatternChoice, GuiPatternElement, GuiRelationshipChoice, GuiRelationshipId,
+    GuiBrowserCurveOnFace, GuiBrowserEquationCurve, GuiBrowserFeature, GuiBrowserGroup,
+    GuiBrowserImage, GuiBrowserKind, GuiBrowserLayer, GuiBrowserOccurrence,
+    GuiBrowserProjected2dSketch, GuiBrowserProjectedCurve, GuiBrowserRelationship, GuiBrowserRow,
+    GuiBrowserSilhouetteCurve, GuiBrowserSketch, GuiBrowserSketchPattern, GuiComponentPattern,
+    GuiEditedLevel, GuiFoundRow, GuiJointGuards, GuiMaterialChoice, GuiModelBrowser,
+    GuiOccurrencePath, GuiPartSelectOther, GuiPatternChoice, GuiPatternElement, GuiRelatedFeatures,
+    GuiRelationshipChoice, GuiRelationshipId,
 };
 mod clipboard;
 pub use activity::GuiFrameActivity;
 pub use clipboard::GuiClipboard;
 mod chrome;
 mod color_scheme_state;
-mod command_ids;
 mod commands;
 #[allow(unsafe_code)]
 mod context_owner;
 mod dockable_lifecycle;
 mod dockable_window;
 mod document_tabs;
-pub use sketch::axes::GuiSketchGrid;
 mod engine;
 mod files;
 mod frame_keys;
 mod history_browser;
 mod input;
 mod loading_modal;
+mod name_pattern;
 pub use loading_modal::GuiDocumentLoadingState;
+pub use name_pattern::{has_wildcard, matches_name};
 mod parameter_drafts;
 mod parameter_panel;
 mod parameter_snapshot;
 pub use {parameter_drafts::*, parameter_panel::*, parameter_snapshot::*};
 mod parameters;
 mod ribbon;
-mod ribbon_axis_group;
 mod ribbon_command_layout;
 mod ribbon_fit;
 mod ribbon_key_tips;
+mod ribbon_list_scroll;
 mod ribbon_panel_contents;
 mod ribbon_panels;
 mod ribbon_split;
@@ -69,7 +71,9 @@ mod sketch;
 pub use sketch::{
     constraint_glyphs::{GuiConstraintGlyph, GuiSketchMark},
     dimension_edit::{GuiDimensionEdit, GuiDimensionValue, GuiDimensionValueRequest},
+    selection_window::GuiSelectionWindow,
 };
+mod projection_flyout;
 mod sketch_flyouts;
 mod sketch_formats;
 mod sketch_tools;
@@ -101,35 +105,27 @@ pub use oblikovati_viewport::{
 pub use sketch_tools::GuiSketchTool;
 mod sketch_constraints;
 pub use sketch_constraints::GuiSketchConstraint;
+mod decimal_comma;
+pub use decimal_comma::with_decimal_comma;
 mod dimensions;
 pub use application::model_browser::feature_properties::{GuiFeatureCondition, GuiFeatureEdit};
-mod command_search;
 mod feature_properties;
 pub use dimensions::*;
 mod dimension_labels;
 pub use dimension_labels::{GuiDimensionLabel, GuiDimensionLabelRole};
+mod application_options_ui;
 #[cfg(test)]
 mod context_parallel_tests;
 pub mod declarative;
+mod hud_settings_ui;
 mod icons;
 mod part_options_ui;
 mod popup_press;
 mod prompts_options_ui;
 mod ribbon_advanced_surfacing;
+mod ribbon_work_split;
 mod sketch_delete;
+mod sketch_options_ui;
 mod ui_scale;
 mod window_frame;
 pub use declarative::*;
-
-#[cfg(any(test, feature = "test-support"))]
-#[allow(dead_code)]
-pub mod test_context_lease;
-#[cfg(any(test, feature = "test-support"))]
-#[allow(dead_code, unsafe_code)]
-pub mod test_drawn_text;
-#[cfg(any(test, feature = "test-support"))]
-#[allow(dead_code, unsafe_code)]
-pub mod test_drawn_windows;
-#[cfg(any(test, feature = "test-support"))]
-#[allow(dead_code, unsafe_code)]
-pub mod test_quick_access_icons;

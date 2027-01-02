@@ -6,13 +6,16 @@ use martensite_tkbrep::{topexp, toptools::IndexedMapOfShape};
 use martensite_tkg3d::top_abs::ShapeEnum;
 use std::collections::{BTreeMap, BTreeSet};
 
+/// The names in the index of the body, shared with it.
+pub(super) type LiveNames = std::sync::Arc<Vec<Vec<u8>>>;
+
 /// Immutable shared payload of a validated blend/derived body (#4260).
 #[doc(hidden)]
 #[derive(Clone)]
 pub struct BlendNamedData {
     pub(super) resolution: Option<PrismResolution>,
     pub(super) achieved_tolerance: Option<PrismAchievedTolerance>,
-    pub(super) live: Vec<Vec<u8>>,
+    pub(super) live: LiveNames,
     pub(super) deleted: Vec<Vec<u8>>,
     pub(super) splits: SplitTopologyNames,
     pub(super) active_body: Vec<u8>,
@@ -42,6 +45,7 @@ impl std::ops::Deref for BlendNamedTopology {
     }
 }
 
+mod bind;
 mod boolean_split;
 mod coil;
 mod derived;
@@ -52,10 +56,12 @@ mod hole;
 mod loft;
 mod loft_profiles;
 mod mirror;
+mod profile_sheet;
 mod result_names;
 mod revolve;
 mod rigid_motion;
 mod section_body;
+mod section_curves;
 mod sheet;
 mod shell;
 mod source;
@@ -66,31 +72,20 @@ pub(crate) use mirror::MirrorTopologySpec;
 impl BlendNamedTopology {
     pub(super) fn from_derived_bindings(
         resolution: Option<PrismResolution>,
-        live: Vec<Vec<u8>>,
+        live: LiveNames,
         deleted: Vec<Vec<u8>>,
         bindings: ExactReferenceBindings<Shape>,
         active_body: Vec<u8>,
         primary_body: Vec<u8>,
         shape: Shape,
     ) -> Self {
+        let mut data = section_body::empty_blend_data(shape, primary_body);
+        data.resolution = resolution;
+        data.live = live;
+        data.deleted = deleted;
+        data.active_body = active_body;
         Self {
-            data: std::sync::Arc::new(BlendNamedData {
-                resolution,
-                achieved_tolerance: None,
-                live,
-                deleted,
-                splits: BTreeMap::new(),
-                active_body,
-                primary_body,
-                shape,
-                thread_overlays: Vec::new(),
-                mark_overlays: Vec::new(),
-                finish_face_colors: BTreeMap::new(),
-                cached_properties: None,
-                cached_face_volumes: None,
-                cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
-                cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
-            }),
+            data: std::sync::Arc::new(data),
             bindings,
         }
     }
@@ -280,7 +275,7 @@ impl BlendNamedTopology {
         document: DocumentGuid,
         edges: &[Vec<u8>],
         radius: f64,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, super::BlendRefusal> {
         self.blend_candidate(
             history,
             document,
@@ -297,7 +292,7 @@ impl BlendNamedTopology {
         document: DocumentGuid,
         edges: &[Vec<u8>],
         distance: f64,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, super::BlendRefusal> {
         self.blend_candidate(
             history,
             document,
@@ -312,7 +307,7 @@ impl BlendNamedTopology {
         document: DocumentGuid,
         edges: &[Vec<u8>],
         operation: super::BlendOperation,
-    ) -> Result<BlendCandidate, String> {
+    ) -> Result<BlendCandidate, super::BlendRefusal> {
         self.with_blend_input(history, document, |input| {
             super::build_candidate(input, history, document, edges, operation)
         })
@@ -364,67 +359,7 @@ impl BlendCandidate {
         names: result_names::ResultNames,
         split_body_tag: Option<&str>,
     ) -> Result<BlendNamedTopology, String> {
-        let body = DerivedReferenceName::new(
-            document,
-            feature.0,
-            4,
-            split_body_tag.unwrap_or("body"),
-            std::slice::from_ref(&self.body_parent),
-        )?
-        .encode()?;
-        let mut entries: Vec<_> = if split_body_tag.is_some() {
-            Vec::new()
-        } else {
-            self.source_bodies
-                .iter()
-                .filter(|key| *key != &body)
-                .map(|key| (key.clone(), self.shape.clone()))
-                .collect()
-        };
-        entries.push((body.clone(), self.shape.clone()));
-        entries.extend(names.entries);
-        let live: Vec<_> = entries.iter().map(|(key, _)| key.clone()).collect();
-        let deleted = self.deleted_inputs(&live, &names.splits)?;
-        let mut splits = self.inherited_splits.clone();
-        splits.extend(names.splits);
-        let expected = entries.clone();
-        let bindings = ExactReferenceBindings::from_entries(document, self.scope.clone(), entries)?;
-        verify_round_trip(&bindings, history, document, &expected)?;
-        let live = bindings
-            .encoded_keys(history, document)?
-            .map(<[u8]>::to_vec)
-            .collect();
-        let primary_body = if split_body_tag.is_some() {
-            body.clone()
-        } else {
-            self.primary_body.clone()
-        };
-        Ok(BlendNamedTopology {
-            data: std::sync::Arc::new(BlendNamedData {
-                resolution: self.resolution,
-                achieved_tolerance: self.achieved_tolerance,
-                live,
-                deleted,
-                splits,
-                active_body: body,
-                primary_body,
-                shape: self.shape.clone(),
-                thread_overlays: Vec::new(),
-                mark_overlays: Vec::new(),
-                finish_face_colors: BTreeMap::new(),
-                cached_properties: self
-                    .cached_properties
-                    .as_ref()
-                    .map(|cached| cached.properties.clone()),
-                cached_face_volumes: self
-                    .cached_properties
-                    .as_ref()
-                    .and_then(|cached| cached.face_volumes.clone()),
-                cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
-                cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
-            }),
-            bindings,
-        })
+        bind::bind_topology(self, history, document, feature, names, split_body_tag)
     }
 
     fn deleted_inputs(
@@ -466,24 +401,18 @@ fn direct_name(
     history_index::HistoryIndex::build(history)?.direct_name(output, kind, document, feature)
 }
 
-fn verify_round_trip(
-    bindings: &ExactReferenceBindings<Shape>,
-    history: &DocumentEditHistory,
-    document: DocumentGuid,
-    expected: &[(Vec<u8>, Shape)],
-) -> Result<(), String> {
-    for (key, shape) in expected {
-        let kind = ReferenceEnvelope::decode(key)
-            .map_err(|cause| cause.to_string())?
-            .kind;
-        if !bindings.bind(history, document, key, kind)?.is_same(shape) {
-            return Err(format!(
-                "blend name {}: expected exact entity round trip",
-                super::diagnostics::format_shape_label(None, key, shape)
-            ));
-        }
-    }
-    Ok(())
+/// Store the names, and check that each one gives its entity again. The live names are the stored
+/// ones, because a copy for a mesh has millions of texts (#4405).
+fn verified_bindings(
+    (history, document): (&DocumentEditHistory, DocumentGuid),
+    scope: EvaluationScope,
+    entries: Vec<(Vec<u8>, Shape)>,
+) -> Result<(ExactReferenceBindings<Shape>, LiveNames), String> {
+    let owner = (scope, history);
+    let bindings =
+        ExactReferenceBindings::from_verified_entries(document, owner, entries, Shape::is_same)?;
+    let live = bindings.shared_keys(history, document)?;
+    Ok((bindings, live))
 }
 
 #[cfg(test)]

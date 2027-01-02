@@ -28,7 +28,7 @@ pub(super) fn list_properties(ws: &WorkspaceState, request: &[u8]) -> Result<Vec
     });
     let all: Vec<PropertyInfo> = all.collect();
     encode_wire_reply(&ListPropertiesResult {
-        properties: (!all.is_empty()).then_some(all),
+        properties: Some(all),
     })
 }
 

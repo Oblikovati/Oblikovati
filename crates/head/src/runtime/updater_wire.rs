@@ -23,21 +23,24 @@ pub(crate) fn status_to_wire(status: &UpdateStatus) -> UpdateStatusInfo {
         .available
         .as_ref()
         .map(|a| Box::new(available_to_wire(a, pm_cmd)));
-    let staged_path = status
-        .staged_path
-        .as_ref()
-        .map(|p| p.to_string_lossy().into_owned())
-        .unwrap_or_default();
     UpdateStatusInfo {
         current_version: status.current_version.clone(),
         channel: channel_to_wire(status.channel),
         origin: origin_to_wire(status.origin),
         phase: phase_to_wire(status.phase),
         available,
-        staged_path,
+        staged_path: staged_path_string(status),
         last_checked_unix: status.last_checked_unix.map(Box::new),
         last_error: status.last_error.clone().unwrap_or_default(),
     }
+}
+
+fn staged_path_string(status: &UpdateStatus) -> String {
+    status
+        .staged_path
+        .as_ref()
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_default()
 }
 
 fn package_manager_cmd(status: &UpdateStatus) -> String {
@@ -151,27 +154,28 @@ pub(crate) fn dispatch_updater_method(
     }))
 }
 
+type UpdaterMethodResult =
+    Result<(Option<oblikovati_gui::SoftwareUpdateSnapshot>, bool), oblikovati_api::Error>;
+
 fn run_updater_method(
     updater: &mut super::RuntimeUpdater,
     has_unsaved: bool,
     method: &str,
     request: &[u8],
-) -> Option<Result<(Option<oblikovati_gui::SoftwareUpdateSnapshot>, bool), oblikovati_api::Error>> {
-    use oblikovati_api::wire::*;
-    match method {
-        METHOD_APPLICATION_UPDATE_STATUS => Some(Ok((None, false))),
-        METHOD_APPLICATION_CHECK_UPDATES => {
-            Some(Ok((Some(updater.check_for_updates(has_unsaved).0), false)))
+) -> Option<UpdaterMethodResult> {
+    use oblikovati_api::wire as w;
+    Some(match method {
+        w::METHOD_APPLICATION_UPDATE_STATUS => Ok((None, false)),
+        w::METHOD_APPLICATION_CHECK_UPDATES => {
+            Ok((Some(updater.check_for_updates(has_unsaved).0), false))
         }
-        METHOD_APPLICATION_DOWNLOAD_UPDATE => {
-            Some(Ok((Some(updater.download_update(has_unsaved).0), false)))
+        w::METHOD_APPLICATION_DOWNLOAD_UPDATE => {
+            Ok((Some(updater.download_update(has_unsaved).0), false))
         }
-        METHOD_APPLICATION_APPLY_UPDATE => Some(apply_updater_wire(updater, has_unsaved, request)),
-        METHOD_APPLICATION_SET_UPDATE_CHANNEL => {
-            Some(set_channel_wire(updater, has_unsaved, request))
-        }
-        _ => None,
-    }
+        w::METHOD_APPLICATION_APPLY_UPDATE => apply_updater_wire(updater, has_unsaved, request),
+        w::METHOD_APPLICATION_SET_UPDATE_CHANNEL => set_channel_wire(updater, has_unsaved, request),
+        _ => return None,
+    })
 }
 
 fn apply_updater_wire(
@@ -246,7 +250,7 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
             .map_err(oblikovati_api::Error)?
         {
             if in_catalog {
-                let _ = self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture);
+                self.workspace.record_catalog_command_executed(&args.id);
             }
             return encode_ok_wire_reply();
         }
@@ -260,24 +264,40 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         request: &[u8],
         capture: &mut CaptureFn<'_>,
     ) -> Result<Vec<u8>, oblikovati_api::Error> {
-        use oblikovati_api::wire::METHOD_COMMANDS_EXECUTE;
         if in_catalog {
-            let reply = self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture)?;
-            if self.workspace.is_addin_command(command_id) {
-                // The call above started it. The add-in does the work after command.started.
-                return Ok(reply);
-            }
-            self.start_command(command_id)
-                .map_err(oblikovati_api::Error)?;
-            return Ok(reply);
+            return self.execute_catalog_wire_command(command_id, request, capture);
         }
-        let Err(cause) = self.start_command(command_id) else {
-            return encode_ok_wire_reply();
+        self.start_command(command_id)
+            .map_err(oblikovati_api::Error)?;
+        encode_ok_wire_reply()
+    }
+
+    fn execute_catalog_wire_command(
+        &mut self,
+        command_id: &str,
+        request: &[u8],
+        capture: &mut CaptureFn<'_>,
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        if self.workspace.is_addin_command(command_id) {
+            let method = oblikovati_api::wire::METHOD_COMMANDS_EXECUTE;
+            return self.call_display_host(method, request, capture);
+        }
+        self.validate_catalog_command(command_id)?;
+        self.start_command(command_id)
+            .map_err(oblikovati_api::Error)?;
+        self.workspace.record_catalog_command_executed(command_id);
+        encode_ok_wire_reply()
+    }
+
+    fn validate_catalog_command(&self, command_id: &str) -> Result<(), oblikovati_api::Error> {
+        let check = oblikovati_api::wire::ExecuteCommandArgs {
+            id: command_id.to_owned(),
         };
-        // The catalog does not list each command of the window. Its "not found" would hide why
-        // a known command does not start (#4395).
-        self.call_display_host(METHOD_COMMANDS_EXECUTE, request, capture)
-            .map_err(|_| oblikovati_api::Error(cause))
+        self.workspace
+            .catalog()
+            .execute(&check)
+            .map(|_| ())
+            .map_err(|c| oblikovati_api::Error(format!("commands.execute: {c}")))
     }
 
     fn has_exact_catalog_command(&self, command_id: &str) -> bool {
@@ -301,6 +321,22 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         oblikovati_api::client::Caller::call(&host, method, request)
     }
 
+    pub(super) fn enrich_workspace_layout_reply(
+        &self,
+        method: &str,
+        reply: Vec<u8>,
+    ) -> Result<Vec<u8>, oblikovati_api::Error> {
+        if method != oblikovati_api::wire::METHOD_UI_GET_WORKSPACE_LAYOUT {
+            return Ok(reply);
+        }
+        let (Some(area), Some(extent)) =
+            (self.frame.navigation.document_area, self.frame.pick.extent)
+        else {
+            return Ok(reply);
+        };
+        apply_live_dock_widths(method, reply, area, extent)
+    }
+
     fn display_host_parts<'a>(
         &'a mut self,
         has_unsaved: bool,
@@ -319,6 +355,23 @@ impl<F: oblikovati_workspace::DocumentFiles> super::DesktopRuntime<F> {
         };
         DisplayHostParts(&mut self.workspace, &mut self.guids, &self.version, surface)
     }
+}
+
+fn apply_live_dock_widths(
+    method: &str,
+    reply: Vec<u8>,
+    [left, _, right, _]: [u32; 4],
+    [width, _]: [u32; 2],
+) -> Result<Vec<u8>, oblikovati_api::Error> {
+    let mut layout: oblikovati_api::wire::WorkspaceLayoutSpec = serde_json::from_slice(&reply)
+        .map_err(|cause| oblikovati_api::Error(format!("{method}: {cause}")))?;
+    if layout.left_width_px == 0 {
+        layout.left_width_px = i64::from(left);
+    }
+    if layout.right_width_px == 0 {
+        layout.right_width_px = i64::from(width.saturating_sub(right));
+    }
+    serde_json::to_vec(&layout).map_err(|cause| oblikovati_api::Error(format!("{method}: {cause}")))
 }
 
 impl super::display_host::DisplaySurface for RuntimeDisplayAdapter<'_> {

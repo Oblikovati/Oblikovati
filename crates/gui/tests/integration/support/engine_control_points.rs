@@ -1,9 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{GuiFrameEngine, GuiFrameRequest, SCALE_SETTLING_FRAMES};
-use crate::drawn_text;
-
-#[allow(dead_code, unsafe_code)]
-use oblikovati_gui::test_quick_access_icons as quick_access_icons;
+use crate::{drawn_text, quick_access_icons};
 
 /// Locate an icon by its rendered texture. Example: `quick_access_point(engine, input, "Save")`.
 pub(super) fn quick_access_point(

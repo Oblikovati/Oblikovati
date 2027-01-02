@@ -8,7 +8,7 @@ mod wire_add;
 use self::{edit::apply_edit, panel::FIELDS};
 use crate::{feature::direct_edit::DirectEditOperationKind, features::spec::prelude::*};
 pub(crate) use panel::{panel_request, primary_quantity};
-pub(crate) use wire_add::wire_add;
+pub(crate) use wire_add::{ARGS, wire_add};
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
     id: "direct_edit",
@@ -23,9 +23,9 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     alias: "DE",
     primary_word: "DIRECTEDIT",
     aliases: &["DIRECT"],
-    syntax: "DIRECTEDIT (body or faces) [Move|Scale|Rotate|Delete] <value>",
+    syntax: "DIRECTEDIT (body or faces) [Move|Size|Scale|Rotate|Delete] <value>",
     prompt: "Select solid or faces for direct edit operation",
-    options: &["Move", "Scale", "Rotate", "Delete"],
+    options: &["Move", "Size", "Scale", "Rotate", "Delete"],
     button_style: LARGE_ICON_BUTTON,
     sections: SECTIONS,
     primary_quantity_id: Some("scale"),

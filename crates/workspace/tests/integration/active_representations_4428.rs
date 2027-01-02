@@ -134,3 +134,41 @@ fn a_design_view_refuses_an_unknown_appearance_and_a_plane_without_a_normal() {
         assert!(view.get("sectionPlanes").is_none(), "{view}");
     });
 }
+
+#[test]
+fn switching_positional_and_lod_reps_restores_flexibility_and_suppression() {
+    let shown = on_two_blocks(|host, second| {
+        let rigid = call(
+            host,
+            METHOD_POSITIONAL_REPS_CAPTURE,
+            json!({"name": "Rigid"}),
+        )["representation"]["id"]
+            .clone();
+        let flex = call(
+            host,
+            METHOD_POSITIONAL_REPS_CAPTURE,
+            json!({"name": "Flex"}),
+        )["representation"]["id"]
+            .clone();
+        let set_flex = json!({"rep": flex, "occurrence": second, "flexible": true});
+        call(host, METHOD_POSITIONAL_REPS_SET_FLEXIBLE, set_flex);
+        call(host, METHOD_POSITIONAL_REPS_ACTIVATE, json!({"id": flex}));
+        assert_eq!(row(host, second)["flexible"], true);
+        call(host, METHOD_POSITIONAL_REPS_ACTIVATE, json!({"id": rigid}));
+        assert!(!row(host, second)["flexible"].as_bool().unwrap_or(false));
+
+        let full =
+            call(host, METHOD_LOD_REPS_CAPTURE, json!({"name": "Full"}))["representation"]["id"]
+                .clone();
+        let light = call(host, METHOD_LOD_REPS_CAPTURE, json!({"name": "Light"}))["representation"]
+            ["id"]
+            .clone();
+        let hide = json!({"rep": light, "occurrence": second, "suppressed": true});
+        call(host, METHOD_LOD_REPS_SET_SUPPRESSED, hide);
+        call(host, METHOD_LOD_REPS_ACTIVATE, json!({"id": light}));
+        assert_eq!(row(host, second)["suppressed"], true);
+        call(host, METHOD_LOD_REPS_ACTIVATE, json!({"id": full}));
+        assert!(!row(host, second)["suppressed"].as_bool().unwrap_or(false));
+    });
+    assert_eq!(shown.faces.len(), 2);
+}

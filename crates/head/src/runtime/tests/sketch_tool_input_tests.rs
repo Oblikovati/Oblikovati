@@ -15,7 +15,7 @@ pub(in crate::runtime) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 const EXTENT: [u32; 2] = [1920, 800];
 
 /// A part with an open XY sketch. The view looks at the sketch from above.
-pub(super) fn open_sketch() -> Runtime {
+pub(in crate::runtime) fn open_sketch() -> Runtime {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     let part = json!({"type": "part", "name": "Sketching"});
     call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, part);
@@ -29,7 +29,7 @@ pub(super) fn open_sketch() -> Runtime {
     rt
 }
 
-pub(super) fn frame(rt: &mut Runtime) {
+pub(in crate::runtime) fn frame(rt: &mut Runtime) {
     rt.step_frame(EXTENT, [1.0, 1.0], 1.0 / 60.0).unwrap();
 }
 
@@ -42,14 +42,14 @@ pub(super) fn pixel(rt: &Runtime, at: [f64; 2]) -> [i32; 2] {
     ]
 }
 
-pub(super) fn click(rt: &mut Runtime, at: [f64; 2]) {
+pub(in crate::runtime) fn click(rt: &mut Runtime, at: [f64; 2]) {
     let [x, y] = pixel(rt, at);
     let body = json!({"x": x, "y": y, "button": "left"});
     call_wire(rt, METHOD_VIEWPORT_CLICK, body);
     frame(rt);
 }
 
-pub(super) fn hover(rt: &mut Runtime, at: [f64; 2]) {
+pub(in crate::runtime) fn hover(rt: &mut Runtime, at: [f64; 2]) {
     let position = pixel(rt, at);
     let modifiers = ViewportModifiers::default();
     let motion = ViewportInput::Motion {
@@ -205,6 +205,31 @@ fn a_fillet_keeps_its_radius_for_the_next_corner() {
     }
 }
 
+/// The tool starts again after each corner, and the Parameters window does not end it.
+#[test]
+fn a_fillet_keeps_its_own_radius_switch_and_stays_with_the_parameters() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Rectangle")
+        .expect("rectangle tool");
+    click(&mut rt, [-2.0, -1.0]);
+    click(&mut rt, [2.0, 1.0]);
+    rt.start_command("Sketch.Fillet").expect("fillet tool");
+    let own = oblikovati_command_core::PanelValue::Toggle(true);
+    rt.workspace.edit_active_tool_field("equal", own);
+    click(&mut rt, [0.0, 1.0]);
+    click(&mut rt, [-2.0, 0.0]);
+    assert_eq!(entities(&mut rt, "arc").len(), 1);
+    let field_id = "primary".into();
+    let open = oblikovati_gui::PropertyPanelEvent::OpenParameters { field_id };
+    rt.handle_property_panel_event(&open);
+    assert!(rt.status_message().contains("Select a dimension"));
+    let tool = rt.workspace.repl().active_tool().expect("the fillet tool");
+    let switch = tool.commit_values().remove("equal");
+    let on = oblikovati_command_core::PanelValue::Text("on".into());
+    assert_eq!(switch, Some(on));
+}
+
 #[test]
 fn a_tool_without_an_open_sketch_refuses_the_click() {
     let _lease = crate::test_context::acquire();
@@ -311,7 +336,9 @@ fn the_center_point_format_changes_the_selected_point_and_the_next_points() {
     let mut rt = open_sketch();
     let toggle = GuiShellAction::ToggleCenterPointFormat;
     rt.start_command("Sketch.Point").expect("point tool");
+    assert_eq!(rt.status_message(), "Select Sketch Point");
     click(&mut rt, [1.0, 1.0]);
+    assert_eq!(rt.status_message(), "Select Sketch Point");
     press(&mut rt, &[ViewportPhysicalKey::Escape]);
     assert_eq!(center_points(&rt), 0);
     click(&mut rt, [1.0, 1.0]);
@@ -323,8 +350,14 @@ fn the_center_point_format_changes_the_selected_point_and_the_next_points() {
     rt.handle_shell_action(&toggle);
     assert!(rt.build_frame_commands().center_point_format);
     rt.start_command("Sketch.Point").expect("point tool");
+    assert_eq!(rt.status_message(), "Select center point");
     click(&mut rt, [-1.0, 1.0]);
     assert_eq!(center_points(&rt), 1, "{}", rt.status_message());
+    // Precise-input-06: the format stays while the tool asks for the next point.
+    assert_eq!(rt.status_message(), "Select center point");
+    rt.enter_precise_point("5,6").expect("a typed position");
+    assert_eq!(center_points(&rt), 2, "{}", rt.status_message());
+    assert_eq!(rt.status_message(), "Select center point");
 }
 
 #[test]
@@ -381,4 +414,44 @@ fn printable_keys_without_a_tool_start_command_window_typing() {
     let mut rt = open_sketch();
     press(&mut rt, &[ViewportPhysicalKey::L]);
     assert_eq!(rt.shell().command_window().input(), "l");
+}
+
+#[test]
+fn tangent_arc_clicks_commit_arc_and_tangent_constraint() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[-1.0, 0.0], [0.0, 0.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    rt.start_command("Sketch.Arc.Tangent").expect("tangent arc");
+    click(&mut rt, [0.0, 0.0]);
+    assert_eq!(rt.status_message(), "Select end of arc");
+    click(&mut rt, [0.8937, 0.4595]);
+    assert_eq!(
+        entities(&mut rt, "arc").len(),
+        1,
+        "status={} active={:?}",
+        rt.status_message(),
+        active_tool(&rt)
+    );
+}
+
+/// The Circle button starts the last circle again, also after Escape and after a different tool.
+#[test]
+fn the_ribbon_knows_the_last_circle_command() {
+    use oblikovati_gui::GuiSketchTool::{Circle, TangentCircle};
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let last = |rt: &Runtime| rt.build_frame_commands().last_circle_tool;
+    assert_eq!(last(&rt), None);
+    for (command, wanted) in [
+        ("Sketch.Circle.Tangent", TangentCircle),
+        ("Sketch.Circle", Circle),
+    ] {
+        rt.start_command(command).expect("a circle");
+        frame(&mut rt);
+        rt.escape_active_interaction();
+        rt.start_command("Sketch.Line").expect("a line");
+        frame(&mut rt);
+        assert_eq!(last(&rt), Some(wanted));
+    }
 }

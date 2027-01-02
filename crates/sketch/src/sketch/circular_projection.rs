@@ -14,6 +14,7 @@ pub(super) struct CircularProjection {
     pub touch: bool,
 }
 impl CircularProjection {
+    /// Return the total number of solver input scalars expected by this circular projection.
     pub fn input_count(&self) -> usize {
         self.prefix
             + self
@@ -26,6 +27,7 @@ impl CircularProjection {
                 .sum::<usize>()
             + usize::from(self.touch) * 2
     }
+    /// Project solver variables into the center, radius, and optional touch-point dual vector.
     pub fn project(&self, variables: &[DualNumber]) -> Result<Vec<DualNumber>, ResidualError> {
         let mut projected = variables[..self.prefix].to_vec();
         let frames = self.project_frames(variables)?;

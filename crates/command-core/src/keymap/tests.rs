@@ -219,3 +219,26 @@ fn a_chord_is_free_only_in_a_context_of_another_document() {
     let refused = Keymap::new(vec![sketch, action("part", KeymapContext::Part)]);
     assert!(refused.unwrap_err().contains("\"sketch\""));
 }
+
+/// Ctrl+V pastes objects in the model, and geometry in an open sketch (#4405).
+#[test]
+fn an_operation_of_the_model_can_have_the_chord_of_a_sketch() {
+    use crate::router::{BindableOperation, BindingScope, ShortcutChord, TriggerMode};
+    use oblikovati_api::types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT};
+    let paste = |id: &str, scope| {
+        KeymapAction::of_operation(&BindableOperation {
+            operation_id: id.into(),
+            command_id: id.into(),
+            display_name: "Paste".into(),
+            scope,
+            trigger: TriggerMode::PressOnce,
+            default_chord: ShortcutChord::parse("Ctrl+V").ok(),
+        })
+        .unwrap()
+    };
+    let model = paste("model", BindingScope::Environment(BASE_ENVIRONMENT));
+    let sketch = paste("sketch", BindingScope::Environment(SKETCH_ENVIRONMENT));
+    assert!(Keymap::new(vec![model.clone(), sketch]).is_ok());
+    let everywhere = paste("everywhere", BindingScope::Global);
+    assert!(Keymap::new(vec![model, everywhere]).is_err());
+}

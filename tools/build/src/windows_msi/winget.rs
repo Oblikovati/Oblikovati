@@ -40,21 +40,27 @@ fn parse_winget_args(root: &Path, args: &[&str]) -> BuildResult<WingetOptions> {
         return Err("winget: expected <stable|nightly> --version <ver> --out <dir> ...".into());
     };
     let channel = Channel::parse(ch)?;
-    let (mut draft, mut idx) = (WingetDraft::default(), 0);
-    while idx < rest.len() {
-        let val = rest.get(idx + 1).ok_or("winget: missing flag value")?;
-        match rest[idx] {
-            "--version" => draft.version = Some((*val).to_owned()),
-            "--out" => draft.out_dir = Some(resolve(root, val)),
-            "--x64-url" => draft.x64_url = Some((*val).to_owned()),
-            "--x64-sha256" => draft.x64_sha = Some((*val).to_owned()),
-            "--arm64-url" => draft.arm64_url = Some((*val).to_owned()),
-            "--arm64-sha256" => draft.arm64_sha = Some((*val).to_owned()),
-            flag => return Err(format!("winget {flag:?}: unexpected flag")),
-        }
-        idx += 2;
+    let mut draft = WingetDraft::default();
+    for pair in rest.chunks(2) {
+        apply_winget_flag(root, pair, &mut draft)?;
     }
     finalize_winget(channel, draft)
+}
+
+fn apply_winget_flag(root: &Path, pair: &[&str], draft: &mut WingetDraft) -> BuildResult<()> {
+    let [flag, val] = pair else {
+        return Err("winget: missing flag value".into());
+    };
+    match *flag {
+        "--version" => draft.version = Some((*val).to_owned()),
+        "--out" => draft.out_dir = Some(resolve(root, val)),
+        "--x64-url" => draft.x64_url = Some((*val).to_owned()),
+        "--x64-sha256" => draft.x64_sha = Some((*val).to_owned()),
+        "--arm64-url" => draft.arm64_url = Some((*val).to_owned()),
+        "--arm64-sha256" => draft.arm64_sha = Some((*val).to_owned()),
+        _ => return Err(format!("winget {flag:?}: unexpected flag")),
+    }
+    Ok(())
 }
 
 fn finalize_winget(channel: Channel, draft: WingetDraft) -> BuildResult<WingetOptions> {
@@ -119,29 +125,23 @@ fn render_locale_yaml(pkg_id: &str, opts: &WingetOptions) -> String {
     )
 }
 
+const WINGET_INSTALLER_HEADER: &str = "\
+InstallerType: wix
+Scope: user
+UpgradeBehavior: install";
+
 fn render_installer_yaml(pkg_id: &str, opts: &WingetOptions) -> String {
     let upgrade_code = opts.channel.identity().windows_upgrade_code;
+    let x64_sha = opts.x64_sha256.to_ascii_uppercase();
+    let arm64_sha = opts.arm64_sha256.to_ascii_uppercase();
+    let ver = &opts.version;
+    let (x64_url, arm64_url) = (&opts.x64_url, &opts.arm64_url);
     format!(
-        "PackageIdentifier: {pkg_id}\n\
-         PackageVersion: {ver}\n\
-         InstallerType: wix\n\
-         Scope: user\n\
-         UpgradeBehavior: install\n\
-         ProductCode: '{upgrade_code}'\n\
-         Installers:\n\
-         - Architecture: x64\n\
-           InstallerUrl: {x64_url}\n\
-           InstallerSha256: {x64_sha}\n\
-         - Architecture: arm64\n\
-           InstallerUrl: {arm64_url}\n\
-           InstallerSha256: {arm64_sha}\n\
-         ManifestType: installer\n\
-         ManifestVersion: 1.6.0\n",
-        ver = opts.version,
-        x64_url = opts.x64_url,
-        x64_sha = opts.x64_sha256.to_ascii_uppercase(),
-        arm64_url = opts.arm64_url,
-        arm64_sha = opts.arm64_sha256.to_ascii_uppercase(),
+        "PackageIdentifier: {pkg_id}\nPackageVersion: {ver}\n{WINGET_INSTALLER_HEADER}\n\
+         ProductCode: '{upgrade_code}'\nInstallers:\n\
+         - Architecture: x64\n  InstallerUrl: {x64_url}\n  InstallerSha256: {x64_sha}\n\
+         - Architecture: arm64\n  InstallerUrl: {arm64_url}\n  InstallerSha256: {arm64_sha}\n\
+         ManifestType: installer\nManifestVersion: 1.6.0\n"
     )
 }
 

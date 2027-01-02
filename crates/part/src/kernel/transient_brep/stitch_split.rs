@@ -110,15 +110,23 @@ impl TransientBrepRegistry {
         let shapes: Vec<Shape> = operands.iter().map(|op| op.shape.clone()).collect();
         let (stitched, sewing) = stitch_shapes(&shapes, tolerance_cm, maintain_as_surface)?;
         certify_shape(&stitched, "stitched body")?;
-        let mut sources = Vec::new();
-        for operand in operands {
-            for (face, key) in operand.keyed_faces()? {
-                sources.push((sewing.modified(&face), key));
-            }
-        }
+        let sources = collect_stitched_sources(operands, &sewing)?;
         let face_keys = carried_face_keys(&stitched, &sources)?;
         self.adopt_with_keys(stitched, face_keys)
     }
+}
+
+fn collect_stitched_sources(
+    operands: &[BrepOperand],
+    sewing: &martensite_tktopalgo::brep_builder_api::BRepBuilderAPISewing,
+) -> Result<Vec<(Shape, String)>, String> {
+    let mut sources = Vec::new();
+    for operand in operands {
+        for (face, key) in operand.keyed_faces()? {
+            sources.push((sewing.modified(&face), key));
+        }
+    }
+    Ok(sources)
 }
 
 /// Give each result face the key of its source face. A key that two sources share (each transient

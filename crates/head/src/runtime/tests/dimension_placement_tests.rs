@@ -4,6 +4,7 @@
 use super::{
     call_wire,
     sketch_tool_input_tests::{Runtime, click, frame, hover, open_sketch, pixel},
+    viewport_menu_tests::right_click,
 };
 use oblikovati_api::wire::*;
 use oblikovati_gui::{GuiDimensionLabelRole, GuiDimensionValue, GuiShellAction};
@@ -73,6 +74,26 @@ fn the_label_follows_the_cursor_until_the_click_places_it() {
     assert_eq!(previews(&mut rt), ["30"], "below the line: horizontal");
     click(&mut rt, [1.5, -2.0]);
     assert!(previews(&mut rt).is_empty(), "the dimension is placed");
+}
+
+/// The text of the preview took the right click, and it was not there in each second frame.
+#[test]
+fn the_label_at_the_pointer_stays_and_leaves_the_mouse_to_the_tool() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = sloping_line();
+    rt.start_command("Sketch.Dimension").expect("dimension");
+    frame(&mut rt);
+    click(&mut rt, [1.5, 0.5]);
+    hover(&mut rt, [1.0, 2.0]);
+    for _ in 0..4 {
+        frame(&mut rt);
+        let labels = rt.build_frame_commands().dimension_labels;
+        assert_eq!(labels.len(), 1, "the preview is in each frame");
+    }
+    let place = pixel(&rt, [1.0, 2.0]);
+    right_click(&mut rt, place);
+    let menu = rt.viewport_menu().expect("the menu of the measures");
+    assert!(menu.rows.iter().any(|row| row.label == "Horizontal"));
 }
 
 #[test]
@@ -154,6 +175,42 @@ fn a_refused_size_keeps_the_prompt_of_the_tool() {
     assert_eq!(sizes(&mut rt), 0, "a refused size is not an undo step");
 }
 
+/// Slot-arc-22: no triangle has these sides, thus the warning window comes and the size stays.
+#[test]
+fn a_size_without_a_solution_is_refused() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let mut corner = |at: [f64; 2]| {
+        let point = json!({"sketchIndex": 0, "kind": "point", "points": [at]});
+        call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, point)["entityId"].clone()
+    };
+    let corners = [[0.0, 0.0], [3.0, 0.0], [1.5, 1.0]].map(&mut corner);
+    for (ends, size) in [([1, 2], "20 mm"), ([2, 0], "20 mm"), ([0, 1], "30 mm")] {
+        let ends = ends.map(|index: usize| corners[index].clone());
+        let side = json!({"sketchIndex": 0, "kind": "distance", "entities": ends,
+            "expression": size});
+        call_wire(&mut rt, METHOD_SKETCH_ADD_DIMENSION, side);
+    }
+    frame(&mut rt);
+    let mut resize = |size: &str| {
+        let label = rt.newest_dimension().expect("dimension");
+        let value = GuiDimensionValue {
+            sketch: label.sketch,
+            constraint: label.constraint,
+            expression: size.into(),
+        };
+        let refused = rt.edit_dimension_value(&value).err();
+        (
+            refused,
+            rt.newest_dimension().expect("dimension").expression.clone(),
+        )
+    };
+    let (refused, kept) = resize("50 mm");
+    assert!(refused.is_some_and(|cause| cause.contains("= 50 mm: ")));
+    assert_eq!(kept, "30 mm");
+    assert_eq!(resize("35 mm"), (None, "35 mm".to_owned()));
+}
+
 /// Ellipse-13 and 15: the place of the text chooses the radius, and the value editor opens.
 #[test]
 fn the_place_of_the_text_chooses_the_radius_of_an_ellipse() {
@@ -179,4 +236,74 @@ fn the_place_of_the_text_chooses_the_radius_of_an_ellipse() {
         );
         assert!(editor_is_open(&mut rt), "{kind}: {}", rt.status_message);
     }
+}
+
+#[test]
+fn escape_after_refused_dimension_edit_keeps_tool_at_geometry_prompt_then_exits() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = sloping_line();
+    place(&mut rt);
+    let label = rt.newest_dimension().expect("dimension");
+    let bad = GuiDimensionValue {
+        sketch: label.sketch,
+        constraint: label.constraint,
+        expression: "/".into(),
+    };
+    rt.handle_shell_action(&GuiShellAction::EditDimensionValue(bad));
+    rt.escape_active_interaction();
+    assert_eq!(rt.active_sketch_tool().as_deref(), Some("Sketch.Dimension"));
+    assert!(
+        rt.status_message.contains("Select an entity"),
+        "{}",
+        rt.status_message
+    );
+    rt.escape_active_interaction();
+    assert_eq!(rt.active_sketch_tool(), None);
+    assert_eq!(rt.status_message, "Ready");
+}
+
+#[test]
+fn escape_after_accepted_dimension_edit_keeps_tool_at_geometry_prompt_then_exits() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = sloping_line();
+    place(&mut rt);
+    let label = rt.newest_dimension().expect("dimension");
+    let accepted = GuiDimensionValue {
+        sketch: label.sketch,
+        constraint: label.constraint,
+        expression: "25 mm".into(),
+    };
+    rt.handle_shell_action(&GuiShellAction::EditDimensionValue(accepted));
+    rt.escape_active_interaction();
+    assert_eq!(rt.active_sketch_tool().as_deref(), Some("Sketch.Dimension"));
+    assert!(
+        rt.status_message.contains("Select an entity"),
+        "{}",
+        rt.status_message
+    );
+    rt.escape_active_interaction();
+    assert_eq!(rt.active_sketch_tool(), None);
+    assert_eq!(rt.status_message, "Ready");
+}
+
+#[test]
+fn endpoint_of_line_plus_non_parallel_line_shows_angular_preview() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = sloping_line();
+    let horiz = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 3.0], [4.0, 3.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, horiz);
+    frame(&mut rt);
+    rt.start_command("Sketch.Dimension").expect("dimension");
+    frame(&mut rt);
+    click(&mut rt, [0.0, 0.0]);
+    click(&mut rt, [1.0, 3.0]);
+    let labels = rt.build_frame_commands().dimension_labels;
+    let preview = labels
+        .iter()
+        .find(|label| label.role == GuiDimensionLabelRole::Preview);
+    assert_eq!(
+        preview.and_then(|label| label.unit.as_deref()),
+        Some("\u{00B0}"),
+        "{labels:?}"
+    );
 }

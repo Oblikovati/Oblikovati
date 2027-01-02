@@ -1,9 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! `sketch3d.addSurfaceCurve` on a face that is not flat (#4426).
+//! `sketch3d.addSurfaceCurve` on a face that is not flat, and the intersection of each face
+//! (#4426, #4430).
 //!
-//! The sketch knows only planes. The evaluated part has the exact surface, thus it computes the
+//! The sketch knows only planes without a border. The evaluated part has the exact surface, thus it computes the
 //! curve, and the sketch keeps the result.
 
+use super::{sketch::active_part_id, sketch_placement::decode_hex_key};
+use crate::{DocumentFiles, Workspace, WorkspaceError};
 use oblikovati_api::wire::AddSketch3DSurfaceCurveArgs;
 use oblikovati_foundation::DomainError;
 use oblikovati_part::{EvaluatedPart, PartDocument};
@@ -17,40 +20,78 @@ const PROJECTION_SPANS: f64 = 64.0;
 /// Chord height of a round source curve, in cm.
 const SOURCE_DEFLECTION_CM: f64 = 1.0e-3;
 
-/// A face with a curved surface: its names, its number in the model, and its reference key.
-pub(super) struct CurvedFace {
+/// A face of the model: its names, its number in the model, and its reference key.
+pub(super) struct ModelFace {
     pub aliases: Vec<String>,
     pub ordinal: usize,
     pub key: Vec<u8>,
+    pub is_flat: bool,
 }
 
 /// What the names of a request mean in the evaluated part.
 pub(super) struct FaceCurveSolver<'a> {
     pub evaluated: &'a EvaluatedPart,
     pub part: &'a PartDocument,
-    pub curved: &'a [CurvedFace],
+    pub faces: &'a [ModelFace],
     /// The names and the frames `[origin, x axis, y axis, normal]` of flat faces and work planes.
     pub planes: &'a SpatialHostGeometry,
 }
 
 /// One of the two surfaces of an intersection.
 enum Operand<'a> {
-    Curved(&'a CurvedFace),
+    Face(&'a ModelFace),
     Plane([Vec3; 2]),
 }
 
+impl<F: DocumentFiles> Workspace<F> {
+    /// The curve that Curve on Face makes through the parameters `uv` of a face of the active
+    /// Part, for the picture of the open command. `face` is a reference key, also with `face:`
+    /// before it. Less than two points have no curve.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.face_curve_points("face:0a", &[[0.0, 0.0], [1.0, 1.0]]).is_err());
+    /// ```
+    pub fn face_curve_points(
+        &mut self,
+        face: &str,
+        uv: &[[f64; 2]],
+    ) -> Result<Vec<[f64; 3]>, WorkspaceError> {
+        if uv.len() < 2 {
+            return Ok(Vec::new());
+        }
+        let name = face.strip_prefix("face:").unwrap_or(face);
+        let key = decode_hex_key(name).map_err(|cause| WorkspaceError::Invalid(cause.0))?;
+        let part = active_part_id(&self.state);
+        let part = part.map_err(|cause| WorkspaceError::Invalid(cause.0))?;
+        // The result of the part is kept until the part changes, thus this call is cheap.
+        let evaluated = self.state.evaluate_part(part)?;
+        Ok(smooth_path(&evaluated, &key, uv)?)
+    }
+}
+
+/// A smooth curve between the parameters, not between the points, stays on the surface.
+fn smooth_path(
+    evaluated: &EvaluatedPart,
+    key: &[u8],
+    pairs: &[[f64; 2]],
+) -> Result<Path, DomainError> {
+    evaluated.uv_points_on_face(key, &Sketch3D::smooth_parameters(pairs))
+}
+
 impl FaceCurveSolver<'_> {
-    /// The number of the curved face and the curves of the request; `None` when all surfaces of
-    /// the request are planes, which the sketch does itself.
+    /// The number of the face and the curves of the request; `None` when the sketch does the request
+    /// itself: all surfaces are work planes, or the curve is on a flat face.
     pub(super) fn solve(
         &self,
         request: &AddSketch3DSurfaceCurveArgs,
     ) -> Result<Option<(usize, Vec<Path>)>, DomainError> {
         let faces = request.face_refs.as_deref().unwrap_or_default();
-        let works = request.work_refs.as_deref().unwrap_or_default();
         if request.kind == "intersection" {
-            let names: Vec<&str> = faces.iter().chain(works).map(String::as_str).collect();
-            return self.intersection(&names);
+            let works = request.work_refs.as_deref().unwrap_or_default();
+            return self.intersection(faces, works);
         }
         let ([name], "onFace" | "projectToSurface") = (faces, request.kind.as_str()) else {
             return Ok(None);
@@ -58,41 +99,66 @@ impl FaceCurveSolver<'_> {
         let Some(face) = self.curved_face(name) else {
             return Ok(None);
         };
-        let path = match request.kind.as_str() {
-            "onFace" => self.on_face(face, request)?,
-            _ => self.projection(face, request)?,
-        };
+        let path = self.single_face_curve(face, request)?;
         Ok(Some((face.ordinal, vec![path])))
     }
 
-    fn curved_face(&self, name: &str) -> Option<&CurvedFace> {
-        let mut faces = self.curved.iter();
+    fn single_face_curve(
+        &self,
+        face: &ModelFace,
+        request: &AddSketch3DSurfaceCurveArgs,
+    ) -> Result<Path, DomainError> {
+        match request.kind.as_str() {
+            "onFace" => self.on_face(face, request),
+            _ => self.projection(face, request),
+        }
+    }
+
+    fn face(&self, name: &str) -> Option<&ModelFace> {
+        let mut faces = self.faces.iter();
         faces.find(|face| is_named(&face.aliases, name))
     }
 
-    fn intersection(&self, names: &[&str]) -> Result<Option<(usize, Vec<Path>)>, DomainError> {
-        let Some(first) = names.iter().find_map(|name| self.curved_face(name)) else {
+    fn curved_face(&self, name: &str) -> Option<&ModelFace> {
+        self.face(name).filter(|face| !face.is_flat)
+    }
+
+    /// The curves go only to the border of each face. The square that the sketch gives to a plane
+    /// made a curve that was longer than a small flat face (#4430).
+    fn intersection(
+        &self,
+        faces: &[String],
+        works: &[String],
+    ) -> Result<Option<(usize, Vec<Path>)>, DomainError> {
+        let mut names = faces.iter().chain(works);
+        let Some(first) = names.find_map(|name| self.face(name)) else {
             return Ok(None);
         };
-        let &[a, b] = names else {
-            let expected = format!("two surfaces in total, got {}", names.len());
-            return Err(refused("intersection", expected));
-        };
+        let mut paths = Vec::new();
+        for [a, b] in surface_pairs(faces, works)? {
+            paths.extend(self.pair_section(a, b)?);
+        }
+        Ok(Some((first.ordinal, paths)))
+    }
+
+    fn pair_section(&self, a: &str, b: &str) -> Result<Vec<Path>, DomainError> {
         let evaluated = self.evaluated;
-        let paths = match (self.operand(a)?, self.operand(b)?) {
-            (Operand::Curved(a), Operand::Curved(b)) => evaluated.face_face_section(&a.key, &b.key),
-            (Operand::Curved(face), Operand::Plane(plane))
-            | (Operand::Plane(plane), Operand::Curved(face)) => {
+        match (self.operand(a)?, self.operand(b)?) {
+            (Operand::Face(a), Operand::Face(b)) => evaluated.face_face_section(&a.key, &b.key),
+            (Operand::Face(face), Operand::Plane(plane))
+            | (Operand::Plane(plane), Operand::Face(face)) => {
                 evaluated.face_plane_section(&face.key, plane)
             }
-            (Operand::Plane(_), Operand::Plane(_)) => return Ok(None),
-        };
-        Ok(Some((first.ordinal, paths?)))
+            (Operand::Plane(_), Operand::Plane(_)) => Err(refused(
+                "intersection",
+                format!("a face of the model in each pair, got {a:?} and {b:?}"),
+            )),
+        }
     }
 
     fn operand(&self, name: &str) -> Result<Operand<'_>, DomainError> {
-        if let Some(face) = self.curved_face(name) {
-            return Ok(Operand::Curved(face));
+        if let Some(face) = self.face(name) {
+            return Ok(Operand::Face(face));
         }
         let [origin, _, _, normal] = self.plane(name)?;
         Ok(Operand::Plane([origin, normal]))
@@ -117,7 +183,7 @@ impl FaceCurveSolver<'_> {
 
     fn on_face(
         &self,
-        face: &CurvedFace,
+        face: &ModelFace,
         request: &AddSketch3DSurfaceCurveArgs,
     ) -> Result<Path, DomainError> {
         let raw = request.uv.as_deref().unwrap_or_default();
@@ -126,32 +192,38 @@ impl FaceCurveSolver<'_> {
             let expected = format!("two or more [u, v] pairs in uv, got {} numbers", raw.len());
             return Err(refused("onFace", expected));
         }
-        // A smooth curve between the parameters, not between the points, stays on the surface.
-        let smooth = Sketch3D::smooth_parameters(pairs);
-        self.evaluated.uv_points_on_face(&face.key, &smooth)
+        smooth_path(self.evaluated, &face.key, pairs)
     }
 
     fn projection(
         &self,
-        face: &CurvedFace,
+        face: &ModelFace,
         request: &AddSketch3DSurfaceCurveArgs,
     ) -> Result<Path, DomainError> {
         let source = self.source_path(request)?;
         match request.projection_type.as_str() {
             "" | "closestPoint" => self.evaluated.path_on_face(&face.key, &source, None),
             "alongVector" => {
-                let along = self.direction(request)?;
-                (self.evaluated).path_on_face(&face.key, &source, Some(along))
+                self.evaluated
+                    .path_on_face(&face.key, &source, Some(self.direction(request)?))
             }
-            "wrap" => {
-                let [origin, x, y, _] = self.plane(&request.wrap_plane_ref)?;
-                (self.evaluated).wrapped_path_on_face(&face.key, &source, [origin, x, y])
-            }
+            "wrap" => self.wrap_projection(face, &source, &request.wrap_plane_ref),
             other => Err(refused(
                 "projectionType",
                 format!("closestPoint, alongVector, or wrap, got {other:?}"),
             )),
         }
+    }
+
+    fn wrap_projection(
+        &self,
+        face: &ModelFace,
+        source: &Path,
+        wrap_plane_ref: &str,
+    ) -> Result<Path, DomainError> {
+        let [origin, x, y, _] = self.plane(wrap_plane_ref)?;
+        self.evaluated
+            .wrapped_path_on_face(&face.key, source, [origin, x, y])
     }
 
     fn source_path(&self, request: &AddSketch3DSurfaceCurveArgs) -> Result<Path, DomainError> {
@@ -172,14 +244,20 @@ impl FaceCurveSolver<'_> {
     /// The direction of the request, or that of the first line or plane in `workRefs`.
     fn direction(&self, request: &AddSketch3DSurfaceCurveArgs) -> Result<Vec3, DomainError> {
         if let Some(raw) = request.project_direction.as_deref() {
-            let expected = || refused("projectDirection", format!("[x, y, z], got {raw:?}"));
-            return Vec3::try_from(raw).map_err(|_| expected());
+            return Vec3::try_from(raw)
+                .map_err(|_| refused("projectDirection", format!("[x, y, z], got {raw:?}")));
         }
         let works = request.work_refs.as_deref().unwrap_or_default();
-        let Some(name) = works.iter().find(|name| !name.trim().is_empty()) else {
-            let expected = "projectDirection or a line in workRefs for alongVector";
-            return Err(refused("projectToSurface", expected.into()));
-        };
+        let name = works.iter().find(|n| !n.trim().is_empty()).ok_or_else(|| {
+            refused(
+                "projectToSurface",
+                "projectDirection or a line in workRefs for alongVector".into(),
+            )
+        })?;
+        self.work_ref_direction(name)
+    }
+
+    fn work_ref_direction(&self, name: &str) -> Result<Vec3, DomainError> {
         if let Ok([_, _, _, normal]) = self.plane(name) {
             return Ok(normal);
         }
@@ -189,6 +267,25 @@ impl FaceCurveSolver<'_> {
                 "workRefs",
                 format!("a line or a plane, got {name:?}"),
             )),
+        }
+    }
+}
+
+/// Each face with each work item, or the two surfaces of one list.
+fn surface_pairs<'a>(
+    faces: &'a [String],
+    works: &'a [String],
+) -> Result<Vec<[&'a str; 2]>, DomainError> {
+    match (faces, works) {
+        ([a, b], []) | ([], [a, b]) => Ok(vec![[a, b]]),
+        ([_, ..], [_, ..]) => {
+            let pairs = faces.iter().flat_map(|a| works.iter().map(move |b| [a, b]));
+            Ok(pairs.map(|pair| pair.map(String::as_str)).collect())
+        }
+        _ => {
+            let count = faces.len() + works.len();
+            let expected = format!("two surfaces in total, got {count}");
+            Err(refused("intersection", expected))
         }
     }
 }

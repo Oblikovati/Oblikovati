@@ -4,20 +4,31 @@ use std::f64::consts::TAU;
 
 pub(super) fn characteristic_glyph(
     characteristic: GeometricCharacteristic,
+    center: [f64; 2],
+    r: f64,
+) -> Vec<[[f64; 2]; 2]> {
+    let [x, y] = center;
+    let horiz = [[x - r * 1.4, y], [x + r * 1.4, y]];
+    match characteristic {
+        CHARACTERISTIC_POSITION => circle_segments(center, r)
+            .chain([horiz, [[x, y - r * 1.4], [x, y + r * 1.4]]])
+            .collect(),
+        CHARACTERISTIC_CIRCULARITY => circle_segments(center, r).collect(),
+        CHARACTERISTIC_CONCENTRICITY => circle_segments(center, r)
+            .chain(circle_segments(center, r * 0.55))
+            .collect(),
+        CHARACTERISTIC_STRAIGHTNESS => vec![horiz],
+        CHARACTERISTIC_FLATNESS => flatness(center, r),
+        _ => angled_glyph(characteristic, center, r),
+    }
+}
+
+fn angled_glyph(
+    characteristic: GeometricCharacteristic,
     [x, y]: [f64; 2],
     r: f64,
 ) -> Vec<[[f64; 2]; 2]> {
-    let horizontal = [[x - r * 1.4, y], [x + r * 1.4, y]];
     match characteristic {
-        CHARACTERISTIC_POSITION => circle_segments([x, y], r)
-            .chain([horizontal, [[x, y - r * 1.4], [x, y + r * 1.4]]])
-            .collect(),
-        CHARACTERISTIC_CIRCULARITY => circle_segments([x, y], r).collect(),
-        CHARACTERISTIC_CONCENTRICITY => circle_segments([x, y], r)
-            .chain(circle_segments([x, y], r * 0.55))
-            .collect(),
-        CHARACTERISTIC_STRAIGHTNESS => vec![horizontal],
-        CHARACTERISTIC_FLATNESS => flatness([x, y], r),
         CHARACTERISTIC_PERPENDICULARITY => {
             vec![[[x, y + r], [x, y - r]], [[x - r, y - r], [x + r, y - r]]]
         }

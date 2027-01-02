@@ -261,11 +261,7 @@ fn append_sketch_entity(o: [f64; 2], entity: &DrawingViewSketchEntity, geom: &mu
         E::Line {
             start_mm: s,
             end_mm: e,
-        } => geom.segments.push(ViewSegment {
-            start: [o[0] + s[0], o[1] + s[1]],
-            end: [o[0] + e[0], o[1] + e[1]],
-            hidden: false,
-        }),
+        } => geom.segments.push(offset_segment(o, s, e)),
         E::Circle {
             center_mm: c,
             radius_mm,
@@ -274,6 +270,14 @@ fn append_sketch_entity(o: [f64; 2], entity: &DrawingViewSketchEntity, geom: &mu
                 .push(full_circle_arc([o[0] + c[0], o[1] + c[1]], radius_mm));
         }
         E::Rectangle { min_mm, max_mm } => push_sketch_rect(&mut geom.segments, o, min_mm, max_mm),
+    }
+}
+
+fn offset_segment(o: [f64; 2], s: [f64; 2], e: [f64; 2]) -> ViewSegment {
+    ViewSegment {
+        start: [o[0] + s[0], o[1] + s[1]],
+        end: [o[0] + e[0], o[1] + e[1]],
+        hidden: false,
     }
 }
 

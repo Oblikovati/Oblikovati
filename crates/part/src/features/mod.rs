@@ -6,15 +6,18 @@ mod arg_edit;
 mod arg_schema;
 mod bend_part;
 mod body_name;
-#[cfg(test)]
-mod body_name_tests;
 mod body_rows;
+mod broken_history;
 mod chamfer;
 mod circular_pattern;
 mod coil;
 mod combine;
 mod copy_object;
 mod datum_refs;
+mod decal;
+#[cfg(test)]
+mod decal_tests;
+mod definition_kind;
 mod delete_body;
 mod delete_face;
 #[cfg(test)]
@@ -30,6 +33,7 @@ mod feature_args;
 mod field;
 mod fillet;
 mod finish;
+mod first_solid;
 mod fit_mesh_face;
 mod hole;
 mod imate;
@@ -40,6 +44,9 @@ mod loft;
 mod mark;
 mod mirror;
 mod move_body;
+mod own_sizes;
+#[cfg(test)]
+mod own_sizes_tests;
 mod panel_edit;
 pub(crate) mod panel_input;
 mod panel_requests;
@@ -59,6 +66,7 @@ mod selection;
 mod shell;
 mod shown_fields;
 mod simplify;
+mod sized_datum;
 mod sketch_driven_pattern;
 mod slot;
 mod source_files;
@@ -76,7 +84,7 @@ mod unwrap;
 mod wire;
 mod wire_body_analysis;
 mod wire_body_queries;
-mod wire_continuity;
+pub(crate) mod wire_continuity;
 mod wire_continuity_curve;
 mod wire_cut_edges;
 mod wire_documents;
@@ -89,6 +97,7 @@ mod wire_lifecycle;
 mod wire_measure;
 mod wire_perf;
 mod wire_plane_ref;
+mod wire_silhouette_links;
 mod wire_sketch_frame;
 mod wire_surfacing;
 mod wire_surfacing_align;
@@ -124,7 +133,11 @@ mod arg_schema_tests;
 #[cfg(test)]
 mod bend_pattern_ucs_tests;
 #[cfg(test)]
+mod crossed_profile_tests;
+#[cfg(test)]
 mod dressup_args_tests;
+#[cfg(test)]
+mod edge_curve_tests;
 #[cfg(test)]
 mod edit_tests;
 #[cfg(test)]
@@ -137,6 +150,8 @@ mod extended_name_tests;
 mod extrude_direction_tests;
 #[cfg(test)]
 mod extrude_ends_tests;
+#[cfg(test)]
+mod extrude_scope_tests;
 #[cfg(test)]
 mod extrude_side_tests;
 #[cfg(test)]
@@ -153,6 +168,8 @@ mod item_outline_tests;
 mod item_pick_tests;
 #[cfg(test)]
 mod linked_args_tests;
+#[cfg(test)]
+mod live_surface_tests;
 #[cfg(test)]
 mod mirror_options_tests;
 #[cfg(test)]
@@ -188,11 +205,17 @@ mod panel_surface_refine_tests;
 #[cfg(test)]
 mod panel_surface_tools_tests;
 #[cfg(test)]
+mod panel_vertex_edge_datum_tests;
+#[cfg(test)]
 mod part_kinds_tests;
 #[cfg(test)]
 mod pattern_options_tests;
 #[cfg(test)]
+mod repeated_cut_tests;
+#[cfg(test)]
 mod revolve_direction_tests;
+#[cfg(test)]
+mod sized_datum_tests;
 #[cfg(test)]
 mod slot_tests;
 #[cfg(test)]
@@ -344,7 +367,8 @@ impl PartFeatureSlice {
         doc: &PartDocument,
         feature_id: FeatureId,
     ) -> Result<Box<dyn InteractiveTool>, DomainError> {
-        let (slice, initial) = panel_edit::shown_values(doc, PartFeatureId(feature_id.raw()))?;
+        let id = PartFeatureId(feature_id.raw());
+        let (slice, initial) = panel_edit::shown_values(doc, id)?;
         let spec = spec_for(slice.kind());
         let mode = ToolLaunchMode::Edit {
             target_id: feature_id,
@@ -412,14 +436,6 @@ impl PartFeatureSlice {
         file: Vec<u8>,
     ) -> Result<String, DomainError> {
         wire_documents::import::handle_import(doc, eval, request_json, file)
-    }
-
-    /// Synchronize associative `CutEdge` sketch projections in place without disturbing authored geometry.
-    pub fn sync_cut_edge_projections(
-        doc: &mut PartDocument,
-        eval: &mut PartEvaluationService,
-    ) -> Result<bool, DomainError> {
-        wire_cut_edges::sync_cut_edge_projections(doc, eval)
     }
 }
 

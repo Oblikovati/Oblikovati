@@ -7,9 +7,10 @@ mod measure_report;
 pub(crate) mod planar_curve;
 pub(crate) mod planar_spline;
 pub(crate) mod projection;
+mod region_totals;
 pub(crate) mod sketch_region;
 
-pub use measure_report::SketchMeasurePick;
+pub(crate) use measure_report::SketchMeasurePick;
 pub use planar_curve::sketch::{
     SketchCurveFailure, SketchCurveMeasure as SolvedSketchCurve,
     SketchEntityPickWitness as SketchPickWitness,
@@ -88,7 +89,8 @@ impl SketchKernelService {
 
     /// Each entity at most `radius` away from `query`: first the points and then the curves, and
     /// in each group the nearest one first. The ends and the centers of the curves are points too;
-    /// of the points that a relation holds together, there is only the first one.
+    /// of the points that a relation holds together, there is only the first one. A control vertex
+    /// beside its spline comes after the spline when the spline is nearer.
     ///
     /// # Example
     /// ```
@@ -101,18 +103,16 @@ impl SketchKernelService {
         query: [f64; 2],
         radius: f64,
     ) -> Vec<SketchPickWitness> {
-        let mut near = entities_near(sketch, query, radius);
-        for point in defining_points_near(sketch, query, radius) {
-            let known = |other: &SketchPickWitness| {
-                let [dx, dy] = [0, 1].map(|axis| other.position[axis] - point.position[axis]);
-                other.curve.is_none() && dx.hypot(dy) <= GEOMETRIC_COINCIDENCE_TOL
-            };
-            if !near.iter().any(known) {
-                near.push(point);
-            }
+        let near = with_defining_points(sketch, query, radius);
+        let behind = vertices_behind_curve(sketch, &near);
+        let (mut last, mut first): (Vec<_>, Vec<_>) = near
+            .into_iter()
+            .partition(|found| behind.contains(&found.entity) || found.curve.is_some());
+        for group in [&mut first, &mut last] {
+            group.sort_by(|a, b| a.distance.total_cmp(&b.distance));
         }
-        near.sort_by(points_first);
-        near
+        first.append(&mut last);
+        first
     }
 
     /// The point or, with `curves`, the curve nearest to `query` and at most `radius` away.
@@ -233,31 +233,35 @@ impl SketchKernelService {
         entity: SketchEntityId,
     ) -> Result<([f64; 2], [f64; 2]), String> {
         let index = sketch.read_index();
-        let resolved = planar_curve::sketch::shape::resolve(
-            &index,
-            entity,
-            planar_curve::sketch::SketchLineDomain::Segment,
-            f64::MAX,
-        )
-        .map_err(|cause| cause.to_string())?;
+        let domain = planar_curve::sketch::SketchLineDomain::Segment;
+        let resolved = planar_curve::sketch::shape::resolve(&index, entity, domain, f64::MAX)
+            .map_err(|cause| cause.to_string())?;
         let curve = planar_curve::construct::build_curve(&resolved.definition)
             .map_err(|c| c.to_string())?;
-        let carrier = curve
-            .get()
-            .ok_or_else(|| "curve bounds: expected a native analytic curve".to_string())?;
-        let mut bounds = martensite_tkmath::bnd::BoundingBox2::default();
-        martensite_tkgeombase::bnd_lib::Add2dCurve::add_optimal(
-            &curve,
-            carrier.first_parameter(),
-            carrier.last_parameter(),
-            0.0,
-            &mut bounds,
-        )
-        .map_err(|cause| cause.to_string())?;
-        let [x_min, y_min, x_max, y_max] = bounds.get().map_err(|cause| cause.to_string())?;
-        Ok(([x_min, y_min], [x_max, y_max]))
+        native_curve_bounds(&curve)
     }
+}
 
+fn native_curve_bounds(
+    curve: &planar_curve::construct::CurveHandle,
+) -> Result<([f64; 2], [f64; 2]), String> {
+    let carrier = curve
+        .get()
+        .ok_or_else(|| "curve bounds: expected a native analytic curve".to_string())?;
+    let mut bounds = martensite_tkmath::bnd::BoundingBox2::default();
+    martensite_tkgeombase::bnd_lib::Add2dCurve::add_optimal(
+        curve,
+        carrier.first_parameter(),
+        carrier.last_parameter(),
+        0.0,
+        &mut bounds,
+    )
+    .map_err(|cause| cause.to_string())?;
+    let [x_min, y_min, x_max, y_max] = bounds.get().map_err(|cause| cause.to_string())?;
+    Ok(([x_min, y_min], [x_max, y_max]))
+}
+
+impl SketchKernelService {
     /// Verify circular or elliptical curve sampling fits within `max_points`.
     pub fn require_round_sampling_capacity(
         radius: f64,
@@ -286,16 +290,48 @@ fn points_first(a: &SketchPickWitness, b: &SketchPickWitness) -> std::cmp::Order
     on_curve.then(a.distance.total_cmp(&b.distance))
 }
 
+/// The entities, and the defining points that are not at the place of a point entity.
+fn with_defining_points(sketch: &Sketch2D, query: [f64; 2], radius: f64) -> Vec<SketchPickWitness> {
+    let mut near = entities_near(sketch, query, radius);
+    for point in defining_points_near(sketch, query, radius) {
+        let known = |other: &SketchPickWitness| {
+            let [dx, dy] = [0, 1].map(|axis| other.position[axis] - point.position[axis]);
+            other.curve.is_none() && dx.hypot(dy) <= GEOMETRIC_COINCIDENCE_TOL
+        };
+        if !near.iter().any(known) {
+            near.push(point);
+        }
+    }
+    near
+}
+
+/// The control vertices that are farther than the curve of their spline. The curve does not go
+/// through them, thus it does not cover them.
+fn vertices_behind_curve(
+    sketch: &Sketch2D,
+    near: &[SketchPickWitness],
+) -> BTreeSet<SketchEntityId> {
+    let curves = near.iter().filter(|found| found.curve.is_some());
+    let behind = curves.flat_map(|curve| {
+        let vertices = sketch.vertices_beside(curve.entity);
+        let far = near.iter().filter(|it| it.distance > curve.distance);
+        let far = far.map(|it| it.entity);
+        far.filter(move |entity| vertices.contains(entity))
+    });
+    behind.collect()
+}
+
 fn entities_near(sketch: &Sketch2D, query: [f64; 2], radius: f64) -> Vec<SketchPickWitness> {
     entities_at(sketch, sketch.entity_ids(), query, radius)
 }
 
 /// The points that belong to curves and are not entities of the sketch themselves.
 fn defining_points_near(sketch: &Sketch2D, query: [f64; 2], radius: f64) -> Vec<SketchPickWitness> {
-    let entities: BTreeSet<_> = sketch.entity_ids().iter().copied().collect();
+    let mut skipped: BTreeSet<_> = sketch.entity_ids().iter().copied().collect();
+    skipped.extend(sketch.hidden_control_vertices());
     let points = sketch.points().iter().map(|point| point.id);
-    let hidden: Vec<_> = points.filter(|id| !entities.contains(id)).collect();
-    entities_at(sketch, &hidden, query, radius)
+    let owned: Vec<_> = points.filter(|id| !skipped.contains(id)).collect();
+    entities_at(sketch, &owned, query, radius)
 }
 
 /// A curve that the kernel cannot measure is not selectable, and the others stay selectable.

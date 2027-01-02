@@ -32,6 +32,7 @@ use super::{
 };
 use crate::sketch::SketchPlane;
 
+mod resolve;
 mod torus;
 pub use torus::{FreeformTorusSpec, ResolvedFreeformTorus};
 
@@ -85,31 +86,37 @@ pub struct FreeformRecipe {
 }
 
 impl FreeformRecipe {
+    /// Return whether the recipe contains at least one sphere primitive.
     pub fn has_sphere(&self) -> bool {
         self.primitives
             .iter()
             .any(|p| matches!(p, FreeformPrimitive::Sphere(_)))
     }
+    /// Return whether the recipe contains at least one cylinder primitive.
     pub fn has_cylinder(&self) -> bool {
         self.primitives
             .iter()
             .any(|p| matches!(p, FreeformPrimitive::Cylinder(_)))
     }
+    /// Return whether the recipe contains at least one torus primitive.
     pub fn has_torus(&self) -> bool {
         self.primitives
             .iter()
             .any(|p| matches!(p, FreeformPrimitive::Torus(_)))
     }
+    /// Return whether the recipe contains at least one quadball primitive.
     pub fn has_quadball(&self) -> bool {
         self.primitives
             .iter()
             .any(|p| matches!(p, FreeformPrimitive::Quadball(_)))
     }
+    /// Return whether the recipe contains at least one plane primitive.
     pub fn has_plane(&self) -> bool {
         self.primitives
             .iter()
             .any(|p| matches!(p, FreeformPrimitive::Plane(_)))
     }
+    /// Return whether the recipe contains at least one thicken operation.
     pub fn has_thicken(&self) -> bool {
         !self.thickens.is_empty()
     }
@@ -171,6 +178,7 @@ impl FreeformDefinition {
         })
     }
 
+    /// Construct a single-sphere Freeform definition.
     pub fn from_sphere(spec: FreeformSphereSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
@@ -179,6 +187,7 @@ impl FreeformDefinition {
             thickens: Vec::new(),
         })
     }
+    /// Construct a single-cylinder Freeform definition.
     pub fn from_cylinder(spec: FreeformCylinderSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
@@ -187,6 +196,7 @@ impl FreeformDefinition {
             thickens: Vec::new(),
         })
     }
+    /// Construct a single-torus Freeform definition.
     pub fn from_torus(spec: FreeformTorusSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
@@ -195,6 +205,7 @@ impl FreeformDefinition {
             thickens: Vec::new(),
         })
     }
+    /// Construct a single-quadball Freeform definition.
     pub fn from_quadball(spec: FreeformQuadballSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
@@ -203,6 +214,7 @@ impl FreeformDefinition {
             thickens: Vec::new(),
         })
     }
+    /// Construct a single-plane Freeform definition.
     pub fn from_plane(spec: FreeformPlaneSpec, finished: bool) -> Result<Self, String> {
         Self::from_recipe(FreeformRecipe {
             version: 1,
@@ -259,16 +271,8 @@ impl FreeformDefinition {
     pub fn reads(&self) -> FeatureReadFootprint {
         let mut footprint = FeatureReadFootprint::default();
         for primitive in &self.recipe.primitives {
-            match primitive.plane_reference() {
-                WorkPlaneReference::Origin(_) => {}
-                WorkPlaneReference::Feature(id) => {
-                    footprint.keys.insert(FeatureReadKey::Feature(*id));
-                }
-                WorkPlaneReference::Face(face) | WorkPlaneReference::GoPrismFace(face) => {
-                    footprint
-                        .keys
-                        .insert(FeatureReadKey::Feature(face.source()));
-                }
+            if let Some(id) = plane_feature_id(primitive.plane_reference()) {
+                footprint.keys.insert(FeatureReadKey::Feature(id));
             }
         }
         for op in &self.recipe.thickens {
@@ -289,114 +293,8 @@ impl FreeformDefinition {
         F: FnMut(&WorkPlaneReference) -> Result<SketchPlane, String>,
         G: FnMut(WorkAxisReference) -> Result<[f64; 3], String>,
     {
-        let mut primitives = Vec::with_capacity(self.recipe.primitives.len());
-        for primitive in &self.recipe.primitives {
-            match primitive {
-                FreeformPrimitive::Box(spec) => {
-                    let plane = resolve_plane(&spec.plane)?;
-                    primitives.push(ResolvedFreeformPrimitive::Box(ResolvedFreeformBox {
-                        plane,
-                        center_cm: spec.center_cm,
-                        length_cm: spec.length_cm,
-                        width_cm: spec.width_cm,
-                        height_cm: spec.height_cm,
-                        length_faces: spec.length_faces,
-                        width_faces: spec.width_faces,
-                        height_faces: spec.height_faces,
-                        direction: spec.direction,
-                        symmetry_length: spec.symmetry_length,
-                        symmetry_width: spec.symmetry_width,
-                        symmetry_height: spec.symmetry_height,
-                    }));
-                }
-                FreeformPrimitive::Sphere(spec) => {
-                    let plane = resolve_plane(&spec.plane)?;
-                    primitives.push(ResolvedFreeformPrimitive::Sphere(ResolvedFreeformSphere {
-                        plane,
-                        center_cm: spec.center_cm,
-                        radius_cm: spec.radius_cm,
-                        longitude: spec.longitude,
-                        latitude: spec.latitude,
-                        symmetry_x: spec.symmetry_x,
-                        symmetry_y: spec.symmetry_y,
-                        symmetry_z: spec.symmetry_z,
-                    }));
-                }
-                FreeformPrimitive::Quadball(spec) => {
-                    let plane = resolve_plane(&spec.plane)?;
-                    primitives.push(ResolvedFreeformPrimitive::Quadball(
-                        ResolvedFreeformQuadball {
-                            plane,
-                            center_cm: spec.center_cm,
-                            radius_cm: spec.radius_cm,
-                            faces: spec.faces,
-                            symmetry_x: spec.symmetry_x,
-                            symmetry_y: spec.symmetry_y,
-                            symmetry_z: spec.symmetry_z,
-                        },
-                    ));
-                }
-                FreeformPrimitive::Plane(spec) => {
-                    let plane = resolve_plane(&spec.plane)?;
-                    primitives.push(ResolvedFreeformPrimitive::Plane(ResolvedFreeformPlane {
-                        plane,
-                        center_cm: spec.center_cm,
-                        length_cm: spec.length_cm,
-                        width_cm: spec.width_cm,
-                        length_faces: spec.length_faces,
-                        width_faces: spec.width_faces,
-                        symmetry_length: spec.symmetry_length,
-                        symmetry_width: spec.symmetry_width,
-                    }));
-                }
-                FreeformPrimitive::Torus(spec) => {
-                    let plane = resolve_plane(&spec.plane)?;
-                    primitives.push(ResolvedFreeformPrimitive::Torus(ResolvedFreeformTorus {
-                        plane,
-                        center_cm: spec.center_cm,
-                        radius_cm: spec.radius_cm,
-                        ring_cm: spec.ring_cm,
-                        radius_faces: spec.radius_faces,
-                        ring_faces: spec.ring_faces,
-                        symmetry_x: spec.symmetry_x,
-                        symmetry_y: spec.symmetry_y,
-                        symmetry_z: spec.symmetry_z,
-                    }));
-                }
-                FreeformPrimitive::Cylinder(spec) => {
-                    let plane = resolve_plane(&spec.plane)?;
-                    primitives.push(ResolvedFreeformPrimitive::Cylinder(
-                        ResolvedFreeformCylinder {
-                            plane,
-                            center_cm: spec.center_cm,
-                            radius_cm: spec.radius_cm,
-                            height_cm: spec.height_cm,
-                            diameter_faces: spec.diameter_faces,
-                            height_faces: spec.height_faces,
-                            direction: spec.direction,
-                            capped: spec.capped,
-                            symmetry_x: spec.symmetry_x,
-                            symmetry_y: spec.symmetry_y,
-                            symmetry_z: spec.symmetry_z,
-                        },
-                    ));
-                }
-            }
-        }
-        let mut thickens = Vec::with_capacity(self.recipe.thickens.len());
-        for op in &self.recipe.thickens {
-            let axis_direction = match op.direction {
-                FreeformThickenDirection::Normal => None,
-                FreeformThickenDirection::Axis(axis_ref) => Some(resolve_axis(axis_ref)?),
-            };
-            thickens.push(ResolvedFreeformThicken {
-                body_index: op.body_index,
-                thicken_type: op.thicken_type,
-                thickness_cm: op.thickness_cm,
-                axis_direction,
-                reverse: op.reverse,
-            });
-        }
+        let primitives = resolve::resolve_primitives(&self.recipe.primitives, &mut resolve_plane)?;
+        let thickens = resolve::resolve_thickens(&self.recipe.thickens, &mut resolve_axis)?;
         Ok(ResolvedFreeform {
             primitives,
             thickens,
@@ -422,6 +320,54 @@ impl FreeformDefinition {
         }
         ids
     }
+}
+
+fn plane_feature_id(plane: &WorkPlaneReference) -> Option<FeatureId> {
+    match plane {
+        WorkPlaneReference::Origin(_) => None,
+        WorkPlaneReference::Feature(id) => Some(*id),
+        WorkPlaneReference::Face(face) | WorkPlaneReference::GoPrismFace(face) => {
+            Some(face.source())
+        }
+    }
+}
+
+pub(super) fn validate_center(kind: &str, center_cm: [f64; 2]) -> Result<(), String> {
+    for (name, value) in [("center_x", center_cm[0]), ("center_y", center_cm[1])] {
+        if !value.is_finite() {
+            return Err(format!(
+                "freeform {kind} {name} {value}: expected finite cm"
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn validate_positive_dims(kind: &str, dims: &[(&str, f64)]) -> Result<(), String> {
+    for &(name, value) in dims {
+        if !value.is_finite() || value <= crate::tolerances::COARSE_SOLVER_TOL {
+            return Err(format!(
+                "freeform {kind} {name} {value}: expected finite positive cm > 1e-5"
+            ));
+        }
+    }
+    Ok(())
+}
+
+pub(super) fn validate_face_counts(
+    kind: &str,
+    counts: &[(&str, u32)],
+    range: std::ops::RangeInclusive<u32>,
+) -> Result<(), String> {
+    let (lo, hi) = (*range.start(), *range.end());
+    for &(name, faces) in counts {
+        if !range.contains(&faces) {
+            return Err(format!(
+                "freeform {kind} {name} {faces}: expected {lo}..={hi}"
+            ));
+        }
+    }
+    Ok(())
 }
 
 pub(crate) fn restore_definition(

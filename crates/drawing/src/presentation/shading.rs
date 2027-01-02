@@ -44,26 +44,36 @@ impl SheetPresenter<'_> {
         shown: &mut ViewCurves,
     ) -> Result<(), DomainError> {
         if cuts_the_model(view) {
-            shown.defects.push(Defect::new(
-                "drawing.view.shading",
-                view.name.as_str(),
-                "a shaded style on a view that cuts the model",
-                "a style of lines; the view shows its lines without the shading",
-            ));
+            shown.defects.push(missing_shading_defect(&view.name));
             return Ok(());
         }
+        let triangles = self.placed_triangles()?;
+        let sheet = SheetPlacement::of_view(view);
+        let facets = place_facets(&triangles, origin, frame, &sheet);
+        shown.fills = facets
+            .into_iter()
+            .map(|f| (f.shade, f.points.to_vec()))
+            .collect();
+        Ok(())
+    }
+
+    fn placed_triangles(&self) -> Result<Vec<[[f64; 3]; 3]>, DomainError> {
         let mut triangles = Vec::new();
         for (part, place) in &self.instances {
             let local = collect_evaluated_part_triangles(part)?;
             triangles.extend(local.iter().map(|facet| facet.map(|at| moved(place, at))));
         }
-        let sheet = SheetPlacement::of_view(view);
-        let facets = place_facets(&triangles, origin, frame, &sheet).into_iter();
-        shown.fills = facets
-            .map(|facet| (facet.shade, facet.points.to_vec()))
-            .collect();
-        Ok(())
+        Ok(triangles)
     }
+}
+
+fn missing_shading_defect(view_name: &str) -> Defect {
+    Defect::new(
+        "drawing.view.shading",
+        view_name,
+        "a shaded style on a view that cuts the model",
+        "a style of lines; the view shows its lines without the shading",
+    )
 }
 
 fn cuts_the_model(view: &DrawingBaseViewDefinition) -> bool {

@@ -66,6 +66,27 @@ fn tiles_fill_the_area_without_a_gap() {
 }
 
 #[test]
+fn four_views_have_the_top_above_the_front_and_the_right_beside_it() {
+    let cells = frames(GuiWindowArrangement::FourView, AREA, 4);
+    let places: Vec<_> = cells.iter().map(|it| [it.left, it.top]).collect();
+    assert_eq!(
+        places,
+        [[600., 100.], [200., 100.], [200., 400.], [600., 400.]]
+    );
+    assert_eq!(cells.iter().copied().map(size).sum::<f32>(), size(AREA));
+}
+
+#[test]
+fn a_named_view_has_its_name_in_the_title_bar() {
+    let mut state = three_documents();
+    state.window_views.insert(1, "Top".into());
+    let mut tiles = arranged(GuiWindowArrangement::VerticalTile);
+    tiles.place(AREA, &state, &[], false);
+    let names: Vec<_> = tiles.placed.iter().map(|it| it.name.as_str()).collect();
+    assert_eq!(names, ["Document1 (Top)", "Document2", "Document3"]);
+}
+
+#[test]
 fn a_cascade_leaves_each_caption_free_and_the_front_window_large() {
     let few = frames(GuiWindowArrangement::Cascade, AREA, 3);
     assert!(few.iter().all(|frame| size(*frame) == size(few[0])));

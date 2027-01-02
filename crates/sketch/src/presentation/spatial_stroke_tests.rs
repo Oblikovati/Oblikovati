@@ -85,6 +85,7 @@ fn helix() -> SpatialSketchHelix {
         start_angle_radians: 0.,
         construction: false,
         endpoints: None,
+        variation: Default::default(),
     }
 }
 
@@ -198,7 +199,7 @@ fn a_smaller_deflection_gives_more_chords_within_its_limits() {
 #[test]
 fn the_batch_has_one_item_for_each_stroke_and_each_point() {
     let mut batch = SketchRenderBatch::default();
-    SpatialStrokes::capture(&sketch()).append(0.01, &Default::default(), &mut batch);
+    SpatialStrokes::capture(&sketch()).append(0.01, (&Default::default(), false), &mut batch);
     assert_eq!(batch.declines, []);
     let dots = batch.items.iter().filter_map(|item| match &item.primitive {
         Stroke::Point3D { position, .. } => Some((item.entity_key, *position)),
@@ -209,7 +210,8 @@ fn the_batch_has_one_item_for_each_stroke_and_each_point() {
         .map(|point| (Some((SKETCH.0, point.id.0)), point.position))
         .collect();
     assert_eq!(dots.collect::<Vec<_>>(), expected);
-    assert_eq!(batch.items.len(), 5 + 9);
+    // 5 curves + 1 dotted helix axis + 9 points.
+    assert_eq!(batch.items.len(), 5 + 1 + 9);
 }
 
 fn document(editing: bool) -> DocumentSketches {
@@ -226,7 +228,7 @@ fn near(x: f64, y: f64) -> impl Fn([f64; 3]) -> Option<f64> {
 }
 
 #[test]
-fn a_click_finds_the_nearest_curve_of_the_edited_sketch() {
+fn a_click_finds_the_nearest_curve_of_the_open_or_of_a_visible_sketch() {
     let view = |x, y| [[x, y, 50.], [0., 0., -1.]];
     let sketches = document(true);
     let (id, at) = sketches
@@ -241,15 +243,60 @@ fn a_click_finds_the_nearest_curve_of_the_edited_sketch() {
         None
     );
     let closed = document(false);
-    assert_eq!(closed.spatial_curve_at(view(2., 2.), near(2., 2.)), None);
+    let found = closed.spatial_curve_at(view(2., 2.), near(2., 2.));
+    assert_eq!(found.map(|hit| hit.0), Some(10));
 }
 
 #[test]
-fn a_curve_path_is_for_an_entity_of_the_edited_sketch() {
+fn a_hidden_sketch_gives_no_curve() {
+    let mut hidden = DocumentSketches::default();
+    hidden
+        .add_spatial(sketch().with_visible(false))
+        .expect("3D sketch");
+    let view = [[2., 2., 50.], [0., 0., -1.]];
+    assert_eq!(hidden.spatial_curve_at(view, near(2., 2.)), None);
+    assert_eq!(hidden.spatial_curve_path(15), None);
+}
+
+/// Two lines from (0, 0, 5): the line 10 of the common sketch, and the newer line 20.
+fn document_with_a_joint() -> DocumentSketches {
+    let base = sketch();
+    let newer = SpatialSketchLine {
+        id: Id(20),
+        endpoints: [Id(4), Id(1)],
+        construction: false,
+    };
+    let lines = [base.lines(), &[newer]].concat();
+    let mut recipe = base.recipe();
+    recipe.lines = lines;
+    let joined = SpatialSketch::from_recipe(&recipe).expect("joint");
+    let mut sketches = DocumentSketches::default();
+    let joined = joined.with_editing(true);
+    sketches.add_spatial(joined).expect("3D sketch");
+    sketches
+}
+
+#[test]
+fn the_newest_curve_at_a_common_end_comes_first() {
+    let sketches = document_with_a_joint();
+    let ids = |at: [f64; 3], side: [f64; 3]| -> Vec<u64> {
+        let hits = sketches.spatial_curves_at([at, side], |place| {
+            let away = gap(place, [0., 0., 5.]);
+            Some(away).filter(|away| *away < 0.1)
+        });
+        hits.into_iter().map(|hit| hit.0).collect()
+    };
+    let from_line = ids([4., 0., 5.02], [-1., 0., 0.]);
+    assert_eq!(from_line, [20, 10]);
+}
+
+#[test]
+fn a_curve_path_is_for_an_entity_of_a_shown_sketch() {
     let sketches = document(true);
     assert_eq!(sketches.spatial_curve_path(15), Some(included().samples));
     assert_eq!(sketches.spatial_curve_path(99), None);
-    assert_eq!(document(false).spatial_curve_path(15), None);
+    let closed = document(false);
+    assert_eq!(closed.spatial_curve_path(15), Some(included().samples));
 }
 
 #[test]
@@ -264,4 +311,77 @@ fn a_click_finds_a_point_of_each_visible_sketch() {
         .add_spatial(sketch().with_visible(false))
         .expect("3D sketch");
     assert_eq!(hidden.spatial_point_at(near(4., 4.)), None);
+}
+
+/// The common sketch with the points 1 to 5, and a newer one with the points 91 and 92 at the
+/// places of the points 4 and 5 and a line 90 between them.
+fn two_sketches(edited: Option<u64>) -> DocumentSketches {
+    let mut newer = points().split_off(3);
+    for (point, id) in newer.iter_mut().zip([91, 92]) {
+        point.id = Id(id);
+    }
+    let line = SpatialSketchLine {
+        id: Id(90),
+        endpoints: [Id(91), Id(92)],
+        construction: false,
+    };
+    let mut small = SpatialSketch::with_complete_spatial_geometry(
+        DocumentSketchId(701),
+        None,
+        newer,
+        vec![line],
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        Vec::new(),
+        true,
+    )
+    .expect("newer sketch");
+    let mut common = sketch();
+    match edited {
+        Some(700) => common = common.with_editing(true),
+        Some(_) => small = small.with_editing(true),
+        None => {}
+    }
+    let mut sketches = DocumentSketches::default();
+    sketches.add_spatial(common).expect("common sketch");
+    sketches.add_spatial(small).expect("newer sketch");
+    sketches
+}
+
+#[test]
+fn at_one_place_the_edited_sketch_wins_and_then_the_newest_one() {
+    let point = |edited| {
+        let hit = two_sketches(edited).spatial_point_at(near(4., 4.));
+        hit.expect("point").0
+    };
+    assert_eq!(point(None), 92);
+    assert_eq!(point(Some(700)), 5);
+    assert_eq!(point(Some(701)), 92);
+}
+
+#[test]
+fn the_curves_of_closed_sketches_have_their_sketch_and_tell_whether_they_end_there() {
+    let view = |x, y| [[x, y, 50.], [0., 0., -1.]];
+    let curves =
+        |edited, at| two_sketches(edited).closed_spatial_curves_at(view(at, at), near(at, at));
+    let newer = DocumentSketchId(701);
+    assert_eq!(curves(None, 2.), [(SKETCH, 10, false), (newer, 90, false)]);
+    // The projected edge 15 and the spline 13 also end at this place.
+    let ending = [(SKETCH, 15), (SKETCH, 13), (SKETCH, 10), (newer, 90)];
+    let ending = ending.map(|(sketch, id)| (sketch, id, true));
+    assert_eq!(curves(None, 4.), ending);
+    assert_eq!(curves(Some(700), 4.), [(newer, 90, true)]);
+}
+
+#[test]
+fn a_point_and_a_curve_have_an_owner() {
+    let sketches = two_sketches(None);
+    let owners = [5, 10, 92, 90, 99].map(|id| sketches.spatial_item_owner(id));
+    let newer = Some(DocumentSketchId(701));
+    assert_eq!(owners, [Some(SKETCH), Some(SKETCH), newer, newer, None]);
 }

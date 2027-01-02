@@ -24,15 +24,16 @@ pub(crate) fn create(stage: &Path, output: &Path) -> BuildResult<()> {
         .parent()
         .ok_or_else(|| format!("{}: expected an output parent", output.display()))?;
     fs::create_dir_all(parent).map_err(|error| error.to_string())?;
-    let result = if output
-        .extension()
-        .is_some_and(|extension| extension == "zip")
-    {
-        zip(stage, output, &files)
+    write_archive(stage, output, &files)
+        .map_err(|error| format!("archive {}: {error}", output.display()))
+}
+
+fn write_archive(stage: &Path, output: &Path, files: &[std::path::PathBuf]) -> std::io::Result<()> {
+    if output.extension().is_some_and(|ext| ext == "zip") {
+        zip(stage, output, files)
     } else {
-        tar_gz(stage, output, &files)
-    };
-    result.map_err(|error| format!("archive {}: {error}", output.display()))
+        tar_gz(stage, output, files)
+    }
 }
 
 fn mode(relative: &str) -> u32 {

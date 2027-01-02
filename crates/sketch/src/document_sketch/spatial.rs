@@ -39,33 +39,8 @@ impl DocumentSketches {
     /// Replace an existing spatial sketch after checking document entity uniqueness.
     /// Example: `document.replace_spatial(updated)?`.
     pub fn replace_spatial(&mut self, sketch: SpatialSketch) -> Result<(), SketchError> {
-        let index = self
-            .spatial_sketches
-            .iter()
-            .position(|existing| existing.id() == sketch.id())
-            .ok_or_else(|| {
-                SketchError::Definition(format!(
-                    "spatial sketch ID {:?}: expected an existing spatial sketch",
-                    sketch.id()
-                ))
-            })?;
-        let others: std::collections::BTreeSet<u64> = self
-            .sketches
-            .iter()
-            .flat_map(|planar| {
-                super::geometry_ids(planar.geometry())
-                    .into_iter()
-                    .chain(planar.block_instances().iter().map(|b| b.id().0))
-                    .chain(planar.images().iter().map(|img| img.id.0))
-            })
-            .chain(
-                self.spatial_sketches
-                    .iter()
-                    .enumerate()
-                    .filter(|(i, _)| *i != index)
-                    .flat_map(|(_, other)| spatial_ids(other)),
-            )
-            .collect();
+        let index = self.spatial_index(sketch.id())?;
+        let others = self.entity_ids_except_spatial(index);
         for id in spatial_ids(&sketch) {
             if others.contains(&id) {
                 return Err(SketchError::Definition(format!(
@@ -75,6 +50,33 @@ impl DocumentSketches {
         }
         self.spatial_sketches[index] = sketch;
         Ok(())
+    }
+
+    fn spatial_index(&self, id: DocumentSketchId) -> Result<usize, SketchError> {
+        self.spatial_sketches
+            .iter()
+            .position(|existing| existing.id() == id)
+            .ok_or_else(|| {
+                SketchError::Definition(format!(
+                    "spatial sketch ID {id:?}: expected an existing spatial sketch"
+                ))
+            })
+    }
+
+    fn entity_ids_except_spatial(&self, skip_index: usize) -> std::collections::BTreeSet<u64> {
+        let planar = self.sketches.iter().flat_map(|s| {
+            super::geometry_ids(s.geometry())
+                .into_iter()
+                .chain(s.block_instances().iter().map(|b| b.id().0))
+                .chain(s.images().iter().map(|img| img.id.0))
+        });
+        let spatial = self
+            .spatial_sketches
+            .iter()
+            .enumerate()
+            .filter(|&(i, _)| i != skip_index)
+            .flat_map(|(_, other)| spatial_ids(other));
+        planar.chain(spatial).collect()
     }
 
     /// Toggle a spatial sketch's visibility; example: `document.set_spatial_visible(id, false)?`.
@@ -108,6 +110,7 @@ impl DocumentSketches {
                     "spatial sketch ID {id:?}: expected an existing spatial sketch"
                 ))
             })?;
+        self.shared.remove(&id);
         Ok(self.spatial_sketches.remove(index))
     }
 
@@ -122,16 +125,9 @@ impl DocumentSketches {
         let mut updated_count = 0;
         let snapshot = self.sketches.clone();
         for spatial in &mut self.spatial_sketches {
-            if spatial.planar_point_links().is_empty() {
-                continue;
+            if recompute_one_spatial_links(spatial, &snapshot, &mut resolve_plane)? {
+                updated_count += 1;
             }
-            let recomputed = spatial
-                .recompute_planar_point_links(|sk_id, pt_id| {
-                    resolve_linked_2d_point(&snapshot, sk_id, pt_id, &mut resolve_plane)
-                })
-                .map_err(SketchError::Definition)?;
-            *spatial = recomputed;
-            updated_count += 1;
         }
         Ok(updated_count)
     }
@@ -152,27 +148,50 @@ impl DocumentSketches {
     }
 }
 
+fn recompute_one_spatial_links(
+    spatial: &mut SpatialSketch,
+    snapshot: &[super::PlacedSketch],
+    resolve_plane: &mut impl FnMut(&super::PlacedSketch) -> Result<crate::sketch::SketchPlane, String>,
+) -> Result<bool, SketchError> {
+    if spatial.planar_point_links().is_empty() {
+        return Ok(false);
+    }
+    *spatial = spatial
+        .recompute_planar_point_links(|sk_id, pt_id| {
+            resolve_linked_2d_point(snapshot, sk_id, pt_id, resolve_plane)
+        })
+        .map_err(SketchError::Definition)?;
+    Ok(true)
+}
+
 fn resolve_linked_2d_point(
     sketches: &[super::PlacedSketch],
     source_sketch: DocumentSketchId,
     source_point: crate::sketch::SketchEntityId,
     resolve_plane: &mut impl FnMut(&super::PlacedSketch) -> Result<crate::sketch::SketchPlane, String>,
 ) -> Result<[f64; 3], String> {
-    let placed = sketches
+    let placed = find_linked_sketch(sketches, source_sketch)?;
+    let point = placed
+        .geometry()
+        .point(source_point)
+        .map_err(|e| e.to_string())?;
+    resolve_plane(placed)?
+        .to_model(point.position)
+        .map_err(|e| e.to_string())
+}
+
+fn find_linked_sketch(
+    sketches: &[super::PlacedSketch],
+    source_sketch: DocumentSketchId,
+) -> Result<&super::PlacedSketch, String> {
+    sketches
         .iter()
         .find(|sk| sk.id() == source_sketch)
         .ok_or_else(|| {
             format!(
                 "planar-to-spatial link source {source_sketch:?}: expected an existing 2D sketch"
             )
-        })?;
-    let point = placed
-        .geometry()
-        .point(source_point)
-        .map_err(|cause| cause.to_string())?;
-    resolve_plane(placed)?
-        .to_model(point.position)
-        .map_err(|cause| cause.to_string())
+        })
 }
 
 fn spatial_ids(sketch: &SpatialSketch) -> impl Iterator<Item = u64> + '_ {

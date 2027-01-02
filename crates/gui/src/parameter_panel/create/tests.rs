@@ -195,3 +195,17 @@ fn switching_creation_documents_does_not_reuse_the_old_active_name_input() {
     assert!(fixture.form.name.is_empty());
     assert!(fixture.form.expression.is_empty());
 }
+
+#[test]
+fn a_unit_type_goes_with_the_number() {
+    let form = ParameterCreationForm {
+        unit: 2,
+        expression: "45".into(),
+        ..Default::default()
+    };
+    let expected = GuiParameterInitialValue::Quantity {
+        source: "45".into(),
+        dimension: Dimension::Angle,
+    };
+    assert_eq!(form.initial_value(), expected);
+}

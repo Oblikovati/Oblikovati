@@ -25,32 +25,49 @@ pub(super) fn checkbox(ui: &Ui, label: &str, checked: &mut bool, partial: bool) 
 
 fn paint(ui: &Ui, checked: bool, partial: bool) {
     let [min, max] = outline(ui.item_rect_min(), ui.item_rect_max());
-    let [x, y] = min.map(|edge| edge + HALF_BOX);
-    let background = if ui.is_item_hovered() {
+    let bg = if ui.is_item_hovered() {
         StyleColor::FrameBgHovered
     } else {
         StyleColor::FrameBg
     };
     let draw = ui.get_window_draw_list();
-    draw.add_rect(min, max, ui.style_color(background))
+    let (fill, border, mark) = (
+        ui.style_color(bg),
+        ui.style_color(StyleColor::Border),
+        ui.style_color(StyleColor::CheckMark),
+    );
+    paint_box(&draw, min, max, fill, border);
+    paint_mark(&draw, min.map(|e| e + HALF_BOX), mark, checked, partial);
+}
+
+fn paint_box(
+    draw: &imgui::DrawListMut<'_>,
+    min: [f32; 2],
+    max: [f32; 2],
+    bg: [f32; 4],
+    border: [f32; 4],
+) {
+    draw.add_rect(min, max, bg)
         .rounding(3.)
         .filled(true)
         .build();
-    draw.add_rect(min, max, ui.style_color(StyleColor::Border))
-        .rounding(3.)
-        .build();
-    let mark = ui.style_color(StyleColor::CheckMark);
+    draw.add_rect(min, max, border).rounding(3.).build();
+}
+
+fn paint_mark(
+    draw: &imgui::DrawListMut,
+    [x, y]: [f32; 2],
+    mark: [f32; 4],
+    checked: bool,
+    partial: bool,
+) {
     if partial {
         draw.add_line([x - 3., y], [x + 3., y], mark)
             .thickness(2.)
             .build();
     } else if checked {
-        draw.add_polyline(
-            vec![[x - 3.5, y], [x - 1., y + 2.5], [x + 4., y - 3.]],
-            mark,
-        )
-        .thickness(1.8)
-        .build();
+        let pts = vec![[x - 3.5, y], [x - 1., y + 2.5], [x + 4., y - 3.]];
+        draw.add_polyline(pts, mark).thickness(1.8).build();
     }
 }
 

@@ -181,7 +181,15 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         let input = definition
             .resolve_for_surface_extent(snapshot, &self.datums)
             .map_err(PartFeatureFailure::Inputs)?;
-        let mut bodies = backend.evaluate_prism_to_surface(feature_id, None, input, bounds)?;
+        let bodies = backend.evaluate_prism_to_surface(feature_id, None, input, bounds)?;
+        self.register_single_surface_prism(feature_id, bodies)
+    }
+
+    fn register_single_surface_prism(
+        &mut self,
+        feature_id: FeatureId,
+        mut bodies: Vec<crate::kernel::NamedSolid>,
+    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         if bodies.len() != 1 {
             return Err(PartFeatureFailure::BodyReference(format!(
                 "surface extent prism outputs {}: expected 1 solid",
@@ -314,19 +322,15 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         snapshot: &DocumentSnapshot,
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
-        definition: &SketchRevolveDefinition,
+        def: &SketchRevolveDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let input = definition
+        let input = def
             .resolve_for_replay(snapshot, &self.datums)
-            .map_err(|cause| PartFeatureFailure::RevolveInput(Box::new(cause)))?;
-        if let Some((op, key, src)) = definition.boolean_target() {
-            return self.apply_multi_boolean_replacement(
-                backend,
-                feature,
-                src,
-                key,
-                |b, target| b.evaluate_revolve_boolean(feature, target, input, op),
-            );
+            .map_err(|c| PartFeatureFailure::RevolveInput(Box::new(c)))?;
+        if let Some((op, key, src)) = def.boolean_target() {
+            return self.apply_multi_boolean_replacement(backend, feature, src, key, |b, t| {
+                b.evaluate_revolve_boolean(feature, t, input, op)
+            });
         }
         let body = backend.evaluate_revolve(feature, input)?;
         self.register_single_body(feature, body)
@@ -337,19 +341,15 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         snapshot: &DocumentSnapshot,
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
-        definition: &SketchCoilDefinition,
+        def: &SketchCoilDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let input = definition
+        let input = def
             .resolve_for_replay(snapshot, &self.datums)
             .map_err(PartFeatureFailure::CoilInput)?;
-        if let Some((op, key, src)) = definition.boolean_target() {
-            return self.apply_multi_boolean_replacement(
-                backend,
-                feature,
-                src,
-                key,
-                |b, target| b.evaluate_coil_boolean(feature, target, input, op),
-            );
+        if let Some((op, key, src)) = def.boolean_target() {
+            return self.apply_multi_boolean_replacement(backend, feature, src, key, |b, t| {
+                b.evaluate_coil_boolean(feature, t, input, op)
+            });
         }
         let body = backend.evaluate_coil(feature, input)?;
         self.register_single_body(feature, body)
@@ -424,19 +424,15 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         snapshot: &DocumentSnapshot,
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
-        definition: &SketchSweepDefinition,
+        def: &SketchSweepDefinition,
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let input = definition
+        let input = def
             .resolve_for_replay(snapshot, &self.datums)
-            .map_err(|cause| PartFeatureFailure::SweepInput(Box::new(cause)))?;
-        if let Some((op, key, src)) = definition.boolean_target() {
-            return self.apply_multi_boolean_replacement(
-                backend,
-                feature,
-                src,
-                key,
-                |b, target| b.evaluate_sweep_boolean(feature, target, input, op),
-            );
+            .map_err(|c| PartFeatureFailure::SweepInput(Box::new(c)))?;
+        if let Some((op, key, src)) = def.boolean_target() {
+            return self.apply_multi_boolean_replacement(backend, feature, src, key, |b, t| {
+                b.evaluate_sweep_boolean(feature, t, input, op)
+            });
         }
         let body = backend.evaluate_sweep(feature, input)?;
         self.register_single_body(feature, body)

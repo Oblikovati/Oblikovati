@@ -23,13 +23,24 @@ pub fn coordinate_freedoms(
         ColumnPivotedQr::factor(&DenseMatrix::new(0, vec![])?, rank_tolerance)?;
         return Ok(movable);
     }
-    let scale = sparse_matrix_scale(&normalized);
-    let first = leading_sparse_row_norm(&normalized, scale);
-    let params = (rank_tolerance, squared_freedom_tolerance, scale, first);
-    for component in &components {
-        classify_component(&normalized, component, params, &mut movable)?;
-    }
+    let tolerances = (rank_tolerance, squared_freedom_tolerance);
+    classify_all_components(&normalized, &components, tolerances, &mut movable)?;
     Ok(movable)
+}
+
+fn classify_all_components(
+    normalized: &[Vec<(usize, f64)>],
+    components: &[MatrixComponent],
+    (rank_tolerance, squared_freedom_tolerance): (f64, f64),
+    movable: &mut [bool],
+) -> Result<(), LinearAlgebraError> {
+    let scale = sparse_matrix_scale(normalized);
+    let first = leading_sparse_row_norm(normalized, scale);
+    let params = (rank_tolerance, squared_freedom_tolerance, scale, first);
+    for component in components {
+        classify_component(normalized, component, params, movable)?;
+    }
+    Ok(())
 }
 
 fn classify_component(

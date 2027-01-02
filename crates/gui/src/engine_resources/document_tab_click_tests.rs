@@ -53,7 +53,7 @@ fn tab_click_at(
     tab_click(engine, request, point)
 }
 fn tab_position(engine: &GuiFrameEngine, id: u64, close: bool) -> [f32; 2] {
-    let (bounds, close_point) = engine.document_tabs.test_tab_bounds[&id];
+    let (bounds, close_point) = engine.panels.document_tabs.test_tab_bounds[&id];
     let center = [
         (bounds[0][0] + bounds[1][0]) * 0.5,
         (bounds[0][1] + bounds[1][1]) * 0.5,
@@ -98,13 +98,13 @@ fn shrinking_reveals_the_active_long_tab_and_keeps_its_close_control_inside_the_
     request.commands.documents[1].name = "An unusually long saved Part name ".repeat(5);
     for width in [1440, 780, 1440] {
         request.extent[0] = width;
-        engine.document_tabs.test_tab_bounds.clear();
+        engine.panels.document_tabs.test_tab_bounds.clear();
         let mut area = None;
         for _ in 0..3 {
             area = engine.frame(&request).unwrap().document_area;
         }
         let [left, _, right, _] = area.unwrap();
-        let (bounds, close) = engine.document_tabs.test_tab_bounds[&2];
+        let (bounds, close) = engine.panels.document_tabs.test_tab_bounds[&2];
         assert!(bounds[0][0] >= left as f32);
         assert!(bounds[1][0] + 92. <= right as f32);
         assert!(close[0] > bounds[0][0] && close[0] < bounds[1][0]);

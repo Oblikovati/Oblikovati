@@ -155,3 +155,239 @@ fn the_menu_repeats_the_last_sketch_tool() {
     let tool = rt.workspace().repl().active_tool();
     assert_eq!(tool.expect("the arc tool").command_id(), "Sketch.Arc");
 }
+
+#[test]
+fn projected_curve_offers_break_link_and_replace_reference() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [4.0, 0.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line);
+    let src_id = entities(&mut rt, "line")[0]["id"]
+        .as_u64()
+        .expect("source line id");
+    rt.start_command("Sketch.Finish").expect("finish sketch");
+    call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    call_wire(
+        &mut rt,
+        METHOD_SKETCH_PROJECT,
+        json!({"sketchIndex": 1, "refs": [format!("entity:{src_id}")]}),
+    );
+    frame(&mut rt);
+
+    // Selecting the projected line offers both Break Link and Replace Reference.
+    let menu = menu_of(&mut rt, [2.0, 0.0]);
+    assert!(has(&menu, "Break Link"), "expected Break Link row");
+    assert!(
+        has(&menu, "Replace Reference"),
+        "expected Replace Reference row"
+    );
+
+    // Replacing the source updates the projection record via Workspace -> DocumentSketches.
+    let replaced = rt
+        .replace_selected_projection_reference("Y Axis")
+        .expect("replace reference");
+    assert!(replaced);
+    assert_eq!(rt.status_message(), "Replaced projection reference");
+
+    // Break Link removes the associative projection link and releases DOF.
+    let menu = menu_of(&mut rt, [2.0, 0.0]);
+    assert!(has(&menu, "Break Link"));
+    choose(&mut rt, "Break Link");
+    assert_eq!(rt.status_message(), "Broke 1 projection link");
+    let after_menu = menu_of(&mut rt, [2.0, 0.0]);
+    assert!(!has(&after_menu, "Break Link"), "link should be broken");
+    assert!(
+        !has(&after_menu, "Replace Reference"),
+        "replace reference should disappear after break link"
+    );
+
+    // Undo restores the projection link; Replace Reference activates Project Geometry.
+    rt.start_command("Edit.Undo").expect("undo break link");
+    frame(&mut rt);
+    let restored = menu_of(&mut rt, [2.0, 0.0]);
+    assert!(has(&restored, "Replace Reference"));
+    choose(&mut rt, "Replace Reference");
+    assert_eq!(
+        rt.status_message(),
+        "Select an edge or curve to replace the reference with"
+    );
+    assert_eq!(
+        rt.workspace().repl().active_tool().map(|t| t.command_id()),
+        Some("Sketch.ProjectGeometry")
+    );
+
+    // Interactive browser click on Origin Y Axis completes Replace Reference and returns to Ready.
+    let doc_id = rt.workspace().active_document_id().expect("doc id").raw();
+    rt.click_row(
+        doc_id,
+        "origin/axis/y".into(),
+        crate::runtime::model_selection::ClickMode::Replace,
+    )
+    .expect("complete replace reference from browser row");
+    assert_eq!(rt.status_message(), "Ready");
+    assert_eq!(
+        rt.workspace().repl().active_tool().map(|t| t.command_id()),
+        None
+    );
+}
+
+#[test]
+fn an_arc_offers_close_loop_but_its_endpoints_and_center_do_not() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let arc = json!({
+        "sketchIndex": 0,
+        "kind": "arc",
+        "variant": "threePoint",
+        "points": [[0.0, 0.0], [2.0, 2.0], [4.0, 0.0]],
+    });
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, arc);
+    frame(&mut rt);
+
+    let curve_menu = menu_of(&mut rt, [2.0, 2.0]);
+    assert!(
+        has(&curve_menu, "Close Loop"),
+        "expected Close Loop on selected arc"
+    );
+    assert!(
+        has(&curve_menu, "Display Curvature"),
+        "expected Display Curvature on selected arc"
+    );
+
+    let endpoint_menu = menu_of(&mut rt, [0.0, 0.0]);
+    assert!(
+        !has(&endpoint_menu, "Close Loop"),
+        "endpoint must not offer Close Loop"
+    );
+    assert!(
+        !has(&endpoint_menu, "Display Curvature"),
+        "endpoint must not offer Display Curvature"
+    );
+
+    let center_menu = menu_of(&mut rt, [2.0, 0.0]);
+    assert!(
+        !has(&center_menu, "Close Loop"),
+        "center point must not offer Close Loop"
+    );
+}
+
+#[test]
+fn reopening_sketch_text_reloads_saved_start_angle_font_and_stretch() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let add = json!({
+        "sketchIndex": 0,
+        "anchor": [1.0, 1.0],
+        "text": "a",
+        "height": "3.05 mm",
+        "font": "Arial",
+        "rotation": "30 deg",
+    });
+    call_wire(&mut rt, METHOD_SKETCH_ADD_TEXT, add);
+    frame(&mut rt);
+
+    rt.start_command("Sketch.Text").expect("reopen Sketch.Text");
+    let values = rt
+        .workspace()
+        .repl()
+        .active_tool()
+        .expect("active Sketch.Text tool")
+        .commit_values();
+    assert_eq!(
+        values.get("start_angle"),
+        Some(&oblikovati_command_core::PanelValue::Text(
+            "30.00 deg".into()
+        ))
+    );
+    assert_eq!(
+        values.get("font"),
+        Some(&oblikovati_command_core::PanelValue::Text("Arial".into()))
+    );
+    assert_eq!(
+        values.get("stretch"),
+        Some(&oblikovati_command_core::PanelValue::Text("100".into()))
+    );
+}
+
+#[test]
+fn coincident_joint_and_line_offer_delete_coincident_and_repeat_coincident() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    let first = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [2.0, 0.0]]});
+    let second = json!({"sketchIndex": 0, "kind": "line", "points": [[2.2, 0.0], [2.2, 2.0]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, first);
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, second);
+    frame(&mut rt);
+    click(&mut rt, [2.0, 0.0]);
+    let end_a = *rt
+        .workspace()
+        .selected_sketch_entities()
+        .first()
+        .expect("line 0 end point");
+    click(&mut rt, [2.2, 0.0]);
+    let start_b = *rt
+        .workspace()
+        .selected_sketch_entities()
+        .first()
+        .expect("line 1 start point");
+    call_wire(
+        &mut rt,
+        METHOD_SKETCH_ADD_CONSTRAINT,
+        json!({"sketchIndex": 0, "kind": "coincident", "entities": [end_a, start_b]}),
+    );
+    rt.start_command("Sketch.Coincident").expect("coincident");
+    press(&mut rt, &[Key::Escape]);
+    frame(&mut rt);
+
+    // Selecting the first segment interior offers both Repeat Coincident and Delete Coincident Constraint.
+    let line_menu = menu_of(&mut rt, [1.0, 0.0]);
+    assert!(
+        has(&line_menu, "Repeat Coincident"),
+        "expected Repeat Coincident, got: {:?}",
+        line_menu.iter().map(|r| &r.label).collect::<Vec<_>>()
+    );
+    assert!(
+        has(&line_menu, "Delete Coincident Constraint"),
+        "expected Delete Coincident Constraint on segment"
+    );
+
+    // Selecting the joint point also offers Delete Coincident Constraint and removing it deletes the relation.
+    let point_menu = menu_of(&mut rt, [2.1, 0.0]);
+    assert!(has(&point_menu, "Repeat Coincident"));
+    assert!(has(&point_menu, "Delete Coincident Constraint"));
+    choose(&mut rt, "Delete Coincident Constraint");
+    assert_eq!(rt.status_message(), "Deleted 1 constraint");
+    let after = menu_of(&mut rt, [1.0, 0.0]);
+    assert!(
+        !has(&after, "Delete Coincident Constraint"),
+        "coincident constraint should be gone"
+    );
+    choose(&mut rt, "Repeat Coincident");
+    assert_eq!(
+        rt.workspace().repl().active_tool().map(|t| t.command_id()),
+        Some("Sketch.Coincident")
+    );
+}
+
+/// Scenario "Choose a center or axis relation after offsetting an ellipse": the mark of the relation
+/// is on the axis, and a click on the center offers the relation.
+#[test]
+fn the_center_of_an_ellipse_offers_its_axis_relation() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = level_ellipse();
+    rt.start_command("Sketch.ShowAllConstraints")
+        .expect("marks");
+    frame(&mut rt);
+    let candidates = |rt: &mut Runtime, place| {
+        click(rt, place);
+        let cue = rt.build_frame_commands().sketch_pick_cue;
+        cue.map_or_else(Vec::new, |cue| cue.candidates)
+    };
+    let shown = candidates(&mut rt, CENTER);
+    assert_eq!(shown, ["1. Point (Sketch1)", "2. Constraint"]);
+    let shown = candidates(&mut rt, ON_CURVE);
+    assert!(
+        !shown.iter().any(|name| name.contains("Constraint")),
+        "{shown:?}"
+    );
+}

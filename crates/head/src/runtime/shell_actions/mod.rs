@@ -4,35 +4,69 @@
 //! An action does its work, or the status line says by name that it is not available.
 
 pub(in crate::runtime) mod assembly_menu;
+pub(in crate::runtime) mod body_visibility;
 mod browser;
+pub(in crate::runtime) mod canvases;
+mod catalog_dispatch;
+pub(in crate::runtime) mod clean_up;
+pub(in crate::runtime) mod close_loop;
+mod closed_sketch_pick;
 pub(in crate::runtime) mod command_names;
 pub(super) mod components;
 pub(in crate::runtime) mod created_marks;
 mod curvature_settings;
+mod curve_format;
 mod dimension_value;
 pub(super) mod documents;
 mod drawing_sheets;
+mod expand_instances;
+pub(in crate::runtime) mod feature_dimensions;
+pub(in crate::runtime) mod file_tools;
+pub(in crate::runtime) mod layer_tools;
+pub(in crate::runtime) mod material_editor;
 pub(in crate::runtime) mod model_measure;
+pub(in crate::runtime) mod model_state_table;
+mod object_clipboard;
+mod only_sketch;
 mod panels;
+mod parameter_files;
 pub(super) mod parameters;
 mod part_analysis;
 pub(in crate::runtime) mod pictures;
 pub(in crate::runtime) mod place_component;
 mod preferences;
 pub(in crate::runtime) mod properties;
+mod query_edit;
 mod representations;
-mod requests;
+pub(in crate::runtime) mod requests;
+mod scene_delete;
+pub(in crate::runtime) mod selection_sets;
 pub(in crate::runtime) mod sheet_tools;
+pub(in crate::runtime) mod sketch_doctor;
+mod sketch_format_rows;
 mod sketch_item_menu;
 mod sketch_measure;
 mod sketch_selection;
+pub(in crate::runtime) mod sketch_spline_menu;
+pub(in crate::runtime) mod sketch_text;
+mod spatial_curve_menu;
+mod spatial_curve_style;
+pub(in crate::runtime) mod spatial_delete;
+mod spatial_dimensions;
+pub(in crate::runtime) mod spatial_edit;
 mod spatial_mark_menu;
 pub(in crate::runtime) mod spatial_marks;
 pub(in crate::runtime) mod spatial_pick_cue;
+mod spatial_polygon;
+mod spatial_relation_plane;
 pub(in crate::runtime) mod spatial_relations;
 mod spatial_sketches;
+mod spline_tension;
+pub(in crate::runtime) mod studio_tools;
 mod themes;
 mod view_commands;
+pub(super) use curve_format::CurveFormatSession;
+pub(super) use view_commands::CenterOfGravity;
 
 use super::DesktopRuntime;
 use oblikovati_api::wire::{
@@ -63,9 +97,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Commands that are one GUI action, for example `Sketch.Finish` and `Manage.Update`.
     pub(super) fn try_catalog_action(&mut self, command: &str) -> Result<bool, String> {
-        match GuiShellAction::from_command_id(command) {
-            // The name of another command would come back to this function.
-            None | Some(GuiShellAction::Command(_)) => Ok(false),
+        match self.resolve_catalog_shell_action(command) {
+            None => Ok(false),
             Some(action) if panels::panel_command(&action) == Some(command) => Ok(false),
             Some(GuiShellAction::OpenPreciseInput) if self.active_sketch().is_none() => {
                 Err("Precise Input: expected an open sketch; edit a sketch first".into())
@@ -79,6 +112,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Some(action) => self.run_action(&action).map(|()| true),
         }
+    }
+
+    fn resolve_catalog_shell_action(&self, command: &str) -> Option<GuiShellAction> {
+        let canonical = self
+            .workspace
+            .catalog()
+            .resolve_id_or_alias(command)
+            .map_or(command, |desc| desc.id.as_str());
+        catalog_dispatch::resolve_shell_action(canonical)
+            .or_else(|| catalog_dispatch::resolve_shell_action(command))
     }
 
     pub(super) fn run_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
@@ -103,72 +146,111 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Some(request) = request.or_else(|| requests::wire_request(action)) {
             return self.run_request(&request?);
         }
-        if let Some(done) = self.selection_action(action) {
+        if let Some(done) = self.try_delegated_shell_action(action) {
             return done;
         }
-        if let Some(done) = self.sketch_selection_action(action) {
-            return done;
-        }
-        if let Some(done) = self.curvature_settings_action(action) {
-            return done;
-        }
-        if let Some(done) = self.relation_mark_action(action) {
-            return done;
-        }
-        if let Some(done) = self.property_action(action) {
-            return done;
-        }
-        if let Some(done) = self.pick_filter_action(action) {
-            return done;
-        }
-        if let Some(done) = self.selection_view_action(action) {
-            return done;
-        }
-        if let Some(done) = self.preference_action(action) {
-            return done;
-        }
-        if let Some(done) = self.theme_action(action) {
-            return done;
-        }
-        if let Some(done) = self.picture_action(action) {
-            return done;
-        }
+        self.run_direct_shell_action(action)
+    }
+
+    fn try_delegated_shell_action(
+        &mut self,
+        action: &GuiShellAction,
+    ) -> Option<Result<(), String>> {
+        self.selection_action(action)
+            .or_else(|| self.sketch_selection_action(action))
+            .or_else(|| self.sketch_window_action(action))
+            .or_else(|| self.only_sketch_action(action))
+            .or_else(|| self.relation_mark_action(action))
+            .or_else(|| self.property_action(action))
+            .or_else(|| self.pick_filter_action(action))
+            .or_else(|| self.selection_view_action(action))
+            .or_else(|| self.preference_action(action))
+            .or_else(|| self.theme_action(action))
+            .or_else(|| self.picture_action(action))
+    }
+
+    /// The windows of the sketch commands.
+    fn sketch_window_action(&mut self, action: &GuiShellAction) -> Option<Result<(), String>> {
+        self.curvature_settings_action(action)
+            .or_else(|| self.sketch_image_action(action))
+            .or_else(|| self.sketch_import_action(action))
+            .or_else(|| self.curve_format_action(action))
+            .or_else(|| self.spatial_curve_style_action(action))
+            .or_else(|| self.path_text_action(action))
+            .or_else(|| self.spline_tension_action(action))
+            .or_else(|| self.sketch_doctor_action(action))
+    }
+
+    fn run_direct_shell_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        use GuiShellAction as A;
         match action {
-            GuiShellAction::SetSketchLineStyle {
+            A::SetSketchLineStyle { .. } | A::SetBlockStyle { .. } => self.set_line_style(action),
+            A::BrowserChoice { document, choice } => self.run_browser_choice(*document, choice),
+            A::EditSketch { document, sketch } => self.edit_sketch(*document, *sketch),
+            A::SetSketchOptions(opts) => self.change_sketch_options(opts),
+            A::PickSheet(pick) => self.pick_on_sheet(pick),
+            A::OpenSheetMenu(pick) => self.open_sheet_menu(pick),
+            A::EditText(edit) => self.edit_text(edit),
+            A::AnswerDrawingPrompt(accepted) => self.answer_drawing_prompt(*accepted),
+            A::RunCommand(command) => self.start_command(command),
+            A::EditDimensionValue(value) => self.edit_and_prompt_dimension(value),
+            _ => self.run_misc_shell_action(action),
+        }
+    }
+
+    fn set_line_style(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        use GuiShellAction as A;
+        match action {
+            A::SetSketchLineStyle {
                 document,
                 sketch,
                 style,
             } => self.set_sketch_line_style(*document, *sketch, style),
-            GuiShellAction::BrowserChoice { document, choice } => {
-                self.run_browser_choice(*document, choice)
-            }
-            GuiShellAction::EditSketch { document, sketch } => self.edit_sketch(*document, *sketch),
-            GuiShellAction::SetSketchOptions(options) => {
-                self.workspace.set_sketch_options(options.clone())
-            }
-            GuiShellAction::PickSheet(pick) => self.pick_on_sheet(pick),
-            GuiShellAction::OpenSheetMenu(pick) => self.open_sheet_menu(pick),
+            A::SetBlockStyle {
+                document,
+                block,
+                style,
+            } => self.set_block_style(*document, block, style),
+            other => Err(format!(
+                "{other:?}: expected an action that sets a line style"
+            )),
+        }
+    }
+
+    fn run_misc_shell_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        match action {
             GuiShellAction::CancelModelFile => {
                 self.frame.drawing_prompt.chooses_model = false;
+                self.frame.chooses_link_source = false;
                 Ok(())
             }
-            GuiShellAction::EditText(edit) => self.edit_text(edit),
-            GuiShellAction::AnswerDrawingPrompt(accepted) => self.answer_drawing_prompt(*accepted),
-            GuiShellAction::PointAtSheet(drawing, at) => {
-                self.require_active(*drawing)?;
-                self.frame.sheet_tool.point_at(*at);
-                Ok(())
-            }
-            GuiShellAction::RunCommand(command) => self.start_command(command),
-            GuiShellAction::EditDimensionValue(value) => {
-                let edited = self.edit_dimension_value(value);
-                // The editor closed when it sent the value; the user corrects the text there.
-                let shown =
-                    edited.inspect_err(|cause| self.shell.reject_dimension_edit(value, cause));
-                self.prompt_after_refused_size(shown)
+            GuiShellAction::PointAtSheet(drawing, at) => self.point_at_sheet(*drawing, *at),
+            GuiShellAction::Material(request) => self.material_action(request),
+            GuiShellAction::OpenProject(_)
+            | GuiShellAction::CreateProject(_)
+            | GuiShellAction::SaveProject(_) => self.project_action(action),
+            GuiShellAction::ModelStateTable { document, request } => {
+                self.model_state_table_action(*document, request)
             }
             _ => self.run_file_action(action),
         }
+    }
+
+    fn point_at_sheet(&mut self, drawing: u64, at: [f64; 2]) -> Result<(), String> {
+        self.require_active(drawing)?;
+        self.frame.sheet_tool.point_at(at);
+        Ok(())
+    }
+
+    fn edit_and_prompt_dimension(
+        &mut self,
+        value: &oblikovati_gui::GuiDimensionValue,
+    ) -> Result<(), String> {
+        let edited = self.edit_dimension_value(value);
+        self.frame.dimension_edit_stage = self.dimension_tool_is_active();
+        // The editor closed when it sent the value; the user corrects the text there.
+        let shown = edited.inspect_err(|cause| self.shell.reject_dimension_edit(value, cause));
+        self.prompt_after_refused_size(shown)
     }
 
     /// One API call that changes the document, made by another part of the window.
@@ -181,7 +263,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Call the API as an add-in does, then show the result.
-    fn run_request(&mut self, request: &WireRequest) -> Result<(), String> {
+    pub(in crate::runtime) fn run_request(&mut self, request: &WireRequest) -> Result<(), String> {
         self.request_reply(request)?;
         self.sync_display_from_workspace().map(|_| ())
     }
@@ -225,7 +307,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.run_as_one_step("Sketch Line Style", &requests)
     }
 
-    fn request_reply(&mut self, request: &WireRequest) -> Result<Vec<u8>, String> {
+    pub(in crate::runtime) fn request_reply(
+        &mut self,
+        request: &WireRequest,
+    ) -> Result<Vec<u8>, String> {
         let method = request.method;
         let mut no_capture = || Err(format!("{method}: a GUI action takes no picture"));
         self.dispatch_wire(method, &request.body, &mut no_capture)

@@ -3,9 +3,7 @@
 #[path = "rectangular_pattern_replay.rs"]
 mod rectangular_pattern_replay;
 use super::*;
-use crate::tests::harness::oblikovati_martensite::{
-    CertifiedNamedSolidEvaluator, chain_sketch_boundary_loop, is_interior_diagonal_curve,
-};
+use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use crate::tests::harness::oblikovati_model::{
     document_sketch::DocumentSketchId,
     feature::{
@@ -19,7 +17,7 @@ use crate::tests::harness::oblikovati_model::{
     sketch::{Sketch2D, SketchEntityId},
 };
 
-fn rect_sketch(with_diagonal: bool) -> Sketch2D {
+fn rect_sketch() -> Sketch2D {
     let mut g = Sketch2D::default();
     let corners = [(-0.6, 0.0), (0.6, 0.0), (0.6, 0.5), (-0.6, 0.5)];
     for (i, (x, y)) in corners.iter().enumerate() {
@@ -30,10 +28,6 @@ fn rect_sketch(with_diagonal: bool) -> Sketch2D {
         let a = SketchEntityId((2 + i) as u64);
         let b = SketchEntityId((2 + (i + 1) % 4) as u64);
         g.add_line(SketchEntityId((6 + i) as u64), [a, b]).unwrap();
-    }
-    if with_diagonal {
-        g.add_line(SketchEntityId(10), [SketchEntityId(2), SketchEntityId(4)])
-            .unwrap();
     }
     g
 }
@@ -77,19 +71,6 @@ fn five_loops_document() -> DocumentSnapshot {
         .unwrap();
     solve_selected_sketches(&mut snapshot);
     snapshot
-}
-
-#[test]
-fn boundary_patch_chains_four_edges_and_rejects_interior_diagonal() {
-    let g = rect_sketch(true);
-    assert!(is_interior_diagonal_curve(&g, SketchEntityId(10)));
-    for id in 6..=9 {
-        assert!(!is_interior_diagonal_curve(&g, SketchEntityId(id)));
-    }
-    let chained = chain_sketch_boundary_loop(&g, SketchEntityId(6));
-    assert_eq!(chained.len(), 4);
-    assert!(!chained.contains(&SketchEntityId(10)));
-    assert!(chain_sketch_boundary_loop(&g, SketchEntityId(10)).is_empty());
 }
 
 #[test]
@@ -179,7 +160,7 @@ fn boundary_patch_rejects_single_edge_and_builds_two_edge_and_guide_rail_surface
             DocumentSketchId(1),
             "Sketch1",
             WorkPlaneOrigin::XY,
-            rect_sketch(false),
+            rect_sketch(),
         )
         .unwrap();
     solve_selected_sketches(&mut snapshot);

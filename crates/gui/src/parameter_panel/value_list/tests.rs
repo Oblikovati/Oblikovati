@@ -74,6 +74,7 @@ fn value_list_document_switch_and_deletion_retire_only_stale_targets() {
     let mut editor = ParameterValueListEditor::default();
     let snapshot = GuiParameterSnapshot {
         document_name: "Part1".into(),
+        update: Default::default(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),
@@ -85,6 +86,7 @@ fn value_list_document_switch_and_deletion_retire_only_stale_targets() {
     assert!(editor.target.is_some());
     editor.synchronize(Some(&GuiParameterSnapshot {
         document_name: "Part1".into(),
+        update: Default::default(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),
@@ -95,6 +97,7 @@ fn value_list_document_switch_and_deletion_retire_only_stale_targets() {
     editor.open(7, &snapshot.rows[0]).unwrap();
     editor.synchronize(Some(&GuiParameterSnapshot {
         document_name: "Part1".into(),
+        update: Default::default(),
         linked_tables: Vec::new(),
         link_sources: Vec::new(),
         groups: Vec::new(),

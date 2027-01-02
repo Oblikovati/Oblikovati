@@ -47,6 +47,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.follow_front_window()?;
         let changed = change(&mut self.workspace);
         self.follow_front_window()?;
+        self.sync_section_view_for_active_document();
         self.sync_display_from_workspace()?;
         self.name_front_window();
         changed
@@ -72,7 +73,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn front_window_id(&self) -> Option<u64> {
+    pub(super) fn front_window_id(&self) -> Option<u64> {
         let document = self.workspace.active_document_id()?;
         let front = self.front_of_several(document);
         Some(front.map_or(document.raw(), |window| window.id()))
@@ -111,7 +112,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 number: window.number,
             })
             .collect();
+        commands.window_views = self.workspace.named_windows().into_iter().collect();
         commands.active_window = self.front_window_id();
+        if let Some(browser) = &mut commands.browser {
+            browser.cameras = self.workspace.camera_names();
+        }
     }
 
     /// A closed document takes its windows and their sketch edits with it.

@@ -169,14 +169,8 @@ fn parse_request_args(args: &[&str]) -> BuildResult<RequestOptions> {
 
 fn consume_request_arg(args: &[&str], idx: usize, opts: &mut RequestOptions) -> BuildResult<usize> {
     match args[idx] {
-        "--skip-if-previewed" => {
-            opts.skip_if_previewed = true;
-            Ok(idx + 1)
-        }
-        "--force" => {
-            opts.force = true;
-            Ok(idx + 1)
-        }
+        "--skip-if-previewed" => set_flag(&mut opts.skip_if_previewed, idx),
+        "--force" => set_flag(&mut opts.force, idx),
         "--platform" => {
             let val = args
                 .get(idx + 1)
@@ -189,6 +183,11 @@ fn consume_request_arg(args: &[&str], idx: usize, opts: &mut RequestOptions) -> 
         "--github-output" => take_opt(args, idx, &mut opts.github_output),
         other => Err(format!("release request {other:?}: unexpected flag")),
     }
+}
+
+fn set_flag(slot: &mut bool, idx: usize) -> BuildResult<usize> {
+    *slot = true;
+    Ok(idx + 1)
 }
 
 fn take_opt(args: &[&str], idx: usize, slot: &mut Option<String>) -> BuildResult<usize> {
@@ -212,15 +211,9 @@ pub(crate) fn run_request(
     opts: &RequestOptions,
 ) -> BuildResult<()> {
     check_request_guards(opts)?;
-    let mut reuse_version = None;
-    if opts.skip_if_previewed {
-        let preview = inspect_head_preview(root, runner, opts.platform)?;
-        if preview.already_previewed && !opts.force {
-            println!("This commit already has a Rust preview.");
-            return write_github_outputs(opts.github_output.as_deref(), &[("proceed", "false")]);
-        }
-        reuse_version = preview.existing_version;
-    }
+    let Some(reuse_version) = check_preview_skip(root, runner, opts)? else {
+        return Ok(());
+    };
     run_preflight(root, runner, channel, None)?;
     driver::release_request(root, runner, channel)?;
     emit_request_outputs(
@@ -228,6 +221,23 @@ pub(crate) fn run_request(
         opts.github_output.as_deref(),
         reuse_version.as_deref(),
     )
+}
+
+fn check_preview_skip(
+    root: &Path,
+    runner: &dyn Runner,
+    opts: &RequestOptions,
+) -> BuildResult<Option<Option<String>>> {
+    if !opts.skip_if_previewed {
+        return Ok(Some(None));
+    }
+    let preview = inspect_head_preview(root, runner, opts.platform)?;
+    if preview.already_previewed && !opts.force {
+        println!("This commit already has a Rust preview.");
+        write_github_outputs(opts.github_output.as_deref(), &[("proceed", "false")])?;
+        return Ok(None);
+    }
+    Ok(Some(preview.existing_version))
 }
 
 fn check_request_guards(opts: &RequestOptions) -> BuildResult<()> {
@@ -247,20 +257,21 @@ fn check_request_guards(opts: &RequestOptions) -> BuildResult<()> {
     Ok(())
 }
 
+const GH_RELEASE_LIST_ARGS: &[&str] = &[
+    "release",
+    "list",
+    "--limit",
+    "1000",
+    "--json",
+    "tagName,isDraft",
+];
+
 fn inspect_head_preview(
     root: &Path,
     runner: &dyn Runner,
     platform: ReleasePlatform,
 ) -> BuildResult<HeadPreviewState> {
-    let gh_args = [
-        "release",
-        "list",
-        "--limit",
-        "1000",
-        "--json",
-        "tagName,isDraft",
-    ];
-    let raw = runner.output(root, "gh", &gh_args)?;
+    let raw = runner.output(root, "gh", GH_RELEASE_LIST_ARGS)?;
     let list: Vec<serde_json::Value> =
         serde_json::from_str(&raw).map_err(|err| format!("gh release list JSON: {err}"))?;
     let Some(tag) = find_head_nightly_tag(root, runner, &list)? else {
@@ -280,25 +291,24 @@ fn find_head_nightly_tag(
     runner: &dyn Runner,
     releases: &[serde_json::Value],
 ) -> BuildResult<Option<String>> {
-    let candidates: Vec<&str> = releases
-        .iter()
-        .filter_map(|item| {
-            let draft = item.get("isDraft").and_then(serde_json::Value::as_bool)?;
-            let tag = item.get("tagName").and_then(serde_json::Value::as_str)?;
-            (!draft && tag.starts_with("rust-nightly-")).then_some(tag)
-        })
-        .collect();
-    let Some((&first, rest)) = candidates.split_first() else {
+    let candidates: Vec<&str> = releases.iter().filter_map(nightly_tag_name).collect();
+    if candidates.is_empty() {
         return Ok(None);
-    };
+    }
     let head = runner.output(root, "git", &["rev-parse", "HEAD"])?;
-    for tag in std::iter::once(first).chain(rest.iter().copied()) {
+    for tag in candidates {
         let tagged = runner.output(root, "git", &["rev-parse", &format!("{tag}^{{commit}}")])?;
         if tagged.trim() == head.trim() {
             return Ok(Some(tag.to_owned()));
         }
     }
     Ok(None)
+}
+
+fn nightly_tag_name(item: &serde_json::Value) -> Option<&str> {
+    let draft = item.get("isDraft").and_then(serde_json::Value::as_bool)?;
+    let tag = item.get("tagName").and_then(serde_json::Value::as_str)?;
+    (!draft && tag.starts_with("rust-nightly-")).then_some(tag)
 }
 
 fn release_covers_platform(

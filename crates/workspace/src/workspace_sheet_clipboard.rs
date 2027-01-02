@@ -26,7 +26,7 @@ impl<F: DocumentFiles> Workspace<F> {
             let reason = format!("copy sheet {sheet}: expected one of {count} sheets");
             return Err(WorkspaceError::NotFound(reason));
         }
-        self.state.copied_sheet = Some((drawing.clone(), sheet));
+        self.state.aux.copied_sheet = Some((drawing.clone(), sheet));
         Ok(())
     }
 
@@ -85,7 +85,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn paste_drawing_sheet(&mut self, id: DocumentId) -> Result<String, WorkspaceError> {
         let nothing = || WorkspaceError::Invalid("paste sheet: expected a copied sheet".into());
-        let (from, sheet) = self.state.copied_sheet.clone().ok_or_else(nothing)?;
+        let (from, sheet) = self.state.aux.copied_sheet.clone().ok_or_else(nothing)?;
         let (name, _) = self.state.edit_drawing(id, "Paste Sheet", |drawing| {
             let pasted = drawing.paste_sheet_from(&from, sheet);
             let index = pasted.map_err(|cause| {

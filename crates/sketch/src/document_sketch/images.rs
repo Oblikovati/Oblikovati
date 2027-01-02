@@ -3,6 +3,9 @@
 use super::*;
 use crate::sketch::SketchEntityId;
 
+/// An image has a place, a size, and an angle, and its sides keep their proportion.
+const IMAGE_FREEDOM: usize = 4;
+
 /// Dihedral orientation of a placed sketch image (90-degree CCW turns followed by horizontal flip).
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq, serde::Serialize, serde::Deserialize)]
 pub struct SketchImageOrientation {
@@ -105,21 +108,22 @@ impl SketchImageOrientation {
         src_w: usize,
         src_h: usize,
     ) -> (usize, usize) {
-        let (out_w, _out_h) = self.output_dimensions(src_w, src_h);
-        let rx = if self.flip_horizontal {
+        let rx = self.flipped_x(dx, src_w, src_h);
+        let (mx, my) = (src_w.saturating_sub(1), src_h.saturating_sub(1));
+        match self.quarter_turns_ccw % 4 {
+            0 => (rx, dy),
+            1 => (mx.saturating_sub(dy), rx),
+            2 => (mx.saturating_sub(rx), my.saturating_sub(dy)),
+            _ => (dy, my.saturating_sub(rx)),
+        }
+    }
+
+    fn flipped_x(self, dx: usize, src_w: usize, src_h: usize) -> usize {
+        let (out_w, _) = self.output_dimensions(src_w, src_h);
+        if self.flip_horizontal {
             out_w.saturating_sub(1).saturating_sub(dx)
         } else {
             dx
-        };
-        let ry = dy;
-        match self.quarter_turns_ccw % 4 {
-            0 => (rx, ry),
-            1 => (src_w.saturating_sub(1).saturating_sub(ry), rx),
-            2 => (
-                src_w.saturating_sub(1).saturating_sub(rx),
-                src_h.saturating_sub(1).saturating_sub(ry),
-            ),
-            _ => (ry, src_h.saturating_sub(1).saturating_sub(rx)),
         }
     }
 }
@@ -174,6 +178,19 @@ impl SketchImage {
             height,
             rotation,
             opacity,
+            ..Self::default_options()
+        }
+    }
+
+    fn default_options() -> Self {
+        Self {
+            id: SketchEntityId(0),
+            reference: String::new(),
+            anchor: [0.0, 0.0],
+            width: 0.0,
+            height: 0.0,
+            rotation: 0.0,
+            opacity: default_opacity(),
             name: String::new(),
             ordinal: 0,
             linked: false,
@@ -212,14 +229,38 @@ impl SketchImage {
         [[x, y], [x + w, y], [x + w, y + h], [x, y + h]]
     }
 
+    /// The corners after the rotation of the image about its anchor, in the order of [`Self::corners`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchEntityId, SketchImage};
+    /// let quarter = std::f64::consts::FRAC_PI_2;
+    /// let image = SketchImage::new(SketchEntityId(1), "a.png".into(), [1.0, 1.0], 2.0, 1.0, quarter, 1.0);
+    /// let [_, right, ..] = image.outline();
+    /// assert!((right[0] - 1.0).abs() < 1e-12 && (right[1] - 3.0).abs() < 1e-12);
+    /// ```
+    pub fn outline(&self) -> [[f64; 2]; 4] {
+        let (sin, cos) = self.rotation.sin_cos();
+        let [x, y] = self.anchor;
+        self.corners().map(|corner| {
+            let [along, up] = [corner[0] - x, corner[1] - y];
+            [x + along * cos - up * sin, y + along * sin + up * cos]
+        })
+    }
+
     /// Four boundary edges `[bottom, right, top, left]` in sketch cm.
     pub fn boundary_edges(&self) -> [([f64; 2], [f64; 2]); 4] {
-        let [bl, br, tr, tl] = self.corners();
+        let [bl, br, tr, tl] = self.outline();
         [(bl, br), (br, tr), (tr, tl), (tl, bl)]
     }
 
     /// Validate image reference, coordinates, dimensions, rotation, and opacity.
     pub fn validate(&self) -> Result<(), SketchError> {
+        self.validate_identity()?;
+        self.validate_geometry()
+    }
+
+    fn validate_identity(&self) -> Result<(), SketchError> {
         if self.id.0 == 0 {
             return Err(SketchError::Definition(
                 "sketch image ID 0: expected a nonzero entity identity".into(),
@@ -230,6 +271,25 @@ impl SketchImage {
                 "sketch image reference: expected a non-empty path without NUL".into(),
             ));
         }
+        Ok(())
+    }
+
+    fn validate_geometry(&self) -> Result<(), SketchError> {
+        self.validate_dimensions()?;
+        if !self.rotation.is_finite() {
+            return Err(SketchError::Definition(
+                "sketch image rotation: expected a finite angle".into(),
+            ));
+        }
+        if !self.opacity.is_finite() || self.opacity <= 0.0 || self.opacity > 1.0 {
+            return Err(SketchError::Definition(
+                "sketch image opacity: expected a finite value in (0, 1]".into(),
+            ));
+        }
+        Ok(())
+    }
+
+    fn validate_dimensions(&self) -> Result<(), SketchError> {
         if !self.anchor[0].is_finite() || !self.anchor[1].is_finite() {
             return Err(SketchError::Definition(
                 "sketch image anchor: expected finite coordinates".into(),
@@ -244,16 +304,6 @@ impl SketchImage {
                 "sketch image size: expected finite positive width and height".into(),
             ));
         }
-        if !self.rotation.is_finite() {
-            return Err(SketchError::Definition(
-                "sketch image rotation: expected a finite angle".into(),
-            ));
-        }
-        if !self.opacity.is_finite() || self.opacity <= 0.0 || self.opacity > 1.0 {
-            return Err(SketchError::Definition(
-                "sketch image opacity: expected a finite value in (0, 1]".into(),
-            ));
-        }
         Ok(())
     }
 }
@@ -262,6 +312,19 @@ impl PlacedSketch {
     /// Inspect inserted raster images on this sketch in authored order.
     pub fn images(&self) -> &[SketchImage] {
         &self.images
+    }
+
+    /// The free sizes of the images: each one has two for its place, one for its size, and one for
+    /// its angle.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn free(sketch: &oblikovati_sketch::PlacedSketch) -> usize {
+    ///     sketch.image_freedom()
+    /// }
+    /// ```
+    pub fn image_freedom(&self) -> usize {
+        self.images.len() * IMAGE_FREEDOM
     }
 
     /// Look up one placed raster image by entity ID.
@@ -289,20 +352,21 @@ impl DocumentSketches {
         mut image: SketchImage,
     ) -> Result<(), SketchError> {
         image.validate()?;
-        if self.entity_ids().contains(&image.id.0) {
+        self.require_unique_image_id(image.id)?;
+        let index = self.index(sketch)?;
+        let target = &mut self.sketches[index];
+        assign_default_image_label(&mut image, target);
+        target.images.push(image);
+        Ok(())
+    }
+
+    fn require_unique_image_id(&self, id: SketchEntityId) -> Result<(), SketchError> {
+        if self.entity_ids().contains(&id.0) {
             return Err(SketchError::Definition(format!(
                 "sketch image entity ID {}: expected a unique entity identity",
-                image.id.0
+                id.0
             )));
         }
-        let index = self.index(sketch)?;
-        if image.ordinal == 0 {
-            image.ordinal = self.sketches[index].next_image_ordinal();
-        }
-        if image.name.trim().is_empty() {
-            image.name = format!("Image{}", image.ordinal);
-        }
-        self.sketches[index].images.push(image);
         Ok(())
     }
 
@@ -398,5 +462,14 @@ impl DocumentSketches {
             self.add_image(sketch.id, image.clone())?;
         }
         Ok(())
+    }
+}
+
+fn assign_default_image_label(image: &mut SketchImage, target: &PlacedSketch) {
+    if image.ordinal == 0 {
+        image.ordinal = target.next_image_ordinal();
+    }
+    if image.name.trim().is_empty() {
+        image.name = format!("Image{}", image.ordinal);
     }
 }

@@ -2,7 +2,7 @@
 //! Snapshot of command availability and validation.
 use super::*;
 use crate::declarative::view_models::drawing::GuiDrawingDocument;
-pub use methods::{GuiAuthoringContext, GuiWindowChrome};
+pub use methods::{GuiAuthoringContext, GuiFreeformDisplay, GuiWindowChrome};
 /// Command availability derived from the active document owner.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiCommandState {
@@ -23,6 +23,8 @@ pub struct GuiCommandState {
     pub keymap: Option<std::sync::Arc<oblikovati_command_core::Keymap>>,
     /// Pointer coordinates in the current document’s displayed length unit.
     pub viewport_coordinates: Option<[f64; 2]>,
+    /// The sizes at the pointer that the active drawing tool gives to the status line.
+    pub sketch_sizes: Option<String>,
     /// Camera magnification as a percentage of the default camera scale.
     pub viewport_zoom_percent: Option<u64>,
     pub document_units: Option<oblikovati_api::wire::DocumentUnitsInfo>,
@@ -37,15 +39,15 @@ pub struct GuiCommandState {
     pub sketch_inference_scope: Option<oblikovati_api::wire::SketchInferenceScopeView>,
     /// The pixel of the click that selected a face; the face label and the toolbar are beside it.
     pub face_toolbar_anchor: Option<[i32; 2]>,
+    /// The clicked point or curve of a 3D sketch that is not open.
+    pub sketch_item_place: Option<GuiSketchItemPlace>,
     /// The host provides the rectangular sketch-pattern command.
     pub sketch_pattern_available: bool,
+    /// The circle command that the user started last; the Circle button starts it again.
+    pub last_circle_tool: Option<crate::GuiSketchTool>,
     pub active_sketch: Option<oblikovati_foundation::DocumentSketchId>,
-    /// The current sketch plane, used to project display-only axes.
+    /// The current sketch plane, used for the inclined-view hint of the status bar.
     pub active_sketch_plane: Option<oblikovati_viewport::ViewportPlaneFrame>,
-    /// Sketch axes projected into framebuffer pixels by the desktop frame.
-    pub sketch_axes: Vec<[[i32; 2]; 2]>,
-    /// Projected active-sketch minor and major grid lines.
-    pub sketch_grid: crate::GuiSketchGrid,
     pub color_scheme: Option<crate::GuiColorSchemeState>,
     pub theme: Option<crate::GuiThemeState>,
     pub browser: Option<crate::GuiModelBrowser>,
@@ -65,6 +67,7 @@ pub struct GuiCommandState {
     pub drawing_updates_deferred: bool,
     pub prompts: oblikovati_command_core::PromptPreferences,
     pub projects: Vec<GuiProject>,
+    pub project_reply: crate::GuiProjectReply,
     /// Native template files in the selected project, if it supplies a catalog.
     pub project_templates: std::sync::Arc<[crate::GuiProjectTemplate]>,
     /// Changes when the active project's catalog is rebuilt.
@@ -82,6 +85,10 @@ pub struct GuiCommandState {
     /// Typed document metadata for the iProperties editor.
     pub document_properties: Vec<oblikovati_api::wire::PropertyInfo>,
     pub authoring: GuiAuthoringContext,
+    /// Live Freeform display toggle states shown on the contextual Freeform ribbon.
+    pub freeform_display: GuiFreeformDisplay,
+    /// Whether the Shape Generator triangular mesh overlay is toggled on.
+    pub shape_generator_mesh_view: bool,
     pub undo_label: Option<String>,
     pub redo_label: Option<String>,
     /// Every step that can be undone, oldest first.
@@ -105,6 +112,8 @@ pub struct GuiCommandState {
     pub relationship_window: Option<crate::GuiRelationshipWindow>,
     /// The Appearance Browser, the Appearance Editor, or its Texture Editor is open.
     pub appearance: Option<std::sync::Arc<crate::GuiAppearanceWindows>>,
+    /// The Material Editor is open.
+    pub material_editor: Option<std::sync::Arc<crate::GuiMaterialEditor>>,
     /// The Drive or the Modify window of a relationship is open.
     pub motion_window: Option<crate::GuiMotionWindow>,
     /// Relationship Conflict Analysis is open.
@@ -121,8 +130,16 @@ pub struct GuiCommandState {
     pub simplify_needs_file: bool,
     /// The notice before a component is suppressed or comes back is open.
     pub suppression_notice: bool,
+    /// The instructions of Close Loop wait for an answer.
+    pub close_loop_notice: bool,
+    /// The open window of Sketch Doctor.
+    pub sketch_doctor: Option<crate::GuiSketchDoctor>,
+    /// Hide Others hides everything around the open sketch.
+    pub only_sketch_shown: bool,
     /// A message about the sheet that the user must confirm.
     pub sheet_notice: Option<crate::GuiSheetNotice>,
+    /// The picture in the open window of Show Image.
+    pub image_view: Option<crate::GuiImageView>,
     /// The Place Component window is open.
     pub choosing_component: bool,
     /// Components below the last click, for Select Other.
@@ -139,10 +156,19 @@ pub struct GuiCommandState {
     pub dimensions_needed: Option<usize>,
     /// The items at the place of the last click in a sketch.
     pub sketch_pick_cue: Option<crate::GuiSketchPickCue>,
+    /// The window that the user drags around sketch entities now.
+    pub selection_window: Option<crate::GuiSelectionWindow>,
+    /// The free line around the items to pick, in window pixels; empty when the user draws none.
+    pub selection_lasso: Vec<[i32; 2]>,
     /// The start of the typed positions, while a sketch tool can take one.
     pub sketch_triad: Option<crate::GuiSketchTriad>,
+    /// The toolbar and the triad of 3D Transform.
+    pub spatial_transform:
+        Option<crate::declarative::sketch3d_panels::transform_bar::GuiTransformBar>,
     /// The report of the running Measure command.
     pub measure_panel: Option<crate::GuiMeasurePanel>,
+    /// The fields and the results of Subdiv Check Model, as long as its window is open.
+    pub subdiv_check: Option<oblikovati_command_core::PropertyPanelSpec>,
     /// Projected by the frame, which owns the camera.
     pub constraint_glyphs: Vec<crate::GuiConstraintGlyph>,
     /// Whether the edited sketch currently shows degrees-of-freedom indicators.
@@ -153,6 +179,8 @@ pub struct GuiCommandState {
     pub addin_menu_rows: Vec<(String, oblikovati_api::wire::ContextMenuItemSpec)>,
     /// The lines of the add-in gizmos: window pixels, a color, and a name at the first pixel.
     pub gizmo_lines: Vec<(Vec<[i32; 2]>, [f32; 4], String)>,
+    /// As `gizmo_lines`, and each name has a background, because it can be on a surface of any color.
+    pub backed_labels: Vec<(Vec<[i32; 2]>, [f32; 4], String)>,
     /// The running command of the drawing in front.
     pub sheet_tool: crate::GuiSheetTool,
     /// The view that the user selected on the sheet in front.
@@ -161,15 +189,33 @@ pub struct GuiCommandState {
     pub drawing_prompt: Option<crate::GuiDrawingPrompt>,
     /// The text of a note or of a caption that the user edits.
     pub text_editor: Option<crate::GuiTextEditor>,
-    /// The panel of a base view waits for the file of its model.
+    /// The table of the model states of the part in front, with the last check of an edited table.
+    pub model_state_table: Option<std::sync::Arc<crate::GuiModelStateTable>>,
+    /// The format of that text when it is a text of a sketch; a note has none.
+    pub sketch_text: Option<crate::GuiSketchTextControls>,
+    /// The file of the component for a drawing layout, while its dialog is open.
+    pub layout_component: Option<String>,
+    /// The panel of a base view or the dialog of a layout waits for the file of a model.
     pub chooses_model_file: bool,
     pub section_view: crate::GuiSectionViewState,
     /// The Create Constraint notice that the host wants to show.
     pub constraint_dialog: Option<crate::GuiConstraintDialogState>,
+    /// The sketch tools change the geometry of a block, until the user finishes it.
+    pub edits_sketch_block: bool,
     /// The types of relation marks that the open Constraint Visibility dialog changes.
     pub constraint_filters: Option<crate::GuiConstraintFilters>,
     /// The applied look of the curvature combs, while the Curvature Settings window is open.
     pub curvature_settings: Option<oblikovati_command_core::CurvatureCombLook>,
+    /// The Geometry Format window, while it is open.
+    pub curve_format: Option<crate::GuiCurveFormatWindow>,
+    /// The Geometry-Text window, while it is open.
+    pub path_text: Option<crate::GuiPathTextWindow>,
+    /// The open window of the sketch images.
+    pub sketch_image_window: Option<crate::GuiSketchImageWindow>,
+    /// The open window of Import Points or Import AutoCAD drawing.
+    pub sketch_import_window: Option<crate::GuiSketchImportWindow>,
+    /// The accepted tension of the selected spline, while the Spline Tension window is open.
+    pub spline_tension: Option<u8>,
     /// The menu of the right mouse button in the viewport.
     pub viewport_menu: Option<crate::GuiViewportMenu>,
     pub sketch_move: Option<crate::GuiSketchMoveStatus>,
@@ -187,6 +233,8 @@ pub struct GuiCommandState {
     pub document_pictures_available: bool,
     /// The categories that the window shows; `None` before the host reports them.
     pub object_visibility: Option<oblikovati_api::wire::ObjectVisibilityView>,
+    /// Whether surface analysis display (e.g. Zebra) is currently shown on the active part.
+    pub analysis_visible: bool,
     pub origin_planes: Vec<crate::GuiOriginPlane>,
     pub origin_visibility: oblikovati_command_core::OriginVisibility,
     /// Top left pixel of the box around the selected items; the toolbar is above it.
@@ -197,6 +245,8 @@ pub struct GuiCommandState {
     pub inspected_file: Option<crate::GuiInspectedFile>,
     /// A face of the model is chosen in the view.
     pub model_face_chosen: bool,
+    /// Something is picked that Copy can put on the clipboard.
+    pub can_copy: bool,
     /// Current exact solid edge selection count.
     pub selected_edge_count: usize,
     /// Generation of the active document for generation-scoped feature drafts.
@@ -210,6 +260,8 @@ pub struct GuiCommandState {
     /// How the view looks at the model, for the orientation control.
     pub view_axes: Option<crate::GuiViewAxes>,
     pub document_windows: Vec<crate::GuiDocumentWindow>,
+    /// The views that have a name of their own, such as Top, by the identity of their window.
+    pub window_views: std::collections::BTreeMap<u64, String>,
     pub active_window: Option<u64>,
     pub recent_documents: Vec<crate::GuiRecentDocument>,
     pub sketch_delete_available: bool,

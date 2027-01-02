@@ -5,12 +5,14 @@
 use super::eval_helpers::prism_failure_kind;
 use super::*;
 use crate::feature::{
-    FeatureId, non_parametric_base::NonParametricBaseOutputType, part::PartFeatureFailure,
-    surfacing_feature::ResolvedSurfacingFeature,
+    FeatureId,
+    non_parametric_base::{BrepBodyModel, NonParametricBaseOutputType},
+    part::PartFeatureFailure,
+    surfacing_feature::{OutputRole, ResolvedSurfacingFeature},
 };
 use crate::kernel::{
     BlendNamedTopology, EvaluationFailureKind,
-    transient_brep::{build_model_definition_shape, certify_shape},
+    transient_brep::{build_model_definition_shape, certify_shape, try_build_facet_sheet},
 };
 use martensite_tkbrep::{
     brep::BRepBuilder,
@@ -20,27 +22,14 @@ use martensite_tkbrep::{
 use martensite_tkg3d::top_abs::ShapeEnum;
 
 fn wrap_faces_as_shell(shape: Shape) -> Result<Shape, String> {
-    if matches!(shape.shape_type(), Ok(ShapeEnum::Shell)) {
+    if matches!(shape.shape_type(), Ok(ShapeEnum::Shell)) || is_populated_shell_compound(&shape)? {
         return Ok(shape);
     }
-    // Preserve multi-shell compounds (e.g. TrimKeepRegion::Divide) so distinct
-    // disconnected shells are not collapsed into a single invalid shell (#4253, S24).
-    if matches!(shape.shape_type(), Ok(ShapeEnum::Compound)) {
-        let shell_exp = Explorer::new(&shape, ShapeEnum::Shell, ShapeEnum::Shape)
-            .map_err(|e| format!("surfacing compound shell explorer: {e}"))?;
-        let face_exp = Explorer::new(&shape, ShapeEnum::Face, ShapeEnum::Shape)
-            .map_err(|e| format!("surfacing compound face explorer: {e}"))?;
-        if shell_exp.more() && face_exp.more() {
-            return Ok(shape);
-        }
-    }
-    let builder = BRepBuilder::default();
-    let mut shell = Shell::default();
+    let (builder, mut shell, mut count) = (BRepBuilder::default(), Shell::default(), 0usize);
     builder.make_shell(&mut shell);
     let mut shell_shape = shell.into_shape();
     let mut exp = Explorer::new(&shape, ShapeEnum::Face, ShapeEnum::Shape)
         .map_err(|e| format!("surfacing shell explorer: {e}"))?;
-    let mut count = 0usize;
     for face in &mut exp {
         builder
             .add(&mut shell_shape, &face)
@@ -51,6 +40,17 @@ fn wrap_faces_as_shell(shape: Shape) -> Result<Shape, String> {
         return Err("surfacing feature produced no faces".into());
     }
     Ok(shell_shape)
+}
+
+fn is_populated_shell_compound(shape: &Shape) -> Result<bool, String> {
+    if !matches!(shape.shape_type(), Ok(ShapeEnum::Compound)) {
+        return Ok(false);
+    }
+    let shell_exp = Explorer::new(shape, ShapeEnum::Shell, ShapeEnum::Shape)
+        .map_err(|e| format!("surfacing compound shell explorer: {e}"))?;
+    let face_exp = Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape)
+        .map_err(|e| format!("surfacing compound face explorer: {e}"))?;
+    Ok(shell_exp.more() && face_exp.more())
 }
 
 fn ensure_wire_edges(shape: Shape) -> Result<Shape, String> {
@@ -83,12 +83,12 @@ fn classify_surfacing_output(
 }
 
 fn build_certified_surfacing_shape(
-    input: &ResolvedSurfacingFeature,
+    body_model: &BrepBodyModel,
 ) -> Result<(Shape, NonParametricBaseOutputType, bool), String> {
-    let body_model = input
-        .operation
-        .build_body_model_with_options(&input.eval_options())?;
-    let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(&body_model)?;
+    if let Some(sheet) = try_build_facet_sheet(body_model)? {
+        return Ok((sheet, NonParametricBaseOutputType::Surface, true));
+    }
+    let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(body_model)?;
     let (shape, output_type) = classify_surfacing_output(raw_shape, has_faces, body_model.solid)?;
     certify_shape(&shape, "surfacingFeature")?;
     Ok((shape, output_type, has_faces))
@@ -102,20 +102,47 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         input: ResolvedSurfacingFeature,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let invalid = |msg| prism_failure_kind(feature, EvaluationFailureKind::InvalidResult, msg);
-        let (shape, output_type, has_faces) =
-            build_certified_surfacing_shape(&input).map_err(invalid)?;
-        let resolution = self.source_body_resolution(&shape).map_err(invalid)?;
-        let topology = BlendNamedTopology::from_non_parametric_base(
-            self.history,
-            self.document,
-            feature,
-            output_type,
-            has_faces,
-            shape,
-            resolution,
-        )
-        .map_err(invalid)?;
-        Ok(NamedSolid::Derived(Box::new(topology)))
+        let named = self.named_surfacing_topology(feature, &input);
+        let topo = named.map_err(|cause| {
+            prism_failure_kind(feature, EvaluationFailureKind::InvalidResult, cause)
+        })?;
+        Ok(NamedSolid::Derived(Box::new(topo)))
+    }
+
+    fn named_surfacing_topology(
+        &self,
+        feature: FeatureId,
+        input: &ResolvedSurfacingFeature,
+    ) -> Result<BlendNamedTopology, String> {
+        let body = input.build_body()?;
+        let (shape, kind, has_faces) = build_certified_surfacing_shape(&body)?;
+        let res = self.source_body_resolution(&shape)?;
+        let (h, d) = (self.history, self.document);
+        if let Some(numbers) = input.source_edge_numbers(&body) {
+            let edges = (shape, &numbers[..]);
+            return BlendNamedTopology::from_renumbered_surface(h, (d, feature), edges, res);
+        }
+        self.name_surfacing_shape(feature, input, (shape, kind, has_faces), res)
+    }
+
+    fn name_surfacing_shape(
+        &self,
+        feature: FeatureId,
+        input: &ResolvedSurfacingFeature,
+        (shape, kind, has_faces): (Shape, NonParametricBaseOutputType, bool),
+        res: Option<PrismResolution>,
+    ) -> Result<BlendNamedTopology, String> {
+        let (h, d) = (self.history, self.document);
+        let tag = input.role.map(OutputRole::tag);
+        match (tag, input.operation.curve_parents()) {
+            // An additional body has the name of its role in its keys (#4405).
+            (Some(tag), _) => BlendNamedTopology::from_tagged_shell(h, d, feature, tag, shape, res),
+            (_, Some(from)) => {
+                BlendNamedTopology::from_section_curves(h, (d, feature), &from, shape, res)
+            }
+            _ => BlendNamedTopology::from_non_parametric_base(
+                h, d, feature, kind, has_faces, shape, res,
+            ),
+        }
     }
 }

@@ -87,6 +87,7 @@ fn replace_cv(
 fn add_patch_feature(doc: &mut PartDocument, name: &str, patch: NurbsSurfacePatch) -> FeatureId {
     let op = SurfacingOperation::SurfaceOffset {
         base_surface: patch,
+        base_body: None,
         distance: 0.0,
     };
     let def = SurfacingFeatureDefinition::new(op).unwrap();
@@ -97,6 +98,7 @@ fn add_patch_feature(doc: &mut PartDocument, name: &str, patch: NurbsSurfacePatc
 fn replace_patch_feature(doc: &mut PartDocument, fid: FeatureId, patch: NurbsSurfacePatch) {
     let op = SurfacingOperation::SurfaceOffset {
         base_surface: patch,
+        base_body: None,
         distance: 0.0,
     };
     let def = SurfacingFeatureDefinition::new(op).unwrap();
@@ -201,6 +203,7 @@ fn resolve_full_propagates_broken_master_and_guide_rail_refs() {
         d1: NurbsCurve3D::line([4., 0., 0.], [4., 4., 0.]),
         crown: 0.0,
         boundary_continuity: Some(ContinuityOrder::G1Tangent),
+        fill: Default::default(),
     };
     let bad_master = SquareBoundaryOptions {
         constraints: vec![SquareBoundaryConstraint {
@@ -216,6 +219,7 @@ fn resolve_full_propagates_broken_master_and_guide_rail_refs() {
         guide_rails: Vec::new(),
         guide_rail_refs: Vec::new(),
         side_curve_refs: Vec::new(),
+        edge_orders: Vec::new(),
     };
     let def1 = SurfacingFeatureDefinition::new_with_eval_options(
         op.clone(),
@@ -236,6 +240,7 @@ fn resolve_full_propagates_broken_master_and_guide_rail_refs() {
         guide_rails: vec![NurbsCurve3D::line([2., 0., 0.], [2., 4., 0.])],
         guide_rail_refs: vec![SurfacingGeometryRef::sketch_curve("MissingSketch", Some(0))],
         side_curve_refs: Vec::new(),
+        edge_orders: Vec::new(),
     };
     let def2 = SurfacingFeatureDefinition::new_with_eval_options(
         op,

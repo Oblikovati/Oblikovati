@@ -15,6 +15,7 @@ fn sample_helix() -> SpatialSketchHelix {
         start_angle_radians: 0.0,
         construction: false,
         endpoints: None,
+        variation: Default::default(),
     }
 }
 
@@ -58,7 +59,7 @@ fn rejects_invalid_axis_radius_or_taper() {
 #[test]
 fn clockwise_reverses_winding_and_start_angle_rotates_azimuth() {
     let ccw = sample_helix();
-    let mut cw = ccw;
+    let mut cw = ccw.clone();
     cw.clockwise = true;
     let p_ccw = ccw.point_at(0.25).unwrap();
     let p_cw = cw.point_at(0.25).unwrap();
@@ -69,7 +70,7 @@ fn clockwise_reverses_winding_and_start_angle_rotates_azimuth() {
     assert!(t_ccw[1] > 0.0 && t_cw[1] < 0.0);
     assert!((t_ccw[2] - t_cw[2]).abs() < 1e-12);
 
-    let mut shifted = ccw;
+    let mut shifted = ccw.clone();
     shifted.start_angle_radians = FRAC_PI_2;
     let p0 = shifted.point_at(0.0).unwrap();
     assert!(p0[0].abs() < 1e-12 && (p0[1] - 1.0).abs() < 1e-12 && p0[2].abs() < 1e-12);

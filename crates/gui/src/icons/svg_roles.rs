@@ -114,22 +114,21 @@ impl SvgRolePass {
             .map_err(|cause| format!("icon SVG: expected a complete role document: {cause}"))
     }
 }
+const ALLOWED_SHAPES: &[&str] = &[
+    "svg", "g", "path", "rect", "circle", "ellipse", "line", "polyline", "polygon",
+];
+const FORBIDDEN_ATTRS: &[&str] = &["href", "style", "class", "filter", "mask", "clip-path"];
+
 fn validate_element(
     name: &str,
     attrs: &[xml::attribute::OwnedAttribute],
     depth: usize,
     count: usize,
 ) -> Result<(), String> {
-    let shape = matches!(
-        name,
-        "svg" | "g" | "path" | "rect" | "circle" | "ellipse" | "line" | "polyline" | "polygon"
-    );
-    let external = attrs.iter().any(|attr| {
-        matches!(
-            attr.name.local_name.as_str(),
-            "href" | "style" | "class" | "filter" | "mask" | "clip-path"
-        )
-    });
+    let shape = ALLOWED_SHAPES.contains(&name);
+    let external = attrs
+        .iter()
+        .any(|a| FORBIDDEN_ATTRS.contains(&a.name.local_name.as_str()));
     if !shape || external || depth >= 64 || count > 4096 {
         return Err(format!(
             "icon element {name:?}, depth {depth}, count {count}, external/style {external}: expected self-contained vector shapes, depth below 64 and at most 4096 elements"

@@ -4,10 +4,10 @@
 
 use super::{
     ActiveDomainPanels, BrowserFeatureRow, CatalogCommandSearch, DeclarativeCommandWindow,
-    DeclarativeCustomize, DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeQuickAccess,
-    DeclarativeRibbon, DeclarativeSoftwareUpdate, EngineDeclarativeDocks, GenericPropertyPanel,
-    PartPanelKind, PropertyPanelEvent, ShellPanelInteraction, SoftwareUpdateSnapshot,
-    assembly_panels::AssemblyPanelKind, sketch3d_panels::Sketch3DPanelKind,
+    DeclarativeGuiEvent, DeclarativeModelBrowser, DeclarativeSoftwareUpdate,
+    EngineDeclarativeDocks, GenericPropertyPanel, PartPanelKind, PropertyPanelEvent, QatEntry,
+    ShellPanelInteraction, SoftwareUpdateSnapshot, assembly_panels::AssemblyPanelKind,
+    prompt_frequency, sketch3d_panels::Sketch3DPanelKind,
 };
 use crate::{GuiFrameEngine, GuiFrameOutput, GuiInputEvent};
 use imgui::{Key, Ui};
@@ -38,17 +38,13 @@ impl EngineDeclarativeDocks {
             model_browser: closed_model_browser(),
             software_update: DeclarativeSoftwareUpdate::default(),
             measure: Default::default(),
-            command_search: CatalogCommandSearch::default(),
-            quick_access: default_quick_access(),
-            ribbon: DeclarativeRibbon::default(),
-            customize: DeclarativeCustomize::default(),
+            subdiv_check: Default::default(),
             show_key_tips: false,
-            customize_open: false,
             shell_panels: ShellPanelInteraction::default(),
             last_committed_shell_spec: None,
             last_cancelled_shell_panel: None,
             active_panels: ActiveDomainPanels::default(),
-            standalone_repl: CommandRepl::new(CommandCatalog::new()),
+            standalone_repl: CommandRepl::new(CommandCatalog::with_canonical_defaults()),
             pending_events: Vec::new(),
             operation_dialogs: Default::default(),
             addin_panels: Default::default(),
@@ -93,6 +89,11 @@ impl EngineDeclarativeDocks {
         events
     }
 
+    /// The Material Browser is a window of its own, not a panel with fields (#4429).
+    pub(crate) fn shows_materials(&self) -> bool {
+        self.shell_panels.active_panel() == Some(super::ShellPanelKind::MaterialAppearanceBrowser)
+    }
+
     /// Render active M50/M51 declarative surfaces inside the canonical `GuiFrameEngine` ImGui frame.
     pub(crate) fn draw_embedded_surfaces(
         &mut self,
@@ -102,7 +103,9 @@ impl EngineDeclarativeDocks {
     ) {
         events.append(&mut self.pending_events);
         let mut panel_events = Vec::new();
-        self.property_panel.draw(ui, None, &mut panel_events);
+        if !self.shows_materials() {
+            prompt_frequency::draw_question_panel(ui, &mut self.property_panel, &mut panel_events);
+        }
         self.sync_shell_panel_events(&panel_events);
         if !self.property_panel.is_open() {
             self.active_panels.part = None;
@@ -113,7 +116,7 @@ impl EngineDeclarativeDocks {
         self.software_update.draw(ui, events);
     }
 
-    /// Render optional `Workspace`-backed declarative chrome (`Customize`) when opened.
+    /// Render optional `Workspace`-backed declarative overlays (`Model Browser`) when opened.
     pub(crate) fn draw_workspace_overlays(
         &mut self,
         ui: &Ui,
@@ -124,27 +127,6 @@ impl EngineDeclarativeDocks {
             self.model_browser
                 .draw(ui, ctx.document_title, ctx.browser_rows, events);
         }
-        if self.customize_open {
-            self.draw_customize_window(ui, ctx.router, events);
-        }
-    }
-
-    fn draw_customize_window(
-        &mut self,
-        ui: &Ui,
-        router: &KeyboardRouter,
-        events: &mut Vec<DeclarativeGuiEvent>,
-    ) {
-        let mut open = true;
-        crate::widget_abi::window_size(ui, [420., 360.], imgui::Condition::FirstUseEver);
-        ui.window("Customize Commands")
-            .opened(&mut open)
-            .collapsible(false)
-            .build(|| {
-                record_customize_dialog(ui);
-                self.customize.draw(ui, router, &self.quick_access, events);
-            });
-        self.customize_open = open;
     }
 }
 
@@ -158,18 +140,6 @@ fn closed_model_browser() -> DeclarativeModelBrowser {
     let mut b = DeclarativeModelBrowser::default();
     b.set_open(false);
     b
-}
-
-fn default_quick_access() -> DeclarativeQuickAccess {
-    DeclarativeQuickAccess::with_commands(["Create.Extrude", "Modify.Fillet", "Modify.Chamfer"])
-}
-
-fn record_customize_dialog(ui: &Ui) {
-    crate::accessibility::record_current_window(
-        ui,
-        crate::GuiAccessibleRole::Dialog,
-        "Customize Commands",
-    );
 }
 
 fn is_update_shortcut(ui: &Ui) -> bool {
@@ -191,6 +161,7 @@ fn forward_panel_events(
 }
 
 impl GuiFrameEngine {
+    /// Opens the generic declarative property panel with `spec`, clearing any active domain panel state.
     pub fn open_property_panel(&mut self, spec: PropertyPanelSpec) {
         self.clear_active_domain_panels();
         self.declarative.property_panel.open(spec);
@@ -283,79 +254,145 @@ impl GuiFrameEngine {
         self.declarative.active_panels.sketch3d
     }
 
+    /// Replaces the active declarative property panel specification in place.
     pub fn update_property_panel(&mut self, spec: PropertyPanelSpec) {
         self.declarative.property_panel.update_spec(spec);
     }
 
+    /// Closes the declarative property panel and clears any active domain panel state.
     pub fn close_property_panel(&mut self) {
         self.clear_active_domain_panels();
         self.declarative.property_panel.close();
     }
 
+    /// Returns a shared reference to the declarative generic property panel.
     pub fn property_panel(&self) -> &GenericPropertyPanel {
         &self.declarative.property_panel
     }
 
+    /// Returns a mutable reference to the declarative generic property panel.
     pub fn property_panel_mut(&mut self) -> &mut GenericPropertyPanel {
         &mut self.declarative.property_panel
     }
 
+    /// Returns a shared reference to the docked declarative command window.
     pub fn command_window(&self) -> &DeclarativeCommandWindow {
         &self.declarative.command_window
     }
 
+    /// Returns a mutable reference to the docked declarative command window.
     pub fn command_window_mut(&mut self) -> &mut DeclarativeCommandWindow {
         &mut self.declarative.command_window
     }
 
+    /// Returns a shared reference to the declarative catalog command search state.
     pub fn command_search_declarative(&self) -> &CatalogCommandSearch {
-        &self.declarative.command_search
+        &self.command_search
     }
 
+    /// Returns a mutable reference to the declarative catalog command search state.
     pub fn command_search_declarative_mut(&mut self) -> &mut CatalogCommandSearch {
-        &mut self.declarative.command_search
+        &mut self.command_search
     }
 
-    pub fn quick_access_declarative(&self) -> &DeclarativeQuickAccess {
-        &self.declarative.quick_access
+    /// Pin any catalog command ID or label to the live Quick Access Toolbar for the active document kind.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// assert!(engine.pin_quick_access_command("File.Save"));
+    /// ```
+    pub fn pin_quick_access_command(&mut self, command_id: impl AsRef<str>) -> bool {
+        self.quick_access
+            .pin_for_document(self.known_document_type, command_id.as_ref())
     }
 
-    pub fn quick_access_declarative_mut(&mut self) -> &mut DeclarativeQuickAccess {
-        &mut self.declarative.quick_access
+    /// Remove a pinned command from the live Quick Access Toolbar for the active document kind.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// let _ = engine.unpin_quick_access_command("File.Save");
+    /// ```
+    pub fn unpin_quick_access_command(&mut self, command_id: &str) -> bool {
+        self.quick_access
+            .unpin_for_document(self.known_document_type, command_id)
     }
 
+    /// Resolve pinned Quick Access Toolbar commands for the active document kind against `catalog`.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// # use oblikovati_command_core::CommandCatalog;
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let engine = GuiFrameEngine::new().unwrap();
+    /// let catalog = CommandCatalog::with_canonical_defaults();
+    /// let _entries = engine.quick_access_entries(&catalog);
+    /// ```
+    pub fn quick_access_entries(&self, catalog: &CommandCatalog) -> Vec<QatEntry> {
+        self.quick_access
+            .pinned_entries(self.known_document_type, catalog)
+    }
+
+    /// Returns a shared reference to the declarative model browser.
     pub fn model_browser_declarative(&self) -> &DeclarativeModelBrowser {
         &self.declarative.model_browser
     }
 
+    /// Returns a mutable reference to the declarative model browser.
     pub fn model_browser_declarative_mut(&mut self) -> &mut DeclarativeModelBrowser {
         &mut self.declarative.model_browser
     }
 
+    /// Returns a shared reference to the declarative software update window state.
     pub fn software_update(&self) -> &DeclarativeSoftwareUpdate {
         &self.declarative.software_update
     }
 
+    /// Returns a mutable reference to the declarative software update window state.
     pub fn software_update_mut(&mut self) -> &mut DeclarativeSoftwareUpdate {
         &mut self.declarative.software_update
     }
 
+    /// Updates the software update snapshot displayed by the update window.
     pub fn set_update_snapshot(&mut self, snapshot: SoftwareUpdateSnapshot) {
         self.declarative.software_update.set_snapshot(snapshot);
     }
 
+    /// Opens the declarative software update window.
     pub fn open_software_update(&mut self) {
         self.declarative.software_update.set_open(true);
     }
 
-    pub fn ribbon_declarative_mut(&mut self) -> &mut DeclarativeRibbon {
-        &mut self.declarative.ribbon
+    /// Select a canonical ribbon tab by its visible label (for example `"Tools"` or `"3D Model"`).
+    ///
+    /// # Examples
+    /// ```no_run
+    /// # use oblikovati_gui::GuiFrameEngine;
+    /// let mut engine = GuiFrameEngine::new().unwrap();
+    /// assert!(engine.select_ribbon_tab_by_name("Tools"));
+    /// ```
+    pub fn select_ribbon_tab_by_name(&mut self, tab: &str) -> bool {
+        let Some(target) = crate::ribbon::RibbonTab::from_label(tab) else {
+            return false;
+        };
+        self.ribbon.select_tab(target);
+        true
     }
 
+    /// Return the visible label of the active canonical ribbon tab.
+    pub fn active_ribbon_tab_label(&self) -> &'static str {
+        self.ribbon.active.label()
+    }
+
+    /// Returns whether declarative ribbon and QAT KeyTips are currently shown.
     pub fn show_key_tips(&self) -> bool {
         self.declarative.show_key_tips
     }
 
+    /// Enables or disables declarative ribbon and QAT KeyTips.
     pub fn set_show_key_tips(&mut self, show: bool) {
         self.declarative.show_key_tips = show;
     }
@@ -444,18 +481,13 @@ impl GuiFrameEngine {
         status: Option<&str>,
         ctx: &DeclarativeFrameContext<'_>,
         active_document: Option<(u64, DocumentType)>,
-        (open_documents, document_storage): (
+        (docs, storage): (
             Vec<DocumentInfo>,
             std::collections::BTreeMap<u64, crate::GuiDocumentStorage>,
         ),
     ) -> Result<GuiFrameOutput, String> {
-        let sketch_active = self.declarative.active_panels.sketch3d.is_some();
-        let commands = self.build_workspace_commands(
-            active_document,
-            open_documents,
-            document_storage,
-            sketch_active,
-        );
+        let sketch = self.declarative.active_panels.sketch3d.is_some();
+        let commands = self.build_workspace_commands(active_document, docs, storage, sketch);
         self.frame_with_declarative_commands(timing, events, status, ctx, commands)
     }
 }

@@ -108,14 +108,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
 
     /// Set a bandless annotation; for example `parameters.set_bandless(id, TOLERANCE_BASIC)`.
     pub fn set_bandless(&mut self, id: Id, kind: ToleranceType) -> Result<(), ParameterError<Id>> {
-        if !matches!(
-            kind,
-            TOLERANCE_BASIC
-                | TOLERANCE_REFERENCE
-                | TOLERANCE_MIN
-                | TOLERANCE_MAX
-                | TOLERANCE_DEFAULT
-        ) {
+        if !is_bandless_kind(kind) {
             return Err(numeric_error(
                 id,
                 format!("{kind:?}"),
@@ -125,13 +118,11 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         if kind == TOLERANCE_DEFAULT {
             return self.set_tolerance_default(id);
         }
-        self.store_tolerance(
-            id,
-            Tolerance {
-                type_: kind,
-                ..Tolerance::default()
-            },
-        )
+        let tolerance = Tolerance {
+            type_: kind,
+            ..Tolerance::default()
+        };
+        self.store_tolerance(id, tolerance)
     }
 
     /// Restore saved deviations without resolving fit tables again.
@@ -167,10 +158,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
             .expect("validated parameter")
             .state;
         // Recipe comparison preserves signed zero even when numeric equality holds (#3614).
-        if state.tolerance != tolerance
-            || state.tolerance.upper.to_bits() != tolerance.upper.to_bits()
-            || state.tolerance.lower.to_bits() != tolerance.lower.to_bits()
-        {
+        if !tolerance_bits_equal(&state.tolerance, &tolerance) {
             state.tolerance = tolerance;
             self.changed.insert(id);
         }
@@ -249,6 +237,17 @@ fn selected_quantity<Id: Copy>(
         return Err(numeric_error(id, value, "a finite selected model value"));
     }
     Ok(Quantity::new(value, nominal.dimension))
+}
+
+fn is_bandless_kind(kind: ToleranceType) -> bool {
+    matches!(
+        kind,
+        TOLERANCE_BASIC | TOLERANCE_REFERENCE | TOLERANCE_MIN | TOLERANCE_MAX | TOLERANCE_DEFAULT
+    )
+}
+
+fn tolerance_bits_equal(a: &Tolerance, b: &Tolerance) -> bool {
+    a == b && a.upper.to_bits() == b.upper.to_bits() && a.lower.to_bits() == b.lower.to_bits()
 }
 
 fn validate_tolerance_kind<Id>(id: Id, kind: ToleranceType) -> Result<(), ParameterError<Id>> {

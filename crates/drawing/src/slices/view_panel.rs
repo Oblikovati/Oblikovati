@@ -156,11 +156,20 @@ pub(super) fn start(
         _ => next_view_name(doc, ""),
     };
     give(tool, "name", PanelValue::Text(name))?;
-    if command != "Drawing.BaseView" {
-        return Ok(());
+    if command == "Drawing.BaseView" {
+        start_base_view(doc, tool, model)?;
     }
-    let paper = doc.sheets()[doc.active_sheet()].dimensions_mm();
-    let [width, height] = paper.map_err(|cause| wire_err("sheet", cause))?;
+    Ok(())
+}
+
+fn start_base_view(
+    doc: &DrawingDocument,
+    tool: &mut dyn InteractiveTool,
+    model: Option<&str>,
+) -> Result<(), DomainError> {
+    let [width, height] = doc.sheets()[doc.active_sheet()]
+        .dimensions_mm()
+        .map_err(|cause| wire_err("sheet", cause))?;
     let middle = format!("pt2:{},{}", width / 2.0, height / 2.0);
     give(tool, "placement", PanelValue::Selection(vec![middle]))?;
     if let Some(model) = model {

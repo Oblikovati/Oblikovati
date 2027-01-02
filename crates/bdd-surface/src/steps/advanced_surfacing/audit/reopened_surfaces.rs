@@ -1,0 +1,98 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Fillets and draft flanges whose Edit Feature panel must keep its values through a save, a
+//! close and a reopen of the document (#4405).
+
+use super::super::{
+    domain_checks::save_close_and_reopen_active_part, edit_panel,
+    ops::fillet::add_live_surface_fillet, shared::list_model_features,
+};
+use super::saved_flanges::{FLANGE, add_draft_flange};
+use crate::{
+    steps::{expect, part::panel_scroll::reveal},
+    world::BddWorld,
+};
+use cucumber::{given, then, when};
+
+#[given("an accepted surface fillet whose set B normal arrow was flipped before Build")]
+fn given_fillet_with_flipped_set_b(world: &mut BddWorld) {
+    add_live_surface_fillet(
+        world,
+        "8 mm",
+        "circular",
+        "g1",
+        "0.5",
+        "auto",
+        "SurfaceFillet1",
+    );
+}
+
+/// The application has no bridge and no Modify range for it, thus the feature is a fillet between
+/// the two sets.
+#[given(
+    "an accepted bridge fillet with Fillet Flip on, Bridge Treatment Template, Bridge Curve on and Modify range 0.1 to 0.9"
+)]
+fn given_flipped_bridge_fillet(world: &mut BddWorld) {
+    add_live_surface_fillet(
+        world,
+        "8 mm",
+        "circular",
+        "g1",
+        "0.5",
+        "auto",
+        "BridgeFillet1",
+    );
+}
+
+/// Open the panel of the newest feature from its row in the Model Browser.
+///
+/// # Example
+/// `edit_last_feature(world);`
+pub(in crate::steps::advanced_surfacing) fn edit_last_feature(world: &mut BddWorld) {
+    let features = list_model_features(world);
+    let last = features.last().expect("a feature to edit");
+    edit_panel::open(world, &last.name.clone());
+}
+
+/// Save and reopen the document, then open the panel of the last feature that `word` names.
+///
+/// # Example
+/// `reopen_and_edit(world, "Fillet");`
+pub(in crate::steps::advanced_surfacing) fn reopen_and_edit(world: &mut BddWorld, word: &str) {
+    save_close_and_reopen_active_part(world);
+    let features = list_model_features(world);
+    let feature = features.iter().rev().find(|f| f.name.contains(word));
+    let name = feature
+        .unwrap_or_else(|| panic!("expected a feature named {word:?}, got {features:?}"))
+        .name
+        .clone();
+    edit_panel::open(world, &name);
+}
+
+#[when("I save the document, reopen it and choose Edit Feature on the fillet")]
+fn when_reopen_and_edit_fillet(world: &mut BddWorld) {
+    reopen_and_edit(world, "Fillet");
+}
+
+#[then("the set B normal arrow is shown flipped and the set A arrow is not")]
+fn then_only_set_b_is_flipped(world: &mut BddWorld) {
+    for (field, is_flipped) in [("Flip Side B", true), ("Flip Side A", false)] {
+        reveal(world, field);
+        expect::widget_checked(world, &[field], is_flipped);
+    }
+}
+
+#[given("a committed draft flange whose Draft Vector Options is Y")]
+fn given_draft_flange_along_y(world: &mut BddWorld) {
+    add_draft_flange(world, [0.0, 1.0, 0.0]);
+}
+
+#[when("I save the document, reopen it and choose Edit Feature on the draft flange")]
+fn when_reopen_and_edit_draft_flange(world: &mut BddWorld) {
+    reopen_and_edit(world, FLANGE);
+}
+
+#[then("Draft Vector Options shows Y")]
+fn then_draft_vector_is_y(world: &mut BddWorld) {
+    expect::field_value(world, "Type", "Sweep");
+    expect::field_value(world, "Picks of Sweep Direction", "Y Axis");
+}

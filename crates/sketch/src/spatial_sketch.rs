@@ -16,8 +16,16 @@ pub use constraints::{
 };
 #[path = "spatial_sketch_dimension.rs"]
 mod dimension;
+#[path = "spatial_sketch_dimension_preview.rs"]
+mod dimension_preview;
+#[path = "spatial_sketch_dimension_request.rs"]
+mod dimension_request;
+#[path = "spatial_sketch_helix_panel.rs"]
+mod helix_panel;
+#[cfg(test)]
+pub use dimension::connected_lines_shared_vertex;
 pub use dimension::{
-    SpatialSketchDimension, SpatialSketchDimensionKind, connected_lines_shared_vertex,
+    SpatialSketchDimension, SpatialSketchDimensionKind, connected_lines_shared_vertex_in,
     rotate_connected_endpoint_to_angle,
 };
 #[path = "spatial_sketch_accessors.rs"]
@@ -26,6 +34,8 @@ mod accessors;
 mod edit_helpers;
 #[path = "spatial_sketch_equal.rs"]
 mod equal;
+#[path = "spatial_sketch_format.rs"]
+mod format;
 pub use equal::{SpatialSketchEqualConstraint, resize_arc_to_radius, resize_segment_to_length};
 #[path = "spatial_sketch_curve_on_face.rs"]
 mod curve_on_face;
@@ -80,12 +90,19 @@ pub use tangent::{SpatialSketchTangentConstraint, align_spline_cv_tangent_to_lin
 #[path = "spatial_sketch_helix.rs"]
 mod helix;
 pub use helix::SpatialSketchHelix;
+#[path = "spatial_sketch_helix_variation.rs"]
+mod helix_variation;
+pub use helix_variation::{HelixFlatEnd, HelixRow, HelixVariation};
 #[path = "spatial_sketch_spline.rs"]
 mod spline;
 pub use spline::*;
 #[path = "spatial_sketch_extend.rs"]
 mod extend;
 
+#[path = "spatial_sketch_loops.rs"]
+pub(crate) mod loops;
+#[path = "spatial_sketch_measure.rs"]
+mod measure;
 #[path = "spatial_sketch_mirror.rs"]
 mod mirror;
 
@@ -94,6 +111,23 @@ mod split;
 
 #[path = "spatial_sketch_remove_relations.rs"]
 mod remove_relations;
+
+#[path = "spatial_sketch_spline_convert.rs"]
+mod spline_convert;
+
+#[path = "spatial_sketch_curve_menu.rs"]
+mod curve_menu;
+#[path = "spatial_sketch_curve_style.rs"]
+mod curve_style;
+pub use curve_style::SpatialCurveFormat;
+
+#[path = "spatial_sketch_from_planar.rs"]
+mod from_planar;
+#[path = "spatial_sketch_import.rs"]
+mod import;
+
+#[path = "spatial_sketch_delete_entities.rs"]
+pub(crate) mod delete_entities;
 
 #[path = "spatial_sketch_trim.rs"]
 mod trim;
@@ -224,6 +258,8 @@ pub struct SpatialSketchRecipe {
     pub dimensions: Vec<SpatialSketchDimension>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub spline_handles: Vec<SpatialSplineHandle>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub curve_formats: Vec<SpatialCurveFormat>,
     #[serde(default, skip_serializing_if = "is_false")]
     pub editing: bool,
     #[serde(default = "default_visible", skip_serializing_if = "is_true")]
@@ -303,18 +339,12 @@ impl SpatialSketch {
         length_annotations: Vec<SpatialSketchLengthAnnotation>,
         visible: bool,
     ) -> Result<Self, String> {
-        Self::with_complete_geometry(
-            id,
-            name,
-            points,
-            lines,
-            vec![],
-            vec![],
-            helices,
-            constraints,
-            length_annotations,
-            visible,
-        )
+        let mut core =
+            edit_helpers::SpatialSketchCoreInput::minimal(id, name, points, lines, visible);
+        core.helices = helices;
+        core.constraints = constraints;
+        core.length_annotations = length_annotations;
+        Self::build_validated(core)
     }
 
     fn build_validated(core: edit_helpers::SpatialSketchCoreInput) -> Result<Self, String> {
@@ -403,10 +433,16 @@ impl SpatialSketch {
         recipe.smooth_constraints = ext.smooth_constraints.clone();
         recipe.dimensions = ext.dimensions.clone();
         recipe.spline_handles = ext.spline_handles.clone();
-        recipe.editing = ext.display.editing;
-        recipe.dimensions_visible = ext.display.dimensions_visible;
-        recipe.color = ext.display.color.clone();
-        recipe.defer_updates = ext.display.defer_updates;
+        recipe.curve_formats = ext.curve_formats.clone();
+        self.fill_display_recipe(recipe);
+    }
+
+    fn fill_display_recipe(&self, recipe: &mut SpatialSketchRecipe) {
+        let display = &self.extended.display;
+        recipe.editing = display.editing;
+        recipe.dimensions_visible = display.dimensions_visible;
+        recipe.color = display.color.clone();
+        recipe.defer_updates = display.defer_updates;
     }
 
     /// Validate saved geometry and construct a [`SpatialSketch`].
@@ -441,8 +477,6 @@ fn validate_sketch_id(id: DocumentSketchId) -> Result<(), String> {
 pub(crate) use dimension::format_rounded_mm;
 #[cfg(test)]
 pub(crate) use extend::{SpatialLineExtendOutcome, plan_line_extend, ray_segment_intersection_3d};
-#[cfg(test)]
-pub(crate) use mirror::{SpatialMirrorPlane, mirror_point_across_plane};
 #[cfg(test)]
 pub(crate) use split::{
     SpatialLineSplitOutcome, SpatialSplitPlane, plan_line_split_with_planes,

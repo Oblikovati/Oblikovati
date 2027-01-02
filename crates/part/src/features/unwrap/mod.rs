@@ -6,20 +6,27 @@ use crate::{
     feature::unwrap::UnwrapAlignment,
     features::{
         arg_edit::edit_with_args,
-        field::{choice, one_pick},
+        field::{choice, picks, toggle},
         panel_input::{PanelInput, PanelRequest},
+        panel_values::edge_values,
         spec::{FEATURE_WIRE, PartSliceMeta, open_section, prelude::*},
     },
 };
+use oblikovati_command_core::PanelValue;
 use serde_json::json;
 pub(crate) use wire_add::wire_add;
 
 const SECTIONS: &[SectionBlueprint] = &[open_section(
-    "unwrap",
-    "Unwrap",
+    "input",
+    "Input Geometry",
     &[
-        one_pick("face", "Face", SelectorKind::Face),
+        picks("face", "Face", SelectorKind::Face, 1, None),
+        toggle("auto_face_chain", "Auto Face Chain", true),
+        toggle("merge_result_body", "Merge Result Body", true),
         choice("alignment", "Alignment", &["XY", "XZ", "YZ", "Flip"], "XY"),
+        picks("linear_edges", "Linear Result", SelectorKind::Edge, 0, None),
+        picks("rigid_edges", "Rigid Result", SelectorKind::Edge, 0, None),
+        picks("seam_edges", "Seam Edges", SelectorKind::Edge, 0, None),
     ],
 )];
 
@@ -50,17 +57,22 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars: |_, _| Vec::new(),
     apply_edit,
     panel_request,
+    selects_result: false,
 };
 
 fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let faces = input.faces("face")?;
-    let [face] = faces.as_slice() else {
-        return Err(input.refuse("face", "one face"));
+    let Some(first) = faces.first() else {
+        return Err(input.refuse("face", "at least one face"));
     };
     let args = json!({
-        "faceRef": face,
+        "faceRef": first,
+        "faceRefs": faces,
         "alignment": input.choice("alignment")?.to_lowercase(),
+        "autoFaceChain": input.toggle("auto_face_chain")?,
+        "mergeResultBody": input.toggle("merge_result_body")?,
     });
+    input.not_applicable(&["linear_edges", "rigid_edges", "seam_edges"]);
     Ok(PanelRequest::feature(featureargs::KIND_UNWRAP, args))
 }
 
@@ -68,12 +80,17 @@ fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelVa
     let PartFeatureDefinition::Unwrap(unwrap) = def else {
         return InitialPanelValues::new();
     };
+    let align = UnwrapAlignment::label(unwrap.alignment());
+    let chain = PanelValue::Toggle(unwrap.auto_face_chain());
+    let merge = PanelValue::Toggle(unwrap.merge_result_body());
     panel_map([
         ("face", face_values(unwrap.faces())),
-        (
-            "alignment",
-            choice_value(UnwrapAlignment::label(unwrap.alignment())),
-        ),
+        ("alignment", choice_value(align)),
+        ("auto_face_chain", chain),
+        ("merge_result_body", merge),
+        ("linear_edges", edge_values(unwrap.linear_result_edges())),
+        ("rigid_edges", edge_values(unwrap.rigid_result_edges())),
+        ("seam_edges", edge_values(unwrap.seam_edges())),
     ])
 }
 

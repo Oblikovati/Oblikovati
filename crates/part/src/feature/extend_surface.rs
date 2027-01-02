@@ -122,6 +122,69 @@ pub struct ResolvedExtendSurface {
     pub method: ExtendSurfaceMethod,
 }
 
+fn validate_one_extend_edge<'a>(
+    edge: &'a [u8],
+    doc: oblikovati_foundation::DocumentGuid,
+    seen: &mut BTreeSet<&'a [u8]>,
+) -> Result<(), String> {
+    let (edge_doc, _) = reference_identity(edge, 2, "extend surface edge")?;
+    if edge_doc != doc {
+        return Err(format!(
+            "extend surface edge document {edge_doc:?}: expected body document {doc:?}"
+        ));
+    }
+    if !seen.insert(edge) {
+        return Err(format!(
+            "extend surface edge {edge:?}: expected distinct selected edges"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_extend_edges(
+    edges: &[Vec<u8>],
+    doc: oblikovati_foundation::DocumentGuid,
+) -> Result<(), String> {
+    if edges.is_empty() {
+        return Err("extend surface edges []: expected at least one selected boundary edge".into());
+    }
+    let mut seen = BTreeSet::new();
+    edges
+        .iter()
+        .try_for_each(|e| validate_one_extend_edge(e, doc, &mut seen))
+}
+
+fn validate_termination_face(
+    body: &[u8],
+    face: &[u8],
+    doc: oblikovati_foundation::DocumentGuid,
+) -> Result<FeatureId, String> {
+    let (body_doc, source) = reference_identity(body, 4, "extend surface termination body")?;
+    let (face_doc, _) = reference_identity(face, 1, "extend surface termination face")?;
+    if body_doc != doc || face_doc != doc {
+        return Err(format!(
+            "extend surface termination document {face_doc:?}: expected body document {doc:?}"
+        ));
+    }
+    Ok(source)
+}
+
+fn validate_extend_extent(
+    extent: &ExtendSurfaceExtent,
+    doc: oblikovati_foundation::DocumentGuid,
+) -> Result<Option<FeatureId>, String> {
+    use ExtendSurfaceExtent as E;
+    use ExtendSurfaceTermination as T;
+    match extent {
+        E::Distance(d) if !d.is_finite() || *d <= 0.0 => Err(format!(
+            "extend surface distance {d}: expected a strictly positive finite distance"
+        )),
+        E::Distance(_) | E::To(T::OriginPlane(_)) => Ok(None),
+        E::To(T::WorkPlane(id)) => Ok(Some(*id)),
+        E::To(T::Face { body, face }) => validate_termination_face(body, face, doc).map(Some),
+    }
+}
+
 impl ExtendSurfaceDefinition {
     /// Validate and construct an Extend Surface definition from its serialized recipe.
     /// Example: `ExtendSurfaceDefinition::from_recipe(recipe)?`.
@@ -134,51 +197,8 @@ impl ExtendSurfaceDefinition {
         }
         let (document, body_source) =
             reference_identity(&recipe.target_body, 4, "extend surface body")?;
-        if recipe.edges.is_empty() {
-            return Err(
-                "extend surface edges []: expected at least one selected boundary edge".into(),
-            );
-        }
-        let mut seen = BTreeSet::new();
-        for edge in &recipe.edges {
-            let (edge_doc, _) = reference_identity(edge, 2, "extend surface edge")?;
-            if edge_doc != document {
-                return Err(format!(
-                    "extend surface edge document {edge_doc:?}: expected body document {document:?}"
-                ));
-            }
-            if !seen.insert(edge.as_slice()) {
-                return Err(format!(
-                    "extend surface edge {edge:?}: expected distinct selected edges"
-                ));
-            }
-        }
-        let termination_source = match &recipe.extent {
-            ExtendSurfaceExtent::Distance(distance) => {
-                if !distance.is_finite() || *distance <= 0.0 {
-                    return Err(format!(
-                        "extend surface distance {distance}: expected a strictly positive finite distance"
-                    ));
-                }
-                None
-            }
-            ExtendSurfaceExtent::To(ExtendSurfaceTermination::Face { body, face }) => {
-                let (term_body_doc, term_source) =
-                    reference_identity(body, 4, "extend surface termination body")?;
-                let (term_face_doc, _) =
-                    reference_identity(face, 1, "extend surface termination face")?;
-                if term_body_doc != document || term_face_doc != document {
-                    return Err(format!(
-                        "extend surface termination document {term_face_doc:?}: expected body document {document:?}"
-                    ));
-                }
-                Some(term_source)
-            }
-            ExtendSurfaceExtent::To(ExtendSurfaceTermination::WorkPlane(plane_id)) => {
-                Some(*plane_id)
-            }
-            ExtendSurfaceExtent::To(ExtendSurfaceTermination::OriginPlane(_)) => None,
-        };
+        validate_extend_edges(&recipe.edges, document)?;
+        let termination_source = validate_extend_extent(&recipe.extent, document)?;
         Ok(Self {
             recipe,
             body_source,

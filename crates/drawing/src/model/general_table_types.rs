@@ -73,6 +73,7 @@ pub enum TableNumberFormat {
 }
 
 impl TableNumberFormat {
+    /// Return whether this format renders values as stacked or diagonal fractions.
     pub const fn is_fractional(self) -> bool {
         !matches!(self, Self::Decimal)
     }
@@ -94,6 +95,7 @@ pub enum TableLengthUnit {
 }
 
 impl TableLengthUnit {
+    /// Return whether this length unit supports fractional number formatting.
     pub const fn supports_fractional(self) -> bool {
         matches!(self, Self::Inches | Self::Feet)
     }
@@ -143,10 +145,12 @@ impl Default for TableColumnUnitFormat {
 }
 
 impl TableColumnUnitFormat {
+    /// Return whether number-format selection applies to this column's unit configuration.
     pub fn format_enabled(&self) -> bool {
         self.unit_type == TableUnitType::Length && self.units.supports_fractional()
     }
 
+    /// Return whether fractional text scaling applies to this column's unit configuration.
     pub fn fractional_scale_enabled(&self) -> bool {
         self.format_enabled() && self.format.is_fractional()
     }

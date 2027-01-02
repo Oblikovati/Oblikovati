@@ -125,7 +125,7 @@ fn quick_access_below_ribbon_browser_search_and_parameters_render_headlessly() {
                     suppressed: false,
                     extended: Some("10 mm".into()),
                     kind: "Extrusion",
-                    perf_summary: None,
+                    problem: None,
                 }],
                 ..Default::default()
             }),

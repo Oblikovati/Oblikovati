@@ -12,61 +12,75 @@ pub(super) fn scalar_display(
     let Ok(tokens) = tokenize(source) else {
         return source.into();
     };
-    let mut parts = Vec::new();
-    let mut index = 0;
-    let mut promoted = false;
+    format_tokens(&tokens, units, bare_unit, promote_first)
+}
+
+fn format_tokens(
+    tokens: &[Token<'_>],
+    units: &UnitsOfMeasure,
+    bare_unit: &str,
+    promote_first: bool,
+) -> String {
+    let (mut parts, mut index, mut promoted) = (Vec::new(), 0, false);
     while tokens[index].kind != TokenKind::End {
-        let token = tokens[index];
-        if token.kind != TokenKind::Number {
-            parts.push(token.text.to_owned());
-            index += 1;
-            continue;
-        }
-        let (literal, consumed, explicit) = numeric_literal(&tokens[index..], units);
-        let suffix = if explicit {
-            ""
-        } else if promote_first && !promoted {
-            bare_unit
+        let (part, step) = if tokens[index].kind != TokenKind::Number {
+            (tokens[index].text.to_owned(), 1)
         } else {
-            "ul"
+            let tail = &tokens[index..];
+            format_numeric_token(tail, units, bare_unit, promote_first, &mut promoted)
         };
-        if !explicit && promote_first && !promoted {
-            promoted = true;
-        }
-        parts.push(if suffix.is_empty() {
-            literal
-        } else {
-            format!("{literal} {suffix}")
-        });
-        index += consumed;
+        parts.push(part);
+        index += step;
     }
     parts.join(" ")
 }
+
+fn format_numeric_token(
+    tokens: &[Token<'_>],
+    units: &UnitsOfMeasure,
+    bare_unit: &str,
+    promote_first: bool,
+    promoted: &mut bool,
+) -> (String, usize) {
+    let (literal, consumed, explicit) = numeric_literal(tokens, units);
+    if explicit {
+        return (literal, consumed);
+    }
+    let suffix = if promote_first && !*promoted {
+        *promoted = true;
+        bare_unit
+    } else {
+        "ul"
+    };
+    (format!("{literal} {suffix}"), consumed)
+}
+
 fn numeric_literal(tokens: &[Token<'_>], units: &UnitsOfMeasure) -> (String, usize, bool) {
     let number = tokens[0].text;
     let next = tokens[1];
     if next.kind != TokenKind::Name {
         return (number.into(), 1, false);
     }
-    let power = tokens.len() >= 4
-        && tokens[2].kind == TokenKind::Caret
-        && tokens[3].kind == TokenKind::Number
-        && next.position + next.text.len() == tokens[2].position
-        && tokens[2].position + 1 == tokens[3].position;
-    let suffix = if power {
-        format!("{}^{}", next.text, tokens[3].text)
-    } else {
-        next.text.into()
-    };
+    let (suffix, consumed) = unit_suffix(tokens);
     if units
         .parse(&format!("{number} {suffix}"), Dimension::Unitless)
         .is_err()
     {
         return (number.into(), 1, false);
     }
-    (
-        format!("{number} {suffix}"),
-        if power { 4 } else { 2 },
-        true,
-    )
+    (format!("{number} {suffix}"), consumed, true)
+}
+
+fn unit_suffix(tokens: &[Token<'_>]) -> (String, usize) {
+    let next = tokens[1];
+    let power = tokens.len() >= 4
+        && tokens[2].kind == TokenKind::Caret
+        && tokens[3].kind == TokenKind::Number
+        && next.position + next.text.len() == tokens[2].position
+        && tokens[2].position + 1 == tokens[3].position;
+    if power {
+        (format!("{}^{}", next.text, tokens[3].text), 4)
+    } else {
+        (next.text.into(), 2)
+    }
 }

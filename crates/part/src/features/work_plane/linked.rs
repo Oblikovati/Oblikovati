@@ -6,7 +6,11 @@ use crate::{
     eval::PartEvaluationService,
     feature::{
         part::PartFeatureDefinition,
-        work_plane::{WorkPlaneEdgeReference as Line, WorkPlaneExtendedDefinition as Plane},
+        work_geometry::DatumAngle,
+        work_plane::{
+            WorkPlaneEdgeReference as Line, WorkPlaneExtendedDefinition as Plane,
+            WorkPlaneReference,
+        },
     },
     features::{
         datum_refs::{
@@ -21,9 +25,10 @@ use crate::{
 };
 use oblikovati_api::{
     types::{
-        SMALL_ICON_BUTTON, WORK_PLANE_LINE_AND_TANGENT, WORK_PLANE_NORMAL_TO_CURVE,
-        WORK_PLANE_PLANE_AND_TANGENT, WORK_PLANE_POINT_AND_TANGENT, WORK_PLANE_TORUS_MID_PLANE,
-        WORK_PLANE_TWO_LINES, WORK_PLANE_TWO_PLANES,
+        SMALL_ICON_BUTTON, WORK_PLANE_LINE_AND_POINT, WORK_PLANE_LINE_AND_TANGENT,
+        WORK_PLANE_LINE_PLANE_ANGLE, WORK_PLANE_NORMAL_TO_CURVE, WORK_PLANE_PLANE_AND_POINT,
+        WORK_PLANE_PLANE_AND_TANGENT, WORK_PLANE_POINT_AND_TANGENT, WORK_PLANE_THREE_POINTS,
+        WORK_PLANE_TORUS_MID_PLANE, WORK_PLANE_TWO_LINES, WORK_PLANE_TWO_PLANES,
     },
     wire::{EditFeatureArgs, METHOD_WORK_PLANES_CREATE},
 };
@@ -61,7 +66,7 @@ const TANGENT_FIELDS: &[FieldBlueprint] = &[
 
 pub(super) const MIDPLANE_META: PartSliceMeta = PartSliceMeta {
     command_id: "WorkPlane.Midplane",
-    label: "Midplane",
+    label: "Work Plane: Midplane",
     tab: "3D Model",
     category: "Work Features",
     alias: "WPM",
@@ -90,16 +95,17 @@ pub(crate) const MIDPLANE_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: |_, _| Vec::new(),
     apply_edit,
     panel_request: midplane_request,
+    selects_result: false,
 };
 
 pub(crate) const TANGENT_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.Tangent",
-        label: "Tangent Plane",
+        label: "Work Plane: Tangent Plane",
         alias: "WPTG",
         primary_word: "TANPLANE",
         syntax: "TANPLANE (face) (plane, axis, edge, or point)",
-        prompt: "Select a round face, and a plane, an axis, an edge, or a point",
+        prompt: "Select a surface or round face, and a plane, axis, edge, or point",
         ..MIDPLANE_META
     },
     sections: &[open_section(
@@ -153,6 +159,9 @@ pub(super) fn parse(kind: &str, refs: &[String]) -> Result<PartFeatureDefinition
             surface: surface_link(torus)?,
         }),
         [first, second] => two_link_plane(kind, first, second)?,
+        [a, b, c] if kind == WORK_PLANE_THREE_POINTS.0 => Some(Plane::ThreePoints {
+            points: [vertex_link(a)?, vertex_link(b)?, vertex_link(c)?],
+        }),
         _ => None,
     };
     let plane = plane.ok_or_else(|| {
@@ -166,46 +175,61 @@ pub(super) fn parse(kind: &str, refs: &[String]) -> Result<PartFeatureDefinition
 }
 
 fn two_link_plane(kind: &str, first: &str, second: &str) -> Result<Option<Plane>, DomainError> {
-    let is = |other: &str| kind == other;
-    if is(&WORK_PLANE_TWO_PLANES.0) {
-        return Ok(Some(Plane::MidplaneTwoPlanes {
-            first: plane_link(first)?,
-            second: plane_link(second)?,
-        }));
+    if kind == WORK_PLANE_TWO_PLANES.0 {
+        let (first, second) = (plane_link(first)?, plane_link(second)?);
+        return Ok(Some(Plane::MidplaneTwoPlanes { first, second }));
     }
-    if is(&WORK_PLANE_TWO_LINES.0) {
-        return Ok(Some(Plane::TwoCoplanarEdges {
-            first: line_link(first)?,
-            second: line_link(second)?,
-        }));
+    if kind == WORK_PLANE_TWO_LINES.0 {
+        let (first, second) = (line_link(first)?, line_link(second)?);
+        return Ok(Some(Plane::TwoCoplanarEdges { first, second }));
     }
-    if is(&WORK_PLANE_NORMAL_TO_CURVE.0) {
+    if kind == WORK_PLANE_NORMAL_TO_CURVE.0 {
         return normal_plane(first, second).map(Some);
     }
-    tangent_plane(kind, first, second)
+    match point_plane(kind, first, second)? {
+        Some(plane) => Ok(Some(plane)),
+        None => tangent_plane(kind, first, second),
+    }
+}
+
+/// A plane through a point and parallel to a plane, or through a line.
+fn point_plane(kind: &str, first: &str, point: &str) -> Result<Option<Plane>, DomainError> {
+    let is_parallel = kind == WORK_PLANE_PLANE_AND_POINT.0;
+    if !is_parallel && kind != WORK_PLANE_LINE_AND_POINT.0 {
+        return Ok(None);
+    }
+    let point = vertex_link(point)?;
+    Ok(Some(match is_parallel {
+        true => Plane::ParallelThroughPoint {
+            base: plane_link(first)?,
+            point,
+        },
+        false => Plane::LineAndPoint {
+            line: line_link(first)?,
+            point,
+        },
+    }))
 }
 
 /// A plane that touches `face` and that a plane, a line, or a point gives the direction.
 fn tangent_plane(kind: &str, other: &str, face: &str) -> Result<Option<Plane>, DomainError> {
-    let is = |other: &str| kind == other;
-    Ok(if is(&WORK_PLANE_PLANE_AND_TANGENT.0) {
-        Some(Plane::TangentParallelToPlane {
+    let surface = || surface_link(face);
+    let plane = match kind {
+        k if k == WORK_PLANE_PLANE_AND_TANGENT.0 => Plane::TangentParallelToPlane {
             plane: plane_link(other)?,
-            surface: surface_link(face)?,
-        })
-    } else if is(&WORK_PLANE_LINE_AND_TANGENT.0) {
-        Some(Plane::TangentThroughEdge {
+            surface: surface()?,
+        },
+        k if k == WORK_PLANE_LINE_AND_TANGENT.0 => Plane::TangentThroughEdge {
             edge: line_link(other)?,
-            surface: surface_link(face)?,
-        })
-    } else if is(&WORK_PLANE_POINT_AND_TANGENT.0) {
-        Some(Plane::TangentThroughPoint {
+            surface: surface()?,
+        },
+        k if k == WORK_PLANE_POINT_AND_TANGENT.0 => Plane::TangentThroughPoint {
             point: vertex_link(other)?,
-            surface: surface_link(face)?,
-        })
-    } else {
-        None
-    })
+            surface: surface()?,
+        },
+        _ => return Ok(None),
+    };
+    Ok(Some(plane))
 }
 
 fn normal_plane(line: &str, point: &str) -> Result<Plane, DomainError> {
@@ -216,56 +240,152 @@ fn normal_plane(line: &str, point: &str) -> Result<Plane, DomainError> {
     })
 }
 
+/// A plane at an angle to another plane around an edge of a body.
+pub(super) fn angle_around_edge(
+    edge: &str,
+    base: WorkPlaneReference,
+    angle: DatumAngle,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let edge = line_link(edge)?;
+    let plane = Plane::AngleToPlaneAroundEdge { base, edge, angle };
+    Ok(PartFeatureDefinition::WorkPlaneExtended(Box::new(plane)))
+}
+
+/// The angle of a plane that has one.
+pub(super) fn angle(definition: &PartFeatureDefinition) -> Option<DatumAngle> {
+    match definition {
+        PartFeatureDefinition::AtAngleAboutAxis(plane) => Some(plane.angle),
+        PartFeatureDefinition::WorkPlaneExtended(plane) => match plane.as_ref() {
+            Plane::AngleToPlaneAroundEdge { angle, .. } => Some(*angle),
+            _ => None,
+        },
+        _ => None,
+    }
+}
+
 /// The API kind and the references of a plane of this slice; other definitions have no references.
 pub(super) fn described(definition: &PartFeatureDefinition) -> (String, SelectorRefs) {
     let PartFeatureDefinition::WorkPlaneExtended(plane) = definition else {
         return (String::new(), Vec::new());
     };
-    let base = |plane| ("planes", format_plane_ref(plane));
-    let (kind, refs) = match plane.as_ref() {
+    let flat = described_flat(plane).or_else(|| described_at_point(plane));
+    flat.unwrap_or_else(|| described_round(plane))
+}
+
+fn described_flat(plane: &Plane) -> Option<(String, SelectorRefs)> {
+    let (kind, refs) = match plane {
         Plane::MidplaneTwoPlanes { first, second } => {
-            (WORK_PLANE_TWO_PLANES, vec![base(first), base(second)])
+            (WORK_PLANE_TWO_PLANES, two_plane_refs(first, second))
         }
-        Plane::TwoCoplanarEdges { first, second } => (
-            WORK_PLANE_TWO_LINES,
-            vec![line_selection(first), line_selection(second)],
-        ),
+        Plane::TwoCoplanarEdges { first, second } => {
+            (WORK_PLANE_TWO_LINES, two_line_refs(first, second))
+        }
         Plane::NormalToEdgeAtPoint { edge, point } => (
             WORK_PLANE_NORMAL_TO_CURVE,
-            vec![("edge", edge_text(edge)), ("point", vertex_text(point))],
+            normal_curve_refs(("edge", edge_text(edge)), point),
         ),
         Plane::NormalToAxisThroughPoint { axis, point } => (
             WORK_PLANE_NORMAL_TO_CURVE,
-            vec![line_selection(axis), ("point", vertex_text(point))],
+            normal_curve_refs(line_selection(axis), point),
         ),
-        plane => return described_round(plane),
+        _ => return None,
     };
-    (kind.0.into_owned(), refs)
+    Some((kind.0.into_owned(), refs))
 }
+
+/// The planes that go through points of the part or vertices, or turn around a line.
+fn described_at_point(plane: &Plane) -> Option<(String, SelectorRefs)> {
+    let base_plane = |base| ("base_plane", format_plane_ref(base));
+    let (kind, refs) = match plane {
+        Plane::ThreePoints { points } => {
+            let points = points.iter().map(|point| ("points", vertex_text(point)));
+            (WORK_PLANE_THREE_POINTS, points.collect())
+        }
+        Plane::ParallelThroughPoint { base, point } => {
+            let refs = normal_curve_refs(base_plane(base), point);
+            (WORK_PLANE_PLANE_AND_POINT, refs)
+        }
+        Plane::LineAndPoint { line, point } => {
+            let refs = normal_curve_refs(line_selection(line), point);
+            (WORK_PLANE_LINE_AND_POINT, refs)
+        }
+        _ => return described_angle(plane),
+    };
+    Some((kind.0.into_owned(), refs))
+}
+
+fn described_angle(plane: &Plane) -> Option<(String, SelectorRefs)> {
+    let Plane::AngleToPlaneAroundEdge { base, edge, .. } = plane else {
+        return None;
+    };
+    let refs = vec![line_selection(edge), ("base_plane", format_plane_ref(base))];
+    Some((WORK_PLANE_LINE_PLANE_ANGLE.0.into_owned(), refs))
+}
+
+fn two_line_refs(first: &Line, second: &Line) -> SelectorRefs {
+    vec![line_selection(first), line_selection(second)]
+}
+
+fn two_plane_refs(
+    first: &crate::feature::work_plane::WorkPlaneReference,
+    second: &crate::feature::work_plane::WorkPlaneReference,
+) -> SelectorRefs {
+    vec![
+        ("planes", format_plane_ref(first)),
+        ("planes", format_plane_ref(second)),
+    ]
+}
+
+fn normal_curve_refs(
+    curve: (&'static str, String),
+    point: &crate::feature::work_plane::WorkPlaneVertexReference,
+) -> SelectorRefs {
+    vec![curve, ("point", vertex_text(point))]
+}
+
+type RoundParts<'a> = (
+    &'static str,
+    Option<(&'static str, String)>,
+    &'a crate::feature::work_plane::WorkPlaneSurfaceReference,
+);
 
 /// The kind and the references of a plane that follows a round face.
 fn described_round(plane: &Plane) -> (String, SelectorRefs) {
-    let (kind, other, surface) = match plane {
-        Plane::MidplaneOfTorus { surface } => (WORK_PLANE_TORUS_MID_PLANE, None, surface),
-        Plane::TangentParallelToPlane { surface, plane } => {
-            let plane = ("planes", format_plane_ref(plane));
-            (WORK_PLANE_PLANE_AND_TANGENT, Some(plane), surface)
-        }
-        Plane::TangentThroughEdge { surface, edge } => {
-            let line = line_selection(edge);
-            (WORK_PLANE_LINE_AND_TANGENT, Some(line), surface)
-        }
-        Plane::TangentThroughPoint { surface, point } => {
-            let point = ("point", vertex_text(point));
-            (WORK_PLANE_POINT_AND_TANGENT, Some(point), surface)
-        }
-        _ => return (String::new(), Vec::new()),
+    let Some((kind, other, surface)) = round_plane_parts(plane) else {
+        return (String::new(), Vec::new());
     };
-    let face = ("face", surface_text(surface));
-    (
-        kind.0.into_owned(),
-        other.into_iter().chain([face]).collect(),
-    )
+    let refs = other
+        .into_iter()
+        .chain([("face", surface_text(surface))])
+        .collect();
+    (kind.to_owned(), refs)
+}
+
+fn round_plane_parts(plane: &Plane) -> Option<RoundParts<'_>> {
+    match plane {
+        Plane::MidplaneOfTorus { surface } => Some((&WORK_PLANE_TORUS_MID_PLANE.0, None, surface)),
+        _ => tangent_plane_parts(plane),
+    }
+}
+
+fn tangent_plane_parts(plane: &Plane) -> Option<RoundParts<'_>> {
+    let (k, other, surface) = match plane {
+        Plane::TangentParallelToPlane { surface, plane } => (
+            &WORK_PLANE_PLANE_AND_TANGENT,
+            ("planes", format_plane_ref(plane)),
+            surface,
+        ),
+        Plane::TangentThroughEdge { surface, edge } => {
+            (&WORK_PLANE_LINE_AND_TANGENT, line_selection(edge), surface)
+        }
+        Plane::TangentThroughPoint { surface, point } => (
+            &WORK_PLANE_POINT_AND_TANGENT,
+            ("point", vertex_text(point)),
+            surface,
+        ),
+        _ => return None,
+    };
+    Some((&k.0, Some(other), surface))
 }
 
 pub(super) fn slots(definition: &PartFeatureDefinition) -> Vec<String> {

@@ -32,31 +32,50 @@ pub(super) fn current_value_button(ui: &Ui, label: &str) -> bool {
 pub(super) fn shadow(ui: &Ui) {
     let [left, top] = ui.window_pos();
     let [width, height] = ui.window_size();
-    let [right, bottom] = [left + width, top + height];
+    let bounds = [left, top, left + width, top + height];
     let draw = ui.get_window_draw_list();
-    let (ink, layers) = if ui.style_color(StyleColor::WindowBg)[0] > 0.5 {
+    let ([r, g, b], layers) = if ui.style_color(StyleColor::WindowBg)[0] > 0.5 {
         ([17. / 255., 19. / 255., 24. / 255.], [0.012, 0.025, 0.045])
     } else {
         ([0.; 3], [0.08, 0.14, 0.30])
     };
-    let [r, g, b] = ink;
     for (radius, alpha) in [12., 8., 4.].into_iter().zip(layers) {
-        let start = [left - radius, top];
-        let end = [right + radius, bottom + radius + 4.];
-        for (min, max) in [
-            (start, [left, bottom]),
-            ([right, top], [end[0], bottom]),
-            ([start[0], bottom], end),
-        ] {
-            // Only draw outside the popup so its opaque surface and border stay intact.
-            draw.with_clip_rect(min, max, || {
-                draw.add_rect([start[0], top - radius + 4.], end, [r, g, b, alpha])
-                    .rounding(radius + 3.)
-                    .filled(true)
-                    .build();
-            });
-        }
+        draw_shadow_layer(&draw, bounds, radius, [r, g, b, alpha]);
     }
+}
+
+fn draw_shadow_layer(
+    draw: &imgui::DrawListMut<'_>,
+    [left, top, right, bottom]: [f32; 4],
+    radius: f32,
+    color: [f32; 4],
+) {
+    let (start, end) = ([left - radius, top], [right + radius, bottom + radius + 4.]);
+    let rect_min = [start[0], top - radius + 4.];
+    let clips = [
+        (start, [left, bottom]),
+        ([right, top], [end[0], bottom]),
+        ([start[0], bottom], end),
+    ];
+    for clip in clips {
+        draw_clipped_shadow_rect(draw, clip, (rect_min, end), radius + 3., color);
+    }
+}
+
+fn draw_clipped_shadow_rect(
+    draw: &imgui::DrawListMut<'_>,
+    (min, max): ([f32; 2], [f32; 2]),
+    (rect_min, end): ([f32; 2], [f32; 2]),
+    rounding: f32,
+    color: [f32; 4],
+) {
+    // Only draw outside the popup so its opaque surface and border stay intact.
+    draw.with_clip_rect(min, max, || {
+        draw.add_rect(rect_min, end, color)
+            .rounding(rounding)
+            .filled(true)
+            .build();
+    });
 }
 
 pub(super) fn label(label: &str) -> String {

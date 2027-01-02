@@ -6,7 +6,7 @@ use crate::feature::non_parametric_base::BrepBodyModel;
 use crate::surfacing::advanced_ops::set_planar;
 use crate::surfacing::fillets_blends::build_surface_fillet_with_trim;
 use crate::surfacing::primary_surfaces::{
-    NurbsSurfacePatch, PrimarySurfaceError, primitive_cone_with_options,
+    NurbsSurfacePatch, PrimarySurfaceError, no_pole_sphere_body, primitive_cone_with_options,
     primitive_cube_with_options, primitive_cylinder_with_options,
 };
 
@@ -89,14 +89,13 @@ pub(super) fn eval_primitive_body(
     if let Some(res) = try_eval_cylinder_body(op).or_else(|| try_eval_cone_body(op)) {
         return Some(res);
     }
-    if let Some(res) = try_eval_cube_body(op) {
+    if let Some(res) = try_eval_cube_body(op).or_else(|| try_eval_no_pole_sphere(op)) {
         return Some(res);
     }
     match op {
-        SurfacingOperation::SetPlanar {
-            boundary,
-            planarity_tol,
-        } => Some(set_planar(boundary, *planarity_tol)),
+        SurfacingOperation::SetPlanar { planarity_tol, .. } => {
+            Some(set_planar(&op.planar_loops()?, *planarity_tol))
+        }
         SurfacingOperation::SurfaceFillet { spec } => {
             Some(build_surface_fillet_with_trim(spec).map(|r| r.stitched_shell))
         }
@@ -141,6 +140,19 @@ fn try_eval_cone_body(op: &SurfacingOperation) -> Option<Result<BrepBodyModel, S
     };
     let res = primitive_cone_with_options(*o, *a, *r0, *r1, *h, *d, *s, *w, *c);
     Some(res.map_err(|e| e.to_string()))
+}
+
+fn try_eval_no_pole_sphere(op: &SurfacingOperation) -> Option<Result<BrepBodyModel, String>> {
+    let SurfacingOperation::PrimitiveSphere {
+        center,
+        radius,
+        no_poles: true,
+        ..
+    } = op
+    else {
+        return None;
+    };
+    Some(no_pole_sphere_body(*center, *radius).map_err(|e| e.to_string()))
 }
 
 fn try_eval_cube_body(op: &SurfacingOperation) -> Option<Result<BrepBodyModel, String>> {

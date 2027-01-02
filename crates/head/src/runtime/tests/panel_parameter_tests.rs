@@ -15,8 +15,11 @@ fn the_open_panel_has_the_parameters_of_the_part() {
     let count = document.parameters().unwrap().ids().len();
     let spec = rt.shell.property_panel().spec().expect("the panel");
     assert_eq!(spec.parameters.len(), count);
-    rt.handle_property_panel_event(&PropertyPanelEvent::OpenParameters);
-    assert_eq!(rt.status_message(), "Parameters");
+    let field_id = "distance".into();
+    rt.handle_property_panel_event(&PropertyPanelEvent::OpenParameters { field_id });
+    frame(&mut rt);
+    assert!(super::ribbon_area_tests::bounds(&rt, "Model Parameters").is_some());
+    assert!(rt.status_message().contains("Select a dimension"));
     assert!(rt.workspace().repl().active_tool().is_some());
 }
 

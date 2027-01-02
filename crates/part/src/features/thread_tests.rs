@@ -82,7 +82,11 @@ fn a_thread_names_the_arguments_that_it_cannot_do() {
     }
     let mut late = base;
     late["length"] = json!("5 mm");
-    part.assert_refused("thread", &late, "offset", json!("30 mm"));
+    part.assert_refused("thread", &late, "offset", json!("-1 mm"));
+    late["offset"] = json!("30 mm");
+    part.add("thread", late);
+    let offset = thread(&part).offset.unwrap();
+    assert_eq!(offset.resolve(part.doc.parameters()), Ok(3.0));
 }
 
 #[test]

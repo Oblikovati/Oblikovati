@@ -38,7 +38,7 @@ fn a_source_keeps_the_type_of_the_parameter() {
     let mut sheet = sheet();
     sheet.set_source(DEPTH, "2 * 10 mm").unwrap();
     sheet.set_source(LABEL, "2 * 6 mm").unwrap();
-    assert_eq!(sheet.model_value_text(DEPTH).unwrap(), "20 mm");
+    assert_eq!(sheet.model_value_text(DEPTH).unwrap(), "20.000000 mm");
     assert_eq!(sheet.text_value(LABEL).unwrap(), "2 * 6 mm");
 }
 
@@ -60,7 +60,7 @@ fn a_value_list_accepts_only_its_choices() {
     sheet.set_expression_list(DEPTH, choices, false).unwrap();
     sheet.set_source(DEPTH, "20 mm").unwrap();
     assert!(sheet.set_source(DEPTH, "30 mm").is_err());
-    assert_eq!(sheet.model_value_text(DEPTH).unwrap(), "20 mm");
+    assert_eq!(sheet.model_value_text(DEPTH).unwrap(), "20.000000 mm");
 }
 
 #[test]
@@ -77,7 +77,7 @@ fn a_tolerance_edit_changes_the_model_value_and_its_text() {
         .edit_tolerance(DEPTH, band, MODEL_VALUE_UPPER, Some(4))
         .unwrap();
     assert_eq!(sheet.tolerance_text(DEPTH).unwrap(), "5 mm / -2.5 mm");
-    assert_eq!(sheet.model_value_text(DEPTH).unwrap(), "15 mm");
+    assert_eq!(sheet.model_value_text(DEPTH).unwrap(), "15.000000 mm");
     assert_eq!(sheet.detail(DEPTH).unwrap().precision, 4);
     assert_eq!(sheet.model_value_text(LABEL).unwrap(), "");
     let default = Tolerance::default();
@@ -100,4 +100,18 @@ fn notes_change_one_at_a_time() {
     let detail = sheet.detail(DEPTH).unwrap();
     assert!(detail.is_key && detail.comment == "pocket");
     assert!(sheet.edit_annotations(99, |_| ()).is_err());
+}
+
+#[test]
+fn a_table_shows_six_decimals_and_no_negative_zero() {
+    let mut sheet = sheet();
+    assert_eq!(
+        sheet.nominal_value_text(DEPTH).unwrap().as_deref(),
+        Some("10.000000 mm")
+    );
+    assert_eq!(sheet.nominal_value_text(LABEL).unwrap(), None);
+    sheet.set_source(DEPTH, "-1 mm / 1000000000").unwrap();
+    assert_eq!(sheet.model_value_text(DEPTH).unwrap(), "0.000000 mm");
+    sheet.set_source(DEPTH, "3 ul").unwrap();
+    assert_eq!(sheet.model_value_text(DEPTH).unwrap(), "3.000000 mm");
 }

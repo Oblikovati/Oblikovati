@@ -6,12 +6,12 @@ use crate::application::model_browser::{
     geometry_properties::GeometryProperties, relationships::RelationshipsDialog,
 };
 use crate::browser::{GuiBrowserKind, GuiModelBrowser, ORIGIN_ROWS, drawing_tree};
+use crate::name_pattern::{has_wildcard, matches_name};
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 
 const BROWSER_MENU: &str = "##browser-menu";
 const NO_RESULTS: &str = "No matching entries";
-const SEARCH_HINT: &str = "Type Keyword";
 const HIGHLIGHT: [f32; 4] = [0.95, 0.75, 0.2, 0.45];
 const LISTED_DISPLAY_PREFERENCES: [&str; 4] = [
     "Hide Notes",
@@ -43,7 +43,10 @@ pub(crate) struct BrowserView {
     query: Option<String>,
     pub(super) focus_search: bool,
     search_focused_this_frame: bool,
+    /// The step to another match that the user asked for in this frame.
+    match_step: Option<search_field::MatchStep>,
     expansion: Option<bool>,
+    pub(crate) layers: crate::declarative::browser_layers::LayerListView,
     /// The drawing tree row a click chose, as its branch and row.
     pub selected_row: Option<(usize, usize)>,
     /// The drawing view name selected from the sheet or browser.
@@ -100,8 +103,8 @@ pub(crate) struct BrowserView {
     /// Explicit non-automatic datum displays, scoped to each open document.
     origin_fixed_size: std::collections::BTreeSet<(u64, usize)>,
     design_view_expansion: bool,
-    /// The text in the Rename field of a model state or a design view.
-    pub representation_name: String,
+    /// Transient selection, inline rename, and dialogs for model states and design views.
+    pub representations: crate::declarative::browser_representations_dialogs::RepresentationUiState,
     auto_expand_representations: AutoExpandRepresentations,
     pub find: FindDialog,
     pub relationships: RelationshipsDialog,
@@ -188,15 +191,9 @@ impl BrowserView {
             return;
         };
         if !drawing {
-            // The choice is kept for the tree's selection sync, which scrolls only when it is on.
             ui.check_row("Autoscroll", &mut self.autoscroll);
         }
-        if ui.menu_row("Expand All") {
-            self.expansion = Some(true);
-        }
-        if ui.menu_row("Collapse All") {
-            self.expansion = Some(false);
-        }
+        self.draw_expansion_menu_rows(ui);
         if !drawing {
             if ui.menu_row("Find") {
                 self.find.request();
@@ -204,6 +201,14 @@ impl BrowserView {
             self.display_preferences(ui);
         }
         muted_menu_item(ui, "Help");
+    }
+    fn draw_expansion_menu_rows(&mut self, ui: &Ui) {
+        if ui.menu_row("Expand All") {
+            self.expansion = Some(true);
+        }
+        if ui.menu_row("Collapse All") {
+            self.expansion = Some(false);
+        }
     }
     /// Display preferences that control the browser tree; unsupported choices stay unavailable.
     fn display_preferences(&mut self, ui: &Ui) {
@@ -276,6 +281,7 @@ impl BrowserView {
             || self.geometry.needs_frame()
             || self.feature_properties.needs_frame()
             || self.sketch_delete.needs_frame()
+            || self.representations.needs_frame()
     }
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState) {
         let suspended = state.browser.is_none();
@@ -286,6 +292,8 @@ impl BrowserView {
         self.find.set_suspended(suspended);
         self.relationships.sync_before_docking(state, suspended);
         self.sketch_delete.sync_before_docking(state);
+        self.representations
+            .sync_document(state.document, suspended);
     }
     /// Draw browser-owned windows independently of the current tree filter.
     pub(crate) fn dialogs(
@@ -300,6 +308,7 @@ impl BrowserView {
         self.geometry.panel(ui, state, actions);
         self.feature_properties.panel(ui, state, browser, actions);
         self.sketch_delete.panel(ui, state.document, actions);
+        self.representations.dialogs(ui, state, actions);
     }
     /// A row chosen in the Relationships dialog reads as chosen in the tree.
     pub(crate) fn follow_relationships(&mut self) {
@@ -354,62 +363,15 @@ impl BrowserView {
     }
     /// True from the frame search is requested until the search input loses focus (#4447).
     pub(crate) fn search_wants_text(&self) -> bool {
-        self.focus_search || self.search_focused_this_frame
+        self.focus_search || self.search_focused_this_frame || self.representations.wants_text()
     }
-    fn search_field(&mut self, ui: &Ui) {
-        self.search_focused_this_frame = false;
-        let Some(query) = &mut self.query else {
-            return;
-        };
-        use imgui::{StyleColor, StyleVar};
-        let [left, top] = ui.cursor_screen_pos();
-        let width = ui.content_region_avail()[0];
-        let height = ui.frame_height();
-        let clear_width = 24.;
-        let bounds = [[left, top], [left + width, top + height]];
-        let draw = ui.get_window_draw_list();
-        draw.add_rect(bounds[0], bounds[1], ui.style_color(StyleColor::FrameBg))
-            .rounding(4.)
-            .filled(true)
-            .build();
-        let _border = ui.push_style_var(StyleVar::FrameBorderSize(0.));
-        ui.set_next_item_width((width - clear_width).max(1.));
-        let field = ui.push_style_color(StyleColor::FrameBg, [0.; 4]);
-        let hint = ui.push_style_color(StyleColor::TextDisabled, ui.style_color(StyleColor::Text));
-        let requested_focus = std::mem::take(&mut self.focus_search);
-        if requested_focus {
-            ui.set_keyboard_focus_here();
-        }
-        ui.input_text("##browser-search", query)
-            .hint(SEARCH_HINT)
-            .build();
-        ui.tell_field("Search", query);
-        let focused = ui.is_item_active();
-        self.search_focused_this_frame = requested_focus || focused;
-        drop(hint);
-        drop(field);
-        ui.same_line_with_spacing(0., 0.);
-        let background = ui.push_style_color(StyleColor::Button, [0.; 4]);
-        let clear = crate::widget_abi::button(ui, "×##browser-search-close", [clear_width, height]);
-        drop(background);
-        if ui.is_item_hovered() {
-            ui.tip_text(if query.is_empty() {
-                "Close search"
-            } else {
-                "Clear search"
-            });
-        }
-        let outline = if focused {
-            StyleColor::NavHighlight
-        } else {
-            StyleColor::Border
-        };
-        draw.add_rect(bounds[0], bounds[1], ui.style_color(outline))
-            .rounding(4.)
-            .build();
-        if clear {
-            self.close_or_clear();
-        }
+    /// True while an inline representation rename field is open and owns Escape (#4429).
+    pub(crate) fn has_inline_rename(&self) -> bool {
+        self.representations.inline_rename.is_some()
+    }
+    /// Show the whole tree again.
+    pub(crate) fn close_search(&mut self) {
+        self.query = None;
     }
     /// The first press clears a query; a press on an empty field closes it.
     fn close_or_clear(&mut self) {
@@ -437,8 +399,18 @@ pub(crate) fn muted_menu_item(ui: &Ui, label: &str) {
 pub(crate) fn match_start(row: &str, query: &str) -> Option<usize> {
     row.to_lowercase().find(&query.to_lowercase())
 }
+/// The part of a row that the query found. A query with a wildcard gives the form of the complete
+/// name, and each other query is a part of it (#4405).
+fn match_range(row: &str, query: &str) -> Option<std::ops::Range<usize>> {
+    if has_wildcard(query) {
+        return matches_name(query, row).then_some(0..row.len());
+    }
+    match_start(row, query).map(|start| start..start + query.len())
+}
 #[path = "browser_search.rs"]
 mod search;
+#[path = "browser_search_field.rs"]
+mod search_field;
 pub(crate) use search::search_results;
 #[cfg(test)]
 use search::{matching_branches, matching_rows};

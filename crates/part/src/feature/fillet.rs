@@ -186,29 +186,39 @@ fn validate_edges(
     validate_topology_keys(document, body, edges, 2, "edge", operation)
 }
 
+fn check_topology_key(
+    document: DocumentGuid,
+    key: Vec<u8>,
+    spec: (u32, &str, &str),
+    unique: &mut BTreeSet<Vec<u8>>,
+) -> Result<FeatureId, String> {
+    let (kind, entity, operation) = spec;
+    let (doc, source) = reference_identity(&key, kind, operation)?;
+    if doc != document || !unique.insert(key.clone()) {
+        return Err(format!(
+            "{operation} {entity} {key:?}: expected one occurrence in document {document:?}"
+        ));
+    }
+    Ok(source)
+}
+
 pub(super) fn validate_topology_keys(
     document: DocumentGuid,
     body: FeatureId,
     keys: Vec<Vec<u8>>,
     kind: u32,
     entity: &str,
-    operation: &str,
+    op: &str,
 ) -> Result<(Vec<Vec<u8>>, Vec<FeatureId>), String> {
     if keys.is_empty() {
         return Err(format!(
-            "{operation} {entity}s []: expected at least one named {entity}"
+            "{op} {entity}s []: expected at least one named {entity}"
         ));
     }
-    let mut unique = BTreeSet::new();
-    let mut sources = BTreeSet::from([body]);
+    let (mut unique, mut sources) = (BTreeSet::new(), BTreeSet::from([body]));
     for key in keys {
-        let (edge_document, source) = reference_identity(&key, kind, operation)?;
-        if edge_document != document || !unique.insert(key.clone()) {
-            return Err(format!(
-                "{operation} {entity} {key:?}: expected one occurrence in document {document:?}"
-            ));
-        }
-        sources.insert(source);
+        let src = check_topology_key(document, key, (kind, entity, op), &mut unique)?;
+        sources.insert(src);
     }
     Ok((unique.into_iter().collect(), sources.into_iter().collect()))
 }

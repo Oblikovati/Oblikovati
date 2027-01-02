@@ -52,7 +52,7 @@ impl super::NamedPrismSnapshot {
         key: &[u8],
     ) -> Result<[f64; 3], String> {
         let kind = crate::identity::ReferenceEnvelope::decode(key)
-            .map_err(|error| error.to_string())?
+            .map_err(|e| e.to_string())?
             .kind;
         if !matches!(kind, 2 | 3) {
             return Err(format!(
@@ -63,8 +63,7 @@ impl super::NamedPrismSnapshot {
             .subentity_bindings
             .as_ref()
             .ok_or("frame origin: expected certified named subentities")?;
-        let entity = bindings.bind(history, document, key, kind)?;
-        analytic_frame_origin(&entity.shape, kind)
+        analytic_frame_origin(&bindings.bind(history, document, key, kind)?.shape, kind)
     }
 }
 

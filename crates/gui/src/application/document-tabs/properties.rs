@@ -92,31 +92,12 @@ impl DocumentProperties {
             return Ok(());
         };
         let row = state.documents.iter().find(|row| row.id == target.id);
-        let stem = target
-            .file
-            .as_deref()
-            .and_then(|file| Path::new(file).file_stem());
-        let file_name = stem.map(|stem| stem.to_string_lossy().into_owned());
-        let name = file_name
-            .as_deref()
-            .or(row.map(|row| row.name.as_str()))
-            .unwrap_or("Document");
         self.opening = false;
-        let title = format!("{name} Properties{POPUP}");
+        let title = format!("{} Properties{POPUP}", target_display_name(target, row));
         self.dock_state.set_title(&title)?;
-        let mut open = true;
-        let mut closed = false;
+        let (mut open, mut closed) = (true, false);
         Self::dockable_window(ui, &title, &mut open).build(|| {
-            if let Some(_pages) = ui.tab_bar("##property-pages") {
-                if let Some(_general) = ui.page_tab("General") {
-                    general_page(ui, state, target, row);
-                }
-                if let Some(_custom) = ui.page_tab("Custom") {
-                    custom_page(ui, state);
-                }
-            }
-            closed = crate::widget_abi::button(ui, "Close", [80., 0.])
-                || ui.is_window_focused() && ui.is_key_pressed(imgui::Key::Escape);
+            closed = draw_property_pages(ui, state, target, row);
         });
         if closed || !open {
             self.target = None;
@@ -124,6 +105,34 @@ impl DocumentProperties {
         }
         Ok(())
     }
+}
+
+fn target_display_name(target: &PropertiesTarget, row: Option<&DocumentInfo>) -> String {
+    target
+        .file
+        .as_deref()
+        .and_then(|file| Path::new(file).file_stem())
+        .map(|stem| stem.to_string_lossy().into_owned())
+        .or_else(|| row.map(|row| row.name.clone()))
+        .unwrap_or_else(|| "Document".into())
+}
+
+fn draw_property_pages(
+    ui: &Ui,
+    state: &GuiCommandState,
+    target: &PropertiesTarget,
+    row: Option<&DocumentInfo>,
+) -> bool {
+    if let Some(_pages) = ui.tab_bar("##property-pages") {
+        if let Some(_general) = ui.page_tab("General") {
+            general_page(ui, state, target, row);
+        }
+        if let Some(_custom) = ui.page_tab("Custom") {
+            custom_page(ui, state);
+        }
+    }
+    crate::widget_abi::button(ui, "Close", [80., 0.])
+        || ui.is_window_focused() && ui.is_key_pressed(imgui::Key::Escape)
 }
 fn custom_page(ui: &Ui, state: &GuiCommandState) {
     let rows: Vec<_> = state
@@ -169,39 +178,45 @@ fn general_fields(
     facts: &Result<FileFacts, String>,
 ) -> Vec<(&'static str, String)> {
     let path = path.map(Path::new);
-    let stem = path
-        .and_then(Path::file_stem)
-        .map(|stem| stem.to_string_lossy().into_owned());
-    let name = row.map_or_else(|| stem.unwrap_or_default(), |row| row.name.clone());
-    // A file that is not open has its kind only in its extension.
-    let extension = path
-        .and_then(Path::extension)
-        .map(|extension| extension.to_string_lossy().into_owned());
-    let kind = row.map_or_else(|| extension.unwrap_or_default(), |row| row.type_.clone());
-    let file_name = path
-        .and_then(Path::file_name)
-        .map(|file| file.to_string_lossy().into_owned());
-    let location = path
-        .and_then(Path::parent)
-        .map(|folder| folder.display().to_string());
+    let (name, file_name, kind, location) = path_identity_fields(row, path);
     vec![
         ("Name", name),
-        (
-            "File name",
-            file_name.unwrap_or_else(|| NOT_SAVED.to_string()),
-        ),
+        ("File name", file_name),
         ("Type", kind),
-        (
-            "Location",
-            location.unwrap_or_else(|| NOT_SAVED.to_string()),
-        ),
+        ("Location", location),
         ("Size", size_text(path.is_some(), facts)),
         ("Size on disk", disk_size_text(facts)),
         ("Attributes", attributes_text(path.is_some(), facts)),
-        ("Created", timestamp_field(facts, |facts| facts.created)),
-        ("Modified", timestamp_field(facts, |facts| facts.modified)),
-        ("Accessed", timestamp_field(facts, |facts| facts.accessed)),
+        ("Created", timestamp_field(facts, |f| f.created)),
+        ("Modified", timestamp_field(facts, |f| f.modified)),
+        ("Accessed", timestamp_field(facts, |f| f.accessed)),
     ]
+}
+
+fn path_identity_fields(
+    row: Option<&DocumentInfo>,
+    path: Option<&Path>,
+) -> (String, String, String, String) {
+    let name = row.map_or_else(
+        || os_part(path, Path::file_stem).unwrap_or_default(),
+        |r| r.name.clone(),
+    );
+    // A file that is not open has its kind only in its extension.
+    let kind = row.map_or_else(
+        || os_part(path, Path::extension).unwrap_or_default(),
+        |r| r.type_.clone(),
+    );
+    let file_name = os_part(path, Path::file_name).unwrap_or_else(|| NOT_SAVED.to_string());
+    let location = path.and_then(Path::parent).map_or_else(
+        || NOT_SAVED.to_string(),
+        |folder| folder.display().to_string(),
+    );
+    (name, file_name, kind, location)
+}
+
+fn os_part(path: Option<&Path>, read: fn(&Path) -> Option<&std::ffi::OsStr>) -> Option<String> {
+    path.and_then(read)
+        .map(|s| s.to_string_lossy().into_owned())
 }
 fn size_text(saved: bool, facts: &Result<FileFacts, String>) -> String {
     match facts {

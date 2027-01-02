@@ -19,24 +19,39 @@ pub(super) fn assemble_lumps(
     faces: &[Face],
     cos_edges: &[Edge],
 ) -> Result<Shape, String> {
-    let mut pieces = Vec::new();
-    if def.lumps.is_empty() && !faces.is_empty() {
-        pieces.extend(shell_pieces(def.solid, &[sew_faces(faces)?])?);
-    }
-    if def.lumps.is_empty() && faces.is_empty() {
-        pieces.push(free_wire("definition wire", edges)?);
-    }
-    for lump in &def.lumps {
-        pieces.extend(lump_pieces(def.solid, lump, edges, faces)?);
-    }
+    let mut pieces = collect_lump_pieces(def, edges, faces)?;
     for (ci, edge) in cos_edges.iter().enumerate() {
-        let label = format!("definition curvesOnSurface[{ci}]");
-        pieces.push(free_wire(&label, std::slice::from_ref(edge))?);
+        pieces.push(free_wire(
+            &format!("definition curvesOnSurface[{ci}]"),
+            std::slice::from_ref(edge),
+        )?);
     }
     match pieces.len() {
         1 => Ok(pieces.remove(0)),
         _ => compound(&pieces),
     }
+}
+
+fn collect_lump_pieces(
+    def: &BrepBodyModel,
+    edges: &[Edge],
+    faces: &[Face],
+) -> Result<Vec<Shape>, String> {
+    if def.lumps.is_empty() {
+        return default_lump_pieces(def.solid, edges, faces);
+    }
+    let mut pieces = Vec::new();
+    for lump in &def.lumps {
+        pieces.extend(lump_pieces(def.solid, lump, edges, faces)?);
+    }
+    Ok(pieces)
+}
+
+fn default_lump_pieces(solid: bool, edges: &[Edge], faces: &[Face]) -> Result<Vec<Shape>, String> {
+    if faces.is_empty() {
+        return Ok(vec![free_wire("definition wire", edges)?]);
+    }
+    shell_pieces(solid, &[sew_faces(faces)?])
 }
 
 fn lump_pieces(
@@ -45,24 +60,26 @@ fn lump_pieces(
     edges: &[Edge],
     faces: &[Face],
 ) -> Result<Vec<Shape>, String> {
-    let sew = |indices: &[i32]| {
-        let subset: Vec<Face> = indices
-            .iter()
-            .map(|&index| faces[index as usize].clone())
-            .collect();
-        sew_faces(&subset)
-    };
-    let sewn = lump.shells.iter().map(|shell| sew(&shell.faces));
-    let mut pieces = shell_pieces(solid, &sewn.collect::<Result<Vec<_>, String>>()?)?;
+    let sewn = lump
+        .shells
+        .iter()
+        .map(|s| sew_shell_faces(&s.faces, faces))
+        .collect::<Result<Vec<_>, _>>()?;
+    let mut pieces = shell_pieces(solid, &sewn)?;
     for wire in &lump.wires {
-        let picked: Vec<Edge> = wire
-            .edges
-            .iter()
-            .map(|&index| edges[index as usize].clone())
-            .collect();
-        pieces.push(free_wire("definition free wire", &picked)?);
+        pieces.push(free_wire_for_indices(&wire.edges, edges)?);
     }
     Ok(pieces)
+}
+
+fn free_wire_for_indices(indices: &[i32], edges: &[Edge]) -> Result<Shape, String> {
+    let picked: Vec<_> = indices.iter().map(|&i| edges[i as usize].clone()).collect();
+    free_wire("definition free wire", &picked)
+}
+
+fn sew_shell_faces(indices: &[i32], faces: &[Face]) -> Result<Shape, String> {
+    let picked: Vec<_> = indices.iter().map(|&i| faces[i as usize].clone()).collect();
+    sew_faces(&picked)
 }
 
 fn shell_pieces(solid: bool, sewn: &[Shape]) -> Result<Vec<Shape>, String> {
@@ -100,30 +117,29 @@ fn free_wire(label: &str, edges: &[Edge]) -> Result<Shape, String> {
 
 fn sew_faces(faces: &[Face]) -> Result<Shape, String> {
     if faces.len() == 1 {
-        let builder = BRepBuilder::default();
-        let mut shell = Shell::default();
-        builder.make_shell(&mut shell);
-        builder
-            .add(&mut shell, &Shape::from(faces[0].clone()))
-            .map_err(|cause| cause.to_string())?;
-        return Ok(Shape::from(shell));
+        return single_face_shell(&faces[0]);
     }
-    let mut sewing = BRepBuilderAPISewing::new(
-        crate::tolerances::COARSE_SOLVER_TOL,
-        true,
-        true,
-        true,
-        false,
-    );
+    let tol = crate::tolerances::COARSE_SOLVER_TOL;
+    let mut sewing = BRepBuilderAPISewing::new(tol, true, true, true, false);
     for f in faces {
         sewing
             .add(&Shape::from(f.clone()))
-            .map_err(|cause| format!("definition sewing add: {cause}"))?;
+            .map_err(|c| format!("definition sewing add: {c}"))?;
     }
     sewing
         .perform(&ProgressRange::default())
-        .map_err(|cause| format!("definition sewing: {cause}"))?;
+        .map_err(|c| format!("definition sewing: {c}"))?;
     Ok(sewing.sewed_shape().clone())
+}
+
+fn single_face_shell(face: &Face) -> Result<Shape, String> {
+    let builder = BRepBuilder::default();
+    let mut shell = Shell::default();
+    builder.make_shell(&mut shell);
+    builder
+        .add(&mut shell, &Shape::from(face.clone()))
+        .map_err(|cause| cause.to_string())?;
+    Ok(Shape::from(shell))
 }
 
 /// Make a solid of a sewn shell; a shape that is not a shell stays as it is.

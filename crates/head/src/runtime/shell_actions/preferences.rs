@@ -30,24 +30,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         action: &GuiShellAction,
     ) -> Option<Result<(), String>> {
+        use GuiShellAction as A;
         Some(match action {
-            GuiShellAction::SetUiScale(scale) => {
+            A::SetUiScale(scale) => {
                 self.workspace.preferences_mut().ui_scale = *scale;
                 Ok(())
             }
-            GuiShellAction::SetKeymap(preferences) => self.workspace.change_keymap(|keymap| {
-                keymap.restore_saved(&preferences.delta)?;
-                keymap.enable_default_aliases(preferences.default_aliases);
-                Ok(())
-            }),
-            GuiShellAction::SetMarkingMenuPreferences(changed, display) => {
+            A::SetKeymap(prefs) => self.apply_keymap_preferences(prefs),
+            A::SetMarkingMenuPreferences(changed, display) => {
                 self.set_marking_menus(changed, *display)
             }
-            GuiShellAction::SetPartOptions(options) => self.set_part_options(*options),
-            GuiShellAction::SetOverlayVisibility(category, visible) => {
-                self.show_category(*category, *visible)
-            }
+            A::SetPartOptions(options) => self.set_part_options(*options),
+            A::SetOverlayVisibility(category, visible) => self.show_category(*category, *visible),
             _ => return None,
+        })
+    }
+
+    fn apply_keymap_preferences(
+        &mut self,
+        preferences: &oblikovati_command_core::KeymapPreferences,
+    ) -> Result<(), String> {
+        self.workspace.change_keymap(|keymap| {
+            keymap.restore_saved(&preferences.delta)?;
+            keymap.enable_default_aliases(preferences.default_aliases);
+            Ok(())
         })
     }
 

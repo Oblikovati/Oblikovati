@@ -54,13 +54,7 @@ impl PanelStore {
         gesture: &str,
         menu_item: String,
     ) -> Result<(), Error> {
-        let shown = named(&mut self.specs.browser_panes, BY_USER, &pane)?;
-        let nodes = shown.nodes.as_deref().unwrap_or_default();
-        let found = find_node(nodes, &node).ok_or_else(|| {
-            Error(format!(
-                "{BY_USER} {pane:?}: node {node:?}: expected a node of the pane"
-            ))
-        })?;
+        let found = self.find_pane_node(&pane, &node)?;
         if gesture == "select" {
             self.lit_refs = found.highlight_refs.clone().unwrap_or_default();
         }
@@ -72,6 +66,16 @@ impl PanelStore {
             menu_item,
         });
         Ok(())
+    }
+
+    fn find_pane_node(&mut self, pane: &str, node: &str) -> Result<BrowserNodeSpec, Error> {
+        let shown = named(&mut self.specs.browser_panes, BY_USER, pane)?;
+        let nodes = shown.nodes.as_deref().unwrap_or_default();
+        find_node(nodes, node).cloned().ok_or_else(|| {
+            Error(format!(
+                "{BY_USER} {pane:?}: node {node:?}: expected a node of the pane"
+            ))
+        })
     }
 }
 

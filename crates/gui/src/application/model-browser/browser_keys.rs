@@ -23,40 +23,41 @@ pub(crate) struct OriginMove {
 /// folder, then enters it. Example: `moved(cursor, Key::DownArrow)`.
 pub(crate) fn moved(cursor: OriginCursor, key: Key) -> OriginMove {
     let last = ORIGIN_ROWS.len() - 1;
-    let chosen = |row| OriginCursor {
-        row: Some(row),
-        folder: false,
-        ..cursor
-    };
     let folder = OriginCursor {
         row: None,
         folder: true,
         ..cursor
     };
-    let stay = |cursor| OriginMove {
+    match (key, cursor.row, cursor.folder, cursor.open) {
+        (Key::DownArrow, Some(row), ..) => stay(row_cursor(cursor, (row + 1).min(last))),
+        (Key::UpArrow, Some(0), ..) | (Key::LeftArrow, Some(_), ..) => stay(folder),
+        (Key::UpArrow, Some(row), ..) => stay(row_cursor(cursor, row - 1)),
+        (Key::LeftArrow, None, true, true) => toggle_folder(folder, false),
+        (Key::RightArrow, None, true, false) => toggle_folder(folder, true),
+        (Key::RightArrow | Key::DownArrow, None, true, true) => stay(row_cursor(cursor, 0)),
+        _ => stay(cursor),
+    }
+}
+
+fn stay(cursor: OriginCursor) -> OriginMove {
+    OriginMove {
         cursor,
         set_open: None,
-    };
-    match (key, cursor.row, cursor.folder, cursor.open) {
-        (Key::DownArrow, Some(row), ..) => stay(chosen((row + 1).min(last))),
-        (Key::UpArrow, Some(0), ..) | (Key::LeftArrow, Some(_), ..) => stay(folder),
-        (Key::UpArrow, Some(row), ..) => stay(chosen(row - 1)),
-        (Key::LeftArrow, None, true, true) => OriginMove {
-            cursor: OriginCursor {
-                open: false,
-                ..folder
-            },
-            set_open: Some(false),
-        },
-        (Key::RightArrow, None, true, false) => OriginMove {
-            cursor: OriginCursor {
-                open: true,
-                ..folder
-            },
-            set_open: Some(true),
-        },
-        (Key::RightArrow, None, true, true) | (Key::DownArrow, None, true, true) => stay(chosen(0)),
-        _ => stay(cursor),
+    }
+}
+
+fn row_cursor(cursor: OriginCursor, row: usize) -> OriginCursor {
+    OriginCursor {
+        row: Some(row),
+        folder: false,
+        ..cursor
+    }
+}
+
+fn toggle_folder(folder: OriginCursor, open: bool) -> OriginMove {
+    OriginMove {
+        cursor: OriginCursor { open, ..folder },
+        set_open: Some(open),
     }
 }
 /// The browser has the keyboard, and no menu is open over it. Example: `has_keyboard(ui)`.

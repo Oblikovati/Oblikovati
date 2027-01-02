@@ -3,7 +3,10 @@ use super::PlacedSketch;
 use crate::{
     parameter::{ParameterCollection, ParameterError},
     quantity::Dimension,
-    sketch::{SketchError, SketchPoint2D, SketchRelationId, SketchSolveOutcome, same_components},
+    sketch::{
+        SketchError, SketchPoint2D, SketchRelationId, SketchSolveOutcome, nominal_size,
+        same_components,
+    },
 };
 use oblikovati_solve::{diagnostics::ConstraintStructure, nonlinear::SolveTermination};
 
@@ -25,7 +28,7 @@ pub enum SketchEvaluation {
     Numerical(SketchSolveDiagnostics),
     Failed(SketchError),
 }
-/// Freshness against current model-value reads; stale geometry is not verified geometry.
+/// Freshness against the current nominal sizes; stale geometry is not verified geometry.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PlacedSketchHealth<'a> {
     Unevaluated,
@@ -61,6 +64,9 @@ impl PlacedSketch {
         &'a self,
         parameters: &ParameterCollection<u64>,
     ) -> PlacedSketchHealth<'a> {
+        if let Some(failure) = self.source_failures.values().next() {
+            return PlacedSketchHealth::Current(failure);
+        }
         let Some(stamp) = &self.evaluation else {
             return PlacedSketchHealth::Unevaluated;
         };
@@ -70,6 +76,7 @@ impl PlacedSketch {
         }
         PlacedSketchHealth::Current(&stamp.evaluation)
     }
+    /// Evaluate sketch health against both parameter values and resolved projection inputs.
     pub fn health_with_projection_inputs<'a>(
         &'a self,
         parameters: &ParameterCollection<u64>,
@@ -90,12 +97,7 @@ impl PlacedSketch {
         projections: Result<Vec<SketchPoint2D>, SketchError>,
         result: &Result<SketchSolveOutcome, SketchError>,
     ) {
-        let inputs = self
-            .geometry
-            .parameter_dependencies()
-            .into_iter()
-            .map(|id| (id, parameter_input(parameters, id)))
-            .collect();
+        let inputs = self.capture_parameter_inputs(parameters);
         self.evaluation = Some(SketchEvaluationStamp {
             inputs,
             evaluation: evaluation(result),
@@ -104,6 +106,23 @@ impl PlacedSketch {
             orientation: self.orientation,
             frame_edit: self.frame_edit.clone(),
         });
+    }
+
+    /// The parameters of the driving dimensions that changed after the last solve.
+    pub(super) fn edited_parameters(&self, parameters: &ParameterCollection<u64>) -> Vec<u64> {
+        let last = self.evaluation.as_ref();
+        last.map_or_else(Vec::new, |last| changed_inputs(&last.inputs, parameters))
+    }
+
+    fn capture_parameter_inputs(
+        &self,
+        parameters: &ParameterCollection<u64>,
+    ) -> Vec<(u64, SketchParameterInput)> {
+        self.geometry
+            .parameter_dependencies()
+            .into_iter()
+            .map(|id| (id, parameter_input(parameters, id)))
+            .collect()
     }
 }
 fn same_projection_inputs(
@@ -123,7 +142,7 @@ fn same_projection_inputs(
     }
 }
 fn parameter_input(parameters: &ParameterCollection<u64>, id: u64) -> SketchParameterInput {
-    match parameters.model_value(id) {
+    match nominal_size(parameters, id) {
         Ok(quantity) => SketchParameterInput::Numeric {
             dimension: quantity.dimension,
             bits: quantity.value.to_bits(),

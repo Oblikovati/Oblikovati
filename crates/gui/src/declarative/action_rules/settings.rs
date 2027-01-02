@@ -4,8 +4,6 @@
 use crate::{GuiCommandState, GuiShellAction as Action, GuiThemeState};
 
 pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
-    let theme = |allows: &dyn Fn(&GuiThemeState) -> bool| state.theme.as_ref().is_some_and(allows);
-    let active = |it: &GuiThemeState, name: &str| it.active_name() == name;
     Some(match action {
         Action::SetMarkingMenu(_)
         | Action::SetMarkingMenuPreferences(..)
@@ -14,17 +12,24 @@ pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
         Action::SetUiScale(_) => state.ui_scale.is_some(),
         Action::SetSketchOptions(_) => state.sketch_options.is_some(),
         Action::SetPartOptions(_) => state.part_options.is_some(),
-        Action::SetTheme(name) => theme(&|it| it.contains(name)),
-        Action::EditThemeColor { name, .. } => theme(&|it| it.editable() && active(it, name)),
-        Action::DuplicateTheme { base, .. } => {
-            theme(&|it| it.creation_available() && active(it, base))
-        }
-        Action::DeleteTheme { name } => theme(&|it| it.deletion_available() && active(it, name)),
-        Action::SaveTheme { name } => theme(&|it| it.save_available() && active(it, name)),
-        Action::SetColorScheme(request) => {
-            let schemes = state.color_scheme.as_ref();
-            schemes.is_some_and(|schemes| schemes.contains(&request.name))
-        }
+        Action::SetColorScheme(req) => state
+            .color_scheme
+            .as_ref()
+            .is_some_and(|s| s.contains(&req.name)),
+        _ => return offers_theme(action, state.theme.as_ref()),
+    })
+}
+
+fn offers_theme(action: &Action, theme: Option<&GuiThemeState>) -> Option<bool> {
+    let check = |f: fn(&GuiThemeState) -> bool, name: &str| {
+        theme.is_some_and(|it| f(it) && it.active_name() == name)
+    };
+    Some(match action {
+        Action::SetTheme(name) => theme.is_some_and(|it| it.contains(name)),
+        Action::EditThemeColor { name, .. } => check(GuiThemeState::editable, name),
+        Action::DuplicateTheme { base, .. } => check(GuiThemeState::creation_available, base),
+        Action::DeleteTheme { name } => check(GuiThemeState::deletion_available, name),
+        Action::SaveTheme { name } => check(GuiThemeState::save_available, name),
         _ => return None,
     })
 }

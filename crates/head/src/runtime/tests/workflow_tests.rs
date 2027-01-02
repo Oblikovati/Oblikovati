@@ -7,7 +7,7 @@ use super::{DesktopRuntime, author_extruded_part, call_wire};
 use oblikovati_api::types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT};
 use oblikovati_api::wire::{METHOD_ASSEMBLY_PLACE, METHOD_DOCUMENTS_CREATE, METHOD_FEATURES_GET};
 use oblikovati_command_core::{PanelValue, ShortcutChord};
-use oblikovati_gui::{DeclarativeCustomize, DeclarativeGuiEvent, PropertyPanelEvent};
+use oblikovati_gui::{DeclarativeGuiEvent, PropertyPanelEvent};
 use oblikovati_viewport::ViewportScene;
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
@@ -194,11 +194,11 @@ fn b3_catalog_state_qat_defaults_environment_and_customize_rebind() {
     let _lease = crate::test_context::acquire();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.1.0").unwrap();
 
-    // Default QAT carries three valid catalog commands including Modify.Fillet & Modify.Chamfer.
-    let qat_entries = rt
-        .shell()
-        .quick_access_declarative()
-        .entries(rt.workspace().catalog());
+    // Pinning catalog commands to the live QAT resolves icons, KeyTips, and live enablement.
+    for id in ["Create.Extrude", "Modify.Fillet", "Modify.Chamfer"] {
+        rt.handle_gui_event(&DeclarativeGuiEvent::PinToQuickAccess(id.into()));
+    }
+    let qat_entries = rt.shell().quick_access_entries(rt.workspace().catalog());
     assert_eq!(qat_entries.len(), 3);
     assert_eq!(qat_entries[0].command_id, "Create.Extrude");
     assert_eq!(qat_entries[1].command_id, "Modify.Fillet");
@@ -210,10 +210,7 @@ fn b3_catalog_state_qat_defaults_environment_and_customize_rebind() {
 
     // Opening a Part enables document commands and environment updates propagate to CatalogState.
     author_extruded_part(&mut rt, "PartA", "10 mm");
-    let qat_active = rt
-        .shell()
-        .quick_access_declarative()
-        .entries(rt.workspace().catalog());
+    let qat_active = rt.shell().quick_access_entries(rt.workspace().catalog());
     assert!(qat_active[0].enabled);
 
     rt.workspace_mut()
@@ -225,17 +222,13 @@ fn b3_catalog_state_qat_defaults_environment_and_customize_rebind() {
     rt.workspace_mut().set_active_environment(BASE_ENVIRONMENT);
 
     // Customize shortcut rebind updates live KeyboardRouter.
-    let mut customize = DeclarativeCustomize::default();
-    let mut events = Vec::new();
     let op_id = rt.workspace().bindable_operations()[0].operation_id.clone();
-    assert!(customize.submit_rebind(&op_id, "Ctrl+Shift+K", &mut events));
-    for ev in &events {
-        rt.handle_gui_event(ev);
-    }
-    assert_eq!(
-        rt.workspace().router().effective_chord(&op_id),
-        Some(ShortcutChord::parse("Ctrl+Shift+K").unwrap())
-    );
+    let chord = ShortcutChord::parse("Ctrl+Shift+K").unwrap();
+    rt.handle_gui_event(&DeclarativeGuiEvent::RebindOperation {
+        operation_id: op_id.clone(),
+        chord: Some(chord),
+    });
+    assert_eq!(rt.workspace().router().effective_chord(&op_id), Some(chord));
 }
 
 #[test]

@@ -31,23 +31,27 @@ pub(in crate::slices) fn view_tool(
     ordinal: u64,
 ) -> Result<Box<dyn InteractiveTool>, DomainError> {
     let (sheet, view) = view_at(doc, ordinal)?;
-    let kind = match view.kind {
-        DRAWING_VIEW_BASE => DrawingCommandKind::BaseView,
-        DRAWING_VIEW_PROJECTED => DrawingCommandKind::ProjectedView,
-        DRAWING_VIEW_SECTION => DrawingCommandKind::SectionView,
-        DRAWING_VIEW_DETAIL => DrawingCommandKind::DetailView,
-        DRAWING_VIEW_AUXILIARY => DrawingCommandKind::AuxiliaryView,
-        other => {
-            return Err(wire_err(
-                "editView",
-                format!("a view with a panel, got {other:?}"),
-            ));
-        }
-    };
+    let kind = view_command_kind(view.kind)?;
     let target_id = FeatureId::new(ordinal)?;
     let mode = ToolLaunchMode::Edit { target_id };
     let tool = DrawingInteractiveTool::new(spec_for(kind), mode);
     Ok(Box::new(tool.with_values(view_values(doc, sheet, view)?)))
+}
+
+fn view_command_kind(
+    kind: oblikovati_api::types::DrawingViewType,
+) -> Result<DrawingCommandKind, DomainError> {
+    match kind {
+        DRAWING_VIEW_BASE => Ok(DrawingCommandKind::BaseView),
+        DRAWING_VIEW_PROJECTED => Ok(DrawingCommandKind::ProjectedView),
+        DRAWING_VIEW_SECTION => Ok(DrawingCommandKind::SectionView),
+        DRAWING_VIEW_DETAIL => Ok(DrawingCommandKind::DetailView),
+        DRAWING_VIEW_AUXILIARY => Ok(DrawingCommandKind::AuxiliaryView),
+        other => Err(wire_err(
+            "editView",
+            format!("a view with a panel, got {other:?}"),
+        )),
+    }
 }
 
 /// The view at a one-based position that counts through all sheets, with the index of its sheet.
@@ -193,15 +197,13 @@ fn section_values(
         _ if line.len() > 2 => "Stepped",
         _ => "Full",
     };
-    values.extend(
-        [
-            ("start", location(on_sheet(line[0]))),
-            ("end", location(on_sheet(line[line.len() - 1]))),
-            ("line", choice(kind)),
-            ("reverse", PanelValue::Toggle(section.reversed)),
-        ]
-        .map(|(id, value)| (id.to_owned(), value)),
-    );
+    let entries = [
+        ("start", location(on_sheet(line[0]))),
+        ("end", location(on_sheet(line[line.len() - 1]))),
+        ("line", choice(kind)),
+        ("reverse", PanelValue::Toggle(section.reversed)),
+    ];
+    values.extend(entries.map(|(id, v)| (id.to_owned(), v)));
     values.extend(cut_field_values(section));
 }
 
@@ -230,18 +232,16 @@ pub(super) fn detail_field_values(detail: &DrawingDetailSpec) -> Values {
         DetailCutoutShape::Irregular => "Irregular",
         DetailCutoutShape::Smooth => "Smooth",
     };
-    let values = [
+    let on = PanelValue::Toggle;
+    [
         ("fence", choice(fence)),
         ("cutout", choice(cutout)),
-        ("attach_fence", PanelValue::Toggle(detail.attach_fence)),
-        ("full_boundary", PanelValue::Toggle(detail.full_boundary)),
-        (
-            "connection_line",
-            PanelValue::Toggle(detail.connection_line),
-        ),
-    ];
-    let named = values.map(|(id, value)| (id.to_owned(), value));
-    named.into_iter().collect()
+        ("attach_fence", on(detail.attach_fence)),
+        ("full_boundary", on(detail.full_boundary)),
+        ("connection_line", on(detail.connection_line)),
+    ]
+    .map(|(id, v)| (id.to_owned(), v))
+    .into()
 }
 
 pub(super) fn choice(label: &str) -> PanelValue {

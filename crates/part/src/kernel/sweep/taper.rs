@@ -15,44 +15,61 @@ pub(super) fn build(
 ) -> Result<(Shape, Vec<(SweepFaceRole, Shape)>), EvaluationFailure> {
     let (section, center, radius) = circular_section(&input, "taper")?;
     let (path, ends) = straight_ends(&input)?;
-    let (normal, height) = normal_path(
-        ends,
-        input.profile.plane.normal(),
-        center,
-        resolution,
-        "taper",
-    )?;
-    let end_radius = radius + height * input.taper.tan();
+    let plane_normal = input.profile.plane.normal();
+    let (normal, height) = normal_path(ends, plane_normal, center, resolution, "taper")?;
+    let end_radius = tapered_end_radius(radius, height, input.taper, resolution)?;
+    let x_axis = input.profile.plane.recipe().x_axis;
+    validate_taper_profile(&input, resolution)?;
+    let mut maker = make_taper_cone(center, normal, x_axis, radius, end_radius, height)?;
+    let shape = maker
+        .shape()
+        .cloned()
+        .map_err(|c| sweep_failure("expected a completed tapered sweep", c))?;
+    Ok((shape, cone_faces(&mut maker, section, path)?))
+}
+
+fn validate_taper_profile(
+    input: &ResolvedSketchSweep<'_>,
+    resolution: PrismResolution,
+) -> Result<(), EvaluationFailure> {
+    let policy = crate::kernel::PrismResolutionPolicy::Fixed(resolution);
+    let profile = crate::history::ResolvedDocumentSketch { ..input.profile };
+    let regions = super::resolved_regions(profile, policy)?;
+    super::selected_region(regions.iter().flat_map(|set| set.regions()), input.boundary).map(|_| ())
+}
+
+fn tapered_end_radius(
+    radius: f64,
+    height: f64,
+    taper: f64,
+    resolution: PrismResolution,
+) -> Result<f64, EvaluationFailure> {
+    let end_radius = radius + height * taper.tan();
     if !end_radius.is_finite() || end_radius <= resolution.maximum_tolerance {
         return Err(angle_input(
             "taper",
             format!("end radius {end_radius}: expected a circle larger than the model tolerance"),
         ));
     }
-    let x_axis = input.profile.plane.recipe().x_axis;
-    let regions = super::resolved_regions(
-        input.profile,
-        crate::kernel::PrismResolutionPolicy::Fixed(resolution),
-    )?;
-    super::selected_region(regions.as_ref(), input.boundary)?;
-    let axes = || {
-        let direction = Direction3::new(normal[0], normal[1], normal[2])?;
-        let [x, y, z] = x_axis;
-        Axis2::with_x_direction(
-            Point3::new(center[0], center[1], center[2]),
-            direction,
-            Direction3::new(x, y, z)?,
-        )
+    Ok(end_radius)
+}
+
+fn make_taper_cone(
+    center: [f64; 3],
+    normal: [f64; 3],
+    x_axis: [f64; 3],
+    radius: f64,
+    end_radius: f64,
+    height: f64,
+) -> Result<BRepPrimAPIMakeCone, EvaluationFailure> {
+    let build = || {
+        let dir = Direction3::new(normal[0], normal[1], normal[2])?;
+        let xdir = Direction3::new(x_axis[0], x_axis[1], x_axis[2])?;
+        let axes =
+            Axis2::with_x_direction(Point3::new(center[0], center[1], center[2]), dir, xdir)?;
+        BRepPrimAPIMakeCone::with_axes(axes, radius, end_radius, height)
     };
-    let mut maker = axes()
-        .and_then(|axes| BRepPrimAPIMakeCone::with_axes(axes, radius, end_radius, height))
-        .map_err(|cause| sweep_failure("expected an analytic tapered sweep", cause))?;
-    let shape = maker
-        .shape()
-        .cloned()
-        .map_err(|cause| sweep_failure("expected a completed tapered sweep", cause))?;
-    let faces = cone_faces(&mut maker, section, path)?;
-    Ok((shape, faces))
+    build().map_err(|c| sweep_failure("expected an analytic tapered sweep", c))
 }
 
 pub(super) fn require_coaxial_twist(
@@ -61,8 +78,6 @@ pub(super) fn require_coaxial_twist(
 ) -> Result<(), EvaluationFailure> {
     let (_, center, _) = circular_section(input, "twist")?;
     let (_, ends) = straight_ends(input)?;
-    // At either endpoint the straight axis must pass through the transported center. The
-    // resulting circular sections are invariant under rotation about this axis.
     let normal = input.profile.plane.normal();
     normal_path(ends, normal, center, resolution, "twist")?;
     for endpoint in ends {
@@ -70,10 +85,8 @@ pub(super) fn require_coaxial_twist(
         let along = dot(offset, normal);
         let radial = std::array::from_fn(|i| offset[i] - along * normal[i]);
         if dot(radial, radial).sqrt() > resolution.maximum_tolerance {
-            return Err(angle_input(
-                "twist",
-                "expected a straight path through the circle center",
-            ));
+            let msg = "expected a straight path through the circle center";
+            return Err(angle_input("twist", msg));
         }
     }
     Ok(())
@@ -92,18 +105,11 @@ fn circular_section(
             "expected one circular profile without holes",
         ));
     };
+    let err = |c: oblikovati_sketch::SketchError| angle_input(option, c);
     let profile = input.profile.sketch.geometry();
-    let circle = profile
-        .circle(section.curve)
-        .map_err(|cause| angle_input(option, cause))?;
-    let point = profile
-        .point(circle.center)
-        .map_err(|cause| angle_input(option, cause))?;
-    let center = input
-        .profile
-        .plane
-        .to_model(point.position)
-        .map_err(|cause| angle_input(option, cause))?;
+    let circle = profile.circle(section.curve).map_err(err)?;
+    let point = profile.point(circle.center).map_err(err)?;
+    let center = input.profile.plane.to_model(point.position).map_err(err)?;
     Ok((section.curve, center, circle.radius))
 }
 
@@ -120,16 +126,22 @@ fn normal_path(
     let height = axial.abs();
     let off_axis = std::array::from_fn(|i| delta[i] - axial * normal[i]);
     let drift = dot(off_axis, off_axis).sqrt();
-    if height <= resolution.maximum_tolerance
-        || drift > height * resolution.angular
-        || dot(offset, normal).abs() + drift > resolution.maximum_tolerance
-    {
-        return Err(angle_input(
-            option,
-            "expected a nonzero path normal to and starting in the profile plane",
-        ));
+    if !is_valid_normal_path(height, drift, dot(offset, normal).abs(), resolution) {
+        let msg = "expected a nonzero path normal to and starting in the profile plane";
+        return Err(angle_input(option, msg));
     }
     Ok((normal.map(|v| v * axial.signum()), height))
+}
+
+fn is_valid_normal_path(
+    height: f64,
+    drift: f64,
+    start_offset: f64,
+    resolution: PrismResolution,
+) -> bool {
+    height > resolution.maximum_tolerance
+        && drift <= height * resolution.angular
+        && start_offset + drift <= resolution.maximum_tolerance
 }
 
 fn cone_faces(
@@ -138,20 +150,14 @@ fn cone_faces(
     path: SketchEntityId,
 ) -> Result<Vec<(SweepFaceRole, Shape)>, EvaluationFailure> {
     let cone = maker.cone();
-    let failure = |cause| super::history_failure(Entity::Body, cause);
+    let err = |c| super::history_failure(Entity::Body, c);
+    let bottom = cone.bottom_face().map_err(err)?.as_ref().clone();
+    let top = cone.top_face().map_err(err)?.as_ref().clone();
+    let side = cone.lateral_face().map_err(err)?.as_ref().clone();
     Ok(vec![
-        (
-            SweepFaceRole::Start,
-            cone.bottom_face().map_err(failure)?.as_ref().clone(),
-        ),
-        (
-            SweepFaceRole::End,
-            cone.top_face().map_err(failure)?.as_ref().clone(),
-        ),
-        (
-            SweepFaceRole::Side { profile, path },
-            cone.lateral_face().map_err(failure)?.as_ref().clone(),
-        ),
+        (SweepFaceRole::Start, bottom),
+        (SweepFaceRole::End, top),
+        (SweepFaceRole::Side { profile, path }, side),
     ])
 }
 

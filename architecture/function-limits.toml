@@ -5,85 +5,85 @@
 # correct a function, run `cargo xtask archguard --lower-limits`. Never increase a number.
 
 [crates.oblikovati-addin-host]
-long = 14
-undocumented = 1
+long = 0
+undocumented = 0
 
 [crates.oblikovati-assembly]
-long = 105
-undocumented = 12
+long = 0
+undocumented = 0
 
 [crates.oblikovati-assets]
-long = 40
-undocumented = 5
+long = 0
+undocumented = 0
 
 [crates.oblikovati-build]
-long = 98
+long = 0
 undocumented = 0
 
 [crates.oblikovati-cli]
-long = 15
+long = 0
 undocumented = 0
 
 [crates.oblikovati-command-core]
-long = 21
-undocumented = 13
+long = 0
+undocumented = 0
 
 [crates.oblikovati-drawing]
-long = 197
-undocumented = 22
+long = 0
+undocumented = 0
 
 [crates.oblikovati-foundation]
-long = 25
-undocumented = 32
+long = 0
+undocumented = 0
 
 [crates.oblikovati-gui]
-long = 800
-undocumented = 113
+long = 0
+undocumented = 0
 
 [crates.oblikovati-head]
-long = 299
-undocumented = 5
+long = 0
+undocumented = 0
 
 [crates.oblikovati-parameters]
-long = 69
-undocumented = 68
+long = 0
+undocumented = 0
 
 [crates.oblikovati-part]
-long = 1819
-undocumented = 155
+long = 0
+undocumented = 0
 
 [crates.oblikovati-script]
-long = 9
-undocumented = 11
+long = 0
+undocumented = 0
 
 [crates.oblikovati-sketch]
-long = 657
-undocumented = 80
+long = 0
+undocumented = 0
 
 [crates.oblikovati-solve]
-long = 27
-undocumented = 3
+long = 0
+undocumented = 0
 
 [crates.oblikovati-storage]
-long = 34
-undocumented = 9
+long = 0
+undocumented = 0
 
 [crates.oblikovati-thumbnailer]
-long = 5
+long = 0
 undocumented = 0
 
 [crates.oblikovati-updater]
-long = 22
+long = 0
 undocumented = 0
 
 [crates.oblikovati-viewport]
-long = 131
-undocumented = 52
+long = 0
+undocumented = 0
 
 [crates.oblikovati-web]
-long = 12
+long = 0
 undocumented = 0
 
 [crates.oblikovati-workspace]
-long = 200
-undocumented = 62
+long = 0
+undocumented = 0

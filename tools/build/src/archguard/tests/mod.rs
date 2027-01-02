@@ -171,6 +171,51 @@ fn exploit_2_facade_rejects_pub_mod_extern_crate_glob_macros_and_ceiling() {
 }
 
 #[test]
+fn facade_rejects_subtree_allow_dead_code_on_non_test_modules() {
+    let tree = FixtureTree::new();
+    empty_allowlist(&tree);
+    let pkg = make_pkg(
+        &tree,
+        "oblikovati-part",
+        "crates/part",
+        vec![],
+        &bc_manifest("oblikovati-part"),
+    );
+    let ws = single_pkg_workspace(&tree, pkg);
+
+    for (src, expected) in [
+        ("#[allow(dead_code)]\nmod surfacing;\n", "mod surfacing"),
+        (
+            "#[allow(dead_code, unused_imports)]\nmod surfacing;\n",
+            "mod surfacing",
+        ),
+        (
+            "#[allow(unused_imports, dead_code)]\npub(crate) mod internal;\n",
+            "mod internal",
+        ),
+        (
+            "#[cfg_attr(not(test), allow(dead_code))]\nmod surfacing;\n",
+            "mod surfacing",
+        ),
+        (
+            "#![allow(dead_code)]\nmod internal;\n",
+            "crate-level #![allow(dead_code)]",
+        ),
+    ] {
+        tree.put("crates/part/src/lib.rs", src);
+        let err = check_workspace(tree.root(), &ws, false).unwrap_err();
+        assert!(err.contains(expected), "{src}: {err}");
+    }
+
+    // Test-only modules and unrelated lint allowances remain permitted.
+    tree.put(
+        "crates/part/src/lib.rs",
+        "#[cfg(test)]\n#[allow(dead_code)]\nmod tests;\n#[allow(clippy::too_many_arguments)]\nmod internal;\n",
+    );
+    check_workspace(tree.root(), &ws, false).unwrap();
+}
+
+#[test]
 fn exploit_3_qualified_paths_macros_and_oblikovati_gui_are_caught() {
     for (crate_name, source) in [
         (

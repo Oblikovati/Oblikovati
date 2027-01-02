@@ -3,13 +3,18 @@
 
 use super::{
     SketchToolKind,
+    auto_dimension_tool::add_automatic,
     curve_picks::keep_on_curves,
+    equation_shape::place_equation,
     line_inference::LineInference,
+    offset_shape::place_offset,
+    pattern_shape::place_pattern,
+    pattern_stage::is_pattern,
     tool_modify::SketchModification,
     tool_place::placement,
     tool_recipe::{SketchToolRecipe, TANGENT_ARC, ToolPoint},
     tool_request::uses_contract,
-    tool_sizes::{fillet_radius, typed_sizes},
+    tool_sizes::{modification_dimensions, typed_sizes},
 };
 use crate::sketch::{Sketch2D, SketchEntityId, SketchError, SketchPlacementRecipe};
 use oblikovati_api::wire::AddDimensionArgs;
@@ -25,6 +30,8 @@ pub struct SketchEvalContext<'a> {
     pub ids: &'a mut RecipeIdAllocator,
     /// The relations that lines drawn with the mouse get; `None` gives no relations.
     pub(crate) inference: Option<LineInference>,
+    /// The arc that the next fillet of the same radius becomes equal to.
+    pub(crate) fillet_anchor: Option<super::fillet_memory::FilletAnchor>,
 }
 
 /// Output produced by evaluating one sketch tool or constraint vertical slice on [`Sketch2D`].
@@ -67,21 +74,43 @@ pub(crate) fn edit_sketch(
     if let Some(arc) = continued_arc(recipe) {
         return edit_sketch(&arc, ctx);
     }
+    match recipe.kind {
+        SketchToolKind::AutoDimension => add_automatic(recipe, ctx),
+        SketchToolKind::EquationCurve => place_equation(recipe, ctx),
+        SketchToolKind::Offset => place_offset(recipe, ctx),
+        kind if is_pattern(kind) => place_pattern(recipe, ctx),
+        _ => edit_with_points(recipe, ctx),
+    }
+}
+
+fn edit_with_points(
+    recipe: &SketchToolRecipe,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<ToolEdit, DomainError> {
     let points = recipe.resolve_points(ctx.sketch, ctx.parameters)?;
     if draws_shape(recipe) {
         return draw_shape(recipe, points, ctx);
     }
+    apply_modification(recipe, points, ctx)
+}
+
+fn apply_modification(
+    recipe: &SketchToolRecipe,
+    points: Vec<ToolPoint>,
+    ctx: &mut SketchEvalContext<'_>,
+) -> Result<ToolEdit, DomainError> {
     let entities = SketchModification {
         recipe,
         points,
         entities: recipe.resolve_entities(ctx.parameters)?,
         sheet: ctx.parameters,
+        fillet_anchor: ctx.fillet_anchor,
         sketch: ctx.sketch,
         ids: ctx.ids,
     }
     .apply()?;
     Ok(ToolEdit {
-        sizes: fillet_radius(recipe, &entities),
+        sizes: modification_dimensions(recipe, ctx.sketch, &entities),
         entities,
     })
 }
@@ -110,8 +139,27 @@ fn draw_shape(
     if let Some(inference) = inference.as_ref().filter(|_| draws_lines(recipe)) {
         return draw_lines(recipe, points, inference, ctx);
     }
-    let shape = placement(recipe, points.clone(), ctx.parameters)?;
+    let joined = joined_points(recipe, &points, ctx.sketch);
+    let shape = placement(recipe, joined, ctx.parameters)?;
     place(recipe, &shape, (&points, inference.as_ref()), ctx)
+}
+
+/// The points without the sketch points that the shape cannot use as its own. The tool Point makes
+/// a second point at a point that is already in the drawing (point-10), and only shows a hidden
+/// one.
+fn joined_points(
+    recipe: &SketchToolRecipe,
+    points: &[ToolPoint],
+    sketch: &Sketch2D,
+) -> Vec<ToolPoint> {
+    let mut points = points.to_vec();
+    if recipe.kind == SketchToolKind::Point {
+        let is_hidden = |id: &SketchEntityId| sketch.is_defining_point(*id);
+        for point in &mut points {
+            point.owned = point.owned.filter(is_hidden);
+        }
+    }
+    points
 }
 
 fn place(
@@ -120,13 +168,11 @@ fn place(
     (picked, inference): (&[ToolPoint], Option<&LineInference>),
     ctx: &mut SketchEvalContext<'_>,
 ) -> Result<ToolEdit, DomainError> {
-    let placed = shape
-        .commit(ctx.sketch, ctx.ids)
-        .map_err(SketchError::into_domain_error)?;
+    let err = SketchError::into_domain_error;
+    let placed = shape.commit(ctx.sketch, ctx.ids).map_err(err)?;
     if inference.is_some_and(LineInference::keeps_picked_curves) {
-        let made = (shape, &placed);
-        keep_on_curves(made, picked, ctx.sketch, ctx.parameters, ctx.ids)
-            .map_err(SketchError::into_domain_error)?;
+        let s = (shape, &placed);
+        keep_on_curves(s, picked, ctx.sketch, ctx.parameters, ctx.ids).map_err(err)?;
     }
     if recipe.center_point {
         mark_center_points(ctx.sketch, &placed.members)?;
@@ -173,28 +219,36 @@ fn draw_lines(
     Ok(made)
 }
 
+const NON_DRAW_TOOLS: &[SketchToolKind] = &[
+    SketchToolKind::Trim,
+    SketchToolKind::Extend,
+    SketchToolKind::Split,
+    SketchToolKind::SplineInsertPoint,
+    SketchToolKind::Fillet,
+    SketchToolKind::Chamfer,
+    SketchToolKind::Offset,
+    SketchToolKind::Stretch,
+    SketchToolKind::Scale,
+    SketchToolKind::Rotate,
+    SketchToolKind::Spline,
+    SketchToolKind::SplineControlVertex,
+    SketchToolKind::TangentArc,
+    SketchToolKind::TangentCircle,
+    SketchToolKind::Construction,
+    SketchToolKind::Format,
+    SketchToolKind::CloseLoop,
+    SketchToolKind::Doctor,
+    SketchToolKind::CreateBlock,
+    SketchToolKind::CircularPattern,
+    SketchToolKind::RectangularPattern,
+    SketchToolKind::AutoDimension,
+];
+
 pub(super) fn draws_shape(recipe: &SketchToolRecipe) -> bool {
-    use SketchToolKind as K;
-    match recipe.kind {
-        // Centerline draws a line, or changes the selected lines.
-        K::Centerline => recipe.entities.is_empty(),
-        K::Trim
-        | K::Extend
-        | K::Split
-        | K::Fillet
-        | K::Chamfer
-        | K::Stretch
-        | K::Scale
-        | K::Rotate
-        | K::Spline
-        | K::SplineControlVertex
-        | K::TangentArc
-        | K::TangentCircle
-        | K::Construction
-        | K::Format
-        | K::Doctor => false,
-        _ => true,
+    if recipe.kind == SketchToolKind::Centerline {
+        return recipe.entities.is_empty();
     }
+    !NON_DRAW_TOOLS.contains(&recipe.kind)
 }
 
 pub(crate) fn solve_sketch_output(

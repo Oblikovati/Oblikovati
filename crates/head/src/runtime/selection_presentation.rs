@@ -1,7 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Where the window puts the small toolbar of the selected items (#4439).
+//! Where the window puts the small toolbar of the selected items (#4439), and their outlines and
+//! face colors.
 
-use super::DesktopRuntime;
+mod face_tint;
+
+use super::{
+    DesktopRuntime,
+    locators::LOCATOR,
+    object_looks::camera_icons::CAMERA,
+    pick_tools::{LIGHT, is_cv},
+};
+use oblikovati_api::types::WIREFRAME_NO_HIDDEN_EDGES;
+use oblikovati_command_core::ModelItem;
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::GuiCommandState;
 use oblikovati_workspace::DocumentFiles;
@@ -15,6 +25,8 @@ pub(super) type OutlineLines = Arc<[[[f64; 3]; 2]]>;
 pub(super) struct ItemOutlines {
     state: Option<(DocumentId, u64)>,
     lines: BTreeMap<String, Result<OutlineLines, String>>,
+    /// The colors in the scene do not end with the document state.
+    tint: face_tint::FaceTint,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -23,19 +35,41 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = self.workspace.active_document();
         let state = document.map(|document| (document.id(), document.generation()));
         if self.frame.outlines.state != state {
+            let tint = std::mem::take(&mut self.frame.outlines.tint);
             self.frame.outlines = ItemOutlines {
                 state,
+                tint,
                 ..ItemOutlines::default()
             };
         }
         if let Some(known) = self.frame.outlines.lines.get(item) {
             return known.clone();
         }
-        let lines = self.workspace.item_outline(item);
-        let lines = lines.map(Arc::from).map_err(|cause| cause.to_string());
+        let lines = self.read_outline(item).map(Arc::from);
         let known = &mut self.frame.outlines.lines;
         known.insert(item.to_owned(), lines.clone());
         lines
+    }
+
+    /// Hidden Line draws no color of a face, and the edge of the body would hide the outline.
+    pub(super) fn lifts_outline(&self, item: &str) -> bool {
+        let is_bare = self.workspace.display_mode() == WIREFRAME_NO_HIDDEN_EDGES;
+        is_cv(item) || is_bare && ModelItem::of(item).is_own_face()
+    }
+
+    /// A control vertex is a point, a light has no place in the view, and a locator draws itself.
+    fn read_outline(&mut self, item: &str) -> Result<Vec<[[f64; 3]; 2]>, String> {
+        if is_cv(item) {
+            return Ok(vec![[self.vertex_place(item)?; 2]]);
+        }
+        if item.starts_with(LIGHT) || item.starts_with(LOCATOR) {
+            return Ok(Vec::new());
+        }
+        if item.starts_with(CAMERA) {
+            return Ok(self.camera_outline(item));
+        }
+        let lines = self.workspace.item_outline(item);
+        lines.map_err(|cause| cause.to_string())
     }
 
     /// Read the outlines of the selected items before the window asks for their corner.
@@ -44,14 +78,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             // The overlay reports a failure; the toolbar only stays away.
             let _ = self.outline_of(&item);
         }
+        self.refresh_face_tint();
     }
 
     /// The toolbar has no place while a panel takes the selected items.
     pub(super) fn apply_selection_place(&self, commands: &mut GuiCommandState) {
-        if self.part_panel.is_active() || self.panel_takes_items() {
+        let section_takes_faces = self.frame.section_view.session.is_some();
+        if self.part_panel.is_active() || self.panel_takes_items() || section_takes_faces {
             return;
         }
         commands.selection_corner = self.selection_corner();
+        commands.sketch_item_place = self.closed_sketch_item_place();
         let point = self.selected_face_point();
         commands.face_toolbar_anchor = point.and_then(|point| self.view_pixel(point));
     }

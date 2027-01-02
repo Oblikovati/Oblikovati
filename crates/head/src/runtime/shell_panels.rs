@@ -29,7 +29,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.dismiss_all_domain_panels(true);
         self.shell.open_shell_panel(kind);
         match kind {
+            ShellPanelKind::Projects => self.fill_projects_panel(),
             ShellPanelKind::SketchOptions => self.fill_sketch_options_panel(),
+            ShellPanelKind::ConstraintSettings => self.fill_constraint_settings_panel(),
             ShellPanelKind::MaterialAppearanceBrowser => self.fill_asset_panel(""),
             ShellPanelKind::ApplicationOptions => self.fill_application_options_panel(),
             ShellPanelKind::DocumentSettings => self.fill_document_settings_panel(),
@@ -37,6 +39,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.set_shell_status(kind.status_prompt().to_owned());
         ShellPanelAction::Opened(kind)
+    }
+
+    fn fill_projects_panel(&mut self) {
+        let project = self.workspace.project();
+        let name = project.name().to_owned();
+        let root = project
+            .root()
+            .or_else(|| project.file())
+            .map(|p| p.to_string_lossy().into_owned())
+            .unwrap_or_else(|| ".".into());
+        let _ = self
+            .shell
+            .property_panel_mut()
+            .edit_field("project_name", PanelValue::Text(name));
+        let _ = self
+            .shell
+            .property_panel_mut()
+            .edit_field("workspace_path", PanelValue::Text(root));
     }
 
     /// Select a named tab or section inside the active declarative shell panel.
@@ -117,8 +137,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if !keep_open {
             self.shell.close_shell_panel();
-        } else if self.shell.active_shell_panel() == Some(ShellPanelKind::DocumentSettings) {
-            self.fill_document_settings_panel();
+            return;
+        }
+        // The panel stays, and shows the values that it applied.
+        match self.shell.active_shell_panel() {
+            Some(ShellPanelKind::DocumentSettings) => self.fill_document_settings_panel(),
+            Some(ShellPanelKind::SketchOptions) => self.fill_sketch_options_panel(),
+            Some(ShellPanelKind::ConstraintSettings) => self.fill_constraint_settings_panel(),
+            _ => {}
         }
     }
 
@@ -131,8 +157,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let _ = self.shell.property_panel_mut().edit_field(field_id, value);
         self.shell.shell_panel_interaction_mut().mark_dirty();
-        if self.shell.active_shell_panel() == Some(ShellPanelKind::DocumentSettings) {
-            self.offer_changed_document_settings();
+        self.follow_settings_edit(field_id);
+    }
+
+    fn follow_settings_edit(&mut self, field_id: &str) {
+        use ShellPanelKind as K;
+        let kind = self.shell.active_shell_panel();
+        if kind == Some(K::ConstraintSettings) {
+            self.follow_constraint_settings_edit(field_id);
+        }
+        if let Some(K::DocumentSettings | K::SketchOptions | K::ConstraintSettings) = kind {
+            self.offer_changed_settings();
         }
     }
 

@@ -8,13 +8,18 @@ use crate::{
 };
 use oblikovati_api::wire::*;
 use serde_json::{Value, json};
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicU64, Ordering},
+};
 
 const SAVED: &str = "imported.opd";
+static NEXT_SCRATCH_ID: AtomicU64 = AtomicU64::new(1);
 
 /// A part with an imported block, and the path where its file was before the deletion.
 fn part_without_its_source(format: &str) -> (TestPart, PathBuf) {
-    let path = scratch_file(&format!("owned.{format}"));
+    let seq = NEXT_SCRATCH_ID.fetch_add(1, Ordering::Relaxed);
+    let path = scratch_file(&format!("owned_{seq}.{format}"));
     export_block(&path, format);
     let mut part = part_beside_file(&path, std::fs::read(&path).unwrap());
     let args = json!({"path": path, "format": format});
@@ -84,6 +89,10 @@ fn an_edit_that_names_a_missing_file_is_refused_and_keeps_the_body() {
     let id = import_id(&mut part);
     let again = json!({"id": id, "args": {"sourcePath": path}});
     let error = call_err(&part.host(), METHOD_FEATURES_EDIT, again);
-    assert!(error.contains("owned.step"), "{error}");
+    let file_name = path
+        .file_name()
+        .and_then(|n| n.to_str())
+        .expect("temp file name");
+    assert!(error.contains(file_name), "{error}");
     assert_eq!(bodies(&mut part), before);
 }

@@ -2,7 +2,7 @@
 //! Exact piecewise NURBS chain joining (`join_edge_curves_exact`) and `Square`
 //! multi-edge partitioning (`2..=8` edges) preserving per-sub-segment constraints (#4251).
 
-use super::{BoundaryLoopEdge, QuadBoundaries};
+use super::{BoundaryLoopEdge, QuadBoundaries, implied};
 use crate::{
     feature::surfacing_feature::{
         SquareBoundaryConstraint, SquareBoundaryCurveSegment, SquareBoundaryOptions,
@@ -55,6 +55,7 @@ pub(in crate::features) fn loop_edges_to_square(
         guide_rails,
         guide_rail_refs,
         side_curve_refs: part.side_curve_refs,
+        edge_orders: Vec::new(),
     };
     Ok((op, opts))
 }
@@ -71,6 +72,7 @@ fn square_op_from_quad(
         d1,
         crown,
         boundary_continuity,
+        fill: Default::default(),
     }
 }
 
@@ -125,6 +127,8 @@ fn curve_segment_for(
         param_range,
         source_param_range: edge.master_param_range,
         curve_ref,
+        implied: implied(edge.continuity),
+        implied_scale: edge.tangent_scale,
     })
 }
 
@@ -205,7 +209,8 @@ fn n_edge_square(edges: &[BoundaryLoopEdge], label: &str) -> Result<PartitionedL
     let rotated = rotate_to_sharpest_corners(edges);
     let groups = split_at_corners(&rotated.0, rotated.1);
     let specs = quad_side_specs(groups);
-    let track = !is_direct_four_sketch_quad(edges);
+    let has_implied = edges.iter().any(|edge| implied(edge.continuity).is_some());
+    let track = has_implied || !is_direct_four_sketch_quad(edges);
     join_quad_side_specs(specs, track, label)
 }
 

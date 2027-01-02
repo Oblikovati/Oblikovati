@@ -35,27 +35,7 @@ impl NamedPrismSnapshot {
         lineage: &PrismSubentityHistory,
         shapes: Vec<Shape>,
     ) -> Result<(), String> {
-        let records: Vec<_> = lineage.edges.iter().chain(&lineage.vertices).collect();
-        if records.len() != shapes.len() {
-            return Err(format!(
-                "prism subentity records={}, shapes={}: expected one copied shape per record",
-                records.len(),
-                shapes.len()
-            ));
-        }
-        let entries = records
-            .into_iter()
-            .zip(shapes)
-            .map(|(record, shape)| {
-                Ok((
-                    subentity_key(document, output, record)?,
-                    BoundSubentity {
-                        provenance: record.clone(),
-                        shape,
-                    },
-                ))
-            })
-            .collect::<Result<Vec<_>, String>>()?;
+        let entries = build_subentity_entries(document, output, lineage, shapes)?;
         let expected: Vec<_> = entries
             .iter()
             .map(|(key, entity)| (key.clone(), entity.shape.clone()))
@@ -122,32 +102,64 @@ pub(crate) fn analytic_edge_length(shape: &Shape) -> Result<f64, String> {
     Ok(length)
 }
 fn subentity_key(
-    document: DocumentGuid,
-    output: PrismOutputName,
-    record: &PrismSubentityProvenance,
+    doc: DocumentGuid,
+    out: PrismOutputName,
+    rec: &PrismSubentityProvenance,
 ) -> Result<Vec<u8>, String> {
-    let (source, source_tag) = match record.source {
+    let (src, stag) = match rec.source {
         PrismHistorySource::Curve(id) => (id, "curve"),
         PrismHistorySource::Vertex(id) => (id, "vertex"),
     };
-    let (kind, role) = match record.role {
+    let (kind, role) = subentity_kind_and_role(rec.role);
+    let srcs = [out.sketch.0, src, u64::from(out.slot)];
+    let n = if out.slot == 0 { 2 } else { 3 };
+    let tag = format!("{role}-{stag}");
+    SemanticReferenceName::new(doc, out.feature.0, kind, "sketch-prism", &tag, &srcs[..n])?.encode()
+}
+
+fn build_subentity_entries(
+    doc: DocumentGuid,
+    out: PrismOutputName,
+    lineage: &PrismSubentityHistory,
+    shapes: Vec<Shape>,
+) -> Result<Vec<(Vec<u8>, BoundSubentity)>, String> {
+    let records: Vec<_> = lineage.edges.iter().chain(&lineage.vertices).collect();
+    if records.len() != shapes.len() {
+        let (r, s) = (records.len(), shapes.len());
+        return Err(format!(
+            "prism subentity records={r}, shapes={s}: expected one copied shape per record"
+        ));
+    }
+    records
+        .into_iter()
+        .zip(shapes)
+        .map(|(rec, s)| subentity_entry(doc, out, rec, s))
+        .collect()
+}
+
+fn subentity_entry(
+    document: DocumentGuid,
+    output: PrismOutputName,
+    rec: &PrismSubentityProvenance,
+    shape: Shape,
+) -> Result<(Vec<u8>, BoundSubentity), String> {
+    Ok((
+        subentity_key(document, output, rec)?,
+        BoundSubentity {
+            provenance: rec.clone(),
+            shape,
+        },
+    ))
+}
+
+fn subentity_kind_and_role(role: PrismSubentityRole) -> (u32, &'static str) {
+    match role {
         PrismSubentityRole::StartEdge => (2, "start-edge"),
         PrismSubentityRole::EndEdge => (2, "end-edge"),
         PrismSubentityRole::LateralEdge => (2, "lateral-edge"),
         PrismSubentityRole::StartVertex => (3, "start-vertex"),
         PrismSubentityRole::EndVertex => (3, "end-vertex"),
-    };
-    let sources = [output.sketch.0, source, u64::from(output.slot)];
-    let count = if output.slot == 0 { 2 } else { 3 };
-    SemanticReferenceName::new(
-        document,
-        output.feature.0,
-        kind,
-        "sketch-prism",
-        &format!("{role}-{source_tag}"),
-        &sources[..count],
-    )?
-    .encode()
+    }
 }
 fn verify_subentity_bindings(
     bindings: &ExactReferenceBindings<BoundSubentity>,

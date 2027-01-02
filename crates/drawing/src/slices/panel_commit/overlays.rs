@@ -56,27 +56,19 @@ fn spec_of(input: &PanelInput) -> Result<DrawingOverlaySpec, DomainError> {
 }
 
 pub(super) fn values_of(spec: &DrawingOverlaySpec) -> Result<Values, DomainError> {
-    let style = style_name(spec.style);
-    let style = label_of_style(style).unwrap_or(STYLES[1].0);
-    let choice = |value: &str| PanelValue::Choice(value.into());
+    let style = label_of_style(style_name(spec.style)).unwrap_or(STYLES[1].0);
+    let choice = |v: &str| PanelValue::Choice(v.into());
+    let text = |v: &str| PanelValue::Text(v.to_owned());
+    let on = PanelValue::Toggle;
     Ok(Values::from([
-        ("name".into(), PanelValue::Text(spec.name.clone())),
+        ("name".into(), text(&spec.name)),
         ("state".into(), choice(&spec.model_state)),
         ("representation".into(), choice(&spec.design_view)),
-        ("tangent".into(), PanelValue::Toggle(spec.tangent_edges)),
-        (
-            "foreshortened".into(),
-            PanelValue::Toggle(spec.foreshortened),
-        ),
-        (
-            "work_features".into(),
-            PanelValue::Toggle(spec.user_work_features),
-        ),
-        ("label".into(), PanelValue::Toggle(spec.show_label)),
-        (
-            "label_text".into(),
-            PanelValue::Text(spec.label_format.clone()),
-        ),
+        ("tangent".into(), on(spec.tangent_edges)),
+        ("foreshortened".into(), on(spec.foreshortened)),
+        ("work_features".into(), on(spec.user_work_features)),
+        ("label".into(), on(spec.show_label)),
+        ("label_text".into(), text(&spec.label_format)),
         ("label_runs".into(), notes::runs_value(&spec.label_runs)?),
         ("style".into(), choice(style)),
         ("layer".into(), choice(spec.layer.label())),

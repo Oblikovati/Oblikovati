@@ -49,29 +49,31 @@ pub fn patches_to_brep_body(patches: &[NurbsSurfacePatch]) -> Result<BrepBodyMod
     if patches.is_empty() {
         return Err(SubdError::NoPatches);
     }
-    let faces = patches
-        .iter()
-        .map(|patch| BrepFaceModel {
-            surface: BrepSurfaceModel {
-                kind: "bspline".to_string(),
-                bspline: Some(patch.to_bspline_surface_model()),
-                ..Default::default()
-            },
-            ..Default::default()
-        })
-        .collect();
+    let faces = patches.iter().map(patch_to_brep_face).collect();
+    let shell = BrepShellModel {
+        faces: (0..patches.len() as i32).collect(),
+    };
     Ok(BrepBodyModel {
         solid: false,
         vertices: Vec::new(),
         edges: Vec::new(),
         faces,
         lumps: vec![BrepLumpModel {
-            shells: vec![BrepShellModel {
-                faces: (0..patches.len() as i32).collect(),
-            }],
+            shells: vec![shell],
             wires: Vec::new(),
         }],
     })
+}
+
+fn patch_to_brep_face(patch: &NurbsSurfacePatch) -> BrepFaceModel {
+    BrepFaceModel {
+        surface: BrepSurfaceModel {
+            kind: "bspline".to_string(),
+            bspline: Some(patch.to_bspline_surface_model()),
+            ..Default::default()
+        },
+        ..Default::default()
+    }
 }
 
 fn bicubic_patch(net: &BezierNet) -> Result<NurbsSurfacePatch, SubdError> {

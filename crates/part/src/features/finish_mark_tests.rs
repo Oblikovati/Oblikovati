@@ -3,7 +3,7 @@
 use super::{
     PartFeatureKind as Kind,
     finish::APPEARANCES,
-    test_args_fixture::{Fixture, chosen, selected},
+    test_args_fixture::{Fixture, chosen, fixture, selected},
     test_modify_fixture::{TOP, UP, add_lines, block, rod},
 };
 use crate::{
@@ -132,6 +132,23 @@ fn a_mark_shows_its_curves_and_goes_through_the_body() {
 }
 
 #[test]
+fn a_mark_tells_why_it_has_no_body() {
+    let mut part = fixture();
+    part.add_surface(0.0, 1.0);
+    let cross = add_lines(&mut part, 100, 2.5, &CROSS);
+    let args = json!({ "sketchIndex": part.position(cross) });
+    let error = part.try_add("mark", args.clone()).unwrap_err();
+    let no_volume = "Mark failed. The selected component has no volume.";
+    assert!(error.contains(no_volume), "{error}");
+    let block = json!({ "sketchIndex": 0, "distance": "20 mm", "operation": "new" });
+    for _ in 0..2 {
+        part.add("extrude", block.clone());
+    }
+    let error = part.try_add("mark", args).unwrap_err();
+    assert!(error.contains("multiple solid bodies"), "{error}");
+}
+
+#[test]
 fn a_mark_names_the_arguments_that_it_cannot_do() {
     let (mut part, top) = block();
     let sketch = add_lines(&mut part, 100, 2.5, &CROSS);
@@ -170,6 +187,7 @@ fn the_mark_panel_makes_and_edits_the_feature() {
         ("curves", selected([&format!("sketch:{sketch}")])),
         ("method", chosen("Wrap to Face")),
         ("faces", selected([&format!("face:{top}")])),
+        ("automatic_face_chain", PanelValue::Toggle(true)),
     ];
     part.panel(Kind::Mark, &values);
     let both = mark_triangles(&mut part);
@@ -180,6 +198,7 @@ fn the_mark_panel_makes_and_edits_the_feature() {
         panic!("{:?}", part.last());
     };
     assert_eq!(mark.method(), MarkMethod::WrapToFace);
+    assert!(mark.automatic_face_chain());
 }
 
 /// Each cosmetic feature makes a new body, and it must not remove what the earlier ones show.

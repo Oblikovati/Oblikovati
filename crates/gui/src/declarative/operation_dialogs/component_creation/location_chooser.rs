@@ -39,14 +39,8 @@ impl LocationChooser {
             DOCUMENT_PART
         };
         let native = native_file_type(Some(kind));
-        let mut browser = FolderBrowser::new(Rc::new(NativeFolders));
-        browser.folders_select_first = true;
-        if Path::new(draft.location.trim()).is_dir() {
-            browser.folder = draft.location.trim().to_owned();
-        }
-        browser.refresh();
         self.chooser = Some(Chooser {
-            browser,
+            browser: build_location_browser(&draft.location),
             name: proposed_file_name(draft.name.trim(), native.extension),
             types: FileTypeList::saving(native),
             file_type: 0,
@@ -63,19 +57,33 @@ impl LocationChooser {
             ui.open_popup(WINDOW);
         }
         center_dialog(ui, SIZE);
-        let Some(_window) = ui.modal_dialog(WINDOW) else {
-            return;
-        };
-        let Some(end) = chooser.contents(ui) else {
-            return;
-        };
-        if end == DialogEnd::Accepted {
+        if let Some(_window) = ui.modal_dialog(WINDOW)
+            && let Some(end) = chooser.contents(ui)
+        {
+            self.finish_choice(ui, draft, end);
+        }
+    }
+
+    fn finish_choice(&mut self, ui: &Ui, draft: &mut ComponentDraft, end: DialogEnd) {
+        if end == DialogEnd::Accepted
+            && let Some(chooser) = &self.chooser
+        {
             draft.location.clone_from(&chooser.browser.folder);
             draft.name = file_stem(&chooser.name);
         }
         self.chooser = None;
         ui.close_current_popup();
     }
+}
+
+fn build_location_browser(location: &str) -> FolderBrowser {
+    let mut browser = FolderBrowser::new(Rc::new(NativeFolders));
+    browser.folders_select_first = true;
+    if Path::new(location.trim()).is_dir() {
+        browser.folder = location.trim().to_owned();
+    }
+    browser.refresh();
+    browser
 }
 
 impl Chooser {

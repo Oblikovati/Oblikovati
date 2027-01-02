@@ -37,16 +37,18 @@ impl ViewportCameraTransition {
             return Ok(self.end);
         }
         let eased = fraction * fraction * (3. - 2. * fraction);
+        Ok(self.blend_at(eased))
+    }
+
+    fn blend_at(&self, eased: f64) -> ViewportCamera {
         let blend = |from: f64, to: f64| from + (to - from) * eased;
         let rotation = self.rotation.interpolate(eased);
         let toward = rotation.multiply_vector(Vector3::new(0., 0., 1.));
         let up = rotation.multiply_vector(Vector3::new(0., 1., 0.));
         let distance = blend(self.eye_distances[0], self.eye_distances[1]);
-        let target =
-            std::array::from_fn(|axis| blend(self.start.target[axis], self.end.target[axis]));
-        let eye =
-            std::array::from_fn(|axis| target[axis] + toward.xyz().coordinates()[axis] * distance);
-        Ok(ViewportCamera {
+        let target = std::array::from_fn(|a| blend(self.start.target[a], self.end.target[a]));
+        let eye = std::array::from_fn(|a| target[a] + toward.xyz().coordinates()[a] * distance);
+        ViewportCamera {
             eye,
             target,
             up: [up.x(), up.y(), up.z()],
@@ -54,7 +56,7 @@ impl ViewportCameraTransition {
             near: blend(self.start.near, self.end.near),
             far: blend(self.start.far, self.end.far),
             ..self.start
-        })
+        }
     }
 }
 

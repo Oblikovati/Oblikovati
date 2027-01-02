@@ -175,3 +175,73 @@ fn the_question_has_three_answers() {
     let answer = GuiAppearanceAction::AnswerSave(GuiSaveAnswer::No);
     assert_eq!(asked(&actions), [answer]);
 }
+
+/// A browser without an editor, over a part whose body has the appearance.
+fn browser_over_part() -> Probe {
+    let mut shown = windows();
+    shown.editor = None;
+    let body = GuiBrowserBody {
+        name: "Solid1".into(),
+        feature: oblikovati_foundation::DatumFeatureId(1),
+        key: "solid:1".into(),
+        index: 0,
+        visible: true,
+        faces: 6,
+        appearance: "a".into(),
+        physical: None,
+    };
+    let mut probe = probe(shown);
+    probe.request.commands.browser = Some(GuiModelBrowser {
+        name: "Hull".into(),
+        bodies: vec![body],
+        ..Default::default()
+    });
+    probe
+}
+
+#[test]
+fn rename_asks_the_host_for_the_typed_name() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = browser_over_part();
+    probe.press("Ocean", GuiPointerButton::Right);
+    probe.press("Rename", LEFT);
+    assert_eq!(
+        probe.find("Appearance Name").value.as_deref(),
+        Some("Ocean")
+    );
+    probe.frame(vec![GuiInputEvent::Text("Lake".into())]);
+    let actions = probe.press("OK", LEFT);
+    let [GuiAppearanceAction::Rename { id, name }] = &asked(&actions)[..] else {
+        panic!("expected one Rename, got {actions:?}");
+    };
+    assert_eq!((id.as_str(), name.contains("Lake")), ("a", true));
+}
+
+#[test]
+fn where_used_names_the_body() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = browser_over_part();
+    probe.press("Ocean", GuiPointerButton::Right);
+    let before = probe.labels();
+    probe.press("Where Used", LEFT);
+    let after = probe.labels();
+    let count = |labels: &[String]| labels.iter().filter(|it| *it == "Solid1").count();
+    assert_eq!(count(&after), count(&before) + 1, "{after:?}");
+}
+
+/// The first right click closes only the old menu when a row waits for the press (#4405).
+#[test]
+fn a_right_click_beside_an_open_menu_opens_the_menu_of_the_row() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = browser_over_part();
+    let [left, top, _, bottom] = probe.find("Ocean").bounds;
+    probe.press("Ocean", GuiPointerButton::Right);
+    probe.press("Where Used", LEFT);
+    for pressed in [true, false] {
+        let key = GuiKey::Escape;
+        probe.frame(vec![GuiInputEvent::Key { key, pressed }]);
+    }
+    let beside = [left + 8., (top + bottom) / 2.];
+    probe.press_at(beside, GuiPointerButton::Right);
+    assert!(probe.labels().iter().any(|it| it == "Where Used"));
+}

@@ -55,14 +55,19 @@ fn step(
     if size(&spare) <= POSITION_LENGTH_TOL {
         return None;
     }
+    let moved = apply_reverse_motion(&system, from, &spare);
+    let next = System::converge(relations, &moved, free)?;
+    let after = total_motion(&System::new(relations, &next, free), start, &next);
+    (size(&after) < size(&motion)).then_some(next)
+}
+
+fn apply_reverse_motion(system: &System<'_>, from: &Placements, spare: &[f64]) -> Placements {
     let back: Vec<f64> = spare.iter().map(|value| -value).collect();
     let mut moved = from.clone();
     for (body, handle) in &system.handles {
         moved.set(*body, handle.motion(&back).applied_to(from.pose(*body)));
     }
-    let next = System::converge(relations, &moved, free)?;
-    let after = total_motion(&System::new(relations, &next, free), start, &next);
-    (size(&after) < size(&motion)).then_some(next)
+    moved
 }
 
 fn size(motion: &[f64]) -> f64 {

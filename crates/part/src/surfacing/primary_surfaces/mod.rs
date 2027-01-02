@@ -7,14 +7,23 @@ pub(crate) mod basis;
 mod closest_point;
 mod compat;
 pub mod coons;
-pub mod options;
+mod no_pole_sphere;
 pub mod patch;
+mod patch_convert;
+mod patch_flat;
 pub mod primitives;
 mod primitives_caps;
 pub mod primitives_ext;
 pub mod rail;
+mod rail_contacts;
+mod rail_frames;
+mod rail_shape;
 pub mod revolve;
+mod revolve_turn;
 pub mod skin;
+mod skin_closed;
+mod skin_helpers;
+mod square_fill;
 
 #[cfg(test)]
 mod skin_crown_tests;
@@ -22,31 +31,19 @@ mod skin_crown_tests;
 mod tests;
 
 pub(crate) use compat::make_curves_compatible;
-pub use coons::{
-    SquareBoundarySpec, apply_boundary_tangent_angle, square_coons_patch,
-    square_patch_from_boundaries,
-};
-pub use options::{
-    PrimitivesOptionWindowState, RevolveAxisOption, RevolveOptionWindowState, RevolveSurfaceType,
-    SpherePrimitiveType, SquareBlendType, SquareBoundaryRow, SquareOptionWindowState,
-    TorusPrimitiveOptions,
-};
+pub use coons::square_coons_patch;
 pub use patch::NurbsSurfacePatch;
-pub use primitives::{
-    primitive_cone, primitive_cube, primitive_cube_bicubic, primitive_cube_brep_body,
-    primitive_cylinder, primitive_plane, primitive_sphere, primitive_sphere_no_pole,
-    primitive_torus,
-};
+pub use primitives::{primitive_plane, primitive_sphere, primitive_torus};
+pub(crate) use primitives_ext::no_pole_sphere_body;
 pub use primitives_ext::{
     primitive_cone_with_options, primitive_cube_with_options, primitive_cylinder_with_options,
     primitive_plane_with_options, primitive_sphere_with_options, primitive_torus_with_options,
 };
-pub use rail::{RailOptions, RailTransformControl, rail_surface, rail_surface_multi};
+pub use rail::rail_surface;
 pub use revolve::revolve_nurbs_surface;
-pub use skin::{
-    SkinCrownMode, SkinFlowControl, SkinOptions, SkinTopology, skin_surface,
-    skin_surface_with_options,
-};
+pub use revolve_turn::{RevolveTurn, turned_surface};
+pub use skin::{SkinCrownMode, SkinOptions, skin_surface, skin_surface_with_options};
+pub use square_fill::{SquareBlendType, SquareFill};
 
 use std::fmt;
 

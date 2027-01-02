@@ -42,18 +42,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         format: CustomPropertyFormat,
     ) -> Result<(), ParameterError<Id>> {
         self.require_record(id)?;
-        if !matches!(
-            format.property_type,
-            CUSTOM_PROPERTY_TEXT | CUSTOM_PROPERTY_NUMBER
-        ) || !(PRECISION_ZERO_DECIMAL_PLACE.0..=PRECISION_SECONDS_FOUR_DECIMAL_ANGLE.0)
-            .contains(&format.precision.0)
-        {
-            return Err(ParameterError::Value {
-                id,
-                found: format!("{format:?}"),
-                expected: "Text or Number property type and a defined custom-property precision",
-            });
-        }
+        validate_custom_property_format(id, &format)?;
         self.records
             .get_mut(&id)
             .expect("validated parameter")
@@ -70,8 +59,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         mask: ActionType,
     ) -> Result<(), ParameterError<Id>> {
         self.require_record(id)?;
-        let known = ACTION_EDIT.0 | ACTION_RENAME.0 | ACTION_DELETE.0;
-        if mask.0 & !known != 0 {
+        if mask.0 & !(ACTION_EDIT.0 | ACTION_RENAME.0 | ACTION_DELETE.0) != 0 {
             return Err(ParameterError::Value {
                 id,
                 found: format!("{mask:?}"),
@@ -97,4 +85,24 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
             .renamed = renamed;
         Ok(())
     }
+}
+
+fn validate_custom_property_format<Id>(
+    id: Id,
+    format: &CustomPropertyFormat,
+) -> Result<(), ParameterError<Id>> {
+    let valid_type = matches!(
+        format.property_type,
+        CUSTOM_PROPERTY_TEXT | CUSTOM_PROPERTY_NUMBER
+    );
+    let valid_precision = (PRECISION_ZERO_DECIMAL_PLACE.0..=PRECISION_SECONDS_FOUR_DECIMAL_ANGLE.0)
+        .contains(&format.precision.0);
+    if !valid_type || !valid_precision {
+        return Err(ParameterError::Value {
+            id,
+            found: format!("{format:?}"),
+            expected: "Text or Number property type and a defined custom-property precision",
+        });
+    }
+    Ok(())
 }

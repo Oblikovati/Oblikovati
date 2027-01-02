@@ -7,6 +7,7 @@ mod gestures;
 mod held_command;
 mod selection_view;
 
+pub(super) use camera_math::ViewFrame;
 pub(super) use gestures::ViewGestures;
 
 use super::DesktopRuntime;
@@ -40,6 +41,8 @@ pub(super) struct ViewNavigation {
     held_key: Option<ViewportPhysicalKey>,
     /// The pointer is over a panel, thus the wheel belongs to the GUI.
     pub(super) gui_has_pointer: bool,
+    /// A command such as Pan runs, thus a drag over the view belongs to it.
+    pub(super) is_running: bool,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -50,6 +53,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Apply a mouse gesture; `true` when the event must not go to other consumers.
     pub(super) fn try_route_navigation_event(&mut self, event: &ViewportEvent) -> bool {
+        // A selection tool shares the middle button and the arrow keys with the view.
+        self.try_route_view_tool(event)
+            || self.try_route_pick_tool(event)
+            || self.try_route_view_event(event)
+    }
+
+    fn try_route_view_event(&mut self, event: &ViewportEvent) -> bool {
         let navigation = &mut self.frame.navigation;
         if navigation.gui_has_pointer
             && !navigation.gestures.dragging()
@@ -88,15 +98,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let extent = self.view_extent();
         let camera = self.workspace.camera();
         let next = match command {
-            ViewportNavigation::Pan(pixels) => camera_math::panned(camera, pixels, extent),
+            ViewportNavigation::Pan(pixels) => return self.pan_view(pixels.map(f64::from)),
             ViewportNavigation::Orbit { yaw, pitch } => camera_math::orbited(camera, yaw, pitch),
             ViewportNavigation::Zoom { factor, anchor } => {
+                let anchor = anchor.map(|at| self.proportional_place(at));
                 camera_math::zoomed(camera, factor, anchor, extent)
             }
-            ViewportNavigation::Home { .. } => CameraState::default(),
+            ViewportNavigation::Home { .. } => CameraState {
+                optics: camera.optics,
+                ..CameraState::default()
+            },
             ViewportNavigation::Fit { .. } | ViewportNavigation::FitDepth => return,
         };
         self.show_view(next);
+    }
+
+    /// Move the model with the pointer, also in a window with two scales.
+    pub(super) fn pan_view(&mut self, pixels: [f64; 2]) {
+        let scales = self.window_scales();
+        let pixels = [0, 1].map(|axis| pixels[axis] / scales[axis]);
+        let next = camera_math::panned(self.workspace.camera(), pixels, self.view_extent());
+        self.show_view(next);
+    }
+
+    /// Where the model point at a pixel is in a window without two scales.
+    fn proportional_place(&self, at: [i32; 2]) -> [f64; 2] {
+        let (scales, extent) = (self.window_scales(), self.view_extent());
+        [0, 1].map(|axis| {
+            let middle = f64::from(extent[axis]) / 2.0;
+            middle + (f64::from(at[axis]) - middle) / scales[axis]
+        })
     }
 
     /// Apply an action of the orientation control or the navigation bar.
@@ -113,8 +144,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(super) fn show_home_view(&mut self) {
         self.remember_view();
+        let shown = self.workspace.camera();
         let home = CameraState {
-            orthographic: self.workspace.camera().orthographic,
+            orthographic: shown.orthographic,
+            optics: shown.optics,
             ..CameraState::default()
         };
         self.show_view(home);
@@ -155,27 +188,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn run_view_command(&mut self, command: &GuiViewCommand) {
+        use GuiViewCommand as C;
         match command {
-            GuiViewCommand::Prompt(text) => {
-                self.status_message = text.unwrap_or("Ready").to_owned();
-            }
-            GuiViewCommand::Pan(pixels) => self.navigate_view(ViewportNavigation::Pan(*pixels)),
-            GuiViewCommand::Zoom(factor) => self.navigate_view(ViewportNavigation::Zoom {
+            C::Prompt(text) => self.show_view_prompt(*text),
+            C::Pan(pixels) => self.navigate_view(ViewportNavigation::Pan(*pixels)),
+            C::Zoom(factor) => self.navigate_view(ViewportNavigation::Zoom {
                 factor: *factor,
                 anchor: None,
             }),
-            GuiViewCommand::Orbit { yaw, pitch } => {
-                let (yaw, pitch) = (*yaw, *pitch);
-                self.navigate_view(ViewportNavigation::Orbit { yaw, pitch });
+            C::Orbit { yaw, pitch } => {
+                self.navigate_view(ViewportNavigation::Orbit {
+                    yaw: *yaw,
+                    pitch: *pitch,
+                });
             }
-            GuiViewCommand::Roll(angle) => {
-                self.show_view(camera_math::rolled(self.workspace.camera(), *angle));
-            }
-            GuiViewCommand::MarkView => {
-                self.frame.navigation.marked = Some(self.workspace.camera().clone());
-            }
+            C::Roll(angle) => self.show_view(camera_math::rolled(self.workspace.camera(), *angle)),
+            C::MarkView => self.frame.navigation.marked = Some(self.workspace.camera().clone()),
             other => self.run_framing_command(other),
         }
+    }
+
+    /// Escape ends the navigation too, and a request for a feature goes on (scale-29).
+    fn show_view_prompt(&mut self, prompt: Option<&str>) {
+        let shown = prompt.or_else(|| self.feature_pick_prompt());
+        self.status_message = shown.unwrap_or("Ready").to_owned();
     }
 
     fn run_framing_command(&mut self, command: &GuiViewCommand) {
@@ -186,14 +222,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             GuiViewCommand::ZoomWindow { corners, extent } => self.zoom_window(*corners, *extent),
             GuiViewCommand::ZoomSelected { .. } => {
                 let zoomed = self.zoom_selected();
-                self.report_view(zoomed);
+                self.finish_zoom_result(zoomed);
             }
             GuiViewCommand::ZoomFaceAt { pixel, .. } => {
                 let zoomed = self.zoom_face_at(*pixel);
-                self.report_view(zoomed);
+                self.finish_zoom_result(zoomed);
             }
             _ => {}
         }
+    }
+
+    fn finish_zoom_result(&mut self, zoomed: Result<(), String>) {
+        if zoomed.is_ok() {
+            self.status_message = "Ready".into();
+            self.shell
+                .request_action(GuiShellAction::ViewCommand(GuiViewCommand::Navigate(None)));
+        }
+        self.report_view(zoomed);
     }
 
     fn report_view(&mut self, shown: Result<(), String>) {
@@ -214,8 +259,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn fit_view(&mut self) {
+        let mirror = self.view_mirror();
+        let has_curves = self.front_lines().has_curves;
+        let curves = self.curve_outlines().into_iter();
+        let curves = curves
+            .filter(|_| has_curves)
+            .flat_map(|(_, lines)| lines)
+            .flatten();
+        let curves = curves.map(|point| mirror.shown_point(point));
         let triangles = self.current_scene.triangles.iter();
         let points = triangles.flat_map(|t| t.positions.map(|point| point.map(f64::from)));
+        let points = points.chain(curves);
         let points = points.chain(self.frame.sketches.model_points());
         let points = points.chain(self.point_cloud_corners()).collect();
         self.fit_points(points);
@@ -265,7 +319,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let centre = [0, 1].map(|axis| ((a[axis] + b[axis]) / 2.0) as i32);
         let middle = extent.map(|size| (size / 2) as i32);
         let shift = [middle[0] - centre[0], middle[1] - centre[1]];
-        let centred = camera_math::panned(self.workspace.camera(), shift, extent);
+        let centred = camera_math::panned(self.workspace.camera(), shift.map(f64::from), extent);
         self.show_view(camera_math::zoomed(&centred, factor, None, extent));
     }
 
@@ -275,7 +329,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         }
         match self.frame.navigation.history.pop() {
-            Some(camera) => self.show_view(camera),
+            Some(camera) => self.show_view(self.with_present_looks(camera)),
             None => self.status_message = "View Previous: there is no earlier view".into(),
         }
     }
@@ -284,7 +338,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match self.frame.navigation.marked.clone() {
             Some(camera) => {
                 self.remember_view();
-                self.show_view(camera);
+                self.show_view(self.with_present_looks(camera));
             }
             None => self.status_message = "Restore View: no view is marked".into(),
         }

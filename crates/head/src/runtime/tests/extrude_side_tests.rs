@@ -107,6 +107,19 @@ fn an_extrusion_through_all_material_is_a_cut() {
 }
 
 #[test]
+fn a_change_of_the_extent_keeps_the_direction_of_the_user() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_on_sketch_with_solid_behind();
+    choose_profile(&mut rt, 1);
+    for (operation, side) in [("Join", "Flipped"), ("Cut", "Default")] {
+        choose(&mut rt, "boolean", operation);
+        choose(&mut rt, "direction", side);
+        choose(&mut rt, "extent", "To Next");
+        assert_eq!(direction(&rt), side, "{operation}");
+    }
+}
+
+#[test]
 fn a_cut_from_the_lower_face_keeps_its_direction() {
     let _lease = crate::test_context::acquire();
     let mut rt = open_on_sketch_with_solid_behind();

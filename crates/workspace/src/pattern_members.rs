@@ -30,23 +30,18 @@ impl<F: DocumentFiles> Workspace<F> {
         line: [[f64; 3]; 2],
         spans: &[([f64; 2], bool)],
     ) -> Result<Option<String>, WorkspaceError> {
-        let Some(pattern) = self.open_pattern() else {
-            let expected = "occurrence pick: expected an open panel of a pattern";
-            return Err(WorkspaceError::Invalid(expected.into()));
-        };
+        let pattern = self.open_pattern().ok_or_else(|| {
+            WorkspaceError::Invalid("occurrence pick: expected an open panel of a pattern".into())
+        })?;
         let (evaluated, part) = self.part_with_result(pattern.document)?;
         let Some(hit) = evaluated.pick_surface(part, line, spans)? else {
             return Ok(None);
         };
         let part = part.clone();
         let eval = self.state.dependencies.part_service_mut(pattern.document);
-        let OpenPattern {
-            slice,
-            target,
-            values,
-            ..
-        } = pattern;
-        Ok(slice.occurrence_at(&part, eval, target, &values, hit.point)?)
+        Ok(pattern
+            .slice
+            .occurrence_at(&part, eval, pattern.target, &pattern.values, hit.point)?)
     }
 
     /// Show the present size of the first member of a row that has no size yet.

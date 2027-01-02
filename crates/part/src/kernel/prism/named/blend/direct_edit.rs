@@ -11,8 +11,7 @@ use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIGTransform, BRepBuild
 const SCALE_EPSILON: f64 = 1e-12;
 const LINEAR_EPSILON: f64 = 1e-12;
 const ANGLE_EPSILON: f64 = 1e-12;
-const FACE_EDIT_EXPECTED: &str =
-    "an edit of the whole body, a move of flat faces, or a delete of faces as the only step";
+const FACE_EDIT_EXPECTED: &str = "an edit of the whole body, a move of flat faces, a size offset of faces, or a delete of faces as the only step";
 
 impl NamedSolid {
     /// Apply ordered Direct Edit operations to a detached current solid (#3918).
@@ -48,26 +47,50 @@ pub(super) fn build_direct_edit(
         return Err("direct edit operations []: expected at least one sub-operation".into());
     }
     if let [DirectEditOperationKind::Delete { faces }] = resolved.operations.as_slice() {
-        let request = DeleteFaceRequest {
-            faces,
-            heal_remaining_faces: true,
-            select_lump_or_void: false,
-        };
-        return build_delete_face_candidate(input, history, document, &request);
+        return delete_only_edit(input, history, document, faces);
     }
-    let (mut shape, originals) = input.copy_body_and_sources("direct edit input")?;
-    let mut tracked: Vec<Shape> = originals.iter().map(|(_, s)| s.clone()).collect();
+    let (shape, originals) = input.copy_body_and_sources("direct edit input")?;
+    let (shape, tracked) = run_direct_edit_ops(shape, &originals, &resolved.operations)?;
+    let records = direct_edit_records(originals, tracked);
+    Ok(input.into_candidate(history, document, shape, records, achieved))
+}
 
-    for op in &resolved.operations {
-        let faces = selected_shapes(op, &originals, &tracked)?;
+fn delete_only_edit(
+    input: BlendInputTopology<'_>,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    faces: &[Vec<u8>],
+) -> Result<BlendCandidate, String> {
+    let req = DeleteFaceRequest {
+        faces,
+        heal_remaining_faces: true,
+        select_lump_or_void: false,
+    };
+    build_delete_face_candidate(input, history, document, &req)
+}
+
+fn run_direct_edit_ops(
+    mut shape: Shape,
+    originals: &[(Vec<u8>, Shape)],
+    operations: &[DirectEditOperationKind],
+) -> Result<(Shape, Vec<Shape>), String> {
+    let mut tracked: Vec<Shape> = originals.iter().map(|(_, s)| s.clone()).collect();
+    for op in operations {
+        let faces = selected_shapes(op, originals, &tracked)?;
         (shape, tracked) = apply_operation(&shape, &tracked, (op, &faces))?;
     }
     crate::kernel::checked_shape::require_geometry(&shape, "direct edit result")
         .map_err(|cause| cause.to_string())?;
     crate::kernel::checked_shape::analytic_properties(&shape, "direct edit result")
         .map_err(|cause| cause.to_string())?;
+    Ok((shape, tracked))
+}
 
-    let records = originals
+fn direct_edit_records(
+    originals: Vec<(Vec<u8>, Shape)>,
+    tracked: Vec<Shape>,
+) -> Vec<BlendHistoryRecord> {
+    originals
         .into_iter()
         .zip(tracked)
         .map(|((name, source), output)| BlendHistoryRecord {
@@ -78,9 +101,7 @@ pub(super) fn build_direct_edit(
             deleted: false,
             transient: false,
         })
-        .collect();
-
-    Ok(input.into_candidate(history, document, shape, records, achieved))
+        .collect()
 }
 
 /// The present shapes of the faces that a move selects. An empty list selects the whole body.
@@ -91,75 +112,163 @@ fn selected_shapes(
 ) -> Result<Vec<Shape>, String> {
     let mode = op.mode().label();
     let faces = match op {
-        DirectEditOperationKind::Move { faces, .. } => faces,
+        DirectEditOperationKind::Move { faces, .. }
+        | DirectEditOperationKind::Size { faces, .. } => faces,
         DirectEditOperationKind::Rotate { faces, .. } if !faces.is_empty() => {
-            let subject = format!("direct edit {mode} of {} faces", faces.len());
-            return Err(format!("{subject}: expected {FACE_EDIT_EXPECTED}"));
+            return Err(format!(
+                "direct edit {mode} of {} faces: expected {FACE_EDIT_EXPECTED}",
+                faces.len()
+            ));
         }
         _ => return Ok(Vec::new()),
     };
-    let shapes = faces.iter().map(|key| {
-        let at = originals.iter().position(|(name, _)| name == key);
-        let shape = at.map(|index| tracked[index].clone());
-        shape.ok_or_else(|| format!("direct edit {mode}: expected faces that the body has now"))
-    });
-    shapes.collect()
+    resolve_selected_faces(faces, originals, tracked, mode)
+}
+
+fn resolve_selected_faces(
+    faces: &[Vec<u8>],
+    originals: &[(Vec<u8>, Shape)],
+    tracked: &[Shape],
+    mode: &str,
+) -> Result<Vec<Shape>, String> {
+    faces
+        .iter()
+        .map(|key| {
+            originals
+                .iter()
+                .position(|(name, _)| name == key)
+                .map(|i| tracked[i].clone())
+                .ok_or_else(|| format!("direct edit {mode}: expected faces that the body has now"))
+        })
+        .collect()
 }
 
 fn apply_operation(
-    shape: &Shape,
-    tracked: &[Shape],
+    s: &Shape,
+    t: &[Shape],
     (op, faces): (&DirectEditOperationKind, &[Shape]),
 ) -> Result<(Shape, Vec<Shape>), String> {
-    match op {
-        DirectEditOperationKind::Scale {
-            mode,
-            uniform,
-            factors,
-            base,
-        } => {
-            let [sx, sy, sz] = match mode {
-                DirectEditScaleMode::Uniform => [*uniform, *uniform, *uniform],
-                DirectEditScaleMode::NonUniform => *factors,
-            };
-            let center = match base {
-                Some(base) => *base,
-                None => super::bounds::shape_bounds_center(shape)?,
-            };
-            apply_scale(shape, tracked, [sx, sy, sz], center)
-        }
-        DirectEditOperationKind::Move { translation, .. } => {
-            if translation.iter().all(|c| c.abs() <= LINEAR_EPSILON) {
-                return Ok((shape.clone(), tracked.to_vec()));
-            }
-            if !faces.is_empty() {
-                return super::face_offset::move_flat_faces(shape, tracked, faces, *translation);
-            }
-            let trsf = Transform3::translation(*translation);
-            apply_rigid_transform(shape, tracked, trsf, false)
-        }
-        DirectEditOperationKind::Rotate {
-            origin,
-            axis,
-            angle_deg,
-            ..
-        } => {
-            if angle_deg.abs() <= ANGLE_EPSILON {
-                return Ok((shape.clone(), tracked.to_vec()));
-            }
-            let dir = unit_direction(*axis)?;
-            let trsf = Transform3::rotation(
-                Axis1::new(Point3::new(origin[0], origin[1], origin[2]), dir),
-                angle_deg.to_radians(),
-            )
-            .map_err(|cause| cause.to_string())?;
-            apply_rigid_transform(shape, tracked, trsf, false)
-        }
-        DirectEditOperationKind::Size { .. } | DirectEditOperationKind::Delete { .. } => {
-            let mode = op.mode().label();
-            Err(format!("direct edit {mode}: expected {FACE_EDIT_EXPECTED}"))
-        }
+    if let Some(res) = try_apply_scale(s, t, op).or_else(|| try_apply_rotate(s, t, op)) {
+        return res;
     }
+    match *op {
+        DirectEditOperationKind::Move { translation, .. } => {
+            apply_move_op(s, t, faces, translation)
+        }
+        DirectEditOperationKind::Size { offset, .. } => apply_size_op(s, t, faces, offset),
+        _ => Err(format!(
+            "direct edit {}: expected {FACE_EDIT_EXPECTED}",
+            op.mode().label()
+        )),
+    }
+}
+
+fn apply_size_op(
+    shape: &Shape,
+    tracked: &[Shape],
+    faces: &[Shape],
+    offset: f64,
+) -> Result<(Shape, Vec<Shape>), String> {
+    if !offset.is_finite() {
+        return Err(format!(
+            "direct edit size {offset:?}: expected a finite offset"
+        ));
+    }
+    if faces.is_empty() {
+        return Err("direct edit size: expected at least one face".into());
+    }
+    if offset.abs() <= LINEAR_EPSILON {
+        return Ok((shape.clone(), tracked.to_vec()));
+    }
+    super::face_offset::size_faces(shape, tracked, faces, offset)
+}
+
+fn try_apply_scale(
+    s: &Shape,
+    t: &[Shape],
+    op: &DirectEditOperationKind,
+) -> Option<Result<(Shape, Vec<Shape>), String>> {
+    let DirectEditOperationKind::Scale {
+        mode,
+        uniform,
+        factors,
+        base,
+    } = *op
+    else {
+        return None;
+    };
+    Some(scale_op(s, t, mode, uniform, factors, base))
+}
+
+fn try_apply_rotate(
+    s: &Shape,
+    t: &[Shape],
+    op: &DirectEditOperationKind,
+) -> Option<Result<(Shape, Vec<Shape>), String>> {
+    let DirectEditOperationKind::Rotate {
+        origin,
+        axis,
+        angle_deg,
+        ..
+    } = *op
+    else {
+        return None;
+    };
+    Some(rotate_op(s, t, origin, axis, angle_deg))
+}
+
+fn scale_op(
+    shape: &Shape,
+    tracked: &[Shape],
+    mode: DirectEditScaleMode,
+    uniform: f64,
+    factors: [f64; 3],
+    base: Option<[f64; 3]>,
+) -> Result<(Shape, Vec<Shape>), String> {
+    let scale = match mode {
+        DirectEditScaleMode::Uniform => [uniform, uniform, uniform],
+        DirectEditScaleMode::NonUniform => factors,
+    };
+    let center = match base {
+        Some(base) => base,
+        None => super::bounds::shape_bounds_center(shape)?,
+    };
+    apply_scale(shape, tracked, scale, center)
+}
+
+fn apply_move_op(
+    shape: &Shape,
+    tracked: &[Shape],
+    faces: &[Shape],
+    translation: [f64; 3],
+) -> Result<(Shape, Vec<Shape>), String> {
+    if translation.iter().all(|c| c.abs() <= LINEAR_EPSILON) {
+        return Ok((shape.clone(), tracked.to_vec()));
+    }
+    if !faces.is_empty() {
+        return super::face_offset::move_flat_faces(shape, tracked, faces, translation);
+    }
+    let trsf = Transform3::translation(translation);
+    apply_rigid_transform(shape, tracked, trsf, false)
+}
+
+fn rotate_op(
+    shape: &Shape,
+    tracked: &[Shape],
+    origin: [f64; 3],
+    axis: [f64; 3],
+    angle_deg: f64,
+) -> Result<(Shape, Vec<Shape>), String> {
+    if angle_deg.abs() <= ANGLE_EPSILON {
+        return Ok((shape.clone(), tracked.to_vec()));
+    }
+    let dir = unit_direction(axis)?;
+    let trsf = Transform3::rotation(
+        Axis1::new(Point3::new(origin[0], origin[1], origin[2]), dir),
+        angle_deg.to_radians(),
+    )
+    .map_err(|cause| cause.to_string())?;
+    apply_rigid_transform(shape, tracked, trsf, false)
 }
 
 fn apply_scale(
@@ -168,13 +277,7 @@ fn apply_scale(
     [sx, sy, sz]: [f64; 3],
     center: [f64; 3],
 ) -> Result<(Shape, Vec<Shape>), String> {
-    for (axis, value) in [("X", sx), ("Y", sy), ("Z", sz)] {
-        if !value.is_finite() || value <= 0.0 {
-            return Err(format!(
-                "direct edit scale {axis} {value:?}: expected a finite positive factor"
-            ));
-        }
-    }
+    validate_scale_factors([sx, sy, sz])?;
     let uniform_like = (sx - sy).abs() <= SCALE_EPSILON && (sy - sz).abs() <= SCALE_EPSILON;
     if uniform_like && (sx - 1.0).abs() <= SCALE_EPSILON {
         return Ok((shape.clone(), tracked.to_vec()));
@@ -185,19 +288,45 @@ fn apply_scale(
             .map_err(|cause| cause.to_string())?;
         return apply_rigid_transform(shape, tracked, trsf, true);
     }
+    apply_non_uniform_scale(shape, tracked, [sx, sy, sz], center)
+}
+
+fn validate_scale_factors([sx, sy, sz]: [f64; 3]) -> Result<(), String> {
+    for (axis, value) in [("X", sx), ("Y", sy), ("Z", sz)] {
+        if !value.is_finite() || value <= 0.0 {
+            return Err(format!(
+                "direct edit scale {axis} {value:?}: expected a finite positive factor"
+            ));
+        }
+    }
+    Ok(())
+}
+
+fn build_non_uniform_gtrsf(
+    [sx, sy, sz]: [f64; 3],
+    center: [f64; 3],
+) -> Result<GeneralTransform3, String> {
     let mut gtrsf = GeneralTransform3::default();
-    gtrsf.set_value(1, 1, sx).map_err(|c| c.to_string())?;
-    gtrsf.set_value(2, 2, sy).map_err(|c| c.to_string())?;
-    gtrsf.set_value(3, 3, sz).map_err(|c| c.to_string())?;
-    gtrsf
-        .set_value(1, 4, (1.0 - sx) * center[0])
-        .map_err(|c| c.to_string())?;
-    gtrsf
-        .set_value(2, 4, (1.0 - sy) * center[1])
-        .map_err(|c| c.to_string())?;
-    gtrsf
-        .set_value(3, 4, (1.0 - sz) * center[2])
-        .map_err(|c| c.to_string())?;
+    for (row, (s, c)) in [(sx, center[0]), (sy, center[1]), (sz, center[2])]
+        .into_iter()
+        .enumerate()
+    {
+        let r = (row + 1) as i32;
+        gtrsf.set_value(r, r, s).map_err(|e| e.to_string())?;
+        gtrsf
+            .set_value(r, 4, (1.0 - s) * c)
+            .map_err(|e| e.to_string())?;
+    }
+    Ok(gtrsf)
+}
+
+fn apply_non_uniform_scale(
+    shape: &Shape,
+    tracked: &[Shape],
+    factors: [f64; 3],
+    center: [f64; 3],
+) -> Result<(Shape, Vec<Shape>), String> {
+    let gtrsf = build_non_uniform_gtrsf(factors, center)?;
     let mut deformed =
         BRepBuilderAPIGTransform::with_shape(shape, gtrsf, false).map_err(|c| c.to_string())?;
     let next_shape = deformed.shape().map_err(|c| c.to_string())?.clone();

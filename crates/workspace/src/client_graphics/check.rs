@@ -84,15 +84,7 @@ fn check_primitive(primitive: &GraphicsPrimitive, known: KnownMapper<'_>) -> Res
     check_opacity(primitive.opacity)?;
     check_styles(primitive)?;
     check_colors(primitive.color.as_deref().unwrap_or_default(), &[0, 1])?;
-    if let Some(mapper) = &primitive.color_mapper {
-        check_mapper(mapper)?;
-    }
-    if !primitive.mapper_name.is_empty() && !known(&primitive.mapper_name) {
-        return Err(format!(
-            "mapperName {:?}: expected a registered or built-in color mapper",
-            primitive.mapper_name
-        ));
-    }
+    check_primitive_mapper(primitive, known)?;
     match primitive.kind.as_str() {
         "text" => check_text(primitive),
         "surface" | "curve" => check_body_key(primitive),
@@ -104,19 +96,26 @@ fn check_primitive(primitive: &GraphicsPrimitive, known: KnownMapper<'_>) -> Res
     }
 }
 
+fn check_primitive_mapper(
+    primitive: &GraphicsPrimitive,
+    known: KnownMapper<'_>,
+) -> Result<(), String> {
+    if let Some(mapper) = &primitive.color_mapper {
+        check_mapper(mapper)?;
+    }
+    if !primitive.mapper_name.is_empty() && !known(&primitive.mapper_name) {
+        return Err(format!(
+            "mapperName {:?}: expected a registered or built-in color mapper",
+            primitive.mapper_name
+        ));
+    }
+    Ok(())
+}
+
 fn check_styles(primitive: &GraphicsPrimitive) -> Result<(), String> {
     check_choice("lineType", &primitive.line_type, &LINE_TYPES)?;
     check_choice("pointStyle", &primitive.point_style, &POINT_STYLES)?;
-    let sizes = [
-        ("lineWeight", primitive.line_weight),
-        ("pointSize", primitive.point_size),
-        ("fontSize", primitive.font_size),
-    ];
-    for (name, size) in sizes {
-        if !size.is_finite() || size < 0.0 {
-            return Err(format!("{name} {size}: expected 0 or a positive size"));
-        }
-    }
+    check_style_sizes(primitive)?;
     let space = &primitive.line_space;
     if space.0 != 0 && *space != SCREEN_SPACE {
         return Err(format!(
@@ -126,6 +125,19 @@ fn check_styles(primitive: &GraphicsPrimitive) -> Result<(), String> {
     }
     if primitive.texture_coords.iter().flatten().next().is_some() {
         return Err("textureCoords are not supported yet: the view draws no image".into());
+    }
+    Ok(())
+}
+
+fn check_style_sizes(primitive: &GraphicsPrimitive) -> Result<(), String> {
+    for (name, size) in [
+        ("lineWeight", primitive.line_weight),
+        ("pointSize", primitive.point_size),
+        ("fontSize", primitive.font_size),
+    ] {
+        if !size.is_finite() || size < 0.0 {
+            return Err(format!("{name} {size}: expected 0 or a positive size"));
+        }
     }
     Ok(())
 }
@@ -182,19 +194,12 @@ fn check_body_key(primitive: &GraphicsPrimitive) -> Result<(), String> {
 }
 
 fn check_geometry(primitive: &GraphicsPrimitive) -> Result<(), String> {
-    let cells = primitive.coordinates.as_deref().unwrap_or_default();
-    if !cells.len().is_multiple_of(3) || cells.iter().any(|cell| !cell.is_finite()) {
-        return Err(format!(
-            "{} coordinates: expected 3 finite numbers for each vertex",
-            cells.len()
-        ));
-    }
-    let vertices = cells.len() / 3;
+    let vertices = check_coordinates(primitive.coordinates.as_deref().unwrap_or_default())?;
     let indices = primitive.indices.as_deref().unwrap_or_default();
-    if let Some(index) = indices
-        .iter()
-        .find(|index| usize::try_from(**index).map_or(true, |index| index >= vertices))
-    {
+    if let Some(index) = indices.iter().find(|i| {
+        usize::try_from(**i).is_err_and(|_| true)
+            || usize::try_from(**i).is_ok_and(|i| i >= vertices)
+    }) {
         return Err(format!(
             "index {index}: expected 0 to {vertices}, exclusive"
         ));
@@ -203,6 +208,16 @@ fn check_geometry(primitive: &GraphicsPrimitive) -> Result<(), String> {
     check_normals(primitive, vertices)?;
     check_scalars(primitive.scalars.as_deref().unwrap_or_default(), vertices)?;
     check_vertex_colors(primitive, vertices)
+}
+
+fn check_coordinates(cells: &[f64]) -> Result<usize, String> {
+    if !cells.len().is_multiple_of(3) || cells.iter().any(|cell| !cell.is_finite()) {
+        return Err(format!(
+            "{} coordinates: expected 3 finite numbers for each vertex",
+            cells.len()
+        ));
+    }
+    Ok(cells.len() / 3)
 }
 
 fn check_list_length(kind: &str, indices: usize, vertices: usize) -> Result<(), String> {

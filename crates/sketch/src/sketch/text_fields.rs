@@ -75,14 +75,11 @@ impl FieldExpansion {
                 "text field at {position} resolves to {value:?}: expected nonempty text without NUL"
             )));
         }
-        let prior_shift = self
-            .offsets
-            .last()
-            .map_or(0, |offset| offset.cumulative_shift);
-        let length = field_offset(value.chars().count())?;
-        let shift = prior_shift
-            .checked_add(length - 1)
-            .ok_or_else(|| expansion_error(u64::from(prior_shift) + u64::from(length) - 1))?;
+        let prior = self.offsets.last().map_or(0, |o| o.cumulative_shift);
+        let len = field_offset(value.chars().count())?;
+        let shift = prior
+            .checked_add(len - 1)
+            .ok_or_else(|| expansion_error(u64::from(prior) + u64::from(len) - 1))?;
         self.content.push_str(value);
         self.offsets.push(FieldOffset {
             source_scalar: position,

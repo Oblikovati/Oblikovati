@@ -25,30 +25,24 @@ struct OccurrenceReference {
     occurrence_path: Vec<String>,
 }
 impl AssignmentRecipe {
+    /// Restore validated asset assignments from this serialized recipe.
     pub fn restore(&self, schema: u32) -> Result<AssetAssignments, String> {
-        let mut assignments = AssetAssignments::default();
-        assignments.set_part_material(&self.part_material)?;
-        assignments.set_part_appearance(&self.part_appearance)?;
-        restore_overrides(
-            &self.body_material,
-            schema,
-            &mut assignments,
-            AssetAssignments::set_body_material,
-        )?;
-        restore_overrides(
-            &self.body_appearance,
-            schema,
-            &mut assignments,
-            AssetAssignments::set_body_appearance,
-        )?;
-        restore_overrides(
-            &self.face_appearance,
-            schema,
-            &mut assignments,
-            AssetAssignments::set_face_appearance,
-        )?;
-        Ok(assignments)
+        let mut out = AssetAssignments::default();
+        out.set_part_material(&self.part_material)?;
+        out.set_part_appearance(&self.part_appearance)?;
+        type Setter = fn(&mut AssetAssignments, &AssignmentReference, &str) -> Result<(), String>;
+        let groups: [(&Mapping, Setter); 3] = [
+            (&self.body_material, AssetAssignments::set_body_material),
+            (&self.body_appearance, AssetAssignments::set_body_appearance),
+            (&self.face_appearance, AssetAssignments::set_face_appearance),
+        ];
+        for (entries, apply) in groups {
+            restore_overrides(entries, schema, &mut out, apply)?;
+        }
+        Ok(out)
     }
+
+    /// Capture document asset assignments into a serializable recipe.
     pub fn capture(assignments: &AssetAssignments) -> Result<Self, String> {
         Ok(Self {
             part_material: assignments.part_material_id().unwrap_or_default().into(),
@@ -58,6 +52,8 @@ impl AssignmentRecipe {
             face_appearance: capture_overrides(assignments.face_appearances())?,
         })
     }
+
+    /// Return whether any override uses an assembly occurrence reference.
     pub fn has_occurrences(&self) -> bool {
         [
             &self.body_material,
@@ -68,6 +64,7 @@ impl AssignmentRecipe {
         .any(|entries| entries.keys().any(Value::is_mapping))
     }
 }
+
 fn restore_overrides(
     entries: &Mapping,
     schema: u32,
@@ -77,15 +74,23 @@ fn restore_overrides(
     let mut seen = BTreeSet::new();
     for (key, value) in entries {
         let target = restore_reference(key, schema)?;
-        if !seen.insert(target.clone()) {
-            return Err(format!(
-                "assignment target {target:?}: expected a unique reference in its assignment family"
-            ));
-        }
+        require_unique_target(&mut seen, &target)?;
         let id = value
             .as_str()
             .ok_or_else(|| format!("assignment asset {value:?}: expected an asset ID string"))?;
         apply(assignments, &target, id)?;
+    }
+    Ok(())
+}
+
+fn require_unique_target(
+    seen: &mut BTreeSet<AssignmentReference>,
+    target: &AssignmentReference,
+) -> Result<(), String> {
+    if !seen.insert(target.clone()) {
+        return Err(format!(
+            "assignment target {target:?}: expected a unique reference in its assignment family"
+        ));
     }
     Ok(())
 }

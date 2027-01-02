@@ -97,6 +97,7 @@ fn part() -> GuiCommandState {
         document_sketch_settings: Some(Default::default()),
         extrude_available: true,
         appearance: Some(Default::default()),
+        material_editor: Some(Default::default()),
         ..document(types::DOCUMENT_PART)
     }
 }
@@ -109,7 +110,7 @@ fn browser() -> GuiModelBrowser {
             suppressed: false,
             extended: None,
             kind: "Extrusion",
-            perf_summary: None,
+            problem: None,
         }],
         sketches: vec![GuiBrowserSketch {
             id: SKETCH,

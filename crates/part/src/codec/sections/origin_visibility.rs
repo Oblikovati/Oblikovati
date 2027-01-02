@@ -46,7 +46,7 @@ impl DocumentPackage {
     }
 }
 
-fn item_name(item: OriginItem) -> &'static str {
+pub(super) fn item_name(item: OriginItem) -> &'static str {
     match item {
         OriginItem::YzPlane => "yzPlane",
         OriginItem::XzPlane => "xzPlane",
@@ -57,7 +57,7 @@ fn item_name(item: OriginItem) -> &'static str {
         OriginItem::CenterPoint => "centerPoint",
     }
 }
-fn parse_item(key: &Value) -> Result<OriginItem, PackageCodecError> {
+pub(super) fn parse_item(key: &Value) -> Result<OriginItem, PackageCodecError> {
     OriginItem::ALL
         .into_iter()
         .find(|item| key.as_str() == Some(item_name(*item)))

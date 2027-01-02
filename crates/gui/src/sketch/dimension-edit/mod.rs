@@ -3,7 +3,8 @@
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiFrameRequest, GuiShellAction};
-use imgui::{Key, Ui};
+use imgui::{InputTextCallback, Key, Ui};
+mod insertion;
 mod overlap;
 
 /// What a label's editor needs; example: `d34` and its stored expression `4 mm`.
@@ -43,10 +44,13 @@ pub(crate) struct GuiDimensionValueEditor {
     /// The pointer is on a label that opens an editor, so its clicks are not a viewport pick.
     pub over_label: bool,
     text: String,
+    name_place: insertion::NamePlace,
     focus: bool,
     warning_requested: bool,
     warning_active: bool,
     refusal: String,
+    /// The user reads and types a decimal comma.
+    decimal_comma: bool,
     position: [f32; 2],
     overlap_chooser: overlap::DimensionChooser,
 }
@@ -81,7 +85,7 @@ impl GuiDimensionValueEditor {
         if edit.sketch != value.sketch || edit.constraint != value.constraint {
             return;
         }
-        self.text.clone_from(&value.expression);
+        self.text = self.window_text(&value.expression);
         self.refusal = cause.to_owned();
         self.set_edit(Some(edit));
         self.warning_requested = true;
@@ -104,17 +108,38 @@ impl GuiDimensionValueEditor {
         dimension_positions: &[Option<crate::dimension_labels::LabelPosition>],
         actions: &mut Vec<GuiShellAction>,
     ) {
-        self.closed_this_frame = false;
-        self.open_at_pointer(ui, request, dimension_positions);
-        self.open_requested(request, dimension_positions);
-        if let Some((edit, position)) = self.overlap_chooser.panel(ui, &request.commands) {
-            self.start(edit, position);
-        }
+        self.prepare_open_edit(ui, request, dimension_positions);
         let state = &request.commands;
         self.sync_before_docking(state);
         let Some(edit) = self.open.clone() else {
             return;
         };
+        if self.draw_editor_window(ui, state, &edit, actions) {
+            self.close_editor(ui);
+        }
+    }
+    fn prepare_open_edit(
+        &mut self,
+        ui: &Ui,
+        request: &GuiFrameRequest,
+        dimension_positions: &[Option<crate::dimension_labels::LabelPosition>],
+    ) {
+        self.closed_this_frame = false;
+        let options = request.commands.sketch_options.as_ref();
+        self.decimal_comma = options.is_some_and(|options| options.decimal_comma);
+        self.open_at_pointer(ui, request, dimension_positions);
+        self.open_requested(request, dimension_positions);
+        if let Some((edit, position)) = self.overlap_chooser.panel(ui, &request.commands) {
+            self.start(edit, position);
+        }
+    }
+    fn draw_editor_window(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        edit: &GuiDimensionEdit,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
         let title = if edit.driven { DRIVEN_TITLE } else { TITLE };
         let mut close = false;
         Self::fit_dockable(ui, title, self.position, SIZE);
@@ -123,65 +148,96 @@ impl GuiDimensionValueEditor {
         Self::dockable_window(ui, title, &mut window_open)
             .focused(focus_window)
             .build(|| {
-                ui.plain_text(format!("{title} : {}", edit.name));
-                let refocus = std::mem::take(&mut self.focus);
-                if refocus {
-                    ui.set_keyboard_focus_here();
-                }
-                let invalid = !edit.driven && !expression_syntax_valid(&self.text);
-                let red =
-                    invalid.then(|| ui.push_style_color(imgui::StyleColor::Text, INVALID_TEXT));
-                let gray_bg = edit
-                    .driven
-                    .then(|| ui.push_style_color(imgui::StyleColor::FrameBg, DRIVEN_FIELD_BG));
-                let _changed = ui
-                    .input_text("##dimension-value", &mut self.text)
-                    .read_only(edit.driven)
-                    .auto_select_all(true)
-                    .build();
-                ui.tell_field("Value", &self.text);
-                drop(gray_bg);
-                drop(red);
-                let entered = !self.warning_active
-                    && (ui.is_item_active() || ui.is_item_deactivated())
-                    && (ui.is_key_pressed_no_repeat(Key::Enter)
-                        || ui.is_key_pressed_no_repeat(Key::KeypadEnter));
-                if refocus && !ui.is_item_active() {
-                    self.focus = true;
-                }
-                let disabled = ui.begin_disabled(edit.driven || state.transaction_open);
-                let confirmed = crate::widget_abi::button(ui, "OK", [0.; 2]);
-                drop(disabled);
-                ui.same_line();
-                let cancelled_by_button = crate::widget_abi::button(ui, "Cancel", [0.; 2]);
-                let accepted = entered || confirmed;
-                if accepted && !edit.driven {
-                    let value = GuiDimensionValue {
-                        sketch: edit.sketch,
-                        constraint: edit.constraint,
-                        expression: self.text.clone(),
-                    };
-                    let action = GuiShellAction::EditDimensionValue(value);
-                    if action.dispatchable(state) {
-                        self.submitted = Some(edit.clone());
-                        actions.push(action);
-                        close = true;
-                    }
-                }
-                let cancelled = !self.warning_active
-                    && (cancelled_by_button || ui.is_key_pressed_no_repeat(Key::Escape));
-                close |= cancelled || self.warning(ui);
+                close = self.draw_editor_body(ui, state, title, edit, actions);
             });
-        close |= !window_open;
-        if close {
-            self.set_edit(None);
-            self.closed_this_frame = true;
-            // Keyboard focus was this editor's; the sketch's own keys work again without a click.
-            crate::widget_abi::release_keyboard_focus(ui);
+        close || !window_open
+    }
+    fn draw_editor_body(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        title: &str,
+        edit: &GuiDimensionEdit,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        ui.plain_text(format!("{title} : {}", edit.name));
+        let entered = self.draw_value_input(ui, edit);
+        let (confirmed, cancelled_by_button) = draw_editor_buttons(ui, edit, state);
+        let mut close = false;
+        if (entered || confirmed) && !edit.driven {
+            close = self.submit_edit(state, edit, actions);
         }
+        let cancelled = !self.warning_active
+            && (cancelled_by_button || ui.is_key_pressed_no_repeat(Key::Escape));
+        close || cancelled || self.warning(ui)
+    }
+    fn draw_value_input(&mut self, ui: &Ui, edit: &GuiDimensionEdit) -> bool {
+        let refocus = std::mem::take(&mut self.focus);
+        if refocus {
+            ui.set_keyboard_focus_here();
+        }
+        let invalid = !edit.driven && !expression_syntax_valid(&self.document_text());
+        let _red = invalid.then(|| ui.push_style_color(imgui::StyleColor::Text, INVALID_TEXT));
+        let _gray = edit
+            .driven
+            .then(|| ui.push_style_color(imgui::StyleColor::FrameBg, DRIVEN_FIELD_BG));
+        self.draw_text_field(ui, edit.driven);
+        let is_active = ui.is_item_active();
+        let accepted = is_enter_accepted(ui, self.warning_active);
+        self.focus |= refocus && !is_active;
+        self.insert_waiting_name(is_active);
+        accepted
+    }
+    fn draw_text_field(&mut self, ui: &Ui, is_driven: bool) {
+        let follow = insertion::FollowSelection(&mut self.name_place);
+        let _changed = ui
+            .input_text("##dimension-value", &mut self.text)
+            .read_only(is_driven)
+            .auto_select_all(true)
+            .callback(InputTextCallback::ALWAYS, follow)
+            .build();
+        ui.tell_field("Value", &self.text);
+    }
+    fn window_text(&self, expression: &str) -> String {
+        if self.decimal_comma {
+            return crate::with_decimal_comma(expression);
+        }
+        expression.to_owned()
+    }
+    fn document_text(&self) -> String {
+        if self.decimal_comma {
+            return crate::decimal_comma::with_decimal_point(&self.text);
+        }
+        self.text.clone()
+    }
+    fn submit_edit(
+        &mut self,
+        state: &GuiCommandState,
+        edit: &GuiDimensionEdit,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        let value = GuiDimensionValue {
+            sketch: edit.sketch,
+            constraint: edit.constraint,
+            expression: self.document_text(),
+        };
+        let action = GuiShellAction::EditDimensionValue(value);
+        if !action.dispatchable(state) {
+            return false;
+        }
+        self.submitted = Some(edit.clone());
+        actions.push(action);
+        true
+    }
+    fn close_editor(&mut self, ui: &Ui) {
+        self.set_edit(None);
+        self.closed_this_frame = true;
+        // Keyboard focus was this editor's; the sketch's own keys work again without a click.
+        crate::widget_abi::release_keyboard_focus(ui);
     }
     fn start(&mut self, edit: GuiDimensionEdit, position: [f32; 2]) {
-        self.text.clone_from(&edit.expression);
+        self.text = self.window_text(&edit.expression);
+        self.name_place = insertion::NamePlace::of(&self.text);
         self.set_edit(Some(edit));
         self.focus = true;
         self.position = position;
@@ -216,11 +272,14 @@ impl GuiDimensionValueEditor {
             return false;
         };
         ui.plain_text("Failed to edit dimension value.");
-        if !expression_syntax_valid(&self.text) {
+        if !expression_syntax_valid(&self.document_text()) {
             ui.plain_text("The expression cannot be evaluated.");
         } else {
             ui.plain_text_wrapped(&self.refusal);
         }
+        self.draw_warning_buttons(ui)
+    }
+    fn draw_warning_buttons(&mut self, ui: &Ui) -> bool {
         if ui.push_button("OK") || ui.is_key_pressed_no_repeat(Key::Enter) {
             ui.close_current_popup();
             self.warning_active = false;
@@ -242,40 +301,70 @@ impl GuiDimensionValueEditor {
     ) {
         self.over_label = false;
         let state = &request.commands;
-        if !(state.sketch_at_ready || state.dimension_tool_active)
-            || ui.is_window_hovered_with_flags(crate::widget_abi::over_any_panel())
-        {
+        let active = state.sketch_at_ready || state.dimension_tool_active;
+        if !active || ui.is_window_hovered_with_flags(crate::widget_abi::over_any_panel()) {
             return;
         }
-        let Some(hit) = overlap::dimension_hits(
-            ui.io().mouse_pos,
-            &request.commands.dimension_labels,
-            dimension_positions,
-            request.layout_scale(),
-        ) else {
+        let scale = request.layout_scale();
+        let pos = ui.io().mouse_pos;
+        if let Some(hit) =
+            overlap::dimension_hits(pos, &state.dimension_labels, dimension_positions, scale)
+        {
+            self.handle_pointer_hit(ui, state, hit);
+        }
+    }
+    /// The open edit takes the name of a different dimension below the pointer.
+    fn gives_name(&mut self, ui: &Ui, hit: &overlap::DimensionHit) -> bool {
+        let overlap::DimensionHit::One(clicked) = hit else {
+            return false;
+        };
+        if !self.takes_name_of(clicked) {
+            return false;
+        }
+        self.over_label = true;
+        if ui.is_mouse_clicked(imgui::MouseButton::Left) {
+            self.take_name(clicked);
+        }
+        true
+    }
+    fn handle_pointer_hit(&mut self, ui: &Ui, state: &GuiCommandState, hit: overlap::DimensionHit) {
+        if self.gives_name(ui, &hit) {
             return;
-        };
-        // At rest a label opens on a double-click; the running command takes a single one.
-        let opens = if state.dimension_tool_active {
-            ui.is_mouse_clicked(imgui::MouseButton::Left)
-        } else {
-            ui.is_mouse_double_clicked(imgui::MouseButton::Left)
-        };
+        }
+        let opens = is_label_opened(ui, state.dimension_tool_active);
         self.over_label = state.dimension_tool_active || opens;
         if !opens {
             return;
         }
+        let mouse = ui.io().mouse_pos;
         match hit {
-            overlap::DimensionHit::One(edit) => {
-                let mouse = ui.io().mouse_pos;
-                self.start(edit, mouse.map(|at| at + BESIDE_LABEL));
-            }
+            overlap::DimensionHit::One(edit) => self.start(edit, mouse.map(|at| at + BESIDE_LABEL)),
             overlap::DimensionHit::Multiple(choices) => {
-                self.overlap_chooser
-                    .request(choices, ui.io().mouse_pos, &request.commands);
+                self.overlap_chooser.request(choices, mouse, state);
             }
         }
     }
+}
+/// At rest a label opens on a double-click; the running command takes a single one.
+fn is_label_opened(ui: &Ui, tool_is_active: bool) -> bool {
+    match tool_is_active {
+        true => ui.is_mouse_clicked(imgui::MouseButton::Left),
+        false => ui.is_mouse_double_clicked(imgui::MouseButton::Left),
+    }
+}
+fn is_enter_accepted(ui: &Ui, warning_active: bool) -> bool {
+    !warning_active
+        && (ui.is_item_active() || ui.is_item_deactivated())
+        && (ui.is_key_pressed_no_repeat(Key::Enter)
+            || ui.is_key_pressed_no_repeat(Key::KeypadEnter))
+}
+fn draw_editor_buttons(ui: &Ui, edit: &GuiDimensionEdit, state: &GuiCommandState) -> (bool, bool) {
+    let disabled = ui.begin_disabled(edit.driven || state.transaction_open);
+    let confirmed = crate::widget_abi::button(ui, "OK", [0.; 2]);
+    drop(disabled);
+    ui.same_line();
+    let cancelled = crate::widget_abi::button(ui, "Cancel", [0.; 2]);
+    (confirmed, cancelled)
 }
 fn expression_syntax_valid(source: &str) -> bool {
     crate::declarative::view_models::expression_syntax_valid(source)
@@ -296,6 +385,18 @@ mod tests {
         editor.sync_before_docking(&crate::GuiCommandState::default());
         assert!(editor.open.is_none());
         assert!(!editor.driving_dock.is_requested());
+    }
+
+    #[test]
+    fn a_decimal_comma_is_only_in_the_text_of_the_editor() {
+        let mut editor = super::GuiDimensionValueEditor {
+            decimal_comma: true,
+            ..Default::default()
+        };
+        editor.text = editor.window_text("7.5 mm * 2");
+        assert_eq!(editor.text, "7,5 mm * 2");
+        assert_eq!(editor.document_text(), "7.5 mm * 2");
+        assert!(super::expression_syntax_valid(&editor.document_text()));
     }
 
     use super::expression_syntax_valid;

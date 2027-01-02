@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for `WorkPoint.Coordinates` and `WorkPoint.AtReference`.
 
+pub(crate) mod general;
 pub(crate) mod linked;
+#[cfg(test)]
+mod meeting_tests;
 mod panel;
 pub(crate) mod wire;
 
@@ -10,6 +13,7 @@ use crate::{
     feature::part::PartFeatureDefinition,
     features::{
         datum_refs::selector_values,
+        field::picks,
         panel_values::length_value,
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
@@ -35,7 +39,18 @@ const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_EDIT, "Edit a Work Point feature"),
 ];
 
+/// The coordinates start at the vertex, or at the origin without one. The point is grounded: it does
+/// not follow the vertex later.
+const START_FIELD: &str = "start";
+
 const COORD_FIELDS: &[FieldBlueprint] = &[
+    picks(
+        START_FIELD,
+        "Move to Vertex",
+        SelectorKind::Vertex,
+        0,
+        Some(1),
+    ),
     FieldBlueprint::Quantity {
         id: "x",
         label: "X",
@@ -56,13 +71,18 @@ const COORD_FIELDS: &[FieldBlueprint] = &[
     },
 ];
 
-const REF_FIELDS: &[FieldBlueprint] = &[FieldBlueprint::Selector {
-    id: "reference",
-    label: "Point, Vertex, or Round Edge",
-    kind: SelectorKind::Vertex,
-    min_count: 1,
-    max_count: Some(1),
-}];
+const REF_FIELDS: &[FieldBlueprint] = &[
+    picks(
+        "reference",
+        "Point or Vertex",
+        SelectorKind::Vertex,
+        0,
+        Some(1),
+    ),
+    // Two edges or more give the center of their length.
+    picks("edge", "Edges", SelectorKind::Edge, 0, None),
+    picks("face", "Face", SelectorKind::Face, 0, Some(1)),
+];
 
 const COORD_SEC: &[SectionBlueprint] = &[SectionBlueprint {
     id: "work_point_coordinates",
@@ -81,14 +101,14 @@ const REF_SEC: &[SectionBlueprint] = &[SectionBlueprint {
 pub(crate) const COORDINATES_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPoint.Coordinates",
-        label: "Work Point",
+        label: "Grounded Work Point",
         tab: "3D Model",
         category: "Work Features",
         alias: "WPT",
         primary_word: "WORKPOINT",
         aliases: &["WPOINT", "WPCOORD"],
         syntax: "WORKPOINT <x,y,z>",
-        prompt: "Enter work point coordinates",
+        prompt: "Select a vertex, drag the triad, or enter the coordinates of the work point",
         options: &[],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
@@ -103,6 +123,7 @@ pub(crate) const COORDINATES_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::coord_scalars,
     apply_edit: wire::edit_coordinates,
     panel_request: panel::coordinates,
+    selects_result: false,
 };
 
 pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
@@ -115,7 +136,7 @@ pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
         primary_word: "POINTATREF",
         aliases: &["WPREF"],
         syntax: "POINTATREF (point)",
-        prompt: "Select reference point or vertex",
+        prompt: "Select a point or a vertex, one edge or a loop of edges, or a face such as a sphere or torus",
         options: &[],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
@@ -130,6 +151,7 @@ pub(crate) const AT_REFERENCE_SPEC: PartSliceSpec = PartSliceSpec {
     scalars: wire::ref_scalars,
     apply_edit: wire::edit_at_reference,
     panel_request: panel::at_reference,
+    selects_result: false,
 };
 
 fn hydrate_coordinates(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {

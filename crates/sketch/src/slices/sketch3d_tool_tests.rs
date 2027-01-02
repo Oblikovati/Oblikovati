@@ -148,6 +148,7 @@ fn a_command_that_picks_model_geometry_sends_the_user_to_its_panel() {
         Kind::HelicalCurve,
         Kind::SilhouetteCurve,
         Kind::Transform,
+        Kind::Mirror,
     ] {
         let mut tool = tool(kind);
         assert!(tool.options().is_empty());
@@ -159,6 +160,23 @@ fn a_command_that_picks_model_geometry_sends_the_user_to_its_panel() {
         let reason = refusal(tool.on_enter());
         assert!(reason.contains("panel for interactive picks"), "{reason}");
     }
+}
+
+#[test]
+fn mirror_is_a_pattern_command_with_the_method_of_transform() {
+    use oblikovati_command_core::{CommandCatalog, CommandSlice};
+    let mut catalog = CommandCatalog::default();
+    Sketch3DCommandSlice::register_slices(&mut catalog).expect("slices");
+    let mirror = catalog.resolve_id_or_alias("MIRROR3D").expect("Mirror");
+    assert_eq!(
+        (mirror.id.as_str(), mirror.category.as_str()),
+        ("Sketch3D.Mirror", "Pattern")
+    );
+    let method = |kind| {
+        let endpoints = Sketch3DCommandSlice::of(kind).wire_handler().into_option();
+        endpoints.expect("a method")[0].method
+    };
+    assert_eq!(method(Kind::Mirror), method(Kind::Transform));
 }
 
 #[test]
@@ -176,6 +194,37 @@ fn escape_cancels_and_each_drawing_command_offers_done() {
         let end = tool.on_escape();
         assert!(
             matches!(end, ToolStepOutcome::Cancelled { message } if message.starts_with("Cancelled 3D"))
+        );
+    }
+}
+
+#[test]
+fn register_bindings_binds_shift_x_to_sketch3d_trim() {
+    let mut router = oblikovati_command_core::KeyboardRouter::default();
+    crate::slices::sketch3d_slice::Sketch3DCommandSlice::register_bindings(&mut router)
+        .expect("register 3D sketch bindings");
+    assert_eq!(
+        router.effective_chord("Sketch3D.Trim"),
+        oblikovati_command_core::ShortcutChord::parse("Shift+X").ok()
+    );
+}
+
+#[test]
+fn the_guide_keys_belong_to_the_active_line_command() {
+    use oblikovati_command_core::{BindingScope, KeyboardRouter, ShortcutChord};
+    let mut router = KeyboardRouter::default();
+    Sketch3DCommandSlice::register_bindings(&mut router).unwrap();
+    for (id, chord) in [
+        ("Sketch3D.SwitchPlane", "Shift+Space"),
+        ("Sketch3D.OrthoMode", "Ctrl+R"),
+    ] {
+        assert_eq!(router.effective_chord(id), ShortcutChord::parse(chord).ok());
+        let operations = router.search_operations("");
+        let operation = operations.into_iter().find(|it| it.operation_id == id);
+        let scope = operation.map(|it| &it.scope);
+        assert_eq!(
+            scope,
+            Some(&BindingScope::ActiveTool("Sketch3D.Line".into()))
         );
     }
 }

@@ -219,17 +219,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ));
         }
         self.open_assembly_panel(AssemblyPanelKind::EditFeature, ToolLaunchMode::Create);
-        let panel = self.shell.property_panel();
-        let mut spec = panel
+        self.populate_feature_size_panel(&feature.name, &sizes)?;
+        self.frame.edited_assembly_feature = Some(id);
+        Ok(())
+    }
+
+    fn populate_feature_size_panel(
+        &mut self,
+        name: &str,
+        sizes: &[FeatureScalar],
+    ) -> Result<(), String> {
+        let mut spec = self
+            .shell
+            .property_panel()
             .active_spec()
             .cloned()
             .ok_or("expected an open panel")?;
-        spec.title = format!("Edit {}", feature.name);
+        spec.title = format!("Edit {name}");
         for section in &mut spec.sections {
             section.controls = sizes.iter().map(size_field).collect();
         }
         self.shell.update_property_panel(spec);
-        self.frame.edited_assembly_feature = Some(id);
         Ok(())
     }
 

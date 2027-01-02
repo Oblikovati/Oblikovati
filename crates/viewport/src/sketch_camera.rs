@@ -63,12 +63,11 @@ fn plane_standoff(
     normal: [f64; 3],
     zero_negative: bool,
 ) -> Result<f64, String> {
-    let delta: [f64; 3] = std::array::from_fn(|axis| camera.eye[axis] - camera.target[axis]);
-    let distance = delta.iter().map(|value| value * value).sum::<f64>().sqrt();
+    let raw = distance_3d(camera.eye, camera.target);
     // Go scene.Camera.Facing at aa8297d1 uses a unit standoff below minDistance.
-    let distance = if distance < 1e-3 { 1. } else { distance };
+    let distance = if raw < 1e-3 { 1. } else { raw };
     let side: f64 = (0..3)
-        .map(|axis| (camera.eye[axis] - origin[axis]) * normal[axis])
+        .map(|a| (camera.eye[a] - origin[a]) * normal[a])
         .sum();
     if !side.is_finite() {
         return Err(format!(
@@ -77,6 +76,10 @@ fn plane_standoff(
     }
     let negative = side < 0. || (side == 0. && zero_negative);
     Ok(if negative { -distance } else { distance })
+}
+
+fn distance_3d(a: [f64; 3], b: [f64; 3]) -> f64 {
+    (0..3).map(|i| (a[i] - b[i]).powi(2)).sum::<f64>().sqrt()
 }
 // When the eye lies in the plane, choose the positive model-axis side for a stable view.
 fn dominant_normal_component(normal: [f64; 3]) -> f64 {

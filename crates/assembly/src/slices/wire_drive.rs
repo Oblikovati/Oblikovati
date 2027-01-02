@@ -91,17 +91,13 @@ fn require_few(count: usize) -> Result<(), DomainError> {
 fn ramp(settings: &DriveSettingsDTO) -> Result<Vec<f64>, DomainError> {
     let (start, end, step) = (settings.start, settings.end, settings.step);
     if !start.is_finite() || !end.is_finite() || !step.is_finite() || step <= 0.0 {
-        let given = format!("start={start} end={end} step={step}");
-        return Err(refused(format!(
-            "finite start/end and step > 0, got {given}"
-        )));
+        let msg = format!("finite start/end and step > 0, got start={start} end={end} step={step}");
+        return Err(refused(msg));
     }
-    let steps = ((end - start).abs() / step).floor();
-    require_few(steps as usize)?;
+    let steps = ((end - start).abs() / step).floor() as usize;
+    require_few(steps)?;
     let signed = step.copysign(end - start);
-    let mut values: Vec<f64> = (0..=steps as usize)
-        .map(|i| start + signed * (i as f64))
-        .collect();
+    let mut values: Vec<f64> = (0..=steps).map(|i| start + signed * (i as f64)).collect();
     let rounding = end.abs().max(step).max(1.0) * f64::EPSILON * 1024.0;
     match values.last_mut() {
         Some(last) if (*last - end).abs() <= rounding => *last = end,

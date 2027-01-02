@@ -242,21 +242,23 @@ impl OrientationOptions {
             return;
         }
         Self::center_dockable(ui, TITLE, SIZE);
-        let mut open = true;
-        let mut close = false;
+        let (mut open, mut close) = (true, false);
         Self::dockable_window(ui, TITLE, &mut open).build(|| {
             self.settings(ui);
             ui.separator();
-            if crate::widget_abi::button(ui, "OK", [80., 0.]) {
-                self.applied = self.editing;
-                close = true;
-            }
-            ui.same_line();
-            close |= crate::widget_abi::button(ui, "Cancel", [80., 0.])
-                || ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::CHILD_WINDOWS)
-                    && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
+            close = self.panel_footer(ui);
         });
         self.open.set_open(open && !close);
+    }
+    fn panel_footer(&mut self, ui: &Ui) -> bool {
+        if crate::widget_abi::button(ui, "OK", [80., 0.]) {
+            self.applied = self.editing;
+            return true;
+        }
+        ui.same_line();
+        crate::widget_abi::button(ui, "Cancel", [80., 0.])
+            || (ui.is_window_focused_with_flags(imgui::WindowFocusedFlags::CHILD_WINDOWS)
+                && ui.is_key_pressed_no_repeat(imgui::Key::Escape))
     }
     fn settings(&mut self, ui: &Ui) {
         let style = ui.clone_style();
@@ -293,28 +295,18 @@ impl OrientationOptions {
     }
     /// Two names for one plane cannot stand: picking the other's plane swaps them.
     fn view_plane_rows(&mut self, ui: &Ui) {
-        let (front, top) = (self.editing.front_plane, self.editing.top_plane);
-        choice_list(
+        pick_swapping_plane(
             ui,
             FRONT_PLANE,
-            &ViewPlane::ALL,
-            ViewPlane::label,
             &mut self.editing.front_plane,
-        );
-        if self.editing.front_plane == top {
-            self.editing.top_plane = front;
-        }
-        let (front, top) = (self.editing.front_plane, self.editing.top_plane);
-        choice_list(
-            ui,
-            TOP_PLANE,
-            &ViewPlane::ALL,
-            ViewPlane::label,
             &mut self.editing.top_plane,
         );
-        if self.editing.top_plane == front {
-            self.editing.front_plane = top;
-        }
+        pick_swapping_plane(
+            ui,
+            TOP_PLANE,
+            &mut self.editing.top_plane,
+            &mut self.editing.front_plane,
+        );
     }
     fn placement_rows(&mut self, ui: &Ui) {
         choice_list(
@@ -383,6 +375,14 @@ fn choice_list<T: Copy + PartialEq>(
         {
             *chosen = *item;
         }
+    }
+}
+
+fn pick_swapping_plane(ui: &Ui, label: &str, primary: &mut ViewPlane, other: &mut ViewPlane) {
+    let previous = *primary;
+    choice_list(ui, label, &ViewPlane::ALL, ViewPlane::label, primary);
+    if *primary == *other {
+        *other = previous;
     }
 }
 

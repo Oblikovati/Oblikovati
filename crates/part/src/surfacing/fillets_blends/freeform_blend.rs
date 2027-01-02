@@ -63,6 +63,25 @@ impl FreeformBlendSpec {
 ///
 /// Example: `let blend = build_freeform_blend(&spec)?;`
 pub fn build_freeform_blend(spec: &FreeformBlendSpec) -> Result<NurbsSurfacePatch, String> {
+    validate_blend_spec(spec)?;
+    let ea = extract_edge_curve_primary(&spec.surface_a, spec.edge_a, false)?;
+    let eb = extract_edge_curve_primary(&spec.surface_b, spec.edge_b, spec.flip_edge_b)?;
+    let c0 = make_curves_compatible(&[ea, eb])
+        .map_err(|e| e.to_string())?
+        .swap_remove(0);
+    let gu = greville_abscissae(c0.control_points.len(), c0.degree, &c0.knots);
+    let crown = spec.crown.abs() > GEOM_EPS;
+    let sec: Vec<_> = gu
+        .iter()
+        .map(|&u| build_blend_section_poles(spec, u, crown))
+        .collect::<Result<_, _>>()?;
+    let v_deg = sec[0].len() - 1;
+    let cv = solve_blend_cv_grid(&gu, c0.degree, &c0.knots, &sec, v_deg + 1)?;
+    let vk = clamped_bezier_knots(v_deg);
+    NurbsSurfacePatch::new(c0.degree, v_deg, c0.knots, vk, cv, None).map_err(|e| e.to_string())
+}
+
+fn validate_blend_spec(spec: &FreeformBlendSpec) -> Result<(), String> {
     if !spec.scale_a.is_finite() || spec.scale_a <= GEOM_EPS {
         return Err(format!(
             "freeform blend scale_a ({}) must be finite and > 0",
@@ -78,76 +97,77 @@ pub fn build_freeform_blend(spec: &FreeformBlendSpec) -> Result<NurbsSurfacePatc
     if !spec.crown.is_finite() {
         return Err("freeform blend crown offset must be finite".into());
     }
+    Ok(())
+}
 
-    let edge_a_curve = extract_edge_curve_primary(&spec.surface_a, spec.edge_a, false)?;
-    let edge_b_curve = extract_edge_curve_primary(&spec.surface_b, spec.edge_b, spec.flip_edge_b)?;
-    let compat =
-        make_curves_compatible(&[edge_a_curve, edge_b_curve]).map_err(|e| e.to_string())?;
-    let u_degree = compat[0].degree;
-    let u_knots = compat[0].knots.clone();
-    let nu = compat[0].control_points.len();
-    let greville_u = greville_abscissae(nu, u_degree, &u_knots);
-
-    let apply_crown = spec.crown.abs() > GEOM_EPS;
-    let mut section_poles: Vec<Vec<[f64; 3]>> = Vec::with_capacity(nu);
-    let mut v_degree = 0usize;
-
-    for &u in &greville_u {
-        let u_b = if spec.flip_edge_b { 1.0 - u } else { u };
-        let iso_a = extract_isoparam_across(&spec.surface_a, spec.edge_a, u)?;
-        let iso_b = extract_isoparam_across(&spec.surface_b, spec.edge_b, u_b)?;
-        let start = BlendEndpointState::from_curve_start(&iso_a, spec.edge_a.curve_end())?;
-        let end = BlendEndpointState::from_curve_end(&iso_b, spec.edge_b.curve_end())?;
-
-        let blend_curve = build_blend_curve(&BlendCurveSpec {
-            start,
-            end,
-            continuity_a: spec.continuity_a,
-            continuity_b: spec.continuity_b,
-            scale_a: spec.scale_a,
-            scale_b: spec.scale_b,
-        })?;
-
-        let poles = if apply_crown {
-            let mut elevated = elevate_bezier_once(&blend_curve.control_points);
-            let deg = elevated.len() - 1;
-            let mid = deg / 2;
-            let basis_mid = bernstein_half(deg, mid);
-            let crown_dir = average_edge_normal(spec, u, u_b)?;
-            elevated[mid] = vec3::add(
-                elevated[mid],
-                vec3::scale(crown_dir, spec.crown / basis_mid),
-            );
-            v_degree = deg;
-            elevated
-        } else {
-            v_degree = blend_curve.degree;
-            blend_curve.control_points
-        };
-        section_poles.push(poles);
+fn build_blend_section_poles(
+    spec: &FreeformBlendSpec,
+    u: f64,
+    crown: bool,
+) -> Result<Vec<[f64; 3]>, String> {
+    let u_b = if spec.flip_edge_b { 1.0 - u } else { u };
+    let iso_a = extract_isoparam_across(&spec.surface_a, spec.edge_a, u)?;
+    let iso_b = extract_isoparam_across(&spec.surface_b, spec.edge_b, u_b)?;
+    let start = BlendEndpointState::from_curve_start(&iso_a, spec.edge_a.curve_end())?;
+    let end = BlendEndpointState::from_curve_end(&iso_b, spec.edge_b.curve_end())?;
+    let poles = build_blend_curve(&section_blend_spec(spec, start, end))?.control_points;
+    if crown {
+        apply_blend_crown(spec, u, u_b, &poles)
+    } else {
+        Ok(poles)
     }
+}
 
-    let nv = v_degree + 1;
-    let mat_u = collocation_matrix(&greville_u, u_degree, &u_knots);
+fn section_blend_spec(
+    spec: &FreeformBlendSpec,
+    start: BlendEndpointState,
+    end: BlendEndpointState,
+) -> BlendCurveSpec {
+    BlendCurveSpec {
+        start,
+        end,
+        continuity_a: spec.continuity_a,
+        continuity_b: spec.continuity_b,
+        scale_a: spec.scale_a,
+        scale_b: spec.scale_b,
+    }
+}
+
+fn apply_blend_crown(
+    spec: &FreeformBlendSpec,
+    u: f64,
+    u_b: f64,
+    poles: &[[f64; 3]],
+) -> Result<Vec<[f64; 3]>, String> {
+    let mut elevated = elevate_bezier_once(poles);
+    let deg = elevated.len() - 1;
+    let mid = deg / 2;
+    let crown_dir = average_edge_normal(spec, u, u_b)?;
+    elevated[mid] = vec3::add(
+        elevated[mid],
+        vec3::scale(crown_dir, spec.crown / bernstein_half(deg, mid)),
+    );
+    Ok(elevated)
+}
+
+fn solve_blend_cv_grid(
+    greville_u: &[f64],
+    u_deg: usize,
+    u_knots: &[f64],
+    sections: &[Vec<[f64; 3]>],
+    nv: usize,
+) -> Result<Vec<Vec<[f64; 3]>>, String> {
+    let nu = greville_u.len();
+    let mat_u = collocation_matrix(greville_u, u_deg, u_knots);
     let mut cv_grid = vec![vec![[0.0; 3]; nv]; nu];
-
     for j in 0..nv {
-        let rhs: Vec<[f64; 3]> = (0..nu).map(|i| section_poles[i][j]).collect();
+        let rhs: Vec<[f64; 3]> = (0..nu).map(|i| sections[i][j]).collect();
         let solved = solve_linear_system(mat_u.clone(), rhs).map_err(|e| e.to_string())?;
         for i in 0..nu {
             cv_grid[i][j] = solved[i];
         }
     }
-
-    NurbsSurfacePatch::new(
-        u_degree,
-        v_degree,
-        u_knots,
-        clamped_bezier_knots(v_degree),
-        cv_grid,
-        None,
-    )
-    .map_err(|e| e.to_string())
+    Ok(cv_grid)
 }
 
 fn elevate_bezier_once(poles: &[[f64; 3]]) -> Vec<[f64; 3]> {

@@ -57,8 +57,9 @@ fn round_trip_preserves_tabs_commands_and_options() {
 }
 #[test]
 fn every_command_has_a_distinct_stable_identifier() {
-    let ids: std::collections::BTreeSet<_> = COMMANDS.iter().map(|item| item.id()).collect();
-    assert_eq!(ids.len(), COMMANDS.len());
+    let all = super::super::state::all_commands();
+    let ids: std::collections::BTreeSet<_> = all.iter().map(|item| item.id()).collect();
+    assert_eq!(ids.len(), all.len());
 }
 #[test]
 fn version_one_commands_remain_in_the_main_panel() {

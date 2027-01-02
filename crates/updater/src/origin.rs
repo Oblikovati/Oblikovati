@@ -6,9 +6,10 @@ use serde::{Deserialize, Serialize};
 use std::path::{Path, PathBuf};
 
 /// Release distribution channel.
-#[derive(Clone, Copy, Debug, Eq, PartialEq, Deserialize, Serialize)]
+#[derive(Clone, Copy, Debug, Default, Eq, PartialEq, Deserialize, Serialize)]
 #[serde(rename_all = "lowercase")]
 pub enum UpdateChannel {
+    #[default]
     Stable,
     Nightly,
 }
@@ -145,26 +146,33 @@ impl InstallOrigin {
 
     /// Return exact package-manager upgrade command when owned by a system package manager.
     pub fn package_manager_action(self, channel: UpdateChannel) -> Option<PackageManagerAction> {
-        let pkg = channel.linux_package_name();
-        let aur = channel.aur_package_name();
-        let (command, privileged_command) = match self {
-            Self::LinuxDeb => (
-                format!("sudo apt-get update && sudo apt-get install --only-upgrade {pkg}"),
-                Some(format!("pkexec apt-get install -y --only-upgrade {pkg}")),
-            ),
-            Self::LinuxRpm => (
-                format!("sudo dnf upgrade {pkg}"),
-                Some(format!("pkexec dnf upgrade -y {pkg}")),
-            ),
-            Self::LinuxPacmanAur => (format!("paru -Syu {aur}"), None),
-            Self::MacOsHomebrewCask => (format!("brew upgrade --cask {pkg}"), None),
-            _ => return None,
-        };
+        let (command, privileged_command) = package_manager_commands(self, channel)?;
         Some(PackageManagerAction {
             origin: self,
             command,
             privileged_command,
         })
+    }
+}
+
+fn package_manager_commands(
+    origin: InstallOrigin,
+    channel: UpdateChannel,
+) -> Option<(String, Option<String>)> {
+    let pkg = channel.linux_package_name();
+    let aur = channel.aur_package_name();
+    match origin {
+        InstallOrigin::LinuxDeb => Some((
+            format!("sudo apt-get update && sudo apt-get install --only-upgrade {pkg}"),
+            Some(format!("pkexec apt-get install -y --only-upgrade {pkg}")),
+        )),
+        InstallOrigin::LinuxRpm => Some((
+            format!("sudo dnf upgrade {pkg}"),
+            Some(format!("pkexec dnf upgrade -y {pkg}")),
+        )),
+        InstallOrigin::LinuxPacmanAur => Some((format!("paru -Syu {aur}"), None)),
+        InstallOrigin::MacOsHomebrewCask => Some((format!("brew upgrade --cask {pkg}"), None)),
+        _ => None,
     }
 }
 

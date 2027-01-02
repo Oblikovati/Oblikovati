@@ -8,6 +8,7 @@ use crate::{
             check_step_ratchets, count_steps,
         },
     },
+    bdd_crates::bdd_crate_dirs,
     tree::tests::FixtureTree,
 };
 
@@ -29,6 +30,23 @@ fn a_then_step_with_only_general_checks_is_counted_for_each_binding() {
     let expected = StepCounts {
         bindings: 4,
         general: 3,
+        unimplemented: 0,
+        action_names: 0,
+    };
+    assert_eq!(counts(source), expected);
+}
+
+#[test]
+fn let_binding_of_general_check_is_still_counted_as_general() {
+    let source = r#"
+        #[then("the document is active")]
+        fn x(w: &W) { let _ = verify::active_doc(w); }
+        #[then("the camera is valid")]
+        fn y(w: &W) { let _d = verify::camera_distance_valid(w); }
+    "#;
+    let expected = StepCounts {
+        bindings: 2,
+        general: 2,
         unimplemented: 0,
         action_names: 0,
     };
@@ -106,15 +124,17 @@ fn a_control_with_the_name_of_an_action_is_counted() {
 /// Two copies of `assert_model_healthy` examined different values (#4406).
 #[test]
 fn each_general_assertion_of_the_live_suite_has_one_definition() {
-    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../../crates/bdd");
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR")).join("../..");
     let mut names = Vec::new();
-    visit_compiled_crate(&root, &mut |file| {
-        names.extend(file.items.iter().filter_map(|item| match item {
-            syn::Item::Fn(function) => Some(function.sig.ident.to_string()),
-            _ => None,
-        }));
-    })
-    .unwrap();
+    for folder in bdd_crate_dirs(&root) {
+        visit_compiled_crate(&folder, &mut |file| {
+            names.extend(file.items.iter().filter_map(|item| match item {
+                syn::Item::Fn(function) => Some(function.sig.ident.to_string()),
+                _ => None,
+            }));
+        })
+        .unwrap();
+    }
     assert!(!names.is_empty(), "{root:?}: expected functions");
     for check in GENERAL_CHECKS.iter().filter(|it| it.starts_with("assert_")) {
         let count = names.iter().filter(|name| name == check).count();

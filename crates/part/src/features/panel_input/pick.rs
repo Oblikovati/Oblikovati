@@ -78,7 +78,7 @@ impl PanelInput<'_> {
         item.ok_or_else(|| self.refuse(id, "one selected item"))
     }
 
-    pub(super) fn required_picks(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
+    pub(crate) fn required_picks(&mut self, id: &'static str) -> Result<Vec<String>, DomainError> {
         let items = self.picks(id)?;
         match items.is_empty() {
             true => Err(self.refuse(id, "at least one selected item")),
@@ -244,20 +244,32 @@ impl PanelInput<'_> {
         let refuse = || self.refuse(id, expected);
         if let Some(index) = item.strip_prefix("body/") {
             let index: usize = index.parse().map_err(|_| refuse())?;
-            let slots = self.part.live_body_slots();
-            return slots.get(index).map(|slot| slot.0.0).ok_or_else(refuse);
+            return self
+                .part
+                .live_body_slots()
+                .get(index)
+                .map(|s| s.0.0)
+                .ok_or_else(refuse);
         }
+        self.unique_feature_id(item).ok_or_else(refuse)
+    }
+
+    fn unique_feature_id(&self, item: &str) -> Option<u64> {
         let number = item
             .strip_prefix("feature:")
             .or_else(|| item.strip_prefix("body:"));
-        let features = self.doc.features().features();
-        let mut same = features.iter().filter(|feature| match number {
-            Some(number) => number.parse() == Ok(feature.id().0),
-            None => feature.name() == item,
-        });
+        let mut same = self
+            .doc
+            .features()
+            .features()
+            .iter()
+            .filter(|f| match number {
+                Some(number) => number.parse() == Ok(f.id().0),
+                None => f.name() == item,
+            });
         match (same.next(), same.next()) {
-            (Some(only), None) => Ok(only.id().0),
-            _ => Err(refuse()),
+            (Some(only), None) => Some(only.id().0),
+            _ => None,
         }
     }
 
@@ -359,17 +371,25 @@ impl PanelInput<'_> {
     }
 
     /// The sketch and the number of the path that has all selected curves.
-    pub(crate) fn sweep_path(
+    pub(crate) fn sweep_paths(
         &mut self,
         id: &'static str,
-    ) -> Result<(PickedSketch, usize), DomainError> {
-        self.required_picks(id)?;
+    ) -> Result<Vec<(PickedSketch, usize)>, DomainError> {
         let picks = self.sketch_picks(id)?;
         let mut paths = Vec::with_capacity(picks.len());
         for pick in &picks {
             paths.push((pick.sketch, self.path_number(id, pick)?));
         }
         paths.dedup();
+        Ok(paths)
+    }
+
+    pub(crate) fn sweep_path(
+        &mut self,
+        id: &'static str,
+    ) -> Result<(PickedSketch, usize), DomainError> {
+        self.required_picks(id)?;
+        let paths = self.sweep_paths(id)?;
         match paths.as_slice() {
             [only] => Ok(*only),
             _ => Err(self.refuse(id, "curves of one path")),

@@ -10,7 +10,15 @@ use oblikovati_api::types::DOCUMENT_ASSEMBLY;
 use oblikovati_foundation::DocumentSketchId;
 
 pub(super) fn offers(action: &Action, state: &GuiCommandState) -> Option<bool> {
-    let asks = [in_browser, starts, edits, marks, typed_input];
+    let asks = [
+        in_browser,
+        styles,
+        starts,
+        edits,
+        marks,
+        tool_menu,
+        typed_input,
+    ];
     asks.iter().find_map(|ask| ask(action, state))
 }
 
@@ -23,17 +31,31 @@ fn in_browser(action: &Action, state: &GuiCommandState) -> Option<bool> {
         | Action::SetSketchVisibility {
             document, sketch, ..
         } => takes_edits(state, *document) && has_sketch(state, *sketch),
-        Action::EditSketch { document, sketch } => {
-            in_front(state, *document)
-                && state.authoring != GuiAuthoringContext::Sketch
-                && has_sketch(state, *sketch)
-        }
-        Action::SetSketchLineStyle { document, .. } => takes_edits(state, *document),
+        Action::EditSketch { document, sketch } => can_open(state, *document, *sketch),
         Action::SetDocumentSketchSettings { document, .. } => {
             takes_edits(state, *document) && state.document_sketch_settings.is_some()
         }
         _ => return None,
     })
+}
+
+/// The Geometry Properties of a sketch, a block, or the curves of a 3D sketch.
+fn styles(action: &Action, state: &GuiCommandState) -> Option<bool> {
+    Some(match action {
+        Action::SetSketchLineStyle { document, .. }
+        | Action::SetBlockStyle { document, .. }
+        | Action::SetSpatialCurveStyle { document, .. } => takes_edits(state, *document),
+        Action::OpenSpatialCurveStyle(shown) => {
+            state.document.is_some() && !shown.curves.is_empty()
+        }
+        _ => return None,
+    })
+}
+
+fn can_open(state: &GuiCommandState, document: u64, sketch: DocumentSketchId) -> bool {
+    in_front(state, document)
+        && state.authoring != GuiAuthoringContext::Sketch
+        && has_sketch(state, sketch)
 }
 
 fn has_sketch(state: &GuiCommandState, sketch: DocumentSketchId) -> bool {
@@ -48,6 +70,7 @@ fn starts(action: &Action, state: &GuiCommandState) -> Option<bool> {
         Action::ChooseSketchPlane
             | Action::ChooseSketchPlaneForExtrude
             | Action::StartSketchOn(_)
+            | Action::StartSketchOnDatum(_)
             | Action::StartSketchAt { .. }
     );
     let in_assembly =
@@ -65,9 +88,11 @@ fn edits(action: &Action, state: &GuiCommandState) -> Option<bool> {
         | Action::Measure(_)
         | Action::RemoveSketchRelations(_) => in_sketch,
         Action::DeleteSketchSelection => in_sketch && state.sketch_delete_available,
-        Action::ToggleCenterPointFormat | Action::ToggleSketchFormat(_) => {
-            in_sketch && state.sketch_format_available
+        Action::ToggleCenterPointFormat => {
+            (in_sketch && state.sketch_format_available)
+                || (state.active_spatial_sketch.is_some() && !state.transaction_open)
         }
+        Action::ToggleSketchFormat(_) => in_sketch && state.sketch_format_available,
         Action::PlaceSketchTool(tool) => placement_available(state, *tool),
         Action::SketchMove(action) => sketch_move_enabled(state, *action),
         Action::Dimension(action) => dimension_action(state, action),
@@ -112,10 +137,29 @@ fn marks(action: &Action, state: &GuiCommandState) -> Option<bool> {
         | Action::SetSketchConstraintMarks(_)
         | Action::SetConstraintFilters(_)
         | Action::CurvatureSettings(_)
+        | Action::SplineTension(_)
+        | Action::AnswerCloseLoop(_)
+        | Action::SketchDoctor(_)
+        | Action::ShowOnlySketch(_)
         | Action::CloseConstraintFilters => in_open_sketch(state) || in_spatial,
         Action::RemoveSpatialRelations(_) => in_spatial,
         _ => return None,
     })
+}
+
+/// The menus of the commands that draw in the open sketch.
+fn tool_menu(action: &Action, state: &GuiCommandState) -> Option<bool> {
+    let is_menu = matches!(
+        action,
+        Action::Line(_)
+            | Action::SketchPattern(_)
+            | Action::Offset(_)
+            | Action::SketchImage(_)
+            | Action::SketchImport(_)
+            | Action::CurveFormat(_)
+            | Action::PathText(_)
+    );
+    is_menu.then(|| state.active_sketch.is_some() && !state.transaction_open)
 }
 
 /// Typed values and positions.
@@ -127,8 +171,11 @@ fn typed_input(action: &Action, state: &GuiCommandState) -> Option<bool> {
         Action::OpenInferenceScope => ready && state.sketch_inference_scope.is_some(),
         Action::SetInferenceScope(_) => ready,
         // A typed position needs a tool that takes it (#4429).
-        Action::OpenPreciseInput => is_open && !state.sketch_at_ready,
-        Action::Line(_) | Action::EnterPrecisePoint(_) | Action::PreciseTriad(_) => is_open,
+        Action::OpenPreciseInput => {
+            is_open && (!state.sketch_at_ready || state.sketch_move.is_some())
+        }
+        Action::ClosePreciseInput | Action::PreviewPrecisePoint(_) => state.active_sketch.is_some(),
+        Action::EnterPrecisePoint(_) | Action::PreciseTriad(_) => is_open,
         Action::EditDimensionValue(_) => {
             (state.sketch_at_ready || state.dimension_tool_active) && idle
         }

@@ -77,43 +77,68 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedThread,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let shape = body
-            .native_shape(self.history, self.document)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        let face = body
-            .native_face(self.history, self.document, &input.face)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        let info = inspect_threadable_face(Some(shape), face)
-            .map_err(|message| thread_failure(feature, message))?
-            .ok_or_else(|| {
-                thread_failure(
-                    feature,
-                    "thread face: expected a cylindrical or conical face".into(),
-                )
-            })?;
-        validate_thread_compatibility(&info, &input)
-            .map_err(|message| thread_failure(feature, message))?;
-        let overlays = build_thread_overlay_triangles(face, &info, &input)
-            .map_err(|message| thread_failure(feature, message))?;
+        let overlays = self.compute_thread_overlays(feature, body, &input)?;
         let candidate = body
             .rigid_candidate(
                 self.history,
                 self.document,
-                &[RigidMotion::Translation([0.0, 0.0, 0.0])],
+                &[RigidMotion::Translation([0.0; 3])],
             )
             .map_err(|message| thread_failure(feature, message))?;
         let mut named = candidate
             .name_topology(self.history, self.document, feature)
             .map_err(|message| thread_failure(feature, message))?;
-        inherit_display(&mut named, body);
-        let mut threads = body.thread_overlays().to_vec();
-        threads.push(FaceLines {
-            face: input.face,
-            triangles: overlays,
-        });
-        named.set_thread_overlays(threads);
+        apply_thread_overlays(&mut named, body, input.face, overlays);
         self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
     }
+
+    fn compute_thread_overlays(
+        &self,
+        f: FeatureId,
+        body: &NamedSolid,
+        input: &ResolvedThread,
+    ) -> Result<Vec<crate::kernel::DisplayTriangle>, PartFeatureFailure<EvaluationFailure>> {
+        let (h, d) = (self.history, self.document);
+        let shape = body
+            .native_shape(h, d)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        let face = body
+            .native_face(h, d, &input.face)
+            .map_err(PartFeatureFailure::BodyReference)?;
+        let info = inspect_thread_face(f, shape, face)?;
+        validate_thread_compatibility(&info, input).map_err(|m| thread_failure(f, m))?;
+        build_thread_overlay_triangles(face, &info, input).map_err(|m| thread_failure(f, m))
+    }
+}
+
+fn inspect_thread_face(
+    f: FeatureId,
+    shape: &Shape,
+    face: &Shape,
+) -> Result<
+    crate::kernel::prism::named::blend::thread::ThreadableFaceInfo,
+    PartFeatureFailure<EvaluationFailure>,
+> {
+    inspect_threadable_face(Some(shape), face)
+        .map_err(|m| thread_failure(f, m))?
+        .ok_or_else(|| {
+            thread_failure(
+                f,
+                "thread face: expected a cylindrical or conical face".into(),
+            )
+        })
+}
+
+fn apply_thread_overlays(
+    named: &mut BlendNamedTopology,
+    body: &NamedSolid,
+    face: Vec<u8>,
+    triangles: Vec<crate::kernel::DisplayTriangle>,
+) {
+    inherit_display(named, body);
+    let mut threads = body.thread_overlays().to_vec();
+    threads.push(FaceLines { face, triangles });
+    named.set_thread_overlays(threads);
 }
 
 fn thread_failure(feature: FeatureId, message: String) -> PartFeatureFailure<EvaluationFailure> {

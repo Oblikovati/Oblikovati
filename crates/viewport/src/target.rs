@@ -7,6 +7,7 @@ pub(crate) enum ViewTarget {
     Offscreen(Handle<AspectNeutralWindow>),
 }
 impl ViewTarget {
+    /// Create an offscreen virtual window target with the given pixel extent.
     pub fn offscreen(extent: [u32; 2]) -> Result<Self, String> {
         let [width, height] = valid_extent(extent)?;
         let window = Handle::new(AspectNeutralWindow::default());
@@ -26,6 +27,7 @@ impl ViewTarget {
             drop(window.mapped(false));
         }
     }
+    /// Return the underlying Martensite `AspectWindow` handle for this target.
     pub fn window(&self) -> Handle<dyn AspectWindow> {
         match self {
             #[cfg(any(target_os = "linux", target_os = "macos", target_arch = "wasm32"))]
@@ -35,6 +37,7 @@ impl ViewTarget {
             Self::Offscreen(window) => window.cast(),
         }
     }
+    /// Return the current physical pixel extent of the target window.
     pub fn extent(&self) -> [u32; 2] {
         let window = self.window();
         #[cfg(any(target_os = "windows", target_os = "macos"))]
@@ -44,6 +47,7 @@ impl ViewTarget {
         let (width, height) = window.size();
         [width as u32, height as u32]
     }
+    /// Resize the target to `extent` and return the resulting pixel extent.
     pub fn resize(&self, extent: [u32; 2]) -> Result<[u32; 2], String> {
         let [width, height] = valid_extent(extent)?;
         match self {
@@ -64,6 +68,7 @@ impl ViewTarget {
             Self::Offscreen(_) => true,
         }
     }
+    /// Fail when the target cannot currently be presented (for example, hidden or minimized).
     pub fn require_presentation(&self) -> Result<(), String> {
         if !self.is_presentable() {
             return Err("native viewport redraw: expected a mapped drawable; hidden view has no presentation".into());

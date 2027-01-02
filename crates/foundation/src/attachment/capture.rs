@@ -9,21 +9,27 @@ pub(super) fn capture(
 ) -> Result<AttachmentContents, AttachmentError> {
     match kind {
         ATTACHMENT_GENERIC => Ok(AttachmentContents::Generic),
-        ATTACHMENT_LINKED => Ok(AttachmentContents::Linked {
-            last_known: match files {
-                Some(files) => files
-                    .inspect_source(path)
-                    .map(|source| source.map(|source| source.modified))
-                    .map_err(|cause| file_error(path, cause))?,
-                None => None,
-            },
-        }),
+        ATTACHMENT_LINKED => capture_linked(path, files),
         ATTACHMENT_EMBEDDED => embed(path, files, source),
         other => Err(AttachmentError::Invalid(format!(
             "attachment kind {}: expected generic, linked, or embedded",
             other.0
         ))),
     }
+}
+
+fn capture_linked(
+    path: &str,
+    files: Option<&mut dyn ExternalAttachmentFiles>,
+) -> Result<AttachmentContents, AttachmentError> {
+    let last_known = match files {
+        Some(files) => files
+            .inspect_source(path)
+            .map(|source| source.map(|source| source.modified))
+            .map_err(|cause| file_error(path, cause))?,
+        None => None,
+    };
+    Ok(AttachmentContents::Linked { last_known })
 }
 
 fn embed(

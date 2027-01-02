@@ -13,7 +13,7 @@ fn browser(features: &[&str]) -> GuiModelBrowser {
                 suppressed: false,
                 extended: None,
                 kind: "Work Feature",
-                perf_summary: None,
+                problem: None,
             })
             .collect(),
         ..Default::default()
@@ -23,6 +23,40 @@ fn matches_of(tree: &GuiModelBrowser, query: &str) -> Vec<String> {
     let rows = matching_rows(tree, query);
     let matches = rows.into_iter().filter(|row| row.is_match);
     matches.map(|row| row.text).collect()
+}
+fn origin_place(row: &search::ResultRow) -> usize {
+    match row.item {
+        search::ResultItem::Origin(place) => place,
+        other => panic!("expected a row of the origin, got {other:?}"),
+    }
+}
+#[test]
+fn a_wildcard_gives_the_form_of_the_complete_name() {
+    let tree = browser(&["hood_L", "hood_R", "old_hood_L", "hood"]);
+    assert_eq!(matches_of(&tree, "hood_*"), ["hood_L", "hood_R"]);
+    assert_eq!(matches_of(&tree, "*_l"), ["hood_L", "old_hood_L"]);
+    assert_eq!(match_range("hood_L", "hood_*"), Some(0..6));
+    assert_eq!(match_range("old_hood_L", "hood"), Some(4..8));
+}
+#[test]
+fn a_step_goes_around_the_matches() {
+    use search_field::MatchStep::{Next, Previous};
+    let id = oblikovati_foundation::DatumFeatureId;
+    let mut tree = browser(&["hood_L", "door", "hood_R"]);
+    for (selected, step, wanted) in [
+        (None, Next, 1),
+        (None, Previous, 3),
+        (Some(1), Next, 3),
+        (Some(3), Next, 1),
+        (Some(1), Previous, 3),
+        (Some(2), Next, 1),
+    ] {
+        tree.selected_feature = selected.map(id);
+        let rows = matching_rows(&tree, "hood_*");
+        let found = search::stepped_match(&tree, &rows, step);
+        assert_eq!(found, Some(id(wanted)), "{step:?} from {selected:?}");
+    }
+    assert_eq!(search::stepped_match(&tree, &[], Next), None);
 }
 #[test]
 fn a_match_keeps_the_branch_above_it_and_nothing_else() {
@@ -66,6 +100,7 @@ fn occurrence_search_keeps_nested_ancestors() {
         bom_override: String::new(),
         deferred: false,
         error: None,
+        ucs: Vec::new(),
         relationships: Vec::new(),
         children,
     };
@@ -186,7 +221,7 @@ fn matching_origin_children_keep_their_original_identity() {
     assert_eq!(children, ["X Axis", "Y Axis", "Z Axis"]);
     for row in rows.iter().skip(1) {
         assert!(row.is_match);
-        assert_eq!(row.text, ORIGIN_ROWS[row.origin_index.unwrap()]);
+        assert_eq!(row.text, ORIGIN_ROWS[origin_place(row)]);
     }
 }
 

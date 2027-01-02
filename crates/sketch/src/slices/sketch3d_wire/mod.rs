@@ -6,11 +6,13 @@ mod constraints;
 mod dimensions;
 mod entities;
 mod entities_curves;
+mod entities_helix;
 mod host_context;
 mod lifecycle;
 mod model_curves;
 mod paths;
 mod silhouette;
+mod spline_handles;
 mod surface_curves;
 mod transform;
 
@@ -122,9 +124,6 @@ impl SpatialSketch {
             METHOD_SKETCH3_D_CONSTRAINTS => {
                 constraints::list(sketches, decode_args(method, request)?)
             }
-            METHOD_SKETCH3_D_DIMENSIONS => {
-                dimensions::list(sketches, decode_args(method, request)?)
-            }
             _ => dispatch_wire_query_ext(sketches, doc_guid, method, request),
         }
     }
@@ -185,6 +184,13 @@ impl SpatialSketch {
     }
 }
 
+struct CommandCtx<'a> {
+    sketches: &'a mut DocumentSketches,
+    params: &'a ParameterSheet,
+    ids: &'a mut RecipeIdAllocator,
+    host: &'a SpatialHostGeometry,
+}
+
 fn dispatch_wire_command_inner(
     sketches: &mut DocumentSketches,
     params: &ParameterSheet,
@@ -193,18 +199,59 @@ fn dispatch_wire_command_inner(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
+    let mut ctx = CommandCtx {
+        sketches,
+        params,
+        ids,
+        host,
+    };
+    dispatch_command_lifecycle(&mut ctx, method, request)
+}
+
+fn dispatch_command_lifecycle(
+    ctx: &mut CommandCtx<'_>,
+    method: &str,
+    req: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let sk = &mut *ctx.sketches;
     match method {
-        METHOD_SKETCH3_D_CREATE => lifecycle::create(sketches, ids, decode_args(method, request)?),
-        METHOD_SKETCH3_D_DELETE => lifecycle::delete(sketches, decode_args(method, request)?),
-        METHOD_SKETCH3_D_EDIT => lifecycle::set_edit(sketches, decode_args(method, request)?, true),
-        METHOD_SKETCH3_D_EXIT_EDIT => {
-            lifecycle::set_edit(sketches, decode_args(method, request)?, false)
-        }
-        METHOD_SKETCH3_D_SET_PROPERTY => {
-            lifecycle::set_property(sketches, decode_args(method, request)?)
-        }
-        METHOD_SKETCH3_D_SOLVE => lifecycle::solve(sketches, decode_args(method, request)?),
-        _ => dispatch_wire_command_geom(sketches, params, ids, host, method, request),
+        METHOD_SKETCH3_D_CREATE => lifecycle::create(sk, ctx.ids, decode_args(method, req)?),
+        METHOD_SKETCH3_D_DELETE => lifecycle::delete(sk, decode_args(method, req)?),
+        METHOD_SKETCH3_D_EDIT | METHOD_SKETCH3_D_EXIT_EDIT => lifecycle::set_edit(
+            sk,
+            decode_args(method, req)?,
+            method == METHOD_SKETCH3_D_EDIT,
+        ),
+        METHOD_SKETCH3_D_SET_PROPERTY => lifecycle::set_property(sk, decode_args(method, req)?),
+        METHOD_SKETCH3_D_SOLVE => lifecycle::solve(sk, decode_args(method, req)?),
+        _ => dispatch_wire_command_geom(ctx, method, req),
+    }
+}
+
+pub(super) type EntityInfoHead = (
+    i64,
+    u64,
+    oblikovati_api::types::Sketch3DEntityKind,
+    bool,
+    bool,
+);
+
+pub(super) fn build_entity_info(
+    (index, id, kind, construction, fixed): EntityInfoHead,
+    (points, radius): (Vec<[f64; 3]>, f64),
+    (reference_key, coordinate_system): (String, String),
+) -> Sketch3DEntityInfo {
+    let pts = (!points.is_empty()).then(|| points.into_iter().map(|p| Some(p.to_vec())).collect());
+    Sketch3DEntityInfo {
+        index,
+        id,
+        kind: kind.0.into_owned(),
+        construction,
+        points: pts,
+        radius,
+        reference_key,
+        moveable_status: if fixed { "fixed" } else { "free" }.to_owned(),
+        coordinate_system,
     }
 }
 
@@ -215,11 +262,23 @@ fn dispatch_wire_query_ext(
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
+        METHOD_SKETCH3_D_DIMENSIONS => dimensions::list(sketches, decode_args(method, request)?),
         METHOD_SKETCH3_D_CONSTRAINT_STATUS => {
             lifecycle::constraint_status(sketches, decode_args(method, request)?)
         }
         METHOD_SKETCH3_D_PATHS => paths::paths(sketches, decode_args(method, request)?),
         METHOD_SKETCH3_D_PROFILES => paths::profiles(sketches, decode_args(method, request)?),
+        _ => dispatch_wire_query_meta(sketches, doc_guid, method, request),
+    }
+}
+
+fn dispatch_wire_query_meta(
+    sketches: &DocumentSketches,
+    doc_guid: &str,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    match method {
         METHOD_SKETCH3_D_REGION_PROPERTIES => {
             paths::region_properties(sketches, decode_args(method, request)?)
         }
@@ -231,57 +290,60 @@ fn dispatch_wire_query_ext(
 }
 
 fn dispatch_wire_command_geom(
-    sketches: &mut DocumentSketches,
-    params: &ParameterSheet,
-    ids: &mut RecipeIdAllocator,
-    host: &SpatialHostGeometry,
+    ctx: &mut CommandCtx<'_>,
     method: &str,
-    request: &[u8],
+    req: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
         METHOD_SKETCH3_D_ADD_ENTITY => {
-            entities::add(sketches, params, ids, decode_args(method, request)?)
+            entities::add(ctx.sketches, ctx.params, ctx.ids, decode_args(method, req)?)
         }
         METHOD_SKETCH3_D_ADD_SURFACE_CURVE => {
-            surface_curves::add(sketches, params, ids, host, decode_args(method, request)?)
+            let args = decode_args(method, req)?;
+            surface_curves::add(ctx.sketches, ctx.params, ctx.ids, ctx.host, args)
         }
-        METHOD_SKETCH3_D_EDIT_HELIX => advanced::edit_helix(sketches, params, request),
+        METHOD_SKETCH3_D_EDIT_HELIX => entities_helix::edit_helix(ctx.sketches, ctx.params, req),
         METHOD_SKETCH3_D_INCLUDE => {
-            advanced::include(sketches, ids, host, decode_args(method, request)?)
+            advanced::include(ctx.sketches, ctx.ids, ctx.host, decode_args(method, req)?)
         }
-        METHOD_SKETCH3_D_INCLUDE_SKETCH => {
-            advanced::include_sketch(sketches, ids, decode_args(method, request)?)
-        }
-        METHOD_SKETCH3_D_SET_SPLINE_HANDLE => {
-            advanced::set_spline_handle(sketches, ids, decode_args(method, request)?)
-        }
-        _ => dispatch_wire_command_relations(sketches, params, ids, host, method, request),
+        _ => dispatch_wire_command_relations(ctx, method, req),
     }
 }
 
 fn dispatch_wire_command_relations(
-    sketches: &mut DocumentSketches,
-    params: &ParameterSheet,
-    ids: &mut RecipeIdAllocator,
-    host: &SpatialHostGeometry,
+    ctx: &mut CommandCtx<'_>,
     method: &str,
-    request: &[u8],
+    req: &[u8],
+) -> Result<Vec<u8>, Error> {
+    if method == METHOD_SKETCH3_D_INCLUDE_SKETCH {
+        return advanced::include_sketch(ctx.sketches, ctx.ids, decode_args(method, req)?);
+    }
+    if method == METHOD_SKETCH3_D_SET_SPLINE_HANDLE {
+        return spline_handles::set_spline_handle(ctx.sketches, ctx.ids, decode_args(method, req)?);
+    }
+    if method == METHOD_SKETCH3_D_ADD_CONSTRAINT {
+        return constraints::add(ctx.sketches, ctx.ids, ctx.host, decode_args(method, req)?);
+    }
+    if method == METHOD_SKETCH3_D_DELETE_CONSTRAINT {
+        return constraints::delete(ctx.sketches, decode_args(method, req)?);
+    }
+    dispatch_wire_command_dims(ctx, method, req)
+}
+
+fn dispatch_wire_command_dims(
+    ctx: &mut CommandCtx<'_>,
+    method: &str,
+    req: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
-        METHOD_SKETCH3_D_ADD_CONSTRAINT => {
-            constraints::add(sketches, ids, host, decode_args(method, request)?)
-        }
-        METHOD_SKETCH3_D_DELETE_CONSTRAINT => {
-            constraints::delete(sketches, decode_args(method, request)?)
-        }
         METHOD_SKETCH3_D_ADD_DIMENSION => {
-            dimensions::add(sketches, params, ids, decode_args(method, request)?)
+            dimensions::add(ctx.sketches, ctx.params, ctx.ids, decode_args(method, req)?)
         }
         METHOD_SKETCH3_D_DRIVE_DIMENSION => {
-            dimensions::drive(sketches, params, decode_args(method, request)?)
+            dimensions::drive(ctx.sketches, ctx.params, decode_args(method, req)?)
         }
         METHOD_SKETCH3_D_TRANSFORM => {
-            transform::apply(sketches, params, ids, decode_args(method, request)?)
+            transform::apply(ctx.sketches, ctx.params, ctx.ids, decode_args(method, req)?)
         }
         _ => Err(Error(format!("unsupported sketch3d command {method:?}"))),
     }
@@ -415,22 +477,22 @@ fn count_equations(sketch: &SpatialSketch) -> usize {
         + sketch.dimensions().iter().filter(|d| !d.driven).count()
 }
 
-pub(super) fn sketch_info(index: usize, sketch: &SpatialSketch) -> Result<Sketch3DInfo, Error> {
-    let dof = analyze_dof(sketch)?;
-    let name = sketch
-        .name()
-        .map(str::to_owned)
-        .unwrap_or_else(|| format!("3D Sketch{}", index + 1));
+pub(super) fn sketch_info(
+    sketches: &DocumentSketches,
+    index: usize,
+    sketch: &SpatialSketch,
+) -> Result<Sketch3DInfo, Error> {
+    let default_name = || format!("3D Sketch{}", index + 1);
     Ok(Sketch3DInfo {
         index: wire_count(index)?,
-        name,
+        name: sketch.name().map_or_else(default_name, str::to_owned),
         visible: sketch.visible(),
         dimensions_visible: sketch.dimensions_visible(),
         entity_count: wire_count(entity_count(sketch))?,
-        dof: dof.dof,
+        dof: analyze_dof(sketch)?.dof,
         editing: sketch.editing(),
         healthy: true,
-        shared: false,
+        shared: sketches.is_shared(sketch.id()),
         color: sketch.color().to_owned(),
         defer_updates: sketch.defer_updates(),
     })

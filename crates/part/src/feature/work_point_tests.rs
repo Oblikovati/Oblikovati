@@ -19,8 +19,8 @@ fn two_lines_plane_line_and_three_planes_intersect_exactly() {
         "Work Point1",
         WorkGeometryDefinition::WorkPoint(Box::new(
             WorkPointDefinition::new(WorkPointConstruction::TwoLines {
-                first: WorkAxisReference::OriginX,
-                second: WorkAxisReference::OriginY,
+                first: WorkPlaneEdgeReference::OriginX,
+                second: WorkPlaneEdgeReference::OriginY,
             })
             .unwrap(),
         )),
@@ -32,7 +32,7 @@ fn two_lines_plane_line_and_three_planes_intersect_exactly() {
         WorkGeometryDefinition::WorkPoint(Box::new(
             WorkPointDefinition::new(WorkPointConstruction::PlaneAndLine {
                 plane: WorkPlaneReference::Origin(WorkPlaneOrigin::XY),
-                line: WorkAxisReference::OriginZ,
+                line: WorkPlaneEdgeReference::OriginZ,
             })
             .unwrap(),
         )),
@@ -109,4 +109,14 @@ fn grounded_point_roundtrips_and_rejects_non_finite() {
     .unwrap();
     let restored = WorkPointDefinition::from_recipe(def.recipe()).unwrap();
     assert!(def.same_recipe(&restored));
+}
+
+/// A part of an earlier version has "Feature" for a work axis in the recipe of a point (#4432).
+#[test]
+fn an_older_recipe_with_a_work_axis_opens() {
+    let saved = r#"{"TwoLines":{"first":{"Feature":4},"second":"OriginY"}}"#;
+    let point: WorkPointConstruction = serde_json::from_str(saved).expect("older recipe");
+    let first = WorkPlaneEdgeReference::WorkAxis(FeatureId(4));
+    let second = WorkPlaneEdgeReference::OriginY;
+    assert_eq!(point, WorkPointConstruction::TwoLines { first, second });
 }

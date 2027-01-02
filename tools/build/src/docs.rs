@@ -153,25 +153,30 @@ fn anchors(text: &str) -> Vec<String> {
     let mut counts = BTreeMap::<String, usize>::new();
     text.lines()
         .filter_map(|line| line.strip_prefix('#'))
-        .map(|heading| {
-            let heading = heading.trim_start_matches('#').trim().to_lowercase();
-            let slug = heading
-                .chars()
-                .filter(|character| {
-                    character.is_alphanumeric() || [' ', '-', '_'].contains(character)
-                })
-                .map(|character| if character == ' ' { '-' } else { character })
-                .collect::<String>();
-            let count = counts.entry(slug.clone()).or_default();
-            let anchor = if *count == 0 {
-                slug
-            } else {
-                format!("{slug}-{count}")
-            };
-            *count += 1;
-            anchor
-        })
+        .map(|heading| next_anchor(heading_slug(heading), &mut counts))
         .collect()
+}
+
+fn heading_slug(heading: &str) -> String {
+    heading
+        .trim_start_matches('#')
+        .trim()
+        .to_lowercase()
+        .chars()
+        .filter(|ch| ch.is_alphanumeric() || [' ', '-', '_'].contains(ch))
+        .map(|ch| if ch == ' ' { '-' } else { ch })
+        .collect()
+}
+
+fn next_anchor(slug: String, counts: &mut BTreeMap<String, usize>) -> String {
+    let count = counts.entry(slug.clone()).or_default();
+    let anchor = if *count == 0 {
+        slug
+    } else {
+        format!("{slug}-{count}")
+    };
+    *count += 1;
+    anchor
 }
 
 fn check_markdown(path: &Path) -> BuildResult<()> {
@@ -192,11 +197,7 @@ fn check_markdown(path: &Path) -> BuildResult<()> {
 
 fn check_link(source: &Path, link: &str) -> BuildResult<()> {
     let (filename, anchor) = link.split_once('#').unwrap_or((link, ""));
-    let target = if filename.is_empty() {
-        source.to_path_buf()
-    } else {
-        source.parent().unwrap_or(Path::new(".")).join(filename)
-    };
+    let target = resolve_link_target(source, filename);
     if !target.exists() {
         return Err(format!(
             "{} link {link:?}: target {} is missing",
@@ -204,16 +205,33 @@ fn check_link(source: &Path, link: &str) -> BuildResult<()> {
             target.display()
         ));
     }
-    if !anchor.is_empty()
-        && target.extension().is_some_and(|ext| ext == "md")
-        && !anchors(&read_text(&target)?).contains(&anchor.into())
-    {
+    if !anchor.is_empty() && target.extension().is_some_and(|ext| ext == "md") {
+        check_markdown_anchor(source, link, &target, anchor)?;
+    }
+    Ok(())
+}
+
+fn check_markdown_anchor(
+    source: &Path,
+    link: &str,
+    target: &Path,
+    anchor: &str,
+) -> BuildResult<()> {
+    if !anchors(&read_text(target)?).contains(&anchor.into()) {
         return Err(format!(
             "{} link {link:?}: expected an existing Markdown heading",
             source.display()
         ));
     }
     Ok(())
+}
+
+fn resolve_link_target(source: &Path, filename: &str) -> std::path::PathBuf {
+    if filename.is_empty() {
+        source.to_path_buf()
+    } else {
+        source.parent().unwrap_or(Path::new(".")).join(filename)
+    }
 }
 
 #[cfg(test)]

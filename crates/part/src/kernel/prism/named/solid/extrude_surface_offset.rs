@@ -14,58 +14,63 @@ pub(super) fn extend_analytic_bound_face(shape: &Shape, half_size: f64) -> Shape
     let Ok(adaptor) = BRepAdaptorSurface::with_face(&face, true) else {
         return shape.clone();
     };
-    let Ok(kind) = adaptor.get_type() else {
-        return shape.clone();
-    };
-    if matches!(kind, SurfaceType::Plane) {
-        return adaptor
-            .plane()
-            .ok()
-            .and_then(|plane| {
-                BRepBuilderAPIMakeFace::from_plane_bounds(
-                    plane,
-                    (-half_size, half_size, -half_size, half_size),
-                )
-                .ok()
-                .and_then(|mut m| m.shape().cloned().ok())
-            })
-            .unwrap_or_else(|| shape.clone());
-    }
-    let (Ok(v0), Ok(v1)) = (adaptor.first_v_parameter(), adaptor.last_v_parameter()) else {
-        return shape.clone();
-    };
-    if !v0.is_finite() || !v1.is_finite() {
-        return shape.clone();
-    }
-    let v_mid = 0.5 * (v0 + v1);
-    let half_v = ((v1 - v0).abs() * 0.5 + half_size).max(half_size);
-    let extended = match kind {
-        SurfaceType::Cylinder => adaptor.cylinder().ok().and_then(|cyl| {
-            BRepBuilderAPIMakeFace::from_cylinder_bounds(
-                cyl,
-                (0.0, std::f64::consts::TAU, v_mid - half_v, v_mid + half_v),
-            )
-            .ok()
-            .and_then(|mut m| m.shape().cloned().ok())
-        }),
-        SurfaceType::Cone => adaptor.cone().ok().and_then(|cone| {
-            let sin_a = cone.semi_angle().sin();
-            if sin_a.abs() < crate::tolerances::SINGULARITY_TOL {
-                return None;
-            }
-            let v_apex = -cone.ref_radius() / sin_a;
-            let (v_lo, v_hi) = if sin_a > 0.0 {
-                (v_apex, v0.max(v1).max(v_apex) + half_v)
-            } else {
-                (v0.min(v1).min(v_apex) - half_v, v_apex)
-            };
-            BRepBuilderAPIMakeFace::from_cone_bounds(cone, (0.0, std::f64::consts::TAU, v_lo, v_hi))
-                .ok()
-                .and_then(|mut m| m.shape().cloned().ok())
-        }),
+    let extended = match adaptor.get_type() {
+        Ok(SurfaceType::Plane) => extend_plane_bound(&adaptor, half_size),
+        Ok(SurfaceType::Cylinder) => extend_cylinder_bound(&adaptor, half_size),
+        Ok(SurfaceType::Cone) => extend_cone_bound(&adaptor, half_size),
         _ => None,
     };
     extended.unwrap_or_else(|| shape.clone())
+}
+
+fn extend_plane_bound(adaptor: &BRepAdaptorSurface, half_size: f64) -> Option<Shape> {
+    let plane = adaptor.plane().ok()?;
+    let mut maker = BRepBuilderAPIMakeFace::from_plane_bounds(
+        plane,
+        (-half_size, half_size, -half_size, half_size),
+    )
+    .ok()?;
+    maker.shape().cloned().ok()
+}
+
+fn finite_v_bounds(adaptor: &BRepAdaptorSurface, half_size: f64) -> Option<(f64, f64, f64, f64)> {
+    let (v0, v1) = (
+        adaptor.first_v_parameter().ok()?,
+        adaptor.last_v_parameter().ok()?,
+    );
+    if !v0.is_finite() || !v1.is_finite() {
+        return None;
+    }
+    let v_mid = 0.5 * (v0 + v1);
+    let half_v = ((v1 - v0).abs() * 0.5 + half_size).max(half_size);
+    Some((v0, v1, v_mid, half_v))
+}
+
+fn extend_cylinder_bound(adaptor: &BRepAdaptorSurface, half_size: f64) -> Option<Shape> {
+    let (_, _, v_mid, half_v) = finite_v_bounds(adaptor, half_size)?;
+    let cyl = adaptor.cylinder().ok()?;
+    let bounds = (0.0, std::f64::consts::TAU, v_mid - half_v, v_mid + half_v);
+    let mut maker = BRepBuilderAPIMakeFace::from_cylinder_bounds(cyl, bounds).ok()?;
+    maker.shape().cloned().ok()
+}
+
+fn extend_cone_bound(adaptor: &BRepAdaptorSurface, half_size: f64) -> Option<Shape> {
+    let (v0, v1, _, half_v) = finite_v_bounds(adaptor, half_size)?;
+    let cone = adaptor.cone().ok()?;
+    let sin_a = cone.semi_angle().sin();
+    if sin_a.abs() < crate::tolerances::SINGULARITY_TOL {
+        return None;
+    }
+    let v_apex = -cone.ref_radius() / sin_a;
+    let (v_lo, v_hi) = if sin_a > 0.0 {
+        (v_apex, v0.max(v1).max(v_apex) + half_v)
+    } else {
+        (v0.min(v1).min(v_apex) - half_v, v_apex)
+    };
+    let mut maker =
+        BRepBuilderAPIMakeFace::from_cone_bounds(cone, (0.0, std::f64::consts::TAU, v_lo, v_hi))
+            .ok()?;
+    maker.shape().cloned().ok()
 }
 
 /// Compute the effective translation vector for `OffsetFromSurface` on a solid face (#4238).
@@ -80,61 +85,70 @@ pub(super) fn effective_offset_translation(
     offset: f64,
     reverse_offset: bool,
 ) -> [f64; 3] {
-    let Ok(face) = topods::face(shape) else {
-        return fallback;
-    };
-    let Ok(adaptor) = BRepAdaptorSurface::with_face(&face, true) else {
-        return fallback;
-    };
+    cone_offset_translation(shape, offset, reverse_offset).unwrap_or(fallback)
+}
+
+fn cone_offset_translation(shape: &Shape, offset: f64, reverse_offset: bool) -> Option<[f64; 3]> {
+    let face = topods::face(shape).ok()?;
+    let adaptor = BRepAdaptorSurface::with_face(&face, true).ok()?;
     if !matches!(adaptor.get_type(), Ok(SurfaceType::Cone)) {
-        return fallback;
+        return None;
     }
-    let Ok(cone) = adaptor.cone() else {
-        return fallback;
+    let cone = adaptor.cone().ok()?;
+    let normal = midpoint_face_normal(&adaptor, face.orientation())?;
+    let n_offset = if reverse_offset {
+        normal
+    } else {
+        normal.map(|c| -c)
     };
-    let (Ok(u0), Ok(u1), Ok(v0), Ok(v1)) = (
-        adaptor.first_u_parameter(),
-        adaptor.last_u_parameter(),
-        adaptor.first_v_parameter(),
-        adaptor.last_v_parameter(),
-    ) else {
-        return fallback;
-    };
-    if !u0.is_finite() || !u1.is_finite() || !v0.is_finite() || !v1.is_finite() {
-        return fallback;
-    }
-    let Ok(d1) = adaptor.d1(0.5 * (u0 + u1), 0.5 * (v0 + v1)) else {
-        return fallback;
-    };
+    let axis = *cone.axis().direction().coordinates();
+    let axial_dot = n_offset[0] * axis[0] + n_offset[1] * axis[1] + n_offset[2] * axis[2];
+    (axial_dot.abs() > crate::tolerances::DIRECTION_TOL)
+        .then(|| axis.map(|c| c * (offset / axial_dot)))
+}
+
+fn midpoint_face_normal(
+    adaptor: &BRepAdaptorSurface,
+    orientation: Orientation,
+) -> Option<[f64; 3]> {
+    let (u, v) = finite_uv_mid(adaptor)?;
+    let d1 = adaptor.d1(u, v).ok()?;
     let du = [d1.d1u.x(), d1.d1u.y(), d1.d1u.z()];
     let dv = [d1.d1v.x(), d1.d1v.y(), d1.d1v.z()];
-    let mut normal = [
+    let normal = [
         du[1] * dv[2] - du[2] * dv[1],
         du[2] * dv[0] - du[0] * dv[2],
         du[0] * dv[1] - du[1] * dv[0],
     ];
+    normalize_oriented(normal, orientation)
+}
+
+fn finite_uv_mid(adaptor: &BRepAdaptorSurface) -> Option<(f64, f64)> {
+    let (u0, u1) = (
+        adaptor.first_u_parameter().ok()?,
+        adaptor.last_u_parameter().ok()?,
+    );
+    let (v0, v1) = (
+        adaptor.first_v_parameter().ok()?,
+        adaptor.last_v_parameter().ok()?,
+    );
+    let ok = u0.is_finite() && u1.is_finite() && v0.is_finite() && v1.is_finite();
+    ok.then_some((0.5 * (u0 + u1), 0.5 * (v0 + v1)))
+}
+
+fn normalize_oriented(normal: [f64; 3], orientation: Orientation) -> Option<[f64; 3]> {
     let len = (normal[0] * normal[0] + normal[1] * normal[1] + normal[2] * normal[2]).sqrt();
     if len <= crate::tolerances::SINGULARITY_TOL {
-        return fallback;
+        return None;
     }
-    for c in &mut normal {
-        *c /= len;
-    }
-    if face.orientation() == Orientation::Reversed {
-        for c in &mut normal {
-            *c = -*c;
-        }
-    }
-    let n_offset = if reverse_offset {
-        normal
+    let sign = if orientation == Orientation::Reversed {
+        -1.0
     } else {
-        [-normal[0], -normal[1], -normal[2]]
+        1.0
     };
-    let axis = *cone.axis().direction().coordinates();
-    let axial_dot = n_offset[0] * axis[0] + n_offset[1] * axis[1] + n_offset[2] * axis[2];
-    if axial_dot.abs() <= crate::tolerances::DIRECTION_TOL {
-        return fallback;
-    }
-    let shift = offset / axial_dot;
-    [axis[0] * shift, axis[1] * shift, axis[2] * shift]
+    Some([
+        sign * normal[0] / len,
+        sign * normal[1] / len,
+        sign * normal[2] / len,
+    ])
 }

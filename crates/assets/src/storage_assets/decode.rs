@@ -15,6 +15,21 @@ pub(crate) fn stored_asset_record<T: DeserializeOwned>(
     aliases: &[(&str, &str)],
     source: AssetSource,
 ) -> Result<T, String> {
+    let mapping = prepare_asset_mapping(name, record, aliases, source)?;
+    let identity = mapping.get(key("id")).cloned().unwrap_or(Value::Null);
+    serde_yaml_ng::from_value(Value::Mapping(mapping)).map_err(|cause| {
+        format!(
+            "catalog {name:?} asset {identity:?}: expected the released API property shape: {cause}"
+        )
+    })
+}
+
+fn prepare_asset_mapping(
+    name: &str,
+    record: Value,
+    aliases: &[(&str, &str)],
+    source: AssetSource,
+) -> Result<Mapping, String> {
     let mut mapping = require_catalog_mapping(name, record)?;
     for (stored, api) in aliases {
         rename_catalog_field(name, &mut mapping, stored, api)?;
@@ -25,12 +40,7 @@ pub(crate) fn stored_asset_record<T: DeserializeOwned>(
         ));
     }
     mapping.insert(key("source"), key(source.0.as_ref()));
-    let identity = mapping.get(key("id")).cloned().unwrap_or(Value::Null);
-    serde_yaml_ng::from_value(Value::Mapping(mapping)).map_err(|cause| {
-        format!(
-            "catalog {name:?} asset {identity:?}: expected the released API property shape: {cause}"
-        )
-    })
+    Ok(mapping)
 }
 fn require_catalog_mapping(name: &str, record: Value) -> Result<Mapping, String> {
     match record {

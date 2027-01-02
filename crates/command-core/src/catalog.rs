@@ -3,9 +3,10 @@
 //! serving `METHOD_UI_SEARCH`, `METHOD_COMMANDS_*`, Keyboard Customize, and Marking Menu search.
 
 mod defaults;
+mod search_breadcrumbs;
 
 use crate::slice::CommandSlice;
-use defaults::{canonical_default_descriptors, descriptor_from_create_args};
+use defaults::descriptor_from_create_args;
 use oblikovati_api::{
     types::{
         BASE_ENVIRONMENT, BUTTON_CONTROL, ButtonStyle, CommandPlacement, ControlKind, Environment,
@@ -247,21 +248,12 @@ impl CommandCatalog {
         Self::default()
     }
 
-    /// Construct a catalog seeded directly from [`crate::CommandVocabulary`].
-    pub fn with_canonical_defaults() -> Self {
-        let mut catalog = Self::new();
-        for desc in canonical_default_descriptors() {
-            catalog
-                .register(desc)
-                .expect("CommandVocabulary entries are unique and valid");
-        }
-        catalog
-    }
-
+    /// Return the current catalog enablement state.
     pub fn catalog_state(&self) -> CatalogState {
         self.state
     }
 
+    /// Update the current catalog enablement state.
     pub fn set_catalog_state(&mut self, state: CatalogState) {
         self.state = state;
     }
@@ -299,6 +291,8 @@ impl CommandCatalog {
     }
 
     /// Resolve a command by exact ID, alias, display name, or vocabulary keyword (case-insensitive).
+    /// Of two commands with the same name, the one that can start now, and then the one of the
+    /// active environment, is used: "Arc" is a sketch tool in a sketch and a surface tool outside.
     pub fn resolve_id_or_alias(&self, input: &str) -> Option<&CommandDescriptor> {
         let trimmed = input.trim();
         if trimmed.is_empty() {
@@ -310,7 +304,8 @@ impl CommandCatalog {
         self.order
             .iter()
             .filter_map(|id| self.entries.get(id))
-            .find(|d| matches_command_token(d, trimmed))
+            .filter(|d| matches_command_token(d, trimmed))
+            .min_by_key(|d| start_order(&self.state, d))
     }
 
     /// Serve `METHOD_COMMANDS_LIST` in deterministic registration order.
@@ -332,7 +327,7 @@ impl CommandCatalog {
     /// Serve `METHOD_UI_SEARCH` with deterministic relevance ranking across ID, name, alias, and keywords.
     pub fn search(&self, args: &SearchCommandsArgs) -> SearchCommandsResult {
         let query = args.query.trim().to_ascii_lowercase();
-        let mut ranked: Vec<(u8, usize, &CommandDescriptor)> = self
+        let mut ranked: Vec<_> = self
             .order
             .iter()
             .enumerate()
@@ -341,7 +336,7 @@ impl CommandCatalog {
                 match_rank(desc, &query).map(|rank| (rank, idx, desc))
             })
             .collect();
-        ranked.sort_by_key(|&(rank, idx, _)| (rank, idx));
+        ranked.sort_by_key(|&(rank, idx, desc)| search_sort_key(&self.state, rank, idx, desc));
         let commands = ranked
             .into_iter()
             .map(|(_, _, d)| d.to_wire_info_for(&self.state))
@@ -409,6 +404,23 @@ impl CommandCatalog {
             is_addin: entry.is_addin,
         })
     }
+}
+
+fn search_sort_key(
+    state: &CatalogState,
+    rank: u8,
+    idx: usize,
+    desc: &CommandDescriptor,
+) -> (u8, (bool, bool), usize) {
+    (rank, start_order(state, desc), idx)
+}
+
+/// Lower is better: a command that can start now, then one of the active environment.
+fn start_order(state: &CatalogState, desc: &CommandDescriptor) -> (bool, bool) {
+    (
+        !desc.is_enabled_for(state),
+        desc.environment != state.active_environment,
+    )
 }
 
 fn matches_command_token(desc: &CommandDescriptor, token: &str) -> bool {

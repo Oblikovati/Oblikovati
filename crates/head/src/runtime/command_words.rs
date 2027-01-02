@@ -4,9 +4,9 @@
 //! The command vocabulary is the contract of the Command Manual. A word starts the
 //! tool of the workspace when that tool is for the same environment. All other words
 //! start the same command as the ribbon.
-use super::DesktopRuntime;
+use super::{DesktopRuntime, view_tools::TypedNumbers};
 use oblikovati_api::wire::CommandLineResult;
-use oblikovati_command_core::CommandVocabulary;
+use oblikovati_command_core::{CommandDescriptor, CommandVocabulary};
 use oblikovati_workspace::DocumentFiles;
 
 /// The tool of the workspace only refuses these commands, because the work is in this window.
@@ -45,45 +45,138 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let line = line.trim();
         let (word, arguments) = line.split_once(char::is_whitespace).unwrap_or((line, ""));
         let shown = self.workspace.repl().scrollback().len();
+        if let Some(error) = self.try_tool_numbers(line) {
+            return Some(self.command_word_reply(shown, error));
+        }
         if self.run_local_word(line, word) {
             return Some(self.command_word_reply(shown, String::new()));
         }
-        // An empty line starts the last command again.
-        let repeated = self.workspace.repl().scrollback().last_command();
-        let word = if line.is_empty() { repeated? } else { word }.to_owned();
+        let word = self.word_or_last_command(word)?;
         let command = self.command_without_tool(&word)?;
-        let window = self.workspace.repl_mut().window_mut();
-        window.append_echo(if line.is_empty() { &word } else { line });
-        window.scrollback_mut().record_command(&word);
-        let done = self.start_command_with(&command, arguments.trim());
-        let error = done.err().unwrap_or_default();
+        Some(self.execute_command_word(line, &word, &command, arguments.trim(), shown))
+    }
+
+    /// An empty line starts the last command again.
+    fn word_or_last_command(&self, word: &str) -> Option<String> {
+        let word = match word {
+            "" => self.workspace.repl().scrollback().last_command()?,
+            word => word,
+        };
+        Some(word.to_owned())
+    }
+
+    /// Give the numbers of the line to the running tool. The text is the reason of a
+    /// refusal; `None` leaves the line to the commands.
+    fn try_tool_numbers(&mut self, line: &str) -> Option<String> {
+        let error = match self.type_precision(line) {
+            Some(error) => error,
+            None => {
+                let typed = self.numbers_for_tool(line)?;
+                self.type_in_tool(&typed).err().unwrap_or_default()
+            }
+        };
+        self.workspace.repl_mut().window_mut().append_echo(line);
         self.report_command_word(&error);
-        Some(self.command_word_reply(shown, error))
+        Some(error)
+    }
+
+    fn numbers_for_tool(&self, line: &str) -> Option<TypedNumbers> {
+        let of_view = self.frame.view_tools.typed(line);
+        let of_body = || self.frame.direct_body_pick.typed(line);
+        of_view
+            .or_else(of_body)
+            .or_else(|| self.frame.cv_moves.typed(line))
+            .or_else(|| self.frame.cv_transform.typed(line))
+            .or_else(|| self.frame.object_move.typed(line))
+            .or_else(|| self.frame.object_pivot.typed(line))
+            .or_else(|| self.frame.construction_vector.typed(line))
+            .or_else(|| self.frame.construction_tool.typed(line))
+    }
+
+    fn type_in_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
+        if self.frame.cv_moves.is_running() {
+            return self.type_in_cv_tool(typed);
+        }
+        if self.frame.cv_transform.is_running() {
+            return self.type_in_transform(typed);
+        }
+        if self.frame.object_move.is_running() {
+            return self.type_in_move_tool(typed);
+        }
+        match self.frame.direct_body_pick.is_running() {
+            true => self.type_in_body_tool(typed),
+            false => self.type_in_placing_tool(typed),
+        }
+    }
+
+    /// The tools that place a pivot or a vector; the tools of the view are the last ones.
+    fn type_in_placing_tool(&mut self, typed: &TypedNumbers) -> Result<(), String> {
+        if self.frame.object_pivot.is_running() {
+            return self.type_in_pivot_tool(typed);
+        }
+        if self.frame.construction_vector.is_running() {
+            return self.type_in_vector_tool(typed);
+        }
+        match self.frame.construction_tool.is_running() {
+            true => self.type_in_construction_tool(typed),
+            false => self.type_in_view_tool(typed),
+        }
+    }
+
+    fn execute_command_word(
+        &mut self,
+        line: &str,
+        word: &str,
+        command: &str,
+        arguments: &str,
+        shown: usize,
+    ) -> CommandLineResult {
+        let window = self.workspace.repl_mut().window_mut();
+        window.append_echo(if line.is_empty() { word } else { line });
+        window.scrollback_mut().record_command(word);
+        let error = self
+            .start_command_with(command, arguments)
+            .err()
+            .unwrap_or_default();
+        self.report_command_word(&error);
+        self.command_word_reply(shown, error)
     }
 
     fn run_local_word(&mut self, line: &str, word: &str) -> bool {
         if word.eq_ignore_ascii_case("STATUS") {
-            let document = self.workspace.active_document_id();
-            let document = document.map_or_else(|| "none".to_owned(), |id| id.to_string());
-            let state = self.workspace.repl().catalog().catalog_state();
-            let environment = state.active_environment;
-            let window = self.workspace.repl_mut().window_mut();
-            window.append_echo(line);
-            window.append_info(format!(
-                "Document: {document} | Environment: {environment:?}"
-            ));
+            self.report_status_word(line);
             return true;
         }
-        let local = LOCAL_WORDS.iter();
-        if !local
-            .into_iter()
+        if !LOCAL_WORDS
+            .iter()
             .any(|name| word.eq_ignore_ascii_case(name))
         {
             return false;
         }
-        let window = self.workspace.repl_mut().window_mut();
-        let _ = window.classify_submission(line, false, &[]);
+        let _ = self
+            .workspace
+            .repl_mut()
+            .window_mut()
+            .classify_submission(line, false, &[]);
         true
+    }
+
+    fn report_status_word(&mut self, line: &str) {
+        let document = self
+            .workspace
+            .active_document_id()
+            .map_or_else(|| "none".to_owned(), |id| id.to_string());
+        let environment = self
+            .workspace
+            .repl()
+            .catalog()
+            .catalog_state()
+            .active_environment;
+        let window = self.workspace.repl_mut().window_mut();
+        window.append_echo(line);
+        window.append_info(format!(
+            "Document: {document} | Environment: {environment:?}"
+        ));
     }
 
     /// The command of `word` when no tool of the workspace is for the same environment.
@@ -93,13 +186,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return tool.map(|tool| tool.id.clone());
         }
         let Some(command) = CommandVocabulary::default_vocabulary().resolve(word) else {
-            return self.key_command_without_tool(word);
+            let key_command = self.key_command_without_tool(word);
+            return key_command.or_else(|| self.choice_without_tool(tool?, word));
         };
+        if let Some(tool) = tool.filter(|tool| self.replaces(tool, word, command.action_id)) {
+            return Some(tool.id.clone());
+        }
         let has_tool = tool.is_some_and(|tool| {
             environment_of(&tool.id) == environment_of(command.action_id)
                 && self.workspace.repl().has_tool(&tool.id)
         });
         (!has_tool).then(|| command.action_id.to_owned())
+    }
+
+    /// A command that opens the panel of another command has a name, but no tool of its own.
+    fn choice_without_tool(&self, command: &CommandDescriptor, word: &str) -> Option<String> {
+        let repl = self.workspace.repl();
+        let is_it = command.display_name.eq_ignore_ascii_case(word)
+            && command.is_enabled_for(&repl.catalog().catalog_state())
+            && !repl.has_tool(&command.id);
+        is_it.then(|| command.id.clone())
+    }
+
+    /// Whether `word` is the full name of `tool` and the other command of this name cannot start
+    /// now, as for a sketch tool when no sketch is open.
+    fn replaces(&self, tool: &CommandDescriptor, word: &str, other: &str) -> bool {
+        let catalog = self.workspace.repl().catalog();
+        let state = catalog.catalog_state();
+        let other = catalog.resolve_id_or_alias(other);
+        tool.display_name.eq_ignore_ascii_case(word)
+            && tool.is_enabled_for(&state)
+            && other.is_some_and(|other| !other.is_enabled_for(&state))
     }
 
     /// An alias of the user can name each command that has a key, also one without a word.
@@ -116,6 +233,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.start_command(command)?;
         if arguments.is_empty() {
             return Ok(());
+        }
+        if let Some(typed) = self.numbers_for_tool(arguments) {
+            return self.type_in_tool(&typed);
         }
         if self.workspace.repl().active_tool().is_none() {
             return Err(format!(

@@ -89,7 +89,7 @@ fn rich_part_state() -> GuiCommandState {
                     kind: "Extrusion",
                     suppressed: false,
                     extended: Some("10 mm".into()),
-                    perf_summary: None,
+                    problem: None,
                 },
                 GuiBrowserFeature {
                     id: DatumFeatureId(2),
@@ -97,7 +97,7 @@ fn rich_part_state() -> GuiCommandState {
                     kind: "Fillet",
                     suppressed: true,
                     extended: Some("2 mm".into()),
-                    perf_summary: None,
+                    problem: None,
                 },
                 GuiBrowserFeature {
                     id: DatumFeatureId(3),
@@ -105,7 +105,7 @@ fn rich_part_state() -> GuiCommandState {
                     kind: "Hole",
                     suppressed: false,
                     extended: None,
-                    perf_summary: None,
+                    problem: None,
                 },
                 GuiBrowserFeature {
                     id: DatumFeatureId(4),
@@ -113,7 +113,7 @@ fn rich_part_state() -> GuiCommandState {
                     kind: "Revolve",
                     suppressed: false,
                     extended: Some("360 deg".into()),
-                    perf_summary: None,
+                    problem: None,
                 },
             ],
             ..Default::default()
@@ -233,7 +233,7 @@ fn commands_enabled_covers_part_assembly_and_sketch_variants() {
 #[test]
 fn customize_and_ribbon_display_placements_render() {
     let mut engine = GuiFrameEngine::new().expect("engine");
-    engine.home.active = false;
+    engine.panels.home.active = false;
     let state = rich_part_state();
 
     engine.ribbon.customization.open(RibbonTab::Model);
@@ -270,7 +270,7 @@ fn customize_and_ribbon_display_placements_render() {
 #[test]
 fn template_chooser_command_window_and_parameters_render() {
     let mut engine = GuiFrameEngine::new().expect("engine");
-    engine.home.active = false;
+    engine.panels.home.active = false;
     let mut state = rich_part_state();
     state.project_templates = std::sync::Arc::from([GuiProjectTemplate {
         title: "ISO A3 Drawing".into(),
@@ -288,7 +288,7 @@ fn template_chooser_command_window_and_parameters_render() {
         .map(std::sync::Arc::new),
     }]);
 
-    engine.document_files.request_new();
+    engine.panels.document_files.request_new();
     let _ = engine
         .frame(&frame_req(state.clone(), Vec::new()))
         .expect("new modal 1");
@@ -318,6 +318,7 @@ fn template_chooser_command_window_and_parameters_render() {
         .parameter_editor
         .set_snapshot(Some(GuiParameterSnapshot {
             document_name: "Part1".into(),
+            update: Default::default(),
             document: 1,
             rows: vec![
                 GuiParameterRow {
@@ -379,4 +380,28 @@ fn template_chooser_command_window_and_parameters_render() {
     let _ = engine
         .frame(&frame_req(state, Vec::new()))
         .expect("drawing shell");
+}
+
+#[test]
+fn close_temporary_ribbon_group_preserves_top_docked_compact_panels() {
+    use crate::application::ribbon_display::{SideAnchor, TemporaryPanel};
+    use crate::ribbon_panels::RibbonPanel;
+
+    let mut engine = GuiFrameEngine::new().expect("engine");
+    engine.ribbon.display.temporary = Some(TemporaryPanel::Group(RibbonPanel::ToolOptions));
+    engine.ribbon.display.side_anchor = None;
+    assert!(!engine.close_temporary_ribbon_group());
+    assert_eq!(
+        engine.ribbon.display.temporary,
+        Some(TemporaryPanel::Group(RibbonPanel::ToolOptions))
+    );
+
+    engine.ribbon.display.side_anchor = Some(SideAnchor {
+        x: 120.,
+        y: 80.,
+        ends_at_x: false,
+    });
+    assert!(engine.close_temporary_ribbon_group());
+    assert_eq!(engine.ribbon.display.temporary, None);
+    assert_eq!(engine.ribbon.display.side_anchor, None);
 }

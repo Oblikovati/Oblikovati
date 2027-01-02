@@ -1,23 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
+pub(crate) use super::display_detail::{
+    DISPLAY_RELATIVE_CHORD_RATIO, DisplayDetail, effective_chord_error,
+};
 use super::*;
 use martensite_tkbrep::{brep::BRepTool, topexp, topods::Shape, toptools::IndexedMapOfShape};
 use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
-use martensite_tkmath::{
-    bnd::BoundingBox3,
-    poly::{Triangulation, mesh_purpose},
-};
+use martensite_tkmath::poly::{Triangulation, mesh_purpose};
 use martensite_tkmesh::brep_mesh::{BRepMeshDiscretRoot, BRepMeshIncrementalMesh};
-use martensite_tktopalgo::{brep_bnd_lib::BRepBndLib, brep_lib::BRepLibToolTriangulatedShape};
-/// Relative chord-error floor as a fraction of bounding-box diagonal for large-scale display models.
-/// Preserves `DISPLAY_MESH.chord_error` (0.002) for small parts (diagonal <= 4 units) while preventing
-/// multi-million-triangle blowups on multi-metre surfacing models.
-pub(crate) const DISPLAY_RELATIVE_CHORD_RATIO: f64 = 5e-4;
-/// Above this bounding-box diagonal, relax angular deflection from 0.1 rad to 0.35 rad so
-/// multi-span NURBS tensor-product grids (e.g. Rail/Skin panels) stay smooth and bounded.
-const DISPLAY_LARGE_MODEL_DIAGONAL: f64 = 50.0;
-const DISPLAY_LARGE_MODEL_ANGULAR_ERROR: f64 = 0.35;
+use martensite_tktopalgo::brep_lib::BRepLibToolTriangulatedShape;
 /// Absolute display approximation limits in working units and radians; these are not modeling tolerances.
-#[derive(Clone, Copy, Debug)]
+#[derive(Clone, Copy, Debug, PartialEq)]
 pub struct PrismMeshOptions {
     pub chord_error: f64,
     pub angular_error: f64,
@@ -81,7 +73,7 @@ pub(super) fn derive_presentation(
     validate_options(options)?;
     let (shape, faces) = snapshot::copied_prism(&snapshot.shape, &snapshot.faces)
         .map_err(|cause| cause.to_string())?;
-    mesh_shape(&shape, options)?;
+    mesh_shape(&shape, options.into())?;
     let body_faces = snapshot::BodyFaceIndex::new(&shape)?;
     let faces = faces
         .iter()
@@ -99,105 +91,65 @@ pub(crate) fn derive_shape_presentation(
     options: PrismMeshOptions,
 ) -> Result<PrismPresentation, String> {
     validate_options(options)?;
-    mesh_shape(shape, options)?;
-    let mut explorer = martensite_tkbrep::topexp::Explorer::new(
-        shape,
-        martensite_tkg3d::top_abs::ShapeEnum::Face,
-        martensite_tkg3d::top_abs::ShapeEnum::Shape,
-    )
-    .map_err(|cause| format!("shape mesh explorer: {cause}"))?;
+    mesh_shape(shape, options.into())?;
+    let mut explorer = topexp::Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape)
+        .map_err(|cause| format!("shape mesh explorer: {cause}"))?;
     let mut faces = Vec::new();
-    let mut index = 0usize;
     while explorer.more() {
-        let face = explorer.current();
-        faces.push(face_mesh(PrismFaceRole::ProfileEdge(index as u64), face)?);
-        index += 1;
+        let role = PrismFaceRole::ProfileEdge(faces.len() as u64);
+        faces.push(face_mesh(role, explorer.current())?);
         explorer
             .next()
             .map_err(|cause| format!("shape mesh next face: {cause}"))?;
     }
     Ok(PrismPresentation { faces })
 }
-fn shape_diagonal(shape: &Shape) -> Option<f64> {
-    let mut bounds = BoundingBox3::default();
-    BRepBndLib::add(shape, &mut bounds, false).ok()?;
-    let sq = bounds.square_extent();
-    if !sq.is_finite() || sq <= 0.0 {
-        return None;
-    }
-    let diag = sq.sqrt();
-    (diag.is_finite() && diag > 0.0).then_some(diag)
-}
-pub(crate) fn effective_chord_error(shape: &Shape, chord_error: f64) -> f64 {
-    shape_diagonal(shape).map_or(chord_error, |diag| {
-        chord_error.max(diag * DISPLAY_RELATIVE_CHORD_RATIO)
-    })
-}
-fn effective_mesh_options(shape: &Shape, options: PrismMeshOptions) -> PrismMeshOptions {
-    let Some(diag) = shape_diagonal(shape) else {
-        return options;
-    };
-    let chord_error = options.chord_error.max(diag * DISPLAY_RELATIVE_CHORD_RATIO);
-    let angular_error = if diag > DISPLAY_LARGE_MODEL_DIAGONAL
-        || crate::kernel::checked_shape::has_high_span_bspline(shape)
-    {
-        options.angular_error.max(DISPLAY_LARGE_MODEL_ANGULAR_ERROR)
-    } else {
-        options.angular_error
-    };
-    PrismMeshOptions {
-        chord_error,
-        angular_error,
-    }
+/// The length of a body only permits more deviation, thus the mesh of plane facets needs no bounds.
+/// They take 4 s for a million triangles (#4405).
+fn has_display_mesh(body: &Shape, detail: DisplayDetail) -> bool {
+    has_compatible_triangulation(body, detail.limits.chord_error)
+        || has_compatible_triangulation(body, detail.effective_chord_error(body))
 }
 fn has_compatible_triangulation(shape: &Shape, max_deflection: f64) -> bool {
     let Ok(mut explorer) = topexp::Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape) else {
         return false;
     };
-    let mut any_face = false;
-    let limit = max_deflection * 1.05;
+    let (mut any_face, limit) = (false, max_deflection * 1.05);
     while explorer.more() {
         any_face = true;
-        let Ok(face) = martensite_tkbrep::topods::face(explorer.current()) else {
-            return false;
-        };
-        let Ok((mesh_handle, _)) = BRepTool::triangulation(&face, mesh_purpose::NONE) else {
-            return false;
-        };
-        let Some(mesh) = mesh_handle.get() else {
-            return false;
-        };
-        if mesh.nb_triangles() <= 0 {
-            return false;
-        }
-        let defl = mesh.deflection();
-        if !defl.is_finite() || defl < 0.0 || defl > limit {
-            return false;
-        }
-        if explorer.next().is_err() {
+        if !face_has_compatible_mesh(explorer.current(), limit) || explorer.next().is_err() {
             return false;
         }
     }
     any_face
 }
-fn mesh_shape(shape: &Shape, options: PrismMeshOptions) -> Result<(), String> {
-    let effective = effective_mesh_options(shape, options);
-    let parallel = crate::kernel::checked_shape::kernel_parallel_enabled();
-    let mesher = BRepMeshIncrementalMesh::with_shape(
-        shape,
-        effective.chord_error,
-        false,
-        effective.angular_error,
-        parallel,
-    )
-    .map_err(|error| {
-        format!("prism mesh {options:?}: expected completed kernel meshing: {error}")
-    })?;
+
+fn face_has_compatible_mesh(shape: &Shape, limit: f64) -> bool {
+    let Ok(face) = martensite_tkbrep::topods::face(shape) else {
+        return false;
+    };
+    let Ok((mesh_handle, _)) = BRepTool::triangulation(&face, mesh_purpose::NONE) else {
+        return false;
+    };
+    mesh_handle.get().is_some_and(|m| {
+        m.nb_triangles() > 0
+            && m.deflection().is_finite()
+            && (0.0..=limit).contains(&m.deflection())
+    })
+}
+
+fn mesh_shape(shape: &Shape, detail: DisplayDetail) -> Result<(), String> {
+    let (eff, options) = (detail.limits_for(shape), detail.limits);
+    let par = crate::kernel::checked_shape::kernel_parallel_enabled();
+    let mesher =
+        BRepMeshIncrementalMesh::with_shape(shape, eff.chord_error, false, eff.angular_error, par)
+            .map_err(|e| {
+                format!("prism mesh {options:?}: expected completed kernel meshing: {e}")
+            })?;
     if !mesher.is_done() || mesher.get_status_flags() != 0 {
+        let (done, flags) = (mesher.is_done(), mesher.get_status_flags());
         return Err(format!(
-            "prism mesh done={}, flags={}: expected completed meshing without defects",
-            mesher.is_done(),
-            mesher.get_status_flags()
+            "prism mesh done={done}, flags={flags}: expected completed meshing without defects"
         ));
     }
     Ok(())
@@ -232,25 +184,21 @@ fn face_mesh(role: PrismFaceRole, shape: &Shape) -> Result<PrismFaceMesh, String
 }
 fn face_display_triangles(shape: &Shape, context: &str) -> Result<Vec<DisplayTriangle>, String> {
     let face = martensite_tkbrep::topods::face(shape)
-        .map_err(|error| format!("{context}: expected a face: {error}"))?;
-    let (mesh_handle, location) =
-        BRepTool::triangulation(&face, mesh_purpose::NONE).map_err(|error| error.to_string())?;
-    if mesh_handle.get().is_none() {
-        return Err(format!("{context}: expected a kernel face triangulation"));
+        .map_err(|e| format!("{context}: expected a face: {e}"))?;
+    let (handle, loc) =
+        BRepTool::triangulation(&face, mesh_purpose::NONE).map_err(|e| e.to_string())?;
+    let missing = || format!("{context}: expected a kernel face triangulation");
+    if handle.get().is_none() {
+        return Err(missing());
     }
-    BRepLibToolTriangulatedShape::compute_normals(&face, &mesh_handle)
-        .map_err(|error| format!("{context}: expected face triangulation normals: {error}"))?;
-    let mesh = mesh_handle
-        .get()
-        .ok_or_else(|| format!("{context}: expected a kernel face triangulation"))?;
+    BRepLibToolTriangulatedShape::compute_normals(&face, &handle)
+        .map_err(|e| format!("{context}: expected face triangulation normals: {e}"))?;
+    let mesh = handle.get().ok_or_else(missing)?;
     require_face_mesh(mesh, context)?;
-    let transform = location.transformation();
-    let orientation = shape.orientation();
-    let mut triangles = Vec::with_capacity(mesh.nb_triangles() as usize);
-    for index in 1..=mesh.nb_triangles() {
-        triangles.push(triangle_with_normals(mesh, index, orientation, transform)?);
-    }
-    Ok(triangles)
+    let (trsf, orient) = (loc.transformation(), shape.orientation());
+    (1..=mesh.nb_triangles())
+        .map(|i| triangle_with_normals(mesh, i, orient, trsf))
+        .collect()
 }
 fn require_face_mesh(mesh: &Triangulation, context: &str) -> Result<(), String> {
     if mesh.nb_triangles() <= 0 {
@@ -276,24 +224,42 @@ pub(crate) fn body_face_display_triangles(
     source: &Shape,
     options: PrismMeshOptions,
 ) -> Result<Vec<Vec<DisplayTriangle>>, String> {
-    validate_options(options)?;
-    let chord = effective_chord_error(source, options.chord_error);
+    display_triangles_with(source, options.into())
+}
+
+pub(crate) fn display_triangles_with(
+    source: &Shape,
+    detail: DisplayDetail,
+) -> Result<Vec<Vec<DisplayTriangle>>, String> {
+    validate_options(detail.limits)?;
     let owned_copy;
-    let shape = if has_compatible_triangulation(source, chord) {
+    let shape = if has_display_mesh(source, detail) {
         source
     } else {
-        let mut copier = crate::kernel::checked_shape::copy_shape(source, "display body")
-            .map_err(|cause| cause.to_string())?;
-        owned_copy = copier.shape().map_err(|cause| cause.to_string())?.clone();
-        mesh_shape(&owned_copy, options)?;
+        owned_copy = copy_and_mesh_shape(source, detail, "display body")?;
         &owned_copy
     };
+    collect_body_face_triangles(shape)
+}
+
+fn copy_and_mesh_shape(
+    source: &Shape,
+    detail: DisplayDetail,
+    label: &str,
+) -> Result<Shape, String> {
+    let mut copier =
+        crate::kernel::checked_shape::copy_shape(source, label).map_err(|c| c.to_string())?;
+    let copy = copier.shape().map_err(|c| c.to_string())?.clone();
+    mesh_shape(&copy, detail)?;
+    Ok(copy)
+}
+
+fn collect_body_face_triangles(shape: &Shape) -> Result<Vec<Vec<DisplayTriangle>>, String> {
     let mut faces = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(shape, ShapeEnum::Face, &mut faces)
-        .map_err(|cause| cause.to_string())?;
+    topexp::map_shapes_of_type(shape, ShapeEnum::Face, &mut faces).map_err(|c| c.to_string())?;
     let mut triangles = Vec::with_capacity(faces.extent());
-    for index in 1..=faces.extent() {
-        let face = faces.find_key(index).map_err(|cause| cause.to_string())?;
+    for i in 1..=faces.extent() {
+        let face = faces.find_key(i).map_err(|c| c.to_string())?;
         triangles.push(face_display_triangles(face, "display body face")?);
     }
     if triangles.is_empty() {
@@ -307,87 +273,116 @@ pub(super) fn named_face_boundaries(
     faces: &[Shape],
     options: PrismMeshOptions,
 ) -> Result<Vec<[[f64; 3]; 2]>, String> {
-    Ok(named_face_display_triangles(body, faces, options, false)?
-        .iter()
-        .flat_map(|triangles| {
-            let positions: Vec<[[f64; 3]; 3]> = triangles.iter().map(|t| t.positions).collect();
-            boundary_segments(&positions)
-        })
-        .collect())
+    Ok(
+        named_face_display_triangles(body, faces, options.into(), false)?
+            .iter()
+            .flat_map(|triangles| {
+                let positions: Vec<[[f64; 3]; 3]> = triangles.iter().map(|t| t.positions).collect();
+                boundary_segments(&positions)
+            })
+            .collect(),
+    )
 }
 
 pub(super) fn named_face_display_triangles(
     body: &Shape,
     faces: &[Shape],
-    options: PrismMeshOptions,
+    detail: DisplayDetail,
     complete: bool,
 ) -> Result<Vec<Vec<DisplayTriangle>>, String> {
-    validate_options(options)?;
-    let chord = effective_chord_error(body, options.chord_error);
+    validate_options(detail.limits)?;
     let owned_copy;
-    let (shape, target_faces): (&Shape, Vec<Shape>) = if has_compatible_triangulation(body, chord) {
+    let (shape, target_faces) = if has_display_mesh(body, detail) {
         (body, faces.to_vec())
     } else {
-        let mut copier = crate::kernel::checked_shape::copy_shape(body, "named face display")
-            .map_err(|cause| cause.to_string())?;
-        let mut copied = Vec::with_capacity(faces.len());
-        for face in faces {
-            let mapped = copier.modified(face).map_err(|cause| cause.to_string())?;
-            if mapped.len() != 1 {
-                return Err(format!(
-                    "named face copies {}: expected one face",
-                    mapped.len()
-                ));
-            }
-            copied.push(mapped.first().expect("one verified face").clone());
-        }
-        owned_copy = copier.shape().map_err(|cause| cause.to_string())?.clone();
-        mesh_shape(&owned_copy, options)?;
+        let (copy, copied) = copy_and_mesh_named_faces(body, faces, detail)?;
+        owned_copy = copy;
         (&owned_copy, copied)
     };
-    let body_faces = snapshot::BodyFaceIndex::new(shape)?;
-    if complete && faces.len() != body_faces.count() {
+    collect_named_face_triangles(shape, &target_faces, complete)
+}
+
+fn copy_and_mesh_named_faces(
+    body: &Shape,
+    faces: &[Shape],
+    detail: DisplayDetail,
+) -> Result<(Shape, Vec<Shape>), String> {
+    let mut copier = crate::kernel::checked_shape::copy_shape(body, "named face display")
+        .map_err(|c| c.to_string())?;
+    let copied = faces
+        .iter()
+        .map(|f| copied_unique_face(&mut copier, f))
+        .collect::<Result<Vec<_>, _>>()?;
+    let copy = copier.shape().map_err(|c| c.to_string())?.clone();
+    mesh_shape(&copy, detail)?;
+    Ok((copy, copied))
+}
+
+fn copied_unique_face(
+    copier: &mut martensite_tktopalgo::brep_builder_api::BRepBuilderAPICopy,
+    face: &Shape,
+) -> Result<Shape, String> {
+    let mapped = copier.modified(face).map_err(|c| c.to_string())?;
+    if mapped.len() != 1 {
         return Err(format!(
-            "named display faces {}, body faces {}: expected one name per face",
-            faces.len(),
-            body_faces.count()
+            "named face copies {}: expected one face",
+            mapped.len()
         ));
     }
-    let mut indices = std::collections::BTreeSet::new();
-    let mut result = Vec::with_capacity(target_faces.len());
-    for face in target_faces {
-        let face = body_faces.resolve(&face)?;
-        let index = body_faces.index(&face);
-        if !indices.insert(index) {
-            return Err(format!(
-                "named display face {index}: expected a unique face identity"
-            ));
-        }
-        result.push(face_display_triangles(&face, "named display face")?);
-    }
-    Ok(result)
+    Ok(mapped.first().expect("one verified face").clone())
 }
+
+fn collect_named_face_triangles(
+    shape: &Shape,
+    target_faces: &[Shape],
+    complete: bool,
+) -> Result<Vec<Vec<DisplayTriangle>>, String> {
+    let body_faces = snapshot::BodyFaceIndex::new(shape)?;
+    if complete && target_faces.len() != body_faces.count() {
+        let (n, m) = (target_faces.len(), body_faces.count());
+        return Err(format!(
+            "named display faces {n}, body faces {m}: expected one name per face"
+        ));
+    }
+    let mut used = vec![false; body_faces.count() + 1];
+    target_faces
+        .iter()
+        .map(|f| resolve_unique_face_triangles(&body_faces, f, &mut used))
+        .collect()
+}
+
+fn resolve_unique_face_triangles(
+    body_faces: &snapshot::BodyFaceIndex,
+    face: &Shape,
+    used: &mut [bool],
+) -> Result<Vec<DisplayTriangle>, String> {
+    let face = body_faces.resolve(face)?;
+    let index = body_faces.index(&face);
+    if std::mem::replace(&mut used[index], true) {
+        return Err(format!(
+            "named display face {index}: expected a unique face identity"
+        ));
+    }
+    face_display_triangles(&face, "named display face")
+}
+
 fn triangle_with_normals(
     mesh: &Triangulation,
     index: i32,
     orientation: Orientation,
     transform: martensite_tkmath::gp::Transform3,
 ) -> Result<DisplayTriangle, String> {
-    let (a, b, c) = mesh
-        .triangle(index)
-        .map_err(|error| error.to_string())?
-        .get();
+    let (a, b, c) = mesh.triangle(index).map_err(|e| e.to_string())?.get();
     let indices = oriented_indices([a, b, c], orientation)?;
     let mut positions = [[0.; 3]; 3];
-    for (vertex, node) in positions.iter_mut().zip(indices) {
-        *vertex = transformed_node(mesh, node, transform)?;
+    for (v, node) in positions.iter_mut().zip(indices) {
+        *v = transformed_node(mesh, node, transform)?;
     }
     let reversed = orientation == Orientation::Reversed;
-    let normals = triangle_normals(mesh, indices, reversed, transform, positions);
-    Ok(DisplayTriangle {
-        positions,
-        normals: Some(normals),
-    })
+    let normals = Some(triangle_normals(
+        mesh, indices, reversed, transform, positions,
+    ));
+    Ok(DisplayTriangle { positions, normals })
 }
 fn triangle_normals(
     mesh: &Triangulation,

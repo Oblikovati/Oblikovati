@@ -18,6 +18,9 @@ pub enum BindingScope {
     Global,
     Environment(Environment),
     ActiveTool(String),
+    /// Only while the dialog with this title is open. Its chords have Ctrl or Alt, because the other
+    /// keys are text for its fields.
+    Dialog(String),
 }
 
 /// How holding/repeating a bound key fires its operation.
@@ -49,6 +52,7 @@ pub struct KeyModifiers {
 }
 
 impl KeyModifiers {
+    /// Report whether any shortcut modifier key (Ctrl, Alt, Shift, or Super) is active.
     pub const fn any_shortcut_modifier(self) -> bool {
         self.ctrl || self.alt || self.shift || self.super_key
     }
@@ -73,6 +77,8 @@ pub struct RouterContext {
     pub ribbon_keytips_active: bool,
     pub active_tool: Option<String>,
     pub active_environment: Environment,
+    /// The title of the open dialog that has chords of its own.
+    pub dialog: Option<String>,
 }
 
 impl Default for RouterContext {
@@ -84,6 +90,7 @@ impl Default for RouterContext {
             ribbon_keytips_active: false,
             active_tool: None,
             active_environment: BASE_ENVIRONMENT,
+            dialog: None,
         }
     }
 }
@@ -220,12 +227,14 @@ impl KeyboardRouter {
         self.operations.get(operation_id)?.default_chord
     }
 
-    /// Search registered operations for Keyboard Customize UI.
+    /// Search registered operations for Keyboard Customize UI. The operations of a dialog have no
+    /// work without it, thus they are not in the list.
     pub fn search_operations(&self, query: &str) -> Vec<&BindableOperation> {
         let q = query.trim().to_ascii_lowercase();
         self.order
             .iter()
             .filter_map(|id| self.operations.get(id))
+            .filter(|op| !matches!(op.scope, BindingScope::Dialog(_)))
             .filter(|op| {
                 q.is_empty()
                     || op.operation_id.to_ascii_lowercase().contains(&q)
@@ -237,7 +246,8 @@ impl KeyboardRouter {
 
     /// Route one raw normalized key event through the strict 5-level precedence chain.
     pub fn route(&self, event: &KeyInputEvent, ctx: &RouterContext) -> RouteDecision {
-        if let Some(early) = self.route_focus_levels(event, ctx) {
+        let dialog = self.route_dialog_chord(event, ctx);
+        if let Some(early) = dialog.or_else(|| self.route_focus_levels(event, ctx)) {
             return early;
         }
         if is_modifier_key(event.key) {
@@ -252,6 +262,18 @@ impl KeyboardRouter {
         RouteDecision::Unhandled
     }
 
+    /// A chord of the open dialog also operates while one of its text fields has the keys.
+    fn route_dialog_chord(
+        &self,
+        event: &KeyInputEvent,
+        ctx: &RouterContext,
+    ) -> Option<RouteDecision> {
+        let has_modifier = event.modifiers.ctrl || event.modifiers.alt;
+        let dialog = ctx.dialog.clone().filter(|_| has_modifier)?;
+        let op = self.find_in_scope(event_chord(event)?, &BindingScope::Dialog(dialog))?;
+        Some(fire_or_unhandled(event, op))
+    }
+
     fn route_focus_levels(
         &self,
         event: &KeyInputEvent,
@@ -260,8 +282,7 @@ impl KeyboardRouter {
         if ctx.modal_text_focus {
             return Some(self.route_modal_focus(event, ctx));
         }
-        // An open menu or dialog owns Escape, Enter, and letters: they must not run a command
-        // behind it and leave it open (#4308).
+        // An open menu or dialog owns Escape, Enter, and letters (#4308).
         if ctx.popup_open && !event.modifiers.ctrl && !event.modifiers.super_key {
             return Some(RouteDecision::ModalTextWidget);
         }

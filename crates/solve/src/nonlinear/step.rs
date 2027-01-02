@@ -24,19 +24,29 @@ pub(super) fn damped_delta(
     let components = partition_sparse_components(&scaled.jacobian, columns, constants);
     let mut delta = vec![0.0; columns];
     for component in &components {
-        if component
-            .rows
-            .iter()
-            .all(|&row| scaled.residuals[row] == 0.0)
-        {
-            continue;
-        }
-        let step = component_step(scaled, component, damping)?;
-        for (&column, value) in component.columns.iter().zip(step) {
-            delta[column] = value;
-        }
+        apply_component_step(scaled, component, damping, &mut delta)?;
     }
     Ok(delta)
+}
+
+fn apply_component_step(
+    scaled: &ScaledEvaluation,
+    component: &MatrixComponent,
+    damping: f64,
+    delta: &mut [f64],
+) -> Result<(), SolveError> {
+    if component
+        .rows
+        .iter()
+        .all(|&row| scaled.residuals[row] == 0.0)
+    {
+        return Ok(());
+    }
+    let step = component_step(scaled, component, damping)?;
+    for (&column, value) in component.columns.iter().zip(step) {
+        delta[column] = value;
+    }
+    Ok(())
 }
 
 fn component_step(

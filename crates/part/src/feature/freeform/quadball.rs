@@ -47,29 +47,13 @@ impl Default for FreeformQuadballSpec {
 impl FreeformQuadballSpec {
     /// Validate radius, span count, and center coordinates; example: `spec.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
-        for (name, value) in [
-            ("center_x", self.center_cm[0]),
-            ("center_y", self.center_cm[1]),
-        ] {
-            if !value.is_finite() {
-                return Err(format!(
-                    "freeform quadball {name} {value}: expected finite cm"
-                ));
-            }
-        }
-        if !self.radius_cm.is_finite() || self.radius_cm <= crate::tolerances::COARSE_SOLVER_TOL {
-            return Err(format!(
-                "freeform quadball radius {}: expected finite positive cm > 1e-5",
-                self.radius_cm
-            ));
-        }
-        if !(MIN_QUADBALL_FACES..=MAX_QUADBALL_FACES).contains(&self.faces) {
-            return Err(format!(
-                "freeform quadball faces {}: expected {MIN_QUADBALL_FACES}..={MAX_QUADBALL_FACES}",
-                self.faces
-            ));
-        }
-        Ok(())
+        super::validate_center("quadball", self.center_cm)?;
+        super::validate_positive_dims("quadball", &[("radius", self.radius_cm)])?;
+        super::validate_face_counts(
+            "quadball",
+            &[("faces", self.faces)],
+            MIN_QUADBALL_FACES..=MAX_QUADBALL_FACES,
+        )
     }
 }
 

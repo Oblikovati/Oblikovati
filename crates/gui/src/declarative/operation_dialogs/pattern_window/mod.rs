@@ -44,22 +44,30 @@ impl PatternWindowUi {
         let title = if window.is_edit { EDIT } else { CREATE };
         let caption = retitled(title, CREATE);
         Self::fit_dockable(ui, &caption, POSITION, SIZE);
-        let mut draft = window.draft.clone();
-        let mut asked = Vec::new();
-        let mut open = true;
+        let (mut draft, mut asked, mut open) = (window.draft.clone(), Vec::new(), true);
         Self::dockable_window(ui, &caption, &mut open).build(|| {
             crate::accessibility::record_dialog(ui, title);
             content(ui, window, &mut draft);
             footer(ui, window, &mut asked);
         });
-        if draft != window.draft {
-            asked.insert(0, GuiPatternAction::Change(Box::new(draft)));
-        }
-        if !open {
-            asked.push(GuiPatternAction::Close);
-        }
-        actions.extend(asked.into_iter().map(GuiShellAction::Pattern));
+        finish_pattern_window(window, draft, open, asked, actions);
     }
+}
+
+fn finish_pattern_window(
+    window: &GuiPatternWindow,
+    draft: GuiPatternDraft,
+    open: bool,
+    mut asked: Vec<GuiPatternAction>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if draft != window.draft {
+        asked.insert(0, GuiPatternAction::Change(Box::new(draft)));
+    }
+    if !open {
+        asked.push(GuiPatternAction::Close);
+    }
+    actions.extend(asked.into_iter().map(GuiShellAction::Pattern));
 }
 
 fn content(ui: &Ui, window: &GuiPatternWindow, draft: &mut GuiPatternDraft) {
@@ -158,21 +166,24 @@ fn circular(ui: &Ui, window: &GuiPatternWindow, draft: &mut GuiPatternDraft) {
     let _ = input(ui, "Count", &mut draft.counts[2], has_axis);
     let _ = input(ui, "Angle", &mut draft.angle, has_axis);
     either(ui, ["Incremental", "Fitted"], is_free, &mut draft.fitted);
+    circular_orientation(ui, window, draft, is_free);
+}
+
+fn circular_orientation(ui: &Ui, win: &GuiPatternWindow, draft: &mut GuiPatternDraft, free: bool) {
     ui.separator();
     ui.plain_text("Orientation");
     either(
         ui,
         ["Rotational", "Fixed"],
-        is_free,
+        free,
         &mut draft.keeps_orientation,
     );
     let point = (
         GuiPatternPick::RadiusPoint,
         "Radius Point",
-        window.radius_point.as_str(),
+        win.radius_point.as_str(),
     );
-    let takes_point = draft.keeps_orientation;
-    selector(ui, point, takes_point, draft);
+    selector(ui, point, draft.keeps_orientation, draft);
 }
 
 /// Two choices; `second` tells that the second one is on.

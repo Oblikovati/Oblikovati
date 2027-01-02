@@ -35,28 +35,13 @@ impl Sketch2D {
         first: &[SketchEntityId; 2],
         second: &[SketchEntityId; 2],
     ) -> Result<Option<SketchEntityId>, SketchError> {
-        let mut shared: BTreeSet<SketchEntityId> = first
+        let mut shared: BTreeSet<_> = first
             .iter()
             .copied()
-            .filter(|point| second.contains(point))
+            .filter(|p| second.contains(p))
             .collect();
         for constraint in self.constraints() {
-            let PlanarConstraint::Coincident { points: [a, b] } = constraint.relation else {
-                continue;
-            };
-            if first.contains(&a)
-                && !second.contains(&a)
-                && second.contains(&b)
-                && !first.contains(&b)
-            {
-                shared.insert(a);
-            } else if first.contains(&b)
-                && !second.contains(&b)
-                && second.contains(&a)
-                && !first.contains(&a)
-            {
-                shared.insert(b);
-            }
+            shared.extend(coincident_bridge_point(&constraint.relation, first, second));
         }
         if shared.len() > 1 {
             return Err(SketchError::Definition(format!(
@@ -69,28 +54,53 @@ impl Sketch2D {
         &self,
         relation: &PlanarConstraint,
     ) -> Result<(), SketchError> {
-        match relation {
-            PlanarConstraint::LineTangent { line, curve, .. } => {
-                self.shared_line_contact(*line, *curve)?;
-            }
-            PlanarConstraint::TangentDistance {
+        use PlanarConstraint as C;
+        match *relation {
+            C::LineTangent { line, curve, .. } => self.shared_line_contact(line, curve).map(|_| ()),
+            C::TangentDistance {
                 line,
                 curve,
                 contact,
                 ..
-            } => {
-                let shared = self.shared_line_contact(*line, *curve)?.is_some();
-                if shared != contact.lean.is_some() {
-                    return Err(SketchError::Definition(format!(
-                        "tangent-distance contact {contact:?}, shared endpoint {shared}: expected a lean exactly when a contact identity is shared"
-                    )));
-                }
-            }
-            PlanarConstraint::CircularTangent { curves, .. } => {
-                self.shared_circular_contact(*curves)?;
-            }
-            _ => {}
+            } => self.validate_tangent_distance_contact(line, curve, contact),
+            C::CircularTangent { curves, .. } => self.shared_circular_contact(curves).map(|_| ()),
+            _ => Ok(()),
+        }
+    }
+
+    fn validate_tangent_distance_contact(
+        &self,
+        line: SketchEntityId,
+        curve: SketchEntityId,
+        contact: super::TangentDistanceContact,
+    ) -> Result<(), SketchError> {
+        let shared = self.shared_line_contact(line, curve)?.is_some();
+        if shared != contact.lean.is_some() {
+            return Err(SketchError::Definition(format!(
+                "tangent-distance contact {contact:?}, shared endpoint {shared}: expected a lean exactly when a contact identity is shared"
+            )));
         }
         Ok(())
+    }
+}
+
+fn coincident_bridge_point(
+    relation: &PlanarConstraint,
+    first: &[SketchEntityId; 2],
+    second: &[SketchEntityId; 2],
+) -> Option<SketchEntityId> {
+    let PlanarConstraint::Coincident { points: [a, b] } = *relation else {
+        return None;
+    };
+    if first.contains(&a) && !second.contains(&a) && second.contains(&b) && !first.contains(&b) {
+        Some(a)
+    } else if first.contains(&b)
+        && !second.contains(&b)
+        && second.contains(&a)
+        && !first.contains(&a)
+    {
+        Some(b)
+    } else {
+        None
     }
 }

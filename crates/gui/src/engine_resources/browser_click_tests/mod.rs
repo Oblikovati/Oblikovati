@@ -266,6 +266,9 @@ fn modified_double_click_selects_the_sketch_before_editing() {
         GuiInputEvent::PointerMoved(sketch_position(&engine, 7)),
     ];
     engine.frame(&request).unwrap();
+    // The modifier and the move take one frame each, and the press waits for both.
+    request.events.clear();
+    engine.frame(&request).unwrap();
     mouse_frame(&mut engine, &mut request, true);
     mouse_frame(&mut engine, &mut request, false);
     let mut actions = mouse_frame(&mut engine, &mut request, true);

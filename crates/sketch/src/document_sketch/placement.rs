@@ -138,37 +138,67 @@ impl SketchPlacement {
         recipe: &PlacedSketchRecipe,
         version: u32,
     ) -> Result<Self, SketchError> {
+        if let Some(placement) = Self::decode_recipe_shape(recipe, version)? {
+            return Ok(placement);
+        }
+        Err(invalid_placement_recipe(recipe, version))
+    }
+
+    fn decode_recipe_shape(
+        recipe: &PlacedSketchRecipe,
+        version: u32,
+    ) -> Result<Option<Self>, SketchError> {
+        if let Some(fixed) = Self::decode_fixed_or_work_plane(recipe, version)? {
+            return Ok(Some(fixed));
+        }
+        if recipe.plane.is_none()
+            && recipe.plane_options.is_none()
+            && recipe.plane_feature.is_none()
+        {
+            return Self::decode_surface_placement(recipe, version);
+        }
+        Ok(None)
+    }
+
+    fn decode_fixed_or_work_plane(
+        recipe: &PlacedSketchRecipe,
+        version: u32,
+    ) -> Result<Option<Self>, SketchError> {
+        if has_surface_placement(recipe) {
+            return Ok(None);
+        }
+        match (recipe.plane, recipe.plane_options, recipe.plane_feature) {
+            (Some(f), Some(o), None) => Ok(Some(SketchPlane::from_recipe(f, o).map(Self::Fixed)?)),
+            (None, None, Some(f)) if version >= 2 && f.0 != 0 => Ok(Some(Self::WorkPlane(f))),
+            _ => Ok(None),
+        }
+    }
+
+    fn decode_surface_placement(
+        recipe: &PlacedSketchRecipe,
+        version: u32,
+    ) -> Result<Option<Self>, SketchError> {
         match (
-            recipe.plane,
-            recipe.plane_options,
-            recipe.plane_feature,
             &recipe.plane_face,
             recipe.plane_origin,
             &recipe.wrapped_cylinder,
         ) {
-            (Some(frame), Some(options), None, None, None, None) => {
-                Ok(SketchPlane::from_recipe(frame, options).map(Self::Fixed)?)
+            (Some(r), None, None) if version >= 12 => Ok(Some(Self::Face(r.clone()))),
+            (None, Some(o), None) if version >= 13 => Ok(Some(Self::OriginPlane(o))),
+            (None, None, Some(w)) if version >= 21 => {
+                let placed = WrappedCylinderPlacement::new(w.face().clone(), w.seam_angle())?;
+                Ok(Some(Self::WrappedCylinder(placed)))
             }
-            (None, None, Some(feature), None, None, None) if version >= 2 && feature.0 != 0 => {
-                Ok(Self::WorkPlane(feature))
-            }
-            (None, None, None, Some(reference), None, None) if version >= 12 => {
-                Ok(Self::Face(reference.clone()))
-            }
-            (None, None, None, None, Some(origin), None) if version >= 13 => {
-                Ok(Self::OriginPlane(origin))
-            }
-            (None, None, None, None, None, Some(wrapped)) if version >= 21 => {
-                WrappedCylinderPlacement::new(wrapped.face().clone(), wrapped.seam_angle())
-                    .map(Self::WrappedCylinder)
-            }
-            shape => Err(SketchError::Definition(format!(
-                "sketch {:?} placement {shape:?} in recipe version {version}: expected one fixed frame, work-plane feature, version 12 face, version 13 origin-plane, or version 21 wrapped-cylinder reference",
-                recipe.id
-            ))),
+            _ => Ok(None),
         }
     }
 }
+fn has_surface_placement(recipe: &PlacedSketchRecipe) -> bool {
+    recipe.plane_face.is_some()
+        || recipe.plane_origin.is_some()
+        || recipe.wrapped_cylinder.is_some()
+}
+
 impl PlacedSketch {
     /// Inspect the authored reference; example: `placed.placement()` for dependency queries.
     pub fn placement(&self) -> SketchPlacement {
@@ -201,6 +231,7 @@ impl PlacedSketch {
         );
         FeatureReadFootprint::new(keys, false)
     }
+    /// Collect feature read keys referenced by the sketch placement, orientation, and frame edit.
     pub fn placement_read_keys(&self) -> Vec<FeatureReadKey> {
         let mut keys = Vec::new();
         match &self.placement {
@@ -277,21 +308,11 @@ impl PlacedSketch {
         match &self.placement {
             SketchPlacement::Fixed(plane) => Ok(*plane),
             SketchPlacement::OriginPlane(origin) => Ok(SketchPlane::from_origin(*origin)),
-            SketchPlacement::WorkPlane(id) => planes
-                .ok_or(SketchPlaneLookupError::Unavailable {
-                    feature: *id,
-                    expected: "plane",
-                })?
-                .resolve_plane(*id),
+            SketchPlacement::WorkPlane(id) => resolve_work_plane(planes, *id),
             SketchPlacement::Face(reference) => planes
                 .ok_or_else(|| unavailable_face(reference))?
                 .resolve_face(reference),
-            SketchPlacement::WrappedCylinder(wrapped) => Err(SketchPlaneLookupError::Frame(
-                SketchError::Definition(format!(
-                    "wrapped cylindrical sketch on face {:?}: expected cylindrical support, not a planar frame",
-                    wrapped.face().source()
-                )),
-            )),
+            SketchPlacement::WrappedCylinder(wrapped) => Err(wrapped_cylinder_frame_error(wrapped)),
         }
     }
 }
@@ -362,4 +383,38 @@ fn require_work_plane_id(sketch: DocumentSketchId, feature: FeatureId) -> Result
         )));
     }
     Ok(())
+}
+
+fn invalid_placement_recipe(recipe: &PlacedSketchRecipe, version: u32) -> SketchError {
+    let shape = (
+        recipe.plane,
+        recipe.plane_options,
+        recipe.plane_feature,
+        &recipe.plane_face,
+        recipe.plane_origin,
+        &recipe.wrapped_cylinder,
+    );
+    SketchError::Definition(format!(
+        "sketch {:?} placement {shape:?} in recipe version {version}: expected one fixed frame, work-plane feature, version 12 face, version 13 origin-plane, or version 21 wrapped-cylinder reference",
+        recipe.id
+    ))
+}
+
+fn resolve_work_plane(
+    planes: Option<&dyn SketchPlaneResolver>,
+    id: FeatureId,
+) -> Result<SketchPlane, SketchPlaneLookupError> {
+    planes
+        .ok_or(SketchPlaneLookupError::Unavailable {
+            feature: id,
+            expected: "plane",
+        })?
+        .resolve_plane(id)
+}
+
+fn wrapped_cylinder_frame_error(wrapped: &WrappedCylinderPlacement) -> SketchPlaneLookupError {
+    SketchPlaneLookupError::Frame(SketchError::Definition(format!(
+        "wrapped cylindrical sketch on face {:?}: expected cylindrical support, not a planar frame",
+        wrapped.face().source()
+    )))
 }

@@ -44,13 +44,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         for reader in &readers {
             self.detach_removed_driver(*reader, id)?;
         }
-        self.graph.remove(id)?;
-        self.records.remove(&id);
-        self.detach_group_memberships(id);
-        self.detach_derived_parameter(id);
-        self.names.remove(&name);
-        self.order.retain(|candidate| *candidate != id);
-        self.changed.remove(&id);
+        self.purge_record(id, &name)?;
         // Remove every stale ID binding before any transitive reader evaluates.
         for reader in &readers {
             let _ = self.bind_expression(*reader);
@@ -58,6 +52,17 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         for reader in readers {
             self.recompute(reader)?;
         }
+        Ok(())
+    }
+
+    fn purge_record(&mut self, id: Id, name: &str) -> Result<(), ParameterError<Id>> {
+        self.graph.remove(id)?;
+        self.records.remove(&id);
+        self.detach_group_memberships(id);
+        self.detach_derived_parameter(id);
+        self.names.remove(name);
+        self.order.retain(|candidate| *candidate != id);
+        self.changed.remove(&id);
         Ok(())
     }
 

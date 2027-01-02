@@ -13,6 +13,8 @@ use martensite_tkgeomalgo::sketch_spline::{
     SketchSplineOptionsV1, SketchSplineReport, build_handled_spline, build_unhandled_spline,
 };
 use martensite_tkmath::gp::Point2;
+mod flat_handle;
+mod tension;
 /// Measured checks and policy for one owned parent construction.
 /// Example: inspect `curve.spline_construction.as_ref()?.fit_residual` after resolution.
 #[derive(Clone, Debug, PartialEq)]
@@ -32,54 +34,48 @@ pub struct SketchSplineConstructionReport {
     /// Maximum accepted closed-seam position and derivative errors.
     pub maximum_seam_residuals: [f64; 3],
 }
+type NativeSplineDef = (
+    martensite_tkgeomalgo::sketch_spline::SketchSplineDefinition,
+    SketchSplineReport,
+);
+
 pub(super) fn resolve(
     index: &SketchReadIndex<'_>,
     spline: &SketchSpline2D,
     limit: f64,
 ) -> Result<ResolvedSketchCurve, SketchCurveFailure> {
-    let entity = spline.id();
     let (definition, report) = native_definition(index, spline)?;
-    let mut result = resolved_report(entity, definition, report)?;
-    if spline.tension() > 0 {
-        let points = effective_points(spline, &native_points(index, spline)?);
-        apply_tension(&mut result.definition, &points, spline.tension());
+    let stations = report.stations.clone();
+    let mut result = resolved_report(spline.id(), definition, report)?;
+    if let PlanarGeometry::Spline(shape) = &mut result.definition.geometry {
+        tension::tighten(shape, &stations, spline.tension())
+            .map_err(|cause| SketchCurveFailure::input(spline.id(), cause))?;
+        flat_handle::flatten(shape, &flat_fit_points(index, spline)?, spline.closed());
     }
     if let Some(ends) = authored_ends(spline) {
-        let positions = [shape::point(index, ends[0])?, shape::point(index, ends[1])?];
-        result.endpoint_residuals = Some(shape::endpoints::measure(
-            &result,
-            [0., 1.],
-            positions,
-            limit,
-        )?);
+        let pos = [shape::point(index, ends[0])?, shape::point(index, ends[1])?];
+        result.endpoint_residuals = Some(shape::endpoints::measure(&result, [0., 1.], pos, limit)?);
     }
     Ok(result)
 }
 fn native_definition(
     index: &SketchReadIndex<'_>,
     spline: &SketchSpline2D,
-) -> Result<
-    (
-        martensite_tkgeomalgo::sketch_spline::SketchSplineDefinition,
-        SketchSplineReport,
-    ),
-    SketchCurveFailure,
-> {
-    let raw_points = native_points(index, spline)?;
-    let points = effective_points(spline, &raw_points);
+) -> Result<NativeSplineDef, SketchCurveFailure> {
+    let points = effective_points(spline, &native_points(index, spline)?);
     let handles = native_handles(index, spline, &points)?;
     if handles.is_empty() {
         return natural_definition(spline, &points);
     }
-    let entity = spline.id();
+    let opts = SketchHandleOptionsV1::default();
     let report = build_handled_spline(
         &points,
         fit_spacing(spline)?,
         spline.closed(),
         &handles,
-        SketchHandleOptionsV1::default(),
+        opts,
     )
-    .map_err(|cause| SketchCurveFailure::curve(entity, cause.into()))?;
+    .map_err(|cause| SketchCurveFailure::curve(spline.id(), cause.into()))?;
     Ok((report.definition, report.natural))
 }
 fn effective_points(spline: &SketchSpline2D, points: &[Point2]) -> Vec<Point2> {
@@ -91,38 +87,6 @@ fn effective_points(spline: &SketchSpline2D, points: &[Point2]) -> Vec<Point2> {
         }
     }
     points.to_vec()
-}
-fn apply_tension(definition: &mut PlanarCurveDefinition, points: &[Point2], tension: u8) {
-    let PlanarGeometry::Spline(ref mut spline_def) = definition.geometry else {
-        return;
-    };
-    let pole_count = spline_def.poles.len();
-    if pole_count < 3 || points.len() < 2 {
-        return;
-    }
-    let alpha = (f64::from(tension.min(100)) / 100.0) * 0.65;
-    let centroid = [
-        points.iter().map(Point2::x).sum::<f64>() / points.len() as f64,
-        points.iter().map(Point2::y).sum::<f64>() / points.len() as f64,
-    ];
-    // Preserve poles that determine the curve endpoints/seam so endpoint residuals stay zero.
-    let degree = usize::try_from(spline_def.degree).unwrap_or(0);
-    let clamped_start = spline_def.multiplicities.first().copied().unwrap_or(0) > spline_def.degree;
-    let clamped_end = spline_def.multiplicities.last().copied().unwrap_or(0) > spline_def.degree;
-    let start = if clamped_start { 1 } else { degree };
-    let end = if clamped_end {
-        pole_count.saturating_sub(1)
-    } else {
-        pole_count.saturating_sub(degree)
-    };
-    let interior = end.saturating_sub(start);
-    for pole in spline_def.poles.iter_mut().skip(start).take(interior) {
-        // Pull interior poles inward toward the chord polygon centroid proportionally to tension.
-        *pole = [
-            pole[0] + (centroid[0] - pole[0]) * alpha,
-            pole[1] + (centroid[1] - pole[1]) * alpha,
-        ];
-    }
 }
 fn natural_definition(
     spline: &SketchSpline2D,
@@ -154,30 +118,31 @@ fn native_handles(
         .map_err(|cause| SketchCurveFailure::model(spline.id(), cause))?
         .into_iter()
         .filter(|handle| handle.fit_index() < points.len())
-        .map(|handle| native_handle(index, handle, points))
+        .map(|handle| native_handle(index, handle))
         .collect()
 }
 fn native_handle(
     index: &SketchReadIndex<'_>,
     handle: SketchSplineHandle2D,
-    points: &[Point2],
 ) -> Result<SketchSplineHandle, SketchCurveFailure> {
-    let raw = shape::point(index, handle.end())?;
-    let end = if handle.mode() == SketchSplineHandleMode::Flat {
-        let fit = points[handle.fit_index()];
-        // Zero curvature / flat handle shortens the tangent influence so the curve visibly flattens.
-        let scale = 0.08;
-        Point2::new(
-            fit.x() + (raw[0] - fit.x()) * scale,
-            fit.y() + (raw[1] - fit.y()) * scale,
-        )
-    } else {
-        Point2::new(raw[0], raw[1])
-    };
+    let [x, y] = shape::point(index, handle.end())?;
     Ok(SketchSplineHandle {
         fit_index: handle.fit_index(),
-        end,
+        end: Point2::new(x, y),
     })
+}
+/// The fit points whose handle takes away the curvature.
+fn flat_fit_points(
+    index: &SketchReadIndex<'_>,
+    spline: &SketchSpline2D,
+) -> Result<Vec<usize>, SketchCurveFailure> {
+    let handles = index
+        .spline_handles(spline.id())
+        .map_err(|cause| SketchCurveFailure::model(spline.id(), cause))?;
+    let flat = handles
+        .into_iter()
+        .filter(|handle| handle.mode() == SketchSplineHandleMode::Flat);
+    Ok(flat.map(|handle| handle.fit_index()).collect())
 }
 fn native_points(
     index: &SketchReadIndex<'_>,
@@ -292,43 +257,46 @@ pub(super) fn resolve_equation_curve(
     curve: &SketchEquationCurve2D,
 ) -> Result<ResolvedSketchCurve, SketchCurveFailure> {
     let entity = curve.id;
-    let mut pts: Vec<Point2> = Vec::with_capacity(curve.samples.len());
-    for &[x, y] in &curve.samples {
-        let p = Point2::new(x, y);
-        if pts.last().is_none_or(|prev| {
-            (prev.x() - x).hypot(prev.y() - y) > crate::tolerances::CONFUSION_TOL
-        }) {
-            pts.push(p);
-        }
-    }
-    let closed = curve.is_closed() && pts.len() >= 4;
-    if closed
-        && let (Some(first), Some(last)) = (pts.first(), pts.last())
-        && (first.x() - last.x()).hypot(first.y() - last.y())
-            <= crate::tolerances::COARSE_SOLVER_TOL
-    {
-        pts.pop();
-    }
+    let (pts, closed) = dedup_equation_samples(curve);
     if pts.len() < 2 {
         return Err(SketchCurveFailure::input(
             entity,
             "equation curve samples: expected at least two distinct points".into(),
         ));
     }
-    let spacing = super::natural_tangent::fit_spacing(SketchSplineKind::Fit {
+    let intent = SketchSplineIntent::Fit(equation_fit_spacing(entity)?);
+    let report = build_unhandled_spline(&pts, intent, closed, SketchSplineOptionsV1::default())
+        .map_err(|cause| SketchCurveFailure::curve(entity, cause.into()))?;
+    resolved_report(entity, report.definition.clone(), report)
+}
+
+fn dedup_equation_samples(curve: &SketchEquationCurve2D) -> (Vec<Point2>, bool) {
+    let mut pts: Vec<Point2> = Vec::with_capacity(curve.samples.len());
+    for &[x, y] in &curve.samples {
+        if pts
+            .last()
+            .is_none_or(|p| (p.x() - x).hypot(p.y() - y) > crate::tolerances::CONFUSION_TOL)
+        {
+            pts.push(Point2::new(x, y));
+        }
+    }
+    let closed = curve.is_closed() && pts.len() >= 4;
+    if closed
+        && let (Some(a), Some(b)) = (pts.first(), pts.last())
+        && (a.x() - b.x()).hypot(a.y() - b.y()) <= crate::tolerances::COARSE_SOLVER_TOL
+    {
+        pts.pop();
+    }
+    (pts, closed)
+}
+
+fn equation_fit_spacing(entity: SketchEntityId) -> Result<SketchFitSpacing, SketchCurveFailure> {
+    super::natural_tangent::fit_spacing(SketchSplineKind::Fit {
         method: oblikovati_api::types::SPLINE_FIT_CHORD,
     })
     .ok_or_else(|| {
         SketchCurveFailure::input(entity, "equation curve: unsupported fit spacing".into())
-    })?;
-    let report = build_unhandled_spline(
-        &pts,
-        SketchSplineIntent::Fit(spacing),
-        closed,
-        SketchSplineOptionsV1::default(),
-    )
-    .map_err(|cause| SketchCurveFailure::curve(entity, cause.into()))?;
-    resolved_report(entity, report.definition.clone(), report)
+    })
 }
 
 fn offset_parent<'a>(

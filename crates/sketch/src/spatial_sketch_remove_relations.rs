@@ -24,16 +24,8 @@ impl DocumentSketches {
         ids: &BTreeSet<u64>,
         allocator: &mut RecipeIdAllocator,
     ) -> Result<usize, SketchError> {
-        let open = self.spatial_sketches().iter().find(|it| it.editing());
-        let open = open.ok_or_else(|| {
-            SketchError::Definition(format!("relations {ids:?}: expected an open 3D sketch"))
-        })?;
-        let mut recipe = open.recipe();
-        let mut removed = drop_relations(&mut recipe, ids);
-        for id in ids {
-            let was_shared = split_shared_end(&mut recipe, SketchEntityId(*id), allocator)?;
-            removed += usize::from(was_shared);
-        }
+        let mut recipe = self.open_spatial_sketch(ids)?.recipe();
+        let removed = remove_relations_from_recipe(&mut recipe, ids, allocator)?;
         if removed != ids.len() {
             return Err(SketchError::Definition(format!(
                 "relations {ids:?}: expected relations of the open 3D sketch, found {removed}"
@@ -43,22 +35,46 @@ impl DocumentSketches {
         self.replace_spatial(updated)?;
         Ok(removed)
     }
+
+    fn open_spatial_sketch(&self, ids: &BTreeSet<u64>) -> Result<&SpatialSketch, SketchError> {
+        self.spatial_sketches()
+            .iter()
+            .find(|it| it.editing())
+            .ok_or_else(|| {
+                SketchError::Definition(format!("relations {ids:?}: expected an open 3D sketch"))
+            })
+    }
+}
+
+fn remove_relations_from_recipe(
+    recipe: &mut SpatialSketchRecipe,
+    ids: &BTreeSet<u64>,
+    allocator: &mut RecipeIdAllocator,
+) -> Result<usize, SketchError> {
+    let mut removed = drop_relations(recipe, ids);
+    for &id in ids {
+        removed += usize::from(split_shared_end(recipe, SketchEntityId(id), allocator)?);
+    }
+    Ok(removed)
+}
+
+macro_rules! drop_from {
+    ($recipe:expr, $ids:expr, $($list:ident),+) => {{
+        let mut removed = 0;
+        $(
+            let before = $recipe.$list.len();
+            $recipe.$list.retain(|row| !$ids.contains(&row.id.0));
+            removed += before - $recipe.$list.len();
+        )+
+        removed
+    }};
 }
 
 /// Each list of relations has its own row type with an `id`.
 fn drop_relations(recipe: &mut SpatialSketchRecipe, ids: &BTreeSet<u64>) -> usize {
-    macro_rules! drop_from {
-        ($($list:ident),+) => {{
-            let mut removed = 0;
-            $(
-                let before = recipe.$list.len();
-                recipe.$list.retain(|row| !ids.contains(&row.id.0));
-                removed += before - recipe.$list.len();
-            )+
-            removed
-        }};
-    }
     drop_from!(
+        recipe,
+        ids,
         constraints,
         axis_constraints,
         fix_constraints,

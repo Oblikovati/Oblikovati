@@ -66,9 +66,12 @@ pub(crate) fn vertex_link(raw: &str) -> Result<WorkPlaneVertexReference, DomainE
         Ok(WorkPointReference::Feature(id)) => return Ok(WorkPlaneVertexReference::WorkPoint(id)),
         Err(_) => {}
     }
+    vertex_key_link(raw).map(WorkPlaneVertexReference::TopologyVertex)
+}
+
+pub(crate) fn vertex_key_link(raw: &str) -> Result<WorkPlaneTopologyRef, DomainError> {
     let vertex = WorkPlaneTopologyRef::vertex(entity_key(raw, "vertex")?);
-    let vertex = vertex.map_err(|cause| refuse(raw, &format!("a point or a vertex: {cause}")))?;
-    Ok(WorkPlaneVertexReference::TopologyVertex(vertex))
+    vertex.map_err(|cause| refuse(raw, &format!("a point or a vertex: {cause}")))
 }
 
 pub(crate) fn edge_text(edge: &WorkPlaneTopologyRef) -> String {

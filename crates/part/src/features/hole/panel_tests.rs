@@ -151,12 +151,11 @@ fn the_panel_shows_the_diameter_of_a_fastener_and_of_a_tap() {
 fn assert_kept(given: Given<'_>) -> HoleRecipe {
     let (mut part, recipe) = hole(given);
     let id = part.doc.features().features().last().unwrap().id();
-    let (slice, shown) = shown_values(&part.doc, id).unwrap();
+    let (_, shown) = shown_values(&part.doc, id).unwrap();
     for (field, value) in given {
         assert_eq!(shown.get(*field), Some(value), "{field}");
     }
-    let complete = slice.require_complete(&part.doc, &mut part.eval, id, &shown);
-    assert_eq!(complete, Ok(()));
+    part.assert_panel_shows_all_inputs();
     recipe
 }
 

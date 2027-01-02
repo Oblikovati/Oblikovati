@@ -4,6 +4,10 @@ use GuiShellAction::{
     ConstrainSketch as Constrain, PlaceSketchTool as Place, ToggleSketchFormat as Format,
 };
 use oblikovati_gui::declarative::view_models::sketch::GuiSketchCurveFormat::Construction;
+/// Each panel of the sketch ribbon is a button here. A window of 1024 points has room for the
+/// commands of Format beside the buttons (#4429).
+const ALL_BUTTONS: u32 = 740;
+
 fn narrow_fixture(width: u32, scale: f32) -> (GuiFrameEngine, GuiFrameRequest) {
     let mut engine = GuiFrameEngine::new().unwrap();
     let mut request = ribbon_request();
@@ -18,7 +22,7 @@ fn narrow_fixture(width: u32, scale: f32) -> (GuiFrameEngine, GuiFrameRequest) {
 #[test]
 fn a_collapsed_format_and_constrain_panel_dispatch_the_same_actions_at_both_scales() {
     for scale in [1., 2.] {
-        let (mut engine, mut request) = narrow_fixture(1024, scale);
+        let (mut engine, mut request) = narrow_fixture(ALL_BUTTONS, scale);
         open_collapsed_panel(&mut engine, &mut request, "Format");
         expect_caption(
             &mut engine,
@@ -131,7 +135,7 @@ fn a_flyout_rechecks_owner_transaction_state_and_escape_restores_the_band() {
 }
 #[test]
 fn widening_restores_expanded_controls_and_narrowing_collapses_them_again() {
-    let (mut engine, mut request) = narrow_fixture(1024, 1.);
+    let (mut engine, mut request) = narrow_fixture(ALL_BUTTONS, 1.);
     request.extent[0] = 2600;
     expect_caption(
         &mut engine,
@@ -140,7 +144,7 @@ fn widening_restores_expanded_controls_and_narrowing_collapses_them_again() {
         false,
         Format(Construction),
     );
-    request.extent[0] = 1024;
+    request.extent[0] = ALL_BUTTONS;
     settle_ribbon(&mut engine, &mut request);
     open_collapsed_panel(&mut engine, &mut request, "Format");
     expect_caption(
@@ -204,7 +208,7 @@ fn a_panel_wider_than_the_window_keeps_its_last_command_reachable() {
 #[test]
 fn changing_context_cancels_a_panel_popup_before_the_next_command() {
     let (mut engine, mut request) = narrow_fixture(1024, 1.);
-    open_collapsed_panel(&mut engine, &mut request, "Format");
+    open_collapsed_panel(&mut engine, &mut request, "Constrain");
     request.commands.authoring = GuiAuthoringContext::Part;
     settle_ribbon(&mut engine, &mut request);
     expect_caption(
@@ -217,7 +221,7 @@ fn changing_context_cancels_a_panel_popup_before_the_next_command() {
 }
 #[test]
 fn widening_with_a_popup_open_restores_its_inline_command_immediately() {
-    let (mut engine, mut request) = narrow_fixture(1024, 1.);
+    let (mut engine, mut request) = narrow_fixture(ALL_BUTTONS, 1.);
     open_collapsed_panel(&mut engine, &mut request, "Format");
     request.extent[0] = 2600;
     expect_caption(
@@ -242,5 +246,19 @@ fn a_clipped_child_is_closed_before_the_next_visible_frame() {
         "Rectangle",
         true,
         Place(GuiSketchTool::Rectangle),
+    );
+}
+
+/// Format stayed a button beside 250 free points, because Create in front of it is wide (#4429).
+#[test]
+fn a_panel_behind_a_wide_button_shows_its_commands_in_the_free_room() {
+    let (mut engine, mut request) = narrow_fixture(1024, 1.);
+    let construction = Format(Construction);
+    expect_caption(
+        &mut engine,
+        &mut request,
+        "Construction",
+        false,
+        construction,
     );
 }

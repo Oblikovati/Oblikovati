@@ -141,6 +141,29 @@ fn a_refused_change_tells_its_cause() {
     assert!(shown.refusal.contains("no-field"), "{}", shown.refusal);
 }
 
+/// Delete was gray, and nothing told who has the appearance (#4429).
+#[test]
+fn the_browser_deletes_an_unused_appearance_and_tells_who_uses_another() {
+    let _lease = lock_gui_runtime();
+    let mut desktop = part_with_browser();
+    let shown = ask(&mut desktop, Action::Create("Metal".into()));
+    let id = shown.browser.as_ref().unwrap().selected.clone();
+    ask(&mut desktop, Action::Assign(id.clone()));
+    let shown = ask(&mut desktop, Action::Delete(id.clone()));
+    assert_eq!(shown.refusal, "Default Metal is in use by Hull");
+    let library = shown.browser.as_ref().unwrap().library[0].clone();
+    let shown = ask(&mut desktop, Action::AddToDocument(library.id.clone()));
+    let names = |shown: &GuiAppearanceWindows| {
+        let rows = shown.browser.as_ref().unwrap().document.iter();
+        rows.map(|row| row.id.clone()).collect::<Vec<_>>()
+    };
+    assert!(names(&shown).contains(&library.id), "{}", shown.refusal);
+    ask(&mut desktop, Action::Edit(library.id.clone()));
+    let shown = ask(&mut desktop, Action::Delete(library.id.clone()));
+    assert!(shown.editor.is_none() && shown.refusal.is_empty());
+    assert_eq!(names(&shown), [id]);
+}
+
 #[test]
 fn an_assigned_appearance_belongs_to_the_part() {
     let _lease = lock_gui_runtime();
@@ -222,4 +245,33 @@ fn assigned_appearances_change_viewport_face_colors_with_face_precedence_and_und
     assert_eq!(scene_colors(&mut rt).1, part_colors);
     super::call_wire(&mut rt, METHOD_TRANSACTION_REDO, json!({}));
     assert_eq!(scene_colors(&mut rt).1, face_colors);
+}
+
+#[test]
+fn a_new_name_keeps_the_open_edit_and_waits_for_its_changes() {
+    let _lease = lock_gui_runtime();
+    let mut desktop = part_with_browser();
+    let shown = ask(&mut desktop, Action::Create("Metal".into()));
+    let id = shown.browser.as_ref().unwrap().selected.clone();
+    let rename = |name: &str| Action::Rename {
+        id: id.clone(),
+        name: name.into(),
+    };
+    let names = |shown: &GuiAppearanceWindows| {
+        let rows = &shown.browser.as_ref().unwrap().document;
+        rows.iter().map(|row| row.name.clone()).collect::<Vec<_>>()
+    };
+    let shown = ask(&mut desktop, rename("Hull Metal"));
+    assert_eq!(names(&shown), ["Hull Metal"], "{}", shown.refusal);
+    let editor = shown.editor.as_ref().expect("the open edit");
+    assert_eq!(editor.information.name, "Hull Metal");
+    let mut information = editor.information.clone();
+    information.keywords = "sea".into();
+    ask(&mut desktop, Action::SetInformation(information));
+    let shown = ask(&mut desktop, rename("Deck Metal"));
+    assert_eq!(shown.question, "Hull Metal");
+    let shown = ask(&mut desktop, Action::AnswerSave(GuiSaveAnswer::Yes));
+    assert_eq!(names(&shown), ["Deck Metal"]);
+    let information = &shown.editor.as_ref().unwrap().information;
+    assert_eq!(information.keywords, "sea");
 }

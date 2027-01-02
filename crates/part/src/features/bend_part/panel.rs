@@ -2,7 +2,7 @@
 //! The fields of the Bend Part panel, and its `features.add` request.
 use crate::{
     features::{
-        field::{choice, one_pick, size, toggle},
+        field::{choice, one_pick, picks, size, toggle},
         panel_input::{PanelInput, PanelRequest, PickedSketch, SketchPick},
         spec::{open_section, prelude::*},
     },
@@ -21,13 +21,33 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     "Bend Part",
     &[
         one_pick("line", "Bend Line", SelectorKind::SketchEntity),
+        picks("body", "Solid", SelectorKind::Body, 0, Some(1)),
         choice("method", "Method", METHODS, "Radius and Angle"),
         size("radius", "Bend Radius", Dimension::Length, "10 mm"),
         size("angle", "Bend Angle", Dimension::Angle, "90 deg"),
         size("arc_length", "Arc Length", Dimension::Length, "15 mm"),
         toggle("flip", "Flip Direction", false),
+        toggle("bend_minimum", "Bend Minimum", true),
     ],
 )];
+
+fn fill_bend_sizes(
+    method: &str,
+    input: &mut PanelInput<'_>,
+    args: &mut serde_json::Value,
+) -> Result<(), DomainError> {
+    if method != "arcLengthAndAngle" {
+        args["radius"] = json!(input.expression("radius")?);
+    }
+    if method != "radiusAndArcLength" {
+        args["angle"] = json!(input.expression("angle")?);
+    }
+    if method != "radiusAndAngle" {
+        args["arcLength"] = json!(input.expression("arc_length")?);
+    }
+    input.not_applicable(&["radius", "angle", "arc_length"]);
+    Ok(())
+}
 
 pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let (sketch, line) = bend_line(input)?;
@@ -43,16 +63,8 @@ pub(super) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "bendType": method,
         "flip": input.toggle("flip")?,
     });
-    if method != "arcLengthAndAngle" {
-        args["radius"] = json!(input.expression("radius")?);
-    }
-    if method != "radiusAndArcLength" {
-        args["angle"] = json!(input.expression("angle")?);
-    }
-    if method != "radiusAndAngle" {
-        args["arcLength"] = json!(input.expression("arc_length")?);
-    }
-    input.not_applicable(&["radius", "angle", "arc_length"]);
+    fill_bend_sizes(method, input, &mut args)?;
+    input.not_applicable(&["body", "bend_minimum"]);
     Ok(PanelRequest::feature(featureargs::KIND_BEND_PART, args))
 }
 

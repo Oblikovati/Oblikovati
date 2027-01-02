@@ -116,10 +116,38 @@ pub(crate) fn record_last_value(
     record_value(ui, shown, enabled);
 }
 
+/// Draw `shown` as a secondary text, and tell the caption and the complete content instead of it. A
+/// text with only its own words has the same name as the object that it is about (#4405).
+/// Example: `draw_value_text(ui, "Picks of Faces", "Patch1, Patch2", "Patch1, ...")`.
+pub(crate) fn draw_value_text(ui: &imgui::Ui, label: &str, value: &str, shown: &str) {
+    ui.text_disabled(shown);
+    record_last_value(ui, GuiAccessibleRole::StaticText, label, value, true);
+}
+
 /// Tell the caption and the content of the text field that was drawn last.
 /// Example: `record_input(ui, "Distance A", "8 mm", true)`.
 pub(crate) fn record_input(ui: &imgui::Ui, label: &str, value: &str, enabled: bool) {
     record_last_value(ui, GuiAccessibleRole::TextInput, label, value, enabled);
+}
+
+/// Tell a text field with a box of `width` pixels, without the label after it. A click on the label
+/// does not start the text, and with a long label the middle of both is not in the box (#4405).
+/// Example: `record_input_box(ui, "Smoothing Passes", ("3", 64.0), true)`.
+pub(crate) fn record_input_box(
+    ui: &imgui::Ui,
+    label: &str,
+    (value, width): (&str, f32),
+    enabled: bool,
+) {
+    let ([left, top], [_, bottom]) = (ui.item_rect_min(), ui.item_rect_max());
+    let shown = ShownValue {
+        role: GuiAccessibleRole::TextInput,
+        label,
+        value,
+        bounds: [left, top, left + width, bottom],
+        clip: window_draw_clip(ui),
+    };
+    record_value(ui, shown, enabled);
 }
 
 /// A control with a caption, a content, and a place on the screen.
@@ -135,13 +163,23 @@ pub(crate) struct ShownValue<'a> {
 
 /// Tell a control whose place is not that of the last item; an open list is an example.
 pub(crate) fn record_value(ui: &imgui::Ui, shown: ShownValue<'_>, enabled: bool) {
+    record_value_checked(ui, shown, enabled, None);
+}
+
+/// Tell a control with an explicit checked/expanded state and custom bounds.
+pub(crate) fn record_value_checked(
+    ui: &imgui::Ui,
+    shown: ShownValue<'_>,
+    enabled: bool,
+    checked: Option<bool>,
+) {
     let widget = GuiAccessibleWidget {
         role: shown.role,
         label: strip_imgui_id(shown.label).trim().to_owned(),
         bounds: shown.bounds,
         enabled: enabled && !crate::widget_abi::current_item_disabled(ui),
         focused: ui.is_item_focused(),
-        checked: None,
+        checked,
         value: Some(shown.value.to_owned()),
     };
     record_visible_part(shown.clip, widget);

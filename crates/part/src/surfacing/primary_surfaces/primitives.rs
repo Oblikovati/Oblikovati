@@ -3,17 +3,18 @@
 //! `primitive_cylinder`, `primitive_sphere`, `primitive_torus`) matching `NURBS-API.md` (#4251).
 
 use super::{
-    NurbsSurfacePatch, PrimarySurfaceError,
-    basis::{collocation_matrix, solve_linear_system},
-    orthogonal_unit,
-    revolve::revolve_nurbs_surface,
+    NurbsSurfacePatch, PrimarySurfaceError, orthogonal_unit, revolve::revolve_nurbs_surface,
     vec_add, vec_cross, vec_norm, vec_normalize, vec_scale,
-};
-use crate::feature::non_parametric_base::{
-    BrepBodyModel, BrepFaceModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel,
 };
 use crate::surfacing::curves::NurbsCurve3D;
 use std::f64::consts::{FRAC_1_SQRT_2, TAU};
+
+fn check_finite_pt(pt: [f64; 3], msg: &str) -> Result<(), PrimarySurfaceError> {
+    if pt.iter().any(|c| !c.is_finite()) {
+        return Err(PrimarySurfaceError::InvalidInput(msg.into()));
+    }
+    Ok(())
+}
 
 /// Construct an exact bilinear (`degree 1 x 1`) NURBS planar surface patch starting at `origin`
 /// with direction vectors `u_vec` (length `width`) and `v_vec` (length `height`).
@@ -29,41 +30,33 @@ pub fn primitive_plane(
     width: f64,
     height: f64,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    if origin.iter().any(|c| !c.is_finite()) {
-        return Err(PrimarySurfaceError::InvalidInput(
-            "plane origin must be finite".into(),
-        ));
+    let (u_hat, v_hat) = validate_plane_inputs(origin, (u_vec, v_vec), (width, height))?;
+    let (du, dv) = (vec_scale(u_hat, width), vec_scale(v_hat, height));
+    let (p10, p01) = (vec_add(origin, du), vec_add(origin, dv));
+    let grid = vec![vec![origin, p01], vec![p10, vec_add(p10, dv)]];
+    let k = vec![0.0, 0.0, 1.0, 1.0];
+    NurbsSurfacePatch::new(1, 1, k.clone(), k, grid, None)
+}
+
+fn validate_plane_inputs(
+    origin: [f64; 3],
+    (u_vec, v_vec): ([f64; 3], [f64; 3]),
+    (w, h): (f64, f64),
+) -> Result<([f64; 3], [f64; 3]), PrimarySurfaceError> {
+    check_finite_pt(origin, "plane origin must be finite")?;
+    if !w.is_finite() || w <= 0.0 || !h.is_finite() || h <= 0.0 {
+        let msg = format!("plane width ({w}) and height ({h}) must be positive and finite");
+        return Err(PrimarySurfaceError::InvalidInput(msg));
     }
-    if !width.is_finite() || width <= 0.0 || !height.is_finite() || height <= 0.0 {
-        return Err(PrimarySurfaceError::InvalidInput(format!(
-            "plane width ({width}) and height ({height}) must be positive and finite"
-        )));
-    }
-    let u_hat = vec_normalize(u_vec)
+    let u = vec_normalize(u_vec)
         .ok_or_else(|| PrimarySurfaceError::InvalidInput("plane u_vec must be non-zero".into()))?;
-    let v_hat = vec_normalize(v_vec)
+    let v = vec_normalize(v_vec)
         .ok_or_else(|| PrimarySurfaceError::InvalidInput("plane v_vec must be non-zero".into()))?;
-    if vec_norm(vec_cross(u_hat, v_hat)) < crate::tolerances::DIRECTION_TOL {
-        return Err(PrimarySurfaceError::DegenerateGeometry(
-            "plane u_vec and v_vec must not be collinear".into(),
-        ));
+    if vec_norm(vec_cross(u, v)) < crate::tolerances::DIRECTION_TOL {
+        let msg = "plane u_vec and v_vec must not be collinear".into();
+        return Err(PrimarySurfaceError::DegenerateGeometry(msg));
     }
-
-    let du = vec_scale(u_hat, width);
-    let dv = vec_scale(v_hat, height);
-    let p00 = origin;
-    let p10 = vec_add(origin, du);
-    let p01 = vec_add(origin, dv);
-    let p11 = vec_add(p10, dv);
-
-    NurbsSurfacePatch::new(
-        1,
-        1,
-        vec![0.0, 0.0, 1.0, 1.0],
-        vec![0.0, 0.0, 1.0, 1.0],
-        vec![vec![p00, p01], vec![p10, p11]],
-        None,
-    )
+    Ok((u, v))
 }
 
 /// Construct an exact rational NURBS cylindrical surface (`degree 2 x 1`, `9 x 2` poles)
@@ -81,24 +74,28 @@ pub fn primitive_cylinder(
     radius: f64,
     height: f64,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    if origin.iter().any(|c| !c.is_finite()) {
-        return Err(PrimarySurfaceError::InvalidInput(
-            "cylinder origin must be finite".into(),
-        ));
-    }
+    primitive_cylinder_swept(origin, axis, radius, height, TAU)
+}
+
+pub(super) fn primitive_cylinder_swept(
+    origin: [f64; 3],
+    axis: [f64; 3],
+    radius: f64,
+    height: f64,
+    sweep_rad: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    check_finite_pt(origin, "cylinder origin must be finite")?;
     if !radius.is_finite() || radius <= 0.0 || !height.is_finite() || height <= 0.0 {
-        return Err(PrimarySurfaceError::InvalidInput(format!(
-            "cylinder radius ({radius}) and height ({height}) must be positive and finite"
-        )));
+        let msg =
+            format!("cylinder radius ({radius}) and height ({height}) must be positive and finite");
+        return Err(PrimarySurfaceError::InvalidInput(msg));
     }
-    let axis_hat = vec_normalize(axis).ok_or_else(|| {
+    let ax = vec_normalize(axis).ok_or_else(|| {
         PrimarySurfaceError::InvalidInput("cylinder axis must be non-zero".into())
     })?;
-    let radial_hat = orthogonal_unit(axis_hat);
-    let p_start = vec_add(origin, vec_scale(radial_hat, radius));
-    let p_end = vec_add(p_start, vec_scale(axis_hat, height));
-    let generatrix = NurbsCurve3D::line(p_start, p_end);
-    revolve_nurbs_surface(&generatrix, origin, axis_hat, TAU)
+    let p_start = vec_add(origin, vec_scale(orthogonal_unit(ax), radius));
+    let generatrix = NurbsCurve3D::line(p_start, vec_add(p_start, vec_scale(ax, height)));
+    revolve_nurbs_surface(&generatrix, origin, ax, sweep_rad)
 }
 
 /// Construct an exact rational NURBS spherical surface (`degree 2 x 2`, `9 x 5` poles)
@@ -114,33 +111,34 @@ pub fn primitive_sphere(
     center: [f64; 3],
     radius: f64,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    if center.iter().any(|c| !c.is_finite()) {
-        return Err(PrimarySurfaceError::InvalidInput(
-            "sphere center must be finite".into(),
-        ));
+    primitive_sphere_swept(center, radius, TAU)
+}
+
+pub(super) fn primitive_sphere_swept(
+    center: [f64; 3],
+    r: f64,
+    sweep_rad: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    check_finite_pt(center, "sphere center must be finite")?;
+    if !r.is_finite() || r <= 0.0 {
+        let msg = format!("sphere radius ({r}) must be positive and finite");
+        return Err(PrimarySurfaceError::InvalidInput(msg));
     }
-    if !radius.is_finite() || radius <= 0.0 {
-        return Err(PrimarySurfaceError::InvalidInput(format!(
-            "sphere radius ({radius}) must be positive and finite"
-        )));
-    }
-    let [cx, cy, cz] = center;
-    let r = radius;
-    // Exact rational quadratic semicircle meridian from south pole (0,0,-r) to north pole (0,0,+r).
-    let meridian = NurbsCurve3D::from_explicit(
-        2,
-        vec![
-            [cx, cy, cz - r],
-            [cx + r, cy, cz - r],
-            [cx + r, cy, cz],
-            [cx + r, cy, cz + r],
-            [cx, cy, cz + r],
-        ],
-        Some(vec![1.0, FRAC_1_SQRT_2, 1.0, FRAC_1_SQRT_2, 1.0]),
-        vec![0.0, 0.0, 0.0, 0.5, 0.5, 1.0, 1.0, 1.0],
-    )
-    .map_err(PrimarySurfaceError::InvalidInput)?;
-    revolve_nurbs_surface(&meridian, center, [0.0, 0.0, 1.0], TAU)
+    let meridian = sphere_meridian(center, r)?;
+    revolve_nurbs_surface(&meridian, center, [0.0, 0.0, 1.0], sweep_rad)
+}
+
+fn sphere_meridian([cx, cy, cz]: [f64; 3], r: f64) -> Result<NurbsCurve3D, PrimarySurfaceError> {
+    let pts = vec![
+        [cx, cy, cz - r],
+        [cx + r, cy, cz - r],
+        [cx + r, cy, cz],
+        [cx + r, cy, cz + r],
+        [cx, cy, cz + r],
+    ];
+    let w = Some(vec![1.0, FRAC_1_SQRT_2, 1.0, FRAC_1_SQRT_2, 1.0]);
+    let knots = vec![0.0, 0.0, 0.0, 0.5, 0.5, 1.0, 1.0, 1.0];
+    NurbsCurve3D::from_explicit(2, pts, w, knots).map_err(PrimarySurfaceError::InvalidInput)
 }
 
 /// Construct an exact rational NURBS conical or frustum surface (`degree 2 x 1`, `9 x 2` poles)
@@ -155,36 +153,45 @@ pub fn primitive_cone(
     top_radius: f64,
     height: f64,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    if origin.iter().any(|c| !c.is_finite()) {
-        return Err(PrimarySurfaceError::InvalidInput(
-            "cone origin must be finite".into(),
-        ));
-    }
-    if !bottom_radius.is_finite()
-        || bottom_radius < 0.0
-        || !top_radius.is_finite()
-        || top_radius < 0.0
-        || (bottom_radius == 0.0 && top_radius == 0.0)
-    {
-        return Err(PrimarySurfaceError::InvalidInput(format!(
-            "cone bottom_radius ({bottom_radius}) and top_radius ({top_radius}) must be finite, non-negative, and not both zero"
-        )));
-    }
-    if !height.is_finite() || height <= 0.0 {
-        return Err(PrimarySurfaceError::InvalidInput(format!(
-            "cone height ({height}) must be positive and finite"
-        )));
-    }
-    let axis_hat = vec_normalize(axis)
-        .ok_or_else(|| PrimarySurfaceError::InvalidInput("cone axis must be non-zero".into()))?;
-    let radial_hat = orthogonal_unit(axis_hat);
-    let p_bottom = vec_add(origin, vec_scale(radial_hat, bottom_radius));
+    primitive_cone_swept(origin, axis, (bottom_radius, top_radius), height, TAU)
+}
+
+pub(super) fn primitive_cone_swept(
+    origin: [f64; 3],
+    axis: [f64; 3],
+    (r_bot, r_top): (f64, f64),
+    height: f64,
+    sweep_rad: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let ax = validate_cone_inputs(origin, axis, (r_bot, r_top), height)?;
+    let rad = orthogonal_unit(ax);
+    let p_bot = vec_add(origin, vec_scale(rad, r_bot));
     let p_top = vec_add(
-        vec_add(origin, vec_scale(axis_hat, height)),
-        vec_scale(radial_hat, top_radius),
+        vec_add(origin, vec_scale(ax, height)),
+        vec_scale(rad, r_top),
     );
-    let generatrix = NurbsCurve3D::line(p_bottom, p_top);
-    revolve_nurbs_surface(&generatrix, origin, axis_hat, TAU)
+    revolve_nurbs_surface(&NurbsCurve3D::line(p_bot, p_top), origin, ax, sweep_rad)
+}
+
+fn validate_cone_inputs(
+    origin: [f64; 3],
+    axis: [f64; 3],
+    (rb, rt): (f64, f64),
+    h: f64,
+) -> Result<[f64; 3], PrimarySurfaceError> {
+    check_finite_pt(origin, "cone origin must be finite")?;
+    if !rb.is_finite() || rb < 0.0 || !rt.is_finite() || rt < 0.0 || (rb == 0.0 && rt == 0.0) {
+        let msg = format!(
+            "cone bottom_radius ({rb}) and top_radius ({rt}) must be finite, non-negative, and not both zero"
+        );
+        return Err(PrimarySurfaceError::InvalidInput(msg));
+    }
+    if !h.is_finite() || h <= 0.0 {
+        let msg = format!("cone height ({h}) must be positive and finite");
+        return Err(PrimarySurfaceError::InvalidInput(msg));
+    }
+    vec_normalize(axis)
+        .ok_or_else(|| PrimarySurfaceError::InvalidInput("cone axis must be non-zero".into()))
 }
 
 /// Construct an exact rational NURBS toroidal surface (`degree 2 x 2`, `9 x 9` poles)
@@ -197,53 +204,68 @@ pub fn primitive_torus(
     major_radius: f64,
     minor_radius: f64,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    if center.iter().any(|c| !c.is_finite()) {
-        return Err(PrimarySurfaceError::InvalidInput(
-            "torus center must be finite".into(),
-        ));
+    primitive_torus_swept(center, axis, (major_radius, minor_radius), TAU)
+}
+
+pub(super) fn primitive_torus_swept(
+    center: [f64; 3],
+    axis: [f64; 3],
+    (major_r, minor_r): (f64, f64),
+    sweep_rad: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    check_finite_pt(center, "torus center must be finite")?;
+    if !major_r.is_finite() || !minor_r.is_finite() || minor_r <= 0.0 || minor_r >= major_r {
+        let msg = format!(
+            "torus minor radius must be smaller than the major radius and more than 0: got minor_radius ({minor_r}) and major_radius ({major_r}) in cm"
+        );
+        return Err(PrimarySurfaceError::InvalidInput(msg));
     }
-    if !major_radius.is_finite()
-        || major_radius <= 0.0
-        || !minor_radius.is_finite()
-        || minor_radius <= 0.0
-        || minor_radius >= major_radius
-    {
-        return Err(PrimarySurfaceError::InvalidInput(format!(
-            "torus major_radius ({major_radius}) and minor_radius ({minor_radius}) must be finite with major_radius > minor_radius > 0"
-        )));
-    }
-    let axis_hat = vec_normalize(axis)
+    let ax = vec_normalize(axis)
         .ok_or_else(|| PrimarySurfaceError::InvalidInput("torus axis must be non-zero".into()))?;
-    let radial_hat = orthogonal_unit(axis_hat);
-    let tube_center = vec_add(center, vec_scale(radial_hat, major_radius));
-    let r = minor_radius;
-    let pt = |dr: f64, da: f64| {
-        vec_add(
-            tube_center,
-            vec_add(vec_scale(radial_hat, dr), vec_scale(axis_hat, da)),
-        )
-    };
+    let generatrix = torus_generatrix(center, ax, major_r, minor_r)?;
+    revolve_nurbs_surface(&generatrix, center, ax, sweep_rad)
+}
+
+const CIRCLE_OFFSETS: [(f64, f64); 9] = [
+    (1.0, 0.0),
+    (1.0, 1.0),
+    (0.0, 1.0),
+    (-1.0, 1.0),
+    (-1.0, 0.0),
+    (-1.0, -1.0),
+    (0.0, -1.0),
+    (1.0, -1.0),
+    (1.0, 0.0),
+];
+
+const CIRCLE_KNOTS: [f64; 12] = [
+    0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0, 1.0,
+];
+
+fn torus_generatrix(
+    center: [f64; 3],
+    axis_hat: [f64; 3],
+    major_r: f64,
+    r: f64,
+) -> Result<NurbsCurve3D, PrimarySurfaceError> {
+    let rad = orthogonal_unit(axis_hat);
+    let tc = vec_add(center, vec_scale(rad, major_r));
+    let pts = CIRCLE_OFFSETS
+        .map(|(dr, da)| torus_circle_point(tc, rad, axis_hat, (dr * r, da * r)))
+        .to_vec();
     let w = FRAC_1_SQRT_2;
-    let generatrix = NurbsCurve3D::from_explicit(
-        2,
-        vec![
-            pt(r, 0.0),
-            pt(r, r),
-            pt(0.0, r),
-            pt(-r, r),
-            pt(-r, 0.0),
-            pt(-r, -r),
-            pt(0.0, -r),
-            pt(r, -r),
-            pt(r, 0.0),
-        ],
-        Some(vec![1.0, w, 1.0, w, 1.0, w, 1.0, w, 1.0]),
-        vec![
-            0.0, 0.0, 0.0, 0.25, 0.25, 0.5, 0.5, 0.75, 0.75, 1.0, 1.0, 1.0,
-        ],
-    )
-    .map_err(PrimarySurfaceError::InvalidInput)?;
-    revolve_nurbs_surface(&generatrix, center, axis_hat, TAU)
+    let weights = Some(vec![1.0, w, 1.0, w, 1.0, w, 1.0, w, 1.0]);
+    NurbsCurve3D::from_explicit(2, pts, weights, CIRCLE_KNOTS.to_vec())
+        .map_err(PrimarySurfaceError::InvalidInput)
+}
+
+fn torus_circle_point(
+    tc: [f64; 3],
+    rad: [f64; 3],
+    axis_hat: [f64; 3],
+    (dr, da): (f64, f64),
+) -> [f64; 3] {
+    vec_add(tc, vec_add(vec_scale(rad, dr), vec_scale(axis_hat, da)))
 }
 
 /// Construct a 6-face closed NURBS box primitive starting at `origin = [x0, y0, z0]` with
@@ -258,218 +280,30 @@ pub fn primitive_torus(
 /// ```ignore
 pub fn primitive_cube(
     origin: [f64; 3],
-    size_x: f64,
-    size_y: f64,
-    size_z: f64,
+    sx: f64,
+    sy: f64,
+    sz: f64,
 ) -> Result<Vec<NurbsSurfacePatch>, PrimarySurfaceError> {
-    if origin.iter().any(|c| !c.is_finite()) {
-        return Err(PrimarySurfaceError::InvalidInput(
-            "cube origin must be finite".into(),
-        ));
+    check_finite_pt(origin, "cube origin must be finite")?;
+    if [sx, sy, sz].iter().any(|&s| !s.is_finite() || s <= 0.0) {
+        let msg = format!("cube sizes ({sx}, {sy}, {sz}) must be positive and finite");
+        return Err(PrimarySurfaceError::InvalidInput(msg));
     }
-    if !size_x.is_finite()
-        || size_x <= 0.0
-        || !size_y.is_finite()
-        || size_y <= 0.0
-        || !size_z.is_finite()
-        || size_z <= 0.0
-    {
-        return Err(PrimarySurfaceError::InvalidInput(format!(
-            "cube sizes ({size_x}, {size_y}, {size_z}) must be positive and finite"
-        )));
-    }
-    let [x0, y0, z0] = origin;
-    Ok(vec![
-        // Bottom (z = z0, outward normal -Z)
-        primitive_plane(
-            [x0, y0, z0],
-            [0.0, 1.0, 0.0],
-            [1.0, 0.0, 0.0],
-            size_y,
-            size_x,
-        )?,
-        // Top (z = z0 + size_z, outward normal +Z)
-        primitive_plane(
-            [x0, y0, z0 + size_z],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            size_x,
-            size_y,
-        )?,
-        // Front (y = y0, outward normal -Y)
-        primitive_plane(
-            [x0, y0, z0],
-            [1.0, 0.0, 0.0],
-            [0.0, 0.0, 1.0],
-            size_x,
-            size_z,
-        )?,
-        // Back (y = y0 + size_y, outward normal +Y)
-        primitive_plane(
-            [x0, y0 + size_y, z0],
-            [0.0, 0.0, 1.0],
-            [1.0, 0.0, 0.0],
-            size_z,
-            size_x,
-        )?,
-        // Left (x = x0, outward normal -X)
-        primitive_plane(
-            [x0, y0, z0],
-            [0.0, 0.0, 1.0],
-            [0.0, 1.0, 0.0],
-            size_z,
-            size_y,
-        )?,
-        // Right (x = x0 + size_x, outward normal +X)
-        primitive_plane(
-            [x0 + size_x, y0, z0],
-            [0.0, 1.0, 0.0],
-            [0.0, 0.0, 1.0],
-            size_y,
-            size_z,
-        )?,
-    ])
+    cube_face_specs(origin, sx, sy, sz)
+        .into_iter()
+        .map(|(o, u, v, w, h)| primitive_plane(o, u, v, w, h))
+        .collect()
 }
 
-/// Construct a 6-face closed NURBS box shell as an ADR-0044 `BrepBodyModel` suitable for
-/// `TransientBrepRegistry::create_from_model_definition` (sews into 1 closed shell with 6 faces).
-///
-/// Example:
-/// ```ignore
-/// let body = primitive_cube_brep_body([0.0; 3], 4.0, 3.0, 2.0)?;
-/// assert_eq!(body.faces.len(), 6);
-/// ```ignore
-pub fn primitive_cube_brep_body(
-    origin: [f64; 3],
-    size_x: f64,
-    size_y: f64,
-    size_z: f64,
-) -> Result<BrepBodyModel, PrimarySurfaceError> {
-    let patches = primitive_cube(origin, size_x, size_y, size_z)?;
-    let faces = patches
-        .iter()
-        .map(|patch| BrepFaceModel {
-            surface: BrepSurfaceModel {
-                kind: "bspline".to_string(),
-                bspline: Some(patch.to_bspline_surface_model()),
-                ..Default::default()
-            },
-            ..Default::default()
-        })
-        .collect();
-    Ok(BrepBodyModel {
-        solid: false,
-        vertices: Vec::new(),
-        edges: Vec::new(),
-        faces,
-        lumps: vec![BrepLumpModel {
-            shells: vec![BrepShellModel {
-                faces: vec![0, 1, 2, 3, 4, 5],
-            }],
-            wires: Vec::new(),
-        }],
-    })
-}
+type CubeFaceSpec = ([f64; 3], [f64; 3], [f64; 3], f64, f64);
 
-/// Construct 6 separate bicubic (`degree 3 x 3`, single-span) NURBS surfaces forming a cube of
-/// edge length `edge` centred at `center`.
-pub fn primitive_cube_bicubic(
-    center: [f64; 3],
-    edge: f64,
-) -> Result<Vec<NurbsSurfacePatch>, PrimarySurfaceError> {
-    if !edge.is_finite() || edge <= 0.0 {
-        return Err(PrimarySurfaceError::InvalidInput(format!(
-            "cube edge ({edge}) must be positive and finite"
-        )));
-    }
-    let half = 0.5 * edge;
-    let origin = [center[0] - half, center[1] - half, center[2] - half];
-    let bilinear = primitive_cube(origin, edge, edge, edge)?;
-    let knots = vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
-    let mut out = Vec::with_capacity(6);
-    for face in bilinear {
-        let mut grid = vec![vec![[0.0; 3]; 4]; 4];
-        for (i, row) in grid.iter_mut().enumerate() {
-            let u = (i as f64) / 3.0;
-            for (j, cell) in row.iter_mut().enumerate() {
-                let v = (j as f64) / 3.0;
-                *cell = face.eval(u, v);
-            }
-        }
-        out.push(NurbsSurfacePatch::new(
-            3,
-            3,
-            knots.clone(),
-            knots.clone(),
-            grid,
-            None,
-        )?);
-    }
-    Ok(out)
-}
-
-/// Construct a closed 6-patch bicubic inflated-cube (no-pole) NURBS sphere centred at `center`
-/// with `radius > 0`. Every patch has non-degenerate normals everywhere (no singular pole points).
-pub fn primitive_sphere_no_pole(
-    center: [f64; 3],
-    radius: f64,
-) -> Result<Vec<NurbsSurfacePatch>, PrimarySurfaceError> {
-    if center.iter().any(|c| !c.is_finite()) {
-        return Err(PrimarySurfaceError::InvalidInput(
-            "sphere center must be finite".into(),
-        ));
-    }
-    if !radius.is_finite() || radius <= 0.0 {
-        return Err(PrimarySurfaceError::InvalidInput(format!(
-            "sphere radius ({radius}) must be positive and finite"
-        )));
-    }
-    let params = [0.0, 0.2, 0.4, 0.6, 0.8, 1.0];
-    let knots = vec![0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0, 1.0, 1.0];
-    let mat = collocation_matrix(&params, 5, &knots);
-
-    // 6 cube faces: (normal, u_axis, v_axis) with outward right-handed orientation (u x v = n).
-    let faces_basis: [([f64; 3], [f64; 3], [f64; 3]); 6] = [
-        ([0.0, 0.0, 1.0], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]),
-        ([0.0, 0.0, -1.0], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0]),
-        ([1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]),
-        ([-1.0, 0.0, 0.0], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0]),
-        ([0.0, 1.0, 0.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]),
-        ([0.0, -1.0, 0.0], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0]),
-    ];
-
-    let mut patches = Vec::with_capacity(6);
-    for (n, u_ax, v_ax) in faces_basis {
-        let mut samples = vec![vec![[0.0; 3]; 6]; 6];
-        for (i, &u) in params.iter().enumerate() {
-            let s = 2.0 * u - 1.0;
-            for (j, &v) in params.iter().enumerate() {
-                let t = 2.0 * v - 1.0;
-                let dir = vec_add(n, vec_add(vec_scale(u_ax, s), vec_scale(v_ax, t)));
-                let unit = vec_normalize(dir).unwrap_or(n);
-                samples[i][j] = vec_add(center, vec_scale(unit, radius));
-            }
-        }
-        let mut temp = vec![vec![[0.0; 3]; 6]; 6];
-        for j in 0..6 {
-            let rhs: Vec<[f64; 3]> = (0..6).map(|i| samples[i][j]).collect();
-            let solved = solve_linear_system(mat.clone(), rhs)?;
-            for i in 0..6 {
-                temp[i][j] = solved[i];
-            }
-        }
-        let mut grid = vec![vec![[0.0; 3]; 6]; 6];
-        for i in 0..6 {
-            grid[i] = solve_linear_system(mat.clone(), temp[i].clone())?;
-        }
-        patches.push(NurbsSurfacePatch::new(
-            5,
-            5,
-            knots.clone(),
-            knots.clone(),
-            grid,
-            None,
-        )?);
-    }
-    Ok(patches)
+fn cube_face_specs([x, y, z]: [f64; 3], sx: f64, sy: f64, sz: f64) -> [CubeFaceSpec; 6] {
+    [
+        ([x, y, z], [0.0, 1.0, 0.0], [1.0, 0.0, 0.0], sy, sx),
+        ([x, y, z + sz], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], sx, sy),
+        ([x, y, z], [1.0, 0.0, 0.0], [0.0, 0.0, 1.0], sx, sz),
+        ([x, y + sy, z], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0], sz, sx),
+        ([x, y, z], [0.0, 0.0, 1.0], [0.0, 1.0, 0.0], sz, sy),
+        ([x + sx, y, z], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0], sy, sz),
+    ]
 }

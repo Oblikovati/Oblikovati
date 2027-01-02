@@ -8,6 +8,13 @@ use crate::{
 };
 use std::{borrow::Cow, sync::Arc};
 
+type EvalState = super::PartFeatureEvaluation<NamedSolid, EvaluationFailure>;
+type EvalController<'a> = FeatureReplayController<
+    'a,
+    super::PartFeatureDefinition,
+    super::PartFeatureFailure<EvaluationFailure>,
+>;
+
 impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
     /// Replay a changed tail and retain its new feature boundaries.
     /// Example: `old.replay_with_checkpoints(&edited, &mut backend, || false)?`.
@@ -20,6 +27,7 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
     ) -> Result<Self, String> {
         self.replay_with_checkpoints_rebound(candidate, backend, |body| Ok(body.clone()), cancelled)
     }
+
     /// Replay a changed tail after rebinding only the starting boundary's bodies.
     #[allow(clippy::arc_with_non_send_sync)]
     pub fn replay_with_checkpoints_rebound(
@@ -29,6 +37,23 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
         mut rebind: impl FnMut(&NamedSolid) -> Result<NamedSolid, String>,
         mut cancelled: impl FnMut() -> bool,
     ) -> Result<Self, String> {
+        let (start, prefix, range) = self.checkpoint_replay_prefix(candidate)?;
+        let seq = replacement_sequence(candidate)?;
+        let ctrl = build_suffix_controller(&seq, start, range.end, prefix, candidate)?;
+        let source = Arc::new(candidate.clone());
+        let mut states = self.states[..=start].to_vec();
+        let result = prefix.try_map_bodies(|_, body| rebind(body))?;
+        let input = SuffixInput::new(result, candidate, &source);
+        let ctx = SuffixContext::new(backend, ctrl, &mut states);
+        let final_state = run_checkpoint_suffix(input, ctx, &mut cancelled)?;
+        *states.last_mut().expect("prefix boundary exists") = Arc::new(final_state);
+        Ok(Self { states })
+    }
+
+    fn checkpoint_replay_prefix(
+        &self,
+        candidate: &DocumentSnapshot,
+    ) -> Result<(usize, &Arc<EvalState>, FeatureReplayRange), String> {
         let change = self
             .result()
             .replay_change(candidate)
@@ -39,52 +64,116 @@ impl PartReplayCheckpoints<NamedSolid, EvaluationFailure> {
                 change.start
             )
         })?;
-        let range = candidate
-            .part_replay_range()
-            .map_err(|error| error.to_string())?;
-        if change.start > range.end {
-            return Err(format!(
-                "part checkpoint {}, end {}: expected a valid replay range",
-                change.start, range.end
-            ));
-        }
-        let sequence =
-            super::body_dependencies::with_replacement_reads(candidate.effective_work_geometry())
-                .map_err(|error| error.to_string())?;
-        let mut controller = FeatureReplayController::new_with_parameters(
-            &sequence,
-            FeatureReplayRange {
-                start: change.start,
-                end: range.end,
-            },
-            prefix.health.clone(),
-            &candidate.parameters,
-        )
-        .map_err(|error| error.to_string())?;
-        let source = Arc::new(candidate.clone());
-        let mut states = self.states[..=change.start].to_vec();
-        let mut result = prefix.try_map_bodies(|_, body| rebind(body))?;
-        let mut candidate = Cow::Borrowed(candidate);
-        result
-            .replay_observed(
-                &mut candidate,
-                backend,
-                &mut controller,
-                None,
-                &mut cancelled,
-                &mut |state, health| states.push(Arc::new(copy_state(state, health, &source))),
-            )
-            .map_err(|error| error.to_string())?;
-        result.refresh_sketch_references(&candidate, backend);
-        result.health = controller.finish().map_err(|error| error.to_string())?;
-        if cancelled() {
-            return Err(format!(
-                "part checkpoint replay after {} features: expected a current generation",
-                result.health.len()
-            ));
-        }
-        result.source = Some(source);
-        *states.last_mut().expect("prefix boundary exists") = Arc::new(result);
-        Ok(Self { states })
+        let range = candidate.part_replay_range().map_err(|e| e.to_string())?;
+        validate_checkpoint_range(change.start, range.end)?;
+        Ok((change.start, prefix, range))
     }
+}
+
+fn replacement_sequence(
+    candidate: &DocumentSnapshot,
+) -> Result<crate::feature::FeatureSequence<super::PartFeatureDefinition>, String> {
+    super::body_dependencies::with_replacement_reads(candidate.effective_work_geometry())
+        .map_err(|e| e.to_string())
+}
+
+fn validate_checkpoint_range(start: usize, end: usize) -> Result<(), String> {
+    if start > end {
+        return Err(format!(
+            "part checkpoint {start}, end {end}: expected a valid replay range"
+        ));
+    }
+    Ok(())
+}
+
+fn build_suffix_controller<'a>(
+    seq: &'a crate::feature::FeatureSequence<super::PartFeatureDefinition>,
+    start: usize,
+    end: usize,
+    prefix: &EvalState,
+    candidate: &'a DocumentSnapshot,
+) -> Result<EvalController<'a>, String> {
+    FeatureReplayController::new_with_parameters(
+        seq,
+        FeatureReplayRange { start, end },
+        prefix.health.clone(),
+        &candidate.parameters,
+    )
+    .map_err(|error| error.to_string())
+}
+
+struct SuffixInput<'a> {
+    result: EvalState,
+    candidate: &'a DocumentSnapshot,
+    source: &'a Arc<DocumentSnapshot>,
+}
+
+impl<'a> SuffixInput<'a> {
+    fn new(
+        result: EvalState,
+        candidate: &'a DocumentSnapshot,
+        source: &'a Arc<DocumentSnapshot>,
+    ) -> Self {
+        Self {
+            result,
+            candidate,
+            source,
+        }
+    }
+}
+
+struct SuffixContext<'a, 'b> {
+    backend: &'a mut PartKernelEvaluator<'b>,
+    ctrl: EvalController<'a>,
+    states: &'a mut Vec<Arc<EvalState>>,
+}
+
+impl<'a, 'b> SuffixContext<'a, 'b> {
+    fn new(
+        backend: &'a mut PartKernelEvaluator<'b>,
+        ctrl: EvalController<'a>,
+        states: &'a mut Vec<Arc<EvalState>>,
+    ) -> Self {
+        Self {
+            backend,
+            ctrl,
+            states,
+        }
+    }
+}
+
+#[allow(clippy::arc_with_non_send_sync)]
+fn run_checkpoint_suffix(
+    mut input: SuffixInput<'_>,
+    mut ctx: SuffixContext<'_, '_>,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<EvalState, String> {
+    let mut cow = Cow::Borrowed(input.candidate);
+    let src = input.source;
+    let mut rec = |s: &EvalState, h: &[_]| ctx.states.push(Arc::new(copy_state(s, h, src)));
+    let (res, b, c) = (&mut input.result, &mut *ctx.backend, &mut ctx.ctrl);
+    res.replay_observed(&mut cow, b, c, None, cancelled, &mut rec)
+        .map_err(|e| e.to_string())?;
+    finalize_checkpoint_suffix(input.result, &cow, ctx.backend, ctx.ctrl, src, cancelled)
+}
+
+#[allow(clippy::arc_with_non_send_sync)]
+fn finalize_checkpoint_suffix(
+    mut result: EvalState,
+    candidate: &DocumentSnapshot,
+    backend: &mut PartKernelEvaluator<'_>,
+    ctrl: EvalController<'_>,
+    source: &Arc<DocumentSnapshot>,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<EvalState, String> {
+    result.refresh_sketch_references(candidate, backend);
+    result.health = ctrl.finish().map_err(|e| e.to_string())?;
+    if cancelled() {
+        return Err(format!(
+            "part checkpoint replay after {} features: expected a current generation",
+            result.health.len()
+        ));
+    }
+    result.source = Some(Arc::clone(source));
+    Ok(result)
 }

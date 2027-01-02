@@ -39,6 +39,14 @@ pub(crate) fn reflected_point(point: [f64; 3], origin: [f64; 3], normal: [f64; 3
     [0, 1, 2].map(|axis| point[axis] - scale * normal[axis])
 }
 
+fn cross(a: [f64; 3], b: [f64; 3]) -> [f64; 3] {
+    [
+        a[1] * b[2] - a[2] * b[1],
+        a[2] * b[0] - a[0] * b[2],
+        a[0] * b[1] - a[1] * b[0],
+    ]
+}
+
 /// Turn a point about a line; the direction can have any length.
 pub(crate) fn rotate_point(
     point: [f64; 3],
@@ -46,28 +54,16 @@ pub(crate) fn rotate_point(
     direction: [f64; 3],
     radians: f64,
 ) -> [f64; 3] {
-    let len = (direction[0].powi(2) + direction[1].powi(2) + direction[2].powi(2)).sqrt();
+    let len = dot(direction, direction).sqrt();
     if len <= crate::tolerances::SINGULARITY_TOL {
         return point;
     }
-    let k = [direction[0] / len, direction[1] / len, direction[2] / len];
-    let v = [
-        point[0] - origin[0],
-        point[1] - origin[1],
-        point[2] - origin[2],
-    ];
+    let k = direction.map(|c| c / len);
+    let v = [0, 1, 2].map(|i| point[i] - origin[i]);
     let (s, c) = radians.sin_cos();
-    let k_dot_v = k[0] * v[0] + k[1] * v[1] + k[2] * v[2];
-    let k_cross_v = [
-        k[1] * v[2] - k[2] * v[1],
-        k[2] * v[0] - k[0] * v[2],
-        k[0] * v[1] - k[1] * v[0],
-    ];
-    [
-        origin[0] + v[0] * c + k_cross_v[0] * s + k[0] * k_dot_v * (1.0 - c),
-        origin[1] + v[1] * c + k_cross_v[1] * s + k[1] * k_dot_v * (1.0 - c),
-        origin[2] + v[2] * c + k_cross_v[2] * s + k[2] * k_dot_v * (1.0 - c),
-    ]
+    let k_dot_v = dot(k, v);
+    let k_cross_v = cross(k, v);
+    [0, 1, 2].map(|i| origin[i] + v[i] * c + k_cross_v[i] * s + k[i] * k_dot_v * (1.0 - c))
 }
 
 #[cfg(test)]

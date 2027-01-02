@@ -2,11 +2,13 @@
 //! Authored prism inputs, separate from kernel results and the complete extrude feature contract.
 mod boolean;
 mod end_condition;
+mod end_faces;
 mod error;
 mod extent;
 mod recipe;
 mod resolve;
 pub(crate) mod spatial_coplanar;
+mod surface_output;
 mod tapers;
 pub(crate) mod validation;
 mod wrapped;
@@ -18,6 +20,7 @@ pub use boolean::{
     parse_target_body_selectors, resolve_named_solid_ref_index,
 };
 pub use end_condition::ExtrudeEndCondition;
+pub use end_faces::{CurvedEnd, EndFaceUse};
 pub use error::{SketchPrismCause, SketchPrismError};
 pub use extent::{
     SketchPrismExtent, SurfaceExtrudeBound, SurfaceExtrudeBounds, ThroughAllDirection,
@@ -34,7 +37,7 @@ pub struct SketchDirectedCurve {
     pub reversed: bool,
 }
 /// Explicit ordered boundaries over shared authored endpoints; this is not automatic region detection.
-#[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SketchPrismSelection {
     pub outer: Vec<SketchDirectedCurve>,
@@ -63,7 +66,9 @@ pub struct SketchPrismDefinition {
     additional_boolean_targets: Vec<SketchPrismTarget>,
     auto_boolean: Option<PrismBoolean>,
     flip_side_to_cut: bool,
+    surface: bool,
     thin_feature: Option<ThinFeatureSpec>,
+    end_faces: EndFaceUse,
 }
 /// Placement of the extrusion span relative to the source sketch plane.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -74,6 +79,8 @@ pub enum SketchPrismDirection {
     Symmetric,
     Asymmetric,
 }
+type PrismSource = (DocumentSketchId, SketchPrismSelection, [DatumLength; 3]);
+
 impl SketchPrismDefinition {
     /// Validate authored identities and scalar sources before adoption.
     ///
@@ -90,7 +97,13 @@ impl SketchPrismDefinition {
         selection: SketchPrismSelection,
         displacement: [DatumLength; 3],
     ) -> Result<Self, SketchPrismError> {
-        let definition = Self {
+        let definition = Self::empty((sketch, selection, displacement));
+        validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
+        Ok(definition)
+    }
+
+    fn empty((sketch, selection, displacement): PrismSource) -> Self {
+        Self {
             sketch,
             selection,
             additional_outputs: Vec::new(),
@@ -104,10 +117,10 @@ impl SketchPrismDefinition {
             additional_boolean_targets: Vec::new(),
             auto_boolean: None,
             flip_side_to_cut: false,
+            surface: false,
             thin_feature: None,
-        };
-        validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
-        Ok(definition)
+            end_faces: EndFaceUse::default(),
+        }
     }
     /// Inspect the stable source sketch identity for owner incidence queries.
     ///
@@ -358,33 +371,35 @@ impl SketchPrismDefinition {
     /// # fn eq(a: &SketchPrismDefinition, b: &SketchPrismDefinition) -> bool { a.same_recipe(b) }
     /// ```
     pub fn same_recipe(&self, other: &Self) -> bool {
+        let same_extent = matches!((&self.extent, &other.extent), (None, None))
+            || matches!((&self.extent, &other.extent), (Some(a), Some(b)) if a.same_recipe(b));
         self.sketch == other.sketch
             && self.selection == other.selection
             && self.additional_outputs == other.additional_outputs
             && self.direction == other.direction
-            && match (&self.extent, &other.extent) {
-                (None, None) => true,
-                (Some(a), Some(b)) => a.same_recipe(b),
-                _ => false,
-            }
+            && same_extent
             && self.boolean_target == other.boolean_target
             && self.additional_boolean_targets == other.additional_boolean_targets
             && self.auto_boolean == other.auto_boolean
             && self.flip_side_to_cut == other.flip_side_to_cut
+            && self.surface == other.surface
             && self.thin_feature == other.thin_feature
-            && [self.taper, self.second_taper]
-                .into_iter()
-                .zip([other.taper, other.second_taper])
-                .all(|pair| match pair {
-                    (None, None) => true,
-                    (Some(a), Some(b)) => a.same_recipe(b),
-                    _ => false,
-                })
-            && match (self.second_depth, other.second_depth) {
-                (None, None) => true,
-                (Some(a), Some(b)) => a.same_recipe(b),
-                _ => false,
-            }
+            && self.end_faces == other.end_faces
+            && self.same_scalars(other)
+    }
+
+    fn same_scalars(&self, other: &Self) -> bool {
+        let same_angle = |a: Option<DatumAngle>, b: Option<DatumAngle>| {
+            matches!((a, b), (None, None))
+                || matches!((a, b), (Some(x), Some(y)) if x.same_recipe(y))
+        };
+        let same_len = |a: Option<DatumLength>, b: Option<DatumLength>| {
+            matches!((a, b), (None, None))
+                || matches!((a, b), (Some(x), Some(y)) if x.same_recipe(y))
+        };
+        same_angle(self.taper, other.taper)
+            && same_angle(self.second_taper, other.second_taper)
+            && same_len(self.second_depth, other.second_depth)
             && self
                 .displacement
                 .into_iter()

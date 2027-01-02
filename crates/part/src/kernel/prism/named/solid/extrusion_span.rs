@@ -27,57 +27,67 @@ impl CertifiedNamedSolidEvaluator<'_> {
 fn normal_span(
     bounds: [f64; 6],
     plane: SketchPlane,
-    direction: ThroughAllDirection,
-    tolerance: f64,
+    dir: ThroughAllDirection,
+    tol: f64,
 ) -> Result<(f64, f64), String> {
     let origin = plane.recipe().origin;
-    let normal = plane.normal();
-    let [lower, upper] = [false, true].map(|upper| {
+    let [lo, hi] = project_normal_bounds(bounds, origin, plane.normal())?;
+    let m = tol
+        + 16.
+            * f64::EPSILON
+            * bounds
+                .into_iter()
+                .chain(origin)
+                .map(f64::abs)
+                .fold(0., f64::max);
+    let (start, depth) =
+        select_directional_span(dir, (lo, hi), ((lo - m).next_down(), (hi + m).next_up()))?;
+    require_nonzero_span(start, depth)
+}
+
+fn require_nonzero_span(start: f64, depth: f64) -> Result<(f64, f64), String> {
+    (start.is_finite() && depth.is_finite() && depth != 0.)
+        .then_some((start, depth))
+        .ok_or_else(|| {
+            format!(
+                "extrude Through All start {start}, sweep {depth}: expected a finite nonzero span"
+            )
+        })
+}
+
+fn project_normal_bounds(
+    bounds: [f64; 6],
+    origin: [f64; 3],
+    normal: [f64; 3],
+) -> Result<[f64; 2], String> {
+    let [lo, hi] = [false, true].map(|u| {
         (0..3)
             .map(|i| {
-                let extreme = if upper == (normal[i] >= 0.) {
-                    bounds[i + 3]
-                } else {
-                    bounds[i]
-                };
-                (extreme - origin[i]) * normal[i]
+                (bounds[if u == (normal[i] >= 0.) { i + 3 } else { i }] - origin[i]) * normal[i]
             })
             .sum::<f64>()
     });
-    if !lower.is_finite() || !upper.is_finite() || lower >= upper {
-        return Err(format!(
-            "extrude Through All projected bounds [{lower}, {upper}]: expected finite increasing offsets"
-        ));
-    }
-    // An outward margin covers the admitted target tolerance and rounding in
-    // the three coordinate differences, products, sums and frame translation.
-    let coordinate_scale = bounds
-        .into_iter()
-        .chain(origin)
-        .map(f64::abs)
-        .fold(0., f64::max);
-    let margin = tolerance + 16. * f64::EPSILON * coordinate_scale;
-    let before = (lower - margin).next_down();
-    let after = (upper + margin).next_up();
-    let (start, depth) = match direction {
-        ThroughAllDirection::Positive if upper > 0. => (0., after),
-        ThroughAllDirection::Negative if lower < 0. => (0., before),
+    (lo.is_finite() && hi.is_finite() && lo < hi)
+        .then_some([lo, hi])
+        .ok_or_else(|| format!("extrude Through All projected bounds [{lo}, {hi}]: expected finite increasing offsets"))
+}
+
+fn select_directional_span(
+    direction: ThroughAllDirection,
+    (lower, upper): (f64, f64),
+    (before, after): (f64, f64),
+) -> Result<(f64, f64), String> {
+    match direction {
+        ThroughAllDirection::Positive if upper > 0. => Ok((0., after)),
+        ThroughAllDirection::Negative if lower < 0. => Ok((0., before)),
         ThroughAllDirection::Symmetric => {
             let start = before.min(0.);
-            (start, (after.max(0.) - start).next_up())
+            Ok((start, (after.max(0.) - start).next_up()))
         }
-        _ => {
-            return Err(format!(
-                "extrude Through All {direction:?}: target offsets [{lower}, {upper}] do not reach the selected side"
-            ));
-        }
-    };
-    if !start.is_finite() || !depth.is_finite() || depth == 0. {
-        return Err(format!(
-            "extrude Through All start {start}, sweep {depth}: expected a finite nonzero span"
-        ));
+        _ => Err(format!(
+            "extrude Through All {direction:?}: target offsets [{lower}, {upper}] do not reach the selected side"
+        )),
     }
-    Ok((start, depth))
 }
 
 #[cfg(test)]

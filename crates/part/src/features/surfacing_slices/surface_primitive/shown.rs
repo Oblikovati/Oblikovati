@@ -11,8 +11,9 @@ pub(super) struct ShownPrimitive {
     pub(super) position: [f64; 3],
     pub(super) axis: Option<[f64; 3]>,
     /// The sizes in the order of [`super::SCALARS`].
-    pub(super) sizes: [Option<f64>; 6],
+    pub(super) sizes: [Option<f64>; 8],
     pub(super) capped: bool,
+    pub(super) no_poles: bool,
 }
 
 pub(super) fn shown_primitive(def: &PartFeatureDefinition) -> Option<ShownPrimitive> {
@@ -36,38 +37,42 @@ fn shown_flat(operation: &Op) -> Option<ShownPrimitive> {
         name,
         position,
         axis,
-        sizes: [None, None, width, depth, height, None],
+        sizes: [None, None, width, depth, height, None, None, None],
         capped: false,
+        no_poles: false,
     })
 }
 
 type Flat = (&'static str, [f64; 3], Option<[f64; 3]>, [Option<f64>; 3]);
 
+fn plane_inputs(origin: [f64; 3], u: [f64; 3], v: [f64; 3], width: f64, depth: f64) -> Flat {
+    let center = middle(origin, [(u, width), (v, depth)]);
+    let sizes = [Some(width), Some(depth), None];
+    ("plane", center, Some(vec3::cross(u, v)), sizes)
+}
+
+fn cube_inputs(origin: [f64; 3], sizes: [f64; 3]) -> Flat {
+    let center = [0, 1, 2].map(|axis| origin[axis] + 0.5 * sizes[axis]);
+    ("cube", center, None, sizes.map(Some))
+}
+
 fn flat_inputs(operation: &Op) -> Option<Flat> {
     match *operation {
         Op::PrimitivePlane {
             origin,
-            u_axis: u,
-            v_axis: v,
+            u_axis,
+            v_axis,
             width,
-            height: depth,
+            height,
             ..
-        } => {
-            let center = middle(origin, [(u, width), (v, depth)]);
-            let sizes = [Some(width), Some(depth), None];
-            Some(("plane", center, Some(vec3::cross(u, v)), sizes))
-        }
+        } => Some(plane_inputs(origin, u_axis, v_axis, width, height)),
         Op::PrimitiveCube {
             origin,
             size_x,
             size_y,
             size_z,
             ..
-        } => {
-            let sizes = [size_x, size_y, size_z];
-            let center = [0, 1, 2].map(|axis| origin[axis] + 0.5 * sizes[axis]);
-            Some(("cube", center, None, sizes.map(Some)))
-        }
+        } => Some(cube_inputs(origin, [size_x, size_y, size_z])),
         _ => None,
     }
 }
@@ -84,43 +89,54 @@ type Round = (
 fn shown_round(operation: &Op) -> Option<ShownPrimitive> {
     let (name, position, axis, [radius, second, height], sweep, caps) = round_inputs(operation)?;
     let sweep = Some(sweep.unwrap_or(360.0));
+    let sizes = match operation {
+        Op::PrimitiveTorus { .. } => [None, None, None, None, None, radius, second, sweep],
+        _ => [radius, second, None, None, height, None, None, sweep],
+    };
     Some(ShownPrimitive {
         name,
         position,
         axis,
-        sizes: [radius, second, None, None, height, sweep],
+        sizes,
         capped: caps.is_some_and(|count| count > 0),
+        no_poles: matches!(operation, Op::PrimitiveSphere { no_poles: true, .. }),
     })
 }
 
+fn torus_inputs(operation: &Op) -> Option<Round> {
+    let Op::PrimitiveTorus {
+        center,
+        axis,
+        major_radius,
+        minor_radius,
+        sweep,
+        ..
+    } = *operation
+    else {
+        return tapered_inputs(operation);
+    };
+    let sizes = [Some(major_radius), Some(minor_radius), None];
+    Some(("torus", center, Some(axis), sizes, sweep, None))
+}
+
 fn round_inputs(operation: &Op) -> Option<Round> {
-    Some(match *operation {
-        Op::PrimitiveSphere {
-            center,
-            radius,
-            sweep,
-            ..
-        } => (
-            "sphere",
-            center,
-            None,
-            [Some(radius), None, None],
-            sweep,
-            None,
-        ),
-        Op::PrimitiveTorus {
-            center,
-            axis,
-            major_radius: major,
-            minor_radius: minor,
-            sweep,
-            ..
-        } => {
-            let sizes = [Some(major), Some(minor), None];
-            ("torus", center, Some(axis), sizes, sweep, None)
-        }
-        _ => return tapered_inputs(operation),
-    })
+    let Op::PrimitiveSphere {
+        center,
+        radius,
+        sweep,
+        ..
+    } = *operation
+    else {
+        return torus_inputs(operation);
+    };
+    Some((
+        "sphere",
+        center,
+        None,
+        [Some(radius), None, None],
+        sweep,
+        None,
+    ))
 }
 
 fn tapered_inputs(operation: &Op) -> Option<Round> {

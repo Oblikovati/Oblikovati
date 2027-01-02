@@ -50,6 +50,23 @@ fn an_imate_has_the_first_solution_of_its_type() {
 }
 
 #[test]
+fn an_imate_suppress_flag_round_trips_through_panel_and_edit() {
+    let (mut part, top) = block();
+    let args = json!({ "faceRef": top, "type": "Mate", "suppress": true });
+    let added = part.add("iMate", args);
+    assert!(imate(&part).suppressed);
+    let id = added["id"].as_u64().expect("feature id");
+    let edit_args = json!({
+        "id": id,
+        "args": { "faceRef": top, "type": "Mate", "suppress": true, "matchingList": ["CaptureMate"] }
+    });
+    part.request("features.edit", &edit_args).unwrap();
+    assert!(imate(&part).suppressed);
+    let detail = part.request("features.get", &json!({ "id": id })).unwrap();
+    assert_eq!(detail["feature"]["suppressed"], json!(true));
+}
+
+#[test]
 fn an_imate_names_the_argument_that_is_wrong() {
     let (mut part, top) = block();
     let base = json!({ "faceRef": top, "type": "Mate" });
@@ -166,6 +183,43 @@ fn a_simplify_removes_a_body_that_another_one_hides() {
     part.assert_volume(BIG + SMALL);
 }
 
+/// A block with a closed cube in it, and the key of the top face of the block.
+fn hollow_block() -> (Fixture, String) {
+    let (mut part, [big, small]) = small_box_at([1.4, 0.4, 0.5]);
+    let cut = json!({ "targetBody": big, "toolBodies": [small], "operation": "cut" });
+    part.add("combine", cut);
+    part.assert_volume(BIG - SMALL);
+    let top = part.face(TOP, UP);
+    (part, top)
+}
+
+/// Scenario "Cancel changes to advanced properties": the option was refused (#4432).
+#[test]
+fn a_simplify_fills_a_void_and_keeps_the_names_of_the_faces() {
+    let (mut part, top) = hollow_block();
+    let body = body_keys(&mut part);
+    part.panel(Kind::Simplify, &[("fill", ON)]);
+    part.assert_volume(BIG);
+    assert_eq!(part.face(TOP, UP), top);
+    assert_eq!(body_keys(&mut part), body);
+    part.edit_last(json!({ "args": { "fillVoids": false, "preset": "noSimplification" } }))
+        .unwrap();
+    part.assert_volume(BIG - SMALL);
+}
+
+/// An envelope and a filled body are two results of one feature.
+#[test]
+fn a_simplify_fills_a_void_next_to_an_envelope() {
+    let (mut part, [big, small]) = small_box_at([1.4, 0.4, 0.5]);
+    let kept = json!({ "targetBody": big, "toolBodies": [small], "operation": "cut", "keepToolBodies": true });
+    part.add("combine", kept);
+    part.assert_volume(BIG);
+    let fill = json!({ "fillVoids": true, "envelope": "selected", "envelopeBodyKeys": [small] });
+    part.add("simplify", fill);
+    part.assert_volume(BIG + SMALL);
+    assert_eq!(body_keys(&mut part).len(), 2);
+}
+
 #[test]
 fn a_simplify_has_an_envelope_type() {
     let (mut part, [_, small]) = two_bodies();
@@ -188,7 +242,7 @@ fn a_simplify_names_what_it_cannot_do() {
     let base = json!({ "bodyKeys": [small] });
     for (key, value) in [
         ("faceRefs", json!(["00ff"])),
-        ("fillVoids", json!(true)),
+        ("fillVoids", json!("yes")),
         ("bodyKeys", json!(["00ff"])),
         ("envelopeBodyKeys", json!([small])),
         ("maxDiagonal", json!("0 mm")),
@@ -206,6 +260,59 @@ fn a_simplify_that_changes_nothing_is_refused() {
     let refused = part.try_add("simplify", json!({}));
     let message = refused.unwrap_err().to_string();
     assert!(message.contains("an envelope"), "{message}");
+}
+
+/// The scenario "Confirm with size exclusion disabled" accepts the panel with all controls off.
+#[test]
+fn the_simplify_panel_can_keep_the_part_as_it_is() {
+    let (mut part, _) = two_bodies();
+    part.panel(Kind::Simplify, &[]);
+    part.assert_volume(BIG + SMALL);
+    assert_eq!(body_keys(&mut part).len(), 2);
+}
+
+#[test]
+fn the_simplify_panel_has_the_envelope_type_of_the_feature() {
+    let (mut part, [_, small]) = two_bodies();
+    let values = [
+        ("envelope", chosen("Selected Bodies")),
+        (
+            "envelope_type",
+            chosen("Oriented Minimum Bounding Cylinder"),
+        ),
+        ("envelope_bodies", selected([&small])),
+        ("internal", ON),
+    ];
+    part.panel(Kind::Simplify, &values);
+    let cylinder = BIG + std::f64::consts::PI * 0.02 * 0.2;
+    part.assert_volume(cylinder);
+    // An edit reads all other arguments from the values that the panel shows.
+    part.edit_last(json!({ "args": { "bodyMode": "exclude" } }))
+        .unwrap();
+    part.assert_volume(cylinder);
+    match part.last() {
+        PartFeatureDefinition::Simplify(it) => assert!(it.recipe().remove_internal_bodies),
+        other => panic!("{other:?}"),
+    }
+}
+
+#[test]
+fn the_simplify_panel_shows_a_field_only_when_it_has_an_effect() {
+    use super::simplify::is_shown;
+    for (field, envelope, by_size, expected) in [
+        ("diagonal", "None", false, false),
+        ("diagonal", "None", true, true),
+        ("envelope_type", "None", false, false),
+        ("envelope_type", "Each Top-Level Component", false, true),
+        ("envelope_bodies", "Each Top-Level Component", false, false),
+        ("envelope_bodies", "Selected Bodies", false, true),
+    ] {
+        assert_eq!(
+            is_shown(field, envelope, by_size),
+            expected,
+            "{field} {envelope}"
+        );
+    }
 }
 
 #[test]
@@ -293,9 +400,16 @@ fn the_copy_object_panel_makes_and_edits_the_feature() {
     let (mut part, _) = block();
     let values = [("bodies", selected(["body/0"]))];
     part.panel(Kind::CopyObject, &values);
+    part.assert_panel_shows_all_inputs();
     part.edit_last(json!({ "args": { "output": "composite" } }))
         .unwrap();
-    part.assert_panel_shows_all_inputs();
+    let id = part.doc.features().features().last().unwrap().id();
+    let (_, shown) = crate::features::panel_edit::shown_values(&part.doc, id).unwrap();
+    assert_eq!(
+        shown.get("bodies"),
+        Some(&PanelValue::Selection(Vec::new()))
+    );
+    assert_eq!(shown.get("delete"), Some(&PanelValue::Toggle(true)));
 }
 
 #[test]

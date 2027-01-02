@@ -63,6 +63,23 @@ fn a_3d_sketch_that_starts_closes_the_open_2d_sketch() {
 }
 
 #[test]
+fn start_opens_the_chosen_3d_sketch_and_then_finishes_it() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = part_with_a_sketch();
+    rt.start_command("Sketch3D.Start").unwrap();
+    add_line(&mut rt, 0);
+    rt.start_command("Sketch3D.Start").unwrap();
+    assert_eq!(rt.build_frame_commands().active_spatial_sketch, None);
+    let row = rows(&mut rt).remove(0);
+    choose(&mut rt, &row);
+    rt.start_command("Sketch3D.Start").unwrap();
+    let open = rt.build_frame_commands().active_spatial_sketch;
+    assert_eq!(open, Some(row.id));
+    assert_eq!(rt.status_message(), "Ready");
+    assert_eq!(rows(&mut rt).len(), 1, "no second sketch");
+}
+
+#[test]
 fn the_browser_opens_hides_and_deletes_the_chosen_3d_sketch() {
     let _lease = crate::test_context::acquire();
     let mut rt = part_with_a_sketch();

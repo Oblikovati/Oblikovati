@@ -168,52 +168,42 @@ pub(crate) fn bundle_with_env(
     stage: &Path,
     env: &WindowsDllEnv,
 ) -> BuildResult<()> {
-    let sysroot = runner.output(root, "rustc", &["--print", "sysroot"])?;
-    let readobj = Path::new(sysroot.trim())
-        .join("lib/rustlib")
-        .join(platform.target)
-        .join("bin/llvm-readobj.exe");
+    let readobj = llvm_readobj_path(root, runner, platform.target)?;
+    let readobj_s = readobj.to_string_lossy();
     let mut pending = source_files(&stage.join("bin"))?;
     let mut copied = BTreeSet::new();
+    let ctx = (root, platform, stage, env);
     while let Some(binary) = pending.pop() {
-        let output = runner.output(
-            root,
-            &readobj.to_string_lossy(),
-            &["--coff-imports", &binary.to_string_lossy()],
-        )?;
-        stage_imported_dlls(
-            root,
-            platform,
-            stage,
-            env,
-            &output,
-            &mut copied,
-            &mut pending,
-        )?;
+        let bin = binary.to_string_lossy();
+        let output = runner.output(root, &readobj_s, &["--coff-imports", &bin])?;
+        stage_imported_dlls(ctx, &output, &mut copied, &mut pending)?;
     }
     Ok(())
 }
 
+fn llvm_readobj_path(root: &Path, runner: &dyn Runner, target: &str) -> BuildResult<PathBuf> {
+    let sysroot = runner.output(root, "rustc", &["--print", "sysroot"])?;
+    Ok(Path::new(sysroot.trim())
+        .join("lib/rustlib")
+        .join(target)
+        .join("bin/llvm-readobj.exe"))
+}
+
 fn stage_imported_dlls(
-    root: &Path,
-    platform: Platform,
-    stage: &Path,
-    env: &WindowsDllEnv,
+    (root, platform, stage, env): (&Path, Platform, &Path, &WindowsDllEnv),
     readobj_output: &str,
     copied: &mut BTreeSet<String>,
     pending: &mut Vec<PathBuf>,
 ) -> BuildResult<()> {
     for name in imports(readobj_output) {
-        if is_system_dll(&name, env.system32.as_deref()) {
+        if is_system_dll(&name, env.system32.as_deref())
+            || !copied.insert(name.to_ascii_lowercase())
+        {
             continue;
         }
-        if !copied.insert(name.to_ascii_lowercase()) {
-            continue;
-        }
-        let source = resolve_dll_source(root, platform.target, &name, env);
-        let destination = stage.join("bin").join(&name);
-        copy_file(&source, &destination)?;
-        pending.push(destination);
+        let dst = stage.join("bin").join(&name);
+        copy_file(&resolve_dll_source(root, platform.target, &name, env), &dst)?;
+        pending.push(dst);
     }
     Ok(())
 }

@@ -5,6 +5,7 @@
 //! plain types are the contract between them (#4308).
 use oblikovati_api::types::Rgba;
 use std::fmt::Debug;
+use std::sync::Arc;
 
 /// Dash pattern of a sampled sketch stroke.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
@@ -93,22 +94,15 @@ impl WrappedCylinderFrame {
     /// ```
     pub fn evaluate_developed(&self, s: f64, z: f64) -> ([f64; 3], [f64; 3]) {
         let tangent = cross(self.axis, self.radial);
-        let angle = self.seam_angle + s / self.radius;
-        let (sin_a, cos_a) = angle.sin_cos();
-        let radial_dir = [
-            self.radial[0] * cos_a + tangent[0] * sin_a,
-            self.radial[1] * cos_a + tangent[1] * sin_a,
-            self.radial[2] * cos_a + tangent[2] * sin_a,
-        ];
-        let point = [
-            self.origin[0] + radial_dir[0] * self.radius + self.axis[0] * z,
-            self.origin[1] + radial_dir[1] * self.radius + self.axis[1] * z,
-            self.origin[2] + radial_dir[2] * self.radius + self.axis[2] * z,
-        ];
+        let (sin_a, cos_a) = (self.seam_angle + s / self.radius).sin_cos();
+        let radial_dir = std::array::from_fn(|i| self.radial[i] * cos_a + tangent[i] * sin_a);
+        let point = std::array::from_fn(|i| {
+            self.origin[i] + radial_dir[i] * self.radius + self.axis[i] * z
+        });
         let normal = if self.outward_normal_forward {
             radial_dir
         } else {
-            [-radial_dir[0], -radial_dir[1], -radial_dir[2]]
+            radial_dir.map(|c| -c)
         };
         (point, normal)
     }
@@ -153,6 +147,18 @@ pub enum SketchRenderPrimitive {
         width: f64,
         transient: bool,
     },
+    /// An image on the plane of a sketch, below the curves.
+    Image2D {
+        plane: SketchRenderPlane,
+        /// The lower left, lower right, upper right, and upper left corner.
+        corners: [[f64; 2]; 4],
+        /// The width and the height in pixels.
+        extent: [u32; 2],
+        /// Red, green, blue, and alpha of each pixel in sRGB, from the upper left one, row by row.
+        /// A turn, a mask, and the transparency are already in them. They are shared, thus a new
+        /// frame copies no pixels, and a renderer knows the ones that it has.
+        rgba: Arc<[u8]>,
+    },
 }
 
 impl SketchRenderPrimitive {
@@ -166,6 +172,9 @@ impl SketchRenderPrimitive {
             Self::Paths2D { plane, paths, .. } => {
                 let points = paths.iter().flatten();
                 points.map(|point| plane.to_model(*point)).collect()
+            }
+            Self::Image2D { plane, corners, .. } => {
+                corners.iter().map(|at| plane.to_model(*at)).collect()
             }
             Self::Paths3D { paths, .. } => paths.iter().flatten().copied().collect(),
         }
@@ -203,4 +212,14 @@ pub trait SketchOverlaySampler: Debug + Send + Sync {
         deflection: f64,
         palette: &SketchOverlayPalette,
     ) -> Result<SketchRenderBatch, String>;
+
+    /// The same strokes, but not the tangent handles of the splines. A sampler that has no handles
+    /// gives all its strokes.
+    fn sample_without_handles(
+        &self,
+        deflection: f64,
+        palette: &SketchOverlayPalette,
+    ) -> Result<SketchRenderBatch, String> {
+        self.sample(deflection, palette)
+    }
 }

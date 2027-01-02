@@ -41,6 +41,13 @@ impl SpatialSketchIncludedCurve {
                 self.id
             ));
         }
+        self.validate_endpoints_and_samples(points)
+    }
+
+    fn validate_endpoints_and_samples(
+        &self,
+        points: &BTreeSet<SketchEntityId>,
+    ) -> Result<(), String> {
         for endpoint in self.endpoints {
             if !points.contains(&endpoint) {
                 return Err(format!(
@@ -49,13 +56,11 @@ impl SpatialSketchIncludedCurve {
                 ));
             }
         }
-        for sample in &self.samples {
-            if !sample.iter().all(|v| v.is_finite()) {
-                return Err(format!(
-                    "spatial included curve {:?}: expected finite sample coordinates",
-                    self.id
-                ));
-            }
+        if self.samples.iter().flatten().any(|v| !v.is_finite()) {
+            return Err(format!(
+                "spatial included curve {:?}: expected finite sample coordinates",
+                self.id
+            ));
         }
         Ok(())
     }

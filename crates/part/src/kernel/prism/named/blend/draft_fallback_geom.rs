@@ -1,17 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Analytic surface classification, wedge construction, and half-space cutters for topology-changing draft (#4232).
+mod builders;
+pub(super) use builders::{build_additive_wedge, build_outside_cutter};
+
 use martensite_tkbrep::brep::BRepTool;
 use martensite_tkbrep::topexp::Explorer;
 use martensite_tkbrep::topods::{self, Face, Shape};
-use martensite_tkernel::message::ProgressRange;
 use martensite_tkernel::standard::Handle;
 use martensite_tkg3d::geom::{GeomConicalSurface, GeomCylindricalSurface, GeomPlane, GeomSurface};
 use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
-use martensite_tkmath::gp::{Axis1, Direction3, Plane3, Point3, Vector3};
-use martensite_tkprim::brep_prim_api::{BRepPrimAPIMakePrism, BRepPrimAPIMakeRevol};
-use martensite_tktopalgo::brep_builder_api::{
-    BRepBuilderAPIMakeFace, BRepBuilderAPIMakePolygon, BRepBuilderAPIMakeShape,
-};
+use martensite_tkmath::gp::{Direction3, Plane3, Point3, Vector3};
 use std::f64::consts::PI;
 
 pub(super) struct Frame {
@@ -116,64 +114,61 @@ pub(super) fn analyze_face(
     tan_draft: f64,
 ) -> Option<AnalyzedFace> {
     let ori = face_orientation_in_body(body, face)?;
-    let (surf, loc) = BRepTool::surface_with_location(face).ok()?;
-    let surf = surf
-        .get()?
-        .transformed(loc.transformation())
-        .ok()?
-        .into_cast::<dyn GeomSurface>();
+    let surf = extract_transformed_surface(face)?;
     let verts = face_sample_points(face, frame);
+    let h_far = face_h_far(&verts)?;
+    let geom = classify_lateral_surface(&surf, ori, &verts, frame)?;
+    let delta = -h_far * (tan_draft - original_draft_tan(&geom, h_far, tan_draft)?);
+    (delta.abs() > crate::tolerances::COARSE_SOLVER_TOL).then(|| AnalyzedFace {
+        face: face.clone(),
+        geom,
+        h_far,
+        additive: delta > 0.0,
+    })
+}
+
+fn extract_transformed_surface(face: &Face) -> Option<Handle<dyn GeomSurface>> {
+    let (surf, loc) = BRepTool::surface_with_location(face).ok()?;
+    Some(
+        surf.get()?
+            .transformed(loc.transformation())
+            .ok()?
+            .into_cast(),
+    )
+}
+
+fn face_h_far(verts: &[[f64; 3]]) -> Option<f64> {
     if verts.is_empty() {
         return None;
     }
-    let mut h_min = f64::INFINITY;
-    let mut h_max = f64::NEG_INFINITY;
-    for p in &verts {
-        h_min = h_min.min(p[2]);
-        h_max = h_max.max(p[2]);
-    }
-    let h_far = if h_max <= 1e-3 && h_min < -1e-4 {
-        h_min
+    let h_min = verts.iter().map(|p| p[2]).fold(f64::INFINITY, f64::min);
+    let h_max = verts.iter().map(|p| p[2]).fold(f64::NEG_INFINITY, f64::max);
+    if h_max <= 1e-3 && h_min < -1e-4 {
+        Some(h_min)
     } else if h_min >= -1e-3 && h_max > 1e-4 {
-        h_max
+        Some(h_max)
     } else {
-        return None;
-    };
+        None
+    }
+}
 
-    let geom = classify_lateral_surface(&surf, ori, &verts, frame)?;
-    let tan_orig = match &geom {
-        LateralGeom::Plane { tan_orig, .. } => *tan_orig,
+fn original_draft_tan(geom: &LateralGeom, h_far: f64, tan_draft: f64) -> Option<f64> {
+    match *geom {
+        LateralGeom::Plane { tan_orig, .. } => Some(tan_orig),
         LateralGeom::Cone {
             dr_dh,
-            outward_is_radial_out,
+            outward_is_radial_out: out,
             r0,
             ..
         } => {
-            let r_draft = if *outward_is_radial_out {
+            let r_draft = if out {
                 r0 - h_far * tan_draft
             } else {
                 r0 + h_far * tan_draft
             };
-            if r_draft <= 1e-3 {
-                return None;
-            }
-            if *outward_is_radial_out {
-                -dr_dh
-            } else {
-                *dr_dh
-            }
+            (r_draft > 1e-3).then_some(if out { -dr_dh } else { dr_dh })
         }
-    };
-    let delta_out = -h_far * (tan_draft - tan_orig);
-    if delta_out.abs() <= crate::tolerances::COARSE_SOLVER_TOL {
-        return None;
     }
-    Some(AnalyzedFace {
-        face: face.clone(),
-        geom,
-        h_far,
-        additive: delta_out > 0.0,
-    })
 }
 
 pub(super) fn classify_lateral_surface(
@@ -184,224 +179,159 @@ pub(super) fn classify_lateral_surface(
 ) -> Option<LateralGeom> {
     let s = surf.get()?;
     if s.is_instance_name("Geom_Plane") {
-        let pl = surf.downcast::<GeomPlane>().get()?.pln();
-        let dir = pl.axis().direction();
-        let mut n = [dir.x(), dir.y(), dir.z()];
-        if ori == Orientation::Reversed {
-            n = [-n[0], -n[1], -n[2]];
-        }
-        let nz = dot3(n, frame.ez);
-        let horiz_len = (1.0 - nz * nz).max(0.0).sqrt();
-        if horiz_len < 1e-3 {
-            return None;
-        }
-        let n2d = [dot3(n, frame.ex) / horiz_len, dot3(n, frame.ey) / horiz_len];
-        let t2d = [-n2d[1], n2d[0]];
-        let loc = pl.location();
-        let pl_rel = [
-            loc.x() - frame.origin[0],
-            loc.y() - frame.origin[1],
-            loc.z() - frame.origin[2],
-        ];
-        let d0 = dot3(pl_rel, n) / horiz_len;
-        let tan_orig = nz / horiz_len;
-        let mut s_min = f64::INFINITY;
-        let mut s_max = f64::NEG_INFINITY;
-        for p in verts {
-            let s_val = p[0] * t2d[0] + p[1] * t2d[1];
-            s_min = s_min.min(s_val);
-            s_max = s_max.max(s_val);
-        }
-        if s_max - s_min < crate::tolerances::COARSE_SOLVER_TOL {
-            return None;
-        }
-        return Some(LateralGeom::Plane {
-            n2d,
-            t2d,
-            d0,
-            tan_orig,
-            s_min,
-            s_max,
-        });
+        return classify_plane_surface(surf, ori, verts, frame);
     }
     if s.is_instance_name("Geom_CylindricalSurface") || s.is_instance_name("Geom_ConicalSurface") {
-        let (ax_loc, ax_dir, r0, dr_dh, direct) = if s.is_instance_name("Geom_CylindricalSurface") {
-            let cyl = surf
-                .downcast::<GeomCylindricalSurface>()
-                .get()?
-                .cylinder()
-                .ok()?;
-            let pos = cyl.position();
-            (
-                pos.location(),
-                pos.direction(),
-                cyl.radius(),
-                0.0,
-                pos.direct().ok()?,
-            )
-        } else {
-            let cone = surf.downcast::<GeomConicalSurface>().get()?.cone().ok()?;
-            let pos = cone.position();
-            let dir = pos.direction();
-            let dot_z = dir.x() * frame.ez[0] + dir.y() * frame.ez[1] + dir.z() * frame.ez[2];
-            if dot_z.abs() < 1.0 - 1e-4 {
-                return None;
-            }
-            let sign = if dot_z >= 0.0 { 1.0 } else { -1.0 };
-            let loc = pos.location();
-            let h_loc = frame.to_local([loc.x(), loc.y(), loc.z()])[2];
-            let tan_semi = cone.semi_angle().tan();
-            let r0 = cone.ref_radius() - sign * h_loc * tan_semi;
-            let dr_dh = sign * tan_semi;
-            (loc, dir, r0, dr_dh, pos.direct().ok()?)
-        };
-        let dot_z = ax_dir.x() * frame.ez[0] + ax_dir.y() * frame.ez[1] + ax_dir.z() * frame.ez[2];
-        if dot_z.abs() < 1.0 - 1e-4 {
-            return None;
-        }
-        let loc_local = frame.to_local([ax_loc.x(), ax_loc.y(), ax_loc.z()]);
-        let center = [loc_local[0], loc_local[1]];
-        let outward_is_radial_out =
-            (direct && ori == Orientation::Forward) || (!direct && ori == Orientation::Reversed);
-        let (a_min, a_max) = unwrap_angular_span(verts, center)?;
-        return Some(LateralGeom::Cone {
-            center,
-            r0,
-            dr_dh,
-            outward_is_radial_out,
-            a_min,
-            a_max,
-        });
+        return classify_cyl_or_cone_surface(surf, ori, verts, frame);
     }
     None
 }
 
-pub(super) fn build_additive_wedge(
-    item: &AnalyzedFace,
+fn classify_plane_surface(
+    surf: &Handle<dyn GeomSurface>,
+    ori: Orientation,
+    verts: &[[f64; 3]],
     frame: &Frame,
-    tan_draft: f64,
-    ext_lo: f64,
-    ext_hi: f64,
-) -> Option<Shape> {
-    let inset = 0.05; // 0.5 mm inside original body for clean boolean overlap
-    let h_far = item.h_far;
-    match &item.geom {
-        LateralGeom::Plane {
-            n2d,
-            t2d,
-            d0,
-            s_min,
-            s_max,
-            ..
-        } => {
-            let s0 = s_min - ext_lo;
-            let s1 = s_max + ext_hi;
-            let d_draft_far = d0 - h_far * tan_draft;
-            let d_back = d0 - inset;
-            let pt = |d: f64, h: f64| {
-                frame.to_world(d * n2d[0] + s0 * t2d[0], d * n2d[1] + s0 * t2d[1], h)
-            };
-            let face = make_quad_face(&[
-                pt(d_back, 0.0),
-                pt(*d0, 0.0),
-                pt(d_draft_far, h_far),
-                pt(d_back, h_far),
-            ])?;
-            let extrude_vec = frame.vec_to_world((s1 - s0) * t2d[0], (s1 - s0) * t2d[1], 0.0);
-            let mut prism = BRepPrimAPIMakePrism::new(&face, extrude_vec, true, true).ok()?;
-            prism.build(&ProgressRange::default()).ok()?;
-            prism.shape().ok().cloned()
-        }
-        LateralGeom::Cone {
-            center,
-            r0,
-            outward_is_radial_out,
-            a_min,
-            a_max,
-            ..
-        } => {
-            let a0 = a_min - ext_lo;
-            let a1 = a_max + ext_hi;
-            let span = (a1 - a0).clamp(1e-4, 2.0 * PI - 1e-4);
-            let (r_draft_far, r_back) = if *outward_is_radial_out {
-                (r0 - h_far * tan_draft, (r0 - inset).max(1e-3))
-            } else {
-                (r0 + h_far * tan_draft, r0 + inset)
-            };
-            let (ca, sa) = (a0.cos(), a0.sin());
-            let pt = |r: f64, h: f64| frame.to_world(center[0] + r * ca, center[1] + r * sa, h);
-            let face = make_quad_face(&[
-                pt(r_back, 0.0),
-                pt(*r0, 0.0),
-                pt(r_draft_far, h_far),
-                pt(r_back, h_far),
-            ])?;
-            let axis = Axis1::new(
-                frame.to_world(center[0], center[1], 0.0),
-                Direction3::new(frame.ez[0], frame.ez[1], frame.ez[2]).ok()?,
-            );
-            let mut revol = BRepPrimAPIMakeRevol::new(&face, axis, span, true).ok()?;
-            revol.build(&ProgressRange::default()).ok()?;
-            revol.shape().ok().cloned()
-        }
+) -> Option<LateralGeom> {
+    let pl = surf.downcast::<GeomPlane>().get()?.pln();
+    let (n, hlen, nz) = oriented_plane_normal(&pl, ori, frame)?;
+    let n2d = [dot3(n, frame.ex) / hlen, dot3(n, frame.ey) / hlen];
+    let t2d = [-n2d[1], n2d[0]];
+    let (s_min, s_max) = plane_s_span(verts, t2d)?;
+    let (d0, tan_orig) = (plane_d0(&pl, frame, n, hlen), nz / hlen);
+    Some(make_plane_geom(n2d, t2d, (d0, tan_orig), (s_min, s_max)))
+}
+
+fn make_plane_geom(
+    n2d: [f64; 2],
+    t2d: [f64; 2],
+    (d0, tan_orig): (f64, f64),
+    (s_min, s_max): (f64, f64),
+) -> LateralGeom {
+    LateralGeom::Plane {
+        n2d,
+        t2d,
+        d0,
+        tan_orig,
+        s_min,
+        s_max,
     }
 }
 
-pub(super) fn build_outside_cutter(
-    clip: &ClipSurface,
+fn plane_d0(pl: &Plane3, frame: &Frame, n: [f64; 3], horiz_len: f64) -> f64 {
+    let loc = pl.location();
+    let pl_rel = [
+        loc.x() - frame.origin[0],
+        loc.y() - frame.origin[1],
+        loc.z() - frame.origin[2],
+    ];
+    dot3(pl_rel, n) / horiz_len
+}
+
+fn oriented_plane_normal(
+    pl: &Plane3,
+    ori: Orientation,
     frame: &Frame,
-    h_lo: f64,
-    h_hi: f64,
-    span_h: f64,
-) -> Option<Shape> {
-    let pad_h = span_h.max(0.5);
-    let hb = h_lo - pad_h;
-    let ht = h_hi + pad_h;
-    let big = 50.0;
-    match clip {
-        ClipSurface::Plane { n2d, d0, tan_slope } => {
-            let t2d = [-n2d[1], n2d[0]];
-            let db = d0 - hb * tan_slope;
-            let dt = d0 - ht * tan_slope;
-            let pt = |d: f64, h: f64| {
-                frame.to_world(d * n2d[0] - big * t2d[0], d * n2d[1] - big * t2d[1], h)
-            };
-            let face =
-                make_quad_face(&[pt(db, hb), pt(db + big, hb), pt(dt + big, ht), pt(dt, ht)])?;
-            let vec = frame.vec_to_world(2.0 * big * t2d[0], 2.0 * big * t2d[1], 0.0);
-            let mut prism = BRepPrimAPIMakePrism::new(&face, vec, true, true).ok()?;
-            prism.build(&ProgressRange::default()).ok()?;
-            prism.shape().ok().cloned()
-        }
-        ClipSurface::Cone {
-            center,
-            r0,
-            dr_dh,
-            outward_is_radial_out,
-        } => {
-            let rb = (r0 + hb * dr_dh).max(1e-3);
-            let rt = (r0 + ht * dr_dh).max(1e-3);
-            let (r_in_b, r_out_b, r_in_t, r_out_t) = if *outward_is_radial_out {
-                (rb, rb + big, rt, rt + big)
-            } else {
-                (1e-3, rb, 1e-3, rt)
-            };
-            let pt = |r: f64, h: f64| frame.to_world(center[0] + r, center[1], h);
-            let face = make_quad_face(&[
-                pt(r_in_b, hb),
-                pt(r_out_b, hb),
-                pt(r_out_t, ht),
-                pt(r_in_t, ht),
-            ])?;
-            let axis = Axis1::new(
-                frame.to_world(center[0], center[1], 0.0),
-                Direction3::new(frame.ez[0], frame.ez[1], frame.ez[2]).ok()?,
-            );
-            let mut revol = BRepPrimAPIMakeRevol::full(&face, axis, true).ok()?;
-            revol.build(&ProgressRange::default()).ok()?;
-            revol.shape().ok().cloned()
-        }
+) -> Option<([f64; 3], f64, f64)> {
+    let dir = pl.axis().direction();
+    let s = if ori == Orientation::Reversed {
+        -1.0
+    } else {
+        1.0
+    };
+    let n = [s * dir.x(), s * dir.y(), s * dir.z()];
+    let nz = dot3(n, frame.ez);
+    let horiz_len = (1.0 - nz * nz).max(0.0).sqrt();
+    (horiz_len >= 1e-3).then_some((n, horiz_len, nz))
+}
+
+fn plane_s_span(verts: &[[f64; 3]], t2d: [f64; 2]) -> Option<(f64, f64)> {
+    let (mut s_min, mut s_max) = (f64::INFINITY, f64::NEG_INFINITY);
+    for p in verts {
+        let s_val = p[0] * t2d[0] + p[1] * t2d[1];
+        s_min = s_min.min(s_val);
+        s_max = s_max.max(s_val);
     }
+    (s_max - s_min >= crate::tolerances::COARSE_SOLVER_TOL).then_some((s_min, s_max))
+}
+
+fn classify_cyl_or_cone_surface(
+    surf: &Handle<dyn GeomSurface>,
+    ori: Orientation,
+    verts: &[[f64; 3]],
+    frame: &Frame,
+) -> Option<LateralGeom> {
+    let (ax_loc, ax_dir, r0, dr_dh, direct) = extract_axial_params(surf, frame)?;
+    if dot3([ax_dir.x(), ax_dir.y(), ax_dir.z()], frame.ez).abs() < 1.0 - 1e-4 {
+        return None;
+    }
+    let loc = frame.to_local([ax_loc.x(), ax_loc.y(), ax_loc.z()]);
+    let center = [loc[0], loc[1]];
+    let span = unwrap_angular_span(verts, center)?;
+    let out = direct == (ori == Orientation::Forward);
+    Some(make_cone_geom(center, (r0, dr_dh, out), span))
+}
+
+fn make_cone_geom(
+    center: [f64; 2],
+    (r0, dr_dh, outward_is_radial_out): (f64, f64, bool),
+    (a_min, a_max): (f64, f64),
+) -> LateralGeom {
+    LateralGeom::Cone {
+        center,
+        r0,
+        dr_dh,
+        outward_is_radial_out,
+        a_min,
+        a_max,
+    }
+}
+
+fn extract_axial_params(surf: &Handle<dyn GeomSurface>, frame: &Frame) -> Option<AxialParams> {
+    if surf.get()?.is_instance_name("Geom_CylindricalSurface") {
+        extract_cylinder_params(surf)
+    } else {
+        extract_cone_params(surf, frame)
+    }
+}
+
+type AxialParams = (Point3, Direction3, f64, f64, bool);
+
+fn extract_cylinder_params(surf: &Handle<dyn GeomSurface>) -> Option<AxialParams> {
+    let cyl = surf
+        .downcast::<GeomCylindricalSurface>()
+        .get()?
+        .cylinder()
+        .ok()?;
+    let pos = cyl.position();
+    Some((
+        pos.location(),
+        pos.direction(),
+        cyl.radius(),
+        0.0,
+        pos.direct().ok()?,
+    ))
+}
+
+fn extract_cone_params(surf: &Handle<dyn GeomSurface>, frame: &Frame) -> Option<AxialParams> {
+    let cone = surf.downcast::<GeomConicalSurface>().get()?.cone().ok()?;
+    let pos = cone.position();
+    let dir = pos.direction();
+    let dot_z = dir.x() * frame.ez[0] + dir.y() * frame.ez[1] + dir.z() * frame.ez[2];
+    if dot_z.abs() < 1.0 - 1e-4 {
+        return None;
+    }
+    let sign = if dot_z >= 0.0 { 1.0 } else { -1.0 };
+    let loc = pos.location();
+    let h_loc = frame.to_local([loc.x(), loc.y(), loc.z()])[2];
+    let tan_semi = cone.semi_angle().tan();
+    Some((
+        loc,
+        dir,
+        cone.ref_radius() - sign * h_loc * tan_semi,
+        sign * tan_semi,
+        pos.direct().ok()?,
+    ))
 }
 
 pub(super) fn face_orientation_in_body(body: &Shape, face: &Face) -> Option<Orientation> {
@@ -460,18 +390,6 @@ fn unwrap_angular_span(verts: &[[f64; 3]], center: [f64; 2]) -> Option<(f64, f64
         return None;
     }
     Some((min, max))
-}
-
-fn make_quad_face(pts: &[Point3; 4]) -> Option<Shape> {
-    let mut poly = BRepBuilderAPIMakePolygon::new();
-    for p in pts {
-        poly.add_point(*p).ok()?;
-    }
-    poly.close().ok()?;
-    let wire = poly.wire().ok()?.clone();
-    let mut face = BRepBuilderAPIMakeFace::from_wire(&wire, true).ok()?;
-    face.build(&ProgressRange::default()).ok()?;
-    face.shape().ok().cloned()
 }
 
 fn dot3(a: [f64; 3], b: [f64; 3]) -> f64 {

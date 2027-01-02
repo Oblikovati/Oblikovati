@@ -40,6 +40,24 @@ fn checked_units(args: SetDocumentUnitsArgs) -> Result<DocumentUnitsInfo, Error>
 
 fn set_units(ws: &mut WorkspaceState, now: &str, request: &[u8]) -> Reply {
     let method = METHOD_DOCUMENTS_SET_UNITS;
+    let asked = resolve_drawing_units(method, now, request)?;
+    let id = ws
+        .active_document_id()
+        .ok_or_else(|| Error(format!("{method}: expected an open drawing")))?;
+    let set = ws.edit_drawing(id, "Document Units", |drawing| {
+        drawing
+            .set_length_unit(&asked.length_unit)
+            .map_err(|cause| domain_err("document units", cause.to_string()))
+    });
+    set.map_err(|cause| Error(cause.to_string()))?;
+    encode_wire_reply(&asked)
+}
+
+fn resolve_drawing_units(
+    method: &str,
+    now: &str,
+    request: &[u8],
+) -> Result<DocumentUnitsInfo, Error> {
     let mut args: SetDocumentUnitsArgs = decode_wire_arguments(method, request)?;
     let unit = args
         .length_unit
@@ -52,14 +70,7 @@ fn set_units(ws: &mut WorkspaceState, now: &str, request: &[u8]) -> Reply {
             "{method}: a drawing keeps only a length unit; expected {stored:?}, got {asked:?}"
         )));
     }
-    let id = ws.active_document_id();
-    let id = id.ok_or_else(|| Error(format!("{method}: expected an open drawing")))?;
-    let set = ws.edit_drawing(id, "Document Units", |drawing| {
-        let set = drawing.set_length_unit(&asked.length_unit);
-        set.map_err(|cause| domain_err("document units", cause.to_string()))
-    });
-    set.map_err(|cause| Error(cause.to_string()))?;
-    encode_wire_reply(&asked)
+    Ok(asked)
 }
 
 #[cfg(test)]

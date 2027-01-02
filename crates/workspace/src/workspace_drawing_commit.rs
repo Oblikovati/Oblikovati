@@ -228,14 +228,7 @@ impl<F: DocumentFiles> Workspace<F> {
         guids: &mut dyn GuidSource,
     ) -> Result<CommandLineResult, WorkspaceError> {
         self.drawing_in_front()?;
-        let front = self.state.active_document_id();
-        let model = match self.state.find_open_by_path(file) {
-            Some(open) => open,
-            None => self.open_document(file, version, guids)?,
-        };
-        if let Some(front) = front {
-            self.state.set_active_document(front)?;
-        }
+        let model = self.open_model_behind_front(file, version, guids)?;
         let model = self.state.require_document(model)?;
         if !matches!(model.kind(), DocumentKind::Part | DocumentKind::Assembly) {
             return Err(WorkspaceError::Invalid(format!(
@@ -245,6 +238,23 @@ impl<F: DocumentFiles> Workspace<F> {
         }
         let path = model.path().unwrap_or(file).to_string_lossy().into_owned();
         Ok(self.edit_active_tool_field("model", PanelValue::Text(path)))
+    }
+
+    fn open_model_behind_front(
+        &mut self,
+        file: &Path,
+        version: &str,
+        guids: &mut dyn GuidSource,
+    ) -> Result<DocumentId, WorkspaceError> {
+        let front = self.state.active_document_id();
+        let model = match self.state.find_open_by_path(file) {
+            Some(open) => open,
+            None => self.open_document(file, version, guids)?,
+        };
+        if let Some(front) = front {
+            self.state.set_active_document(front)?;
+        }
+        Ok(model)
     }
 
     /// The new panel of a view starts with values from the drawing. A model that has no file is
@@ -334,20 +344,29 @@ pub(crate) fn commit_drawing_tool<F: DocumentFiles>(
 ) -> Result<String, WorkspaceError> {
     let source = source_text(ws, values)?;
     let model = model_of_new_view(ws, doc_id, tool, values)?;
-    let label = tool.panel_spec().title;
     let mut changed = ws.state.require_drawing(doc_id)?.document().clone();
     let message = change_drawing(&mut changed, model.as_deref(), tool, source.as_deref())?;
-    if values.get("justification") == Some(&PanelValue::Choice("Fixed".into())) {
-        // Only the changed drawing knows the models of its new views.
-        let open = ws.state.drawing_models(doc_id, &changed)?;
-        DrawingCommandSlice::hold_fixed_views(&mut changed, &open.models())?;
-    }
-    ws.state.edit_drawing(doc_id, label, |doc| {
-        *doc = changed;
-        Ok(())
-    })?;
+    hold_fixed_if_requested(&mut ws.state, doc_id, values, &mut changed)?;
+    ws.state
+        .edit_drawing(doc_id, tool.panel_spec().title, |doc| {
+            *doc = changed;
+            Ok(())
+        })?;
     ws.state.relink_document_references(doc_id);
     Ok(message)
+}
+
+fn hold_fixed_if_requested(
+    state: &mut crate::workspace_state::WorkspaceState,
+    doc_id: DocumentId,
+    values: &BTreeMap<String, PanelValue>,
+    changed: &mut DrawingDocument,
+) -> Result<(), WorkspaceError> {
+    if values.get("justification") == Some(&PanelValue::Choice("Fixed".into())) {
+        let open = state.drawing_models(doc_id, changed)?;
+        DrawingCommandSlice::hold_fixed_views(changed, &open.models())?;
+    }
+    Ok(())
 }
 
 /// The model that a new base view gives to its drawing. A drawing without a model takes the model

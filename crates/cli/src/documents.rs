@@ -12,22 +12,36 @@ pub(super) fn execute<F: DocumentFiles>(
     source: &mut dyn GuidSource,
     output: &mut dyn Write,
 ) -> Result<(), String> {
+    check_operand_count(command, args)?;
+    let ver = BuildIdentity::parse(BUILD_MANIFEST)?.version;
+    let mut ws = Workspace::new(files);
+    let doc = open_source_document(&mut ws, command, &args[0], &ver, source)?;
+    if command == "save-as" {
+        return save_as(&mut ws, doc, &args[1], &ver, source, output);
+    }
+    report_open(&ws, doc, &args[0], output)
+}
+
+fn check_operand_count(command: &str, args: &[OsString]) -> Result<(), String> {
     let required = if command == "open" { 1 } else { 2 };
     if args.len() != required {
         return Err(format!(
             "{command}: expected {required} path operand(s), got {args:?}"
         ));
     }
-    let ver = BuildIdentity::parse(BUILD_MANIFEST)?.version;
-    let mut ws = Workspace::new(files);
-    let src = Path::new(&args[0]);
-    let doc = ws
-        .open_document(src, &ver, source)
-        .map_err(|e| format!("{command}: open {src:?}: {e}"))?;
-    if command == "save-as" {
-        return save_as(&mut ws, doc, &args[1], &ver, source, output);
-    }
-    report_open(&ws, doc, &args[0], output)
+    Ok(())
+}
+
+fn open_source_document<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    command: &str,
+    arg: &OsString,
+    ver: &str,
+    source: &mut dyn GuidSource,
+) -> Result<DocumentId, String> {
+    let src = Path::new(arg);
+    ws.open_document(src, ver, source)
+        .map_err(|e| format!("{command}: open {src:?}: {e}"))
 }
 
 fn report_open<F: DocumentFiles>(

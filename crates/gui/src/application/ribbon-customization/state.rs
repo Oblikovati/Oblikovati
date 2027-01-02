@@ -1,112 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Session-local applied commands and a separate editable draft per ribbon tab.
 use super::Category;
-pub(super) use super::command_catalog::COMMANDS;
-use crate::{GuiSketchConstraint, GuiSketchTool};
-use crate::{application::viewport_orientation::ZoomAction, ribbon::RibbonTab};
+pub(super) use super::catalog_bridge::{all_commands, from_xml_id};
+pub(super) use super::command::Command;
+use crate::ribbon::RibbonTab;
 use std::collections::{BTreeMap, BTreeSet};
 
-#[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub(super) enum Command {
-    Separator,
-    Drawing2D,
-    Pdf3D,
-    ExportPdf3D,
-    ZParallel,
-    Sketches,
-    Annotations,
-    Tool(GuiSketchTool),
-    Constraint(GuiSketchConstraint),
-    Dimension,
-    Measure,
-    CancelSketch,
-    FinishSketch,
-    Zoom(ZoomAction),
-}
-impl Command {
-    pub(super) fn id(self) -> &'static str {
-        match self {
-            Self::Separator => "separator",
-            Self::Drawing2D => "drawing-2d",
-            Self::Pdf3D => "pdf-3d",
-            Self::ExportPdf3D => "export-pdf-3d",
-            Self::ZParallel => "constraint-z-parallel",
-            Self::Sketches => "sketch-visibility",
-            Self::Annotations => "annotations-visibility",
-            Self::Measure => "measure",
-            Self::Dimension => "dimension",
-            Self::CancelSketch => "sketch-cancel",
-            Self::FinishSketch => "sketch-finish",
-            Self::Zoom(ZoomAction::Zoom) => "view-zoom",
-            Self::Zoom(ZoomAction::All) => "view-zoom-all",
-            Self::Zoom(ZoomAction::Window) => "view-zoom-window",
-            Self::Zoom(ZoomAction::Selected) => "view-zoom-selected",
-            Self::Tool(tool) => match tool {
-                GuiSketchTool::Line => "sketch-line",
-                GuiSketchTool::MidpointLine => "sketch-midpoint-line",
-                GuiSketchTool::Rectangle => "sketch-rectangle",
-                GuiSketchTool::Circle => "sketch-circle",
-                GuiSketchTool::Point => "sketch-point",
-                GuiSketchTool::CenterPointArc => "sketch-center-arc",
-                GuiSketchTool::Ellipse => "sketch-ellipse",
-                GuiSketchTool::Fillet => "sketch-fillet",
-                GuiSketchTool::Chamfer => "sketch-chamfer",
-                GuiSketchTool::Text => "sketch-text",
-                GuiSketchTool::GeometryText => "sketch-geometry-text",
-                GuiSketchTool::CenterRectangle => "sketch-center-rectangle",
-                GuiSketchTool::ThreePointRectangle => "sketch-three-point-rectangle",
-                GuiSketchTool::ThreePointCenterRectangle => "sketch-three-point-center-rectangle",
-                GuiSketchTool::ThreePointCircle => "sketch-three-point-circle",
-                GuiSketchTool::TangentCircle => "sketch-tangent-circle",
-                GuiSketchTool::ThreePointArc => "sketch-three-point-arc",
-                GuiSketchTool::TangentArc => "sketch-tangent-arc",
-                GuiSketchTool::SplineInterpolation => "sketch-spline-interpolation",
-                GuiSketchTool::SplineControlVertex => "sketch-spline-control-vertex",
-                GuiSketchTool::BridgeCurve => "sketch-bridge-curve",
-                GuiSketchTool::Polygon => "sketch-polygon",
-                GuiSketchTool::SlotCenterToCenter => "sketch-slot-center-to-center",
-                GuiSketchTool::SlotOverall => "sketch-slot-overall",
-                GuiSketchTool::SlotCenterPoint => "sketch-slot-center-point",
-                GuiSketchTool::SlotArc => "sketch-slot-arc",
-                GuiSketchTool::SlotCenterPointArc => "sketch-slot-center-point-arc",
-                GuiSketchTool::EquationCurve => "sketch-equation-curve",
-            },
-            Self::Constraint(constraint) => match constraint {
-                GuiSketchConstraint::Horizontal => "constraint-horizontal",
-                GuiSketchConstraint::Vertical => "constraint-vertical",
-                GuiSketchConstraint::Coincident => "constraint-coincident",
-                GuiSketchConstraint::Fix => "constraint-fix",
-                GuiSketchConstraint::Parallel => "constraint-parallel",
-                GuiSketchConstraint::Perpendicular => "constraint-perpendicular",
-                GuiSketchConstraint::Collinear => "constraint-collinear",
-                GuiSketchConstraint::Equal => "constraint-equal",
-                GuiSketchConstraint::Concentric => "constraint-concentric",
-                GuiSketchConstraint::Tangent => "constraint-tangent",
-                GuiSketchConstraint::Symmetric => "constraint-symmetric",
-                GuiSketchConstraint::Smooth => "constraint-smooth",
-            },
-        }
-    }
-    pub(super) fn label(self) -> &'static str {
-        match self {
-            Self::Separator => "<Separator>",
-            Self::Drawing2D => "2-D Drawing",
-            Self::Pdf3D => "3D PDF",
-            Self::ExportPdf3D => "3D PDF Export",
-            Self::ZParallel => "Z Parallel",
-            Self::Sketches => "2D Sketches",
-            Self::Annotations => "3D Annotations",
-            Self::Tool(GuiSketchTool::Circle) => "Circle (Center Point)",
-            Self::Tool(tool) => tool.label(),
-            Self::Constraint(constraint) => constraint.label(),
-            Self::Dimension => "Dimension",
-            Self::Measure => "Measure",
-            Self::CancelSketch => "Cancel Sketch",
-            Self::FinishSketch => "Finish Sketch",
-            Self::Zoom(zoom) => zoom.label(),
-        }
-    }
-}
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub(super) struct Entry {
     pub command: Command,
@@ -141,10 +40,12 @@ pub(super) struct Draft {
     pub source_descending: bool,
 }
 impl Draft {
+    /// Replaces the applied ribbon customization settings and resets the active draft to match.
     pub fn load_applied(&mut self, settings: BTreeMap<RibbonTab, Vec<Entry>>) {
         self.applied = settings;
         self.open(self.target);
     }
+    /// Opens a fresh editing session targeting the given ribbon tab from the applied settings.
     pub fn open(&mut self, target: RibbonTab) {
         self.staged = self.applied.clone();
         self.removed.clear();
@@ -160,9 +61,11 @@ impl Draft {
         self.category = Category::All;
         self.source_descending = false;
     }
+    /// Returns the staged customization rows for the currently targeted ribbon tab.
     pub fn rows(&self) -> &[Entry] {
         self.staged.get(&self.target).map_or(&[], Vec::as_slice)
     }
+    /// Returns the currently applied customization rows for the given ribbon tab.
     pub fn applied(&self, tab: RibbonTab) -> &[Entry] {
         self.applied.get(&tab).map_or(&[], Vec::as_slice)
     }
@@ -170,12 +73,15 @@ impl Draft {
     pub(super) fn applied_mut(&mut self, tab: RibbonTab, entries: Vec<Entry>) {
         self.applied.insert(tab, entries);
     }
+    /// Returns the full staged customization map across all ribbon tabs.
     pub fn snapshot(&self) -> &BTreeMap<RibbonTab, Vec<Entry>> {
         &self.staged
     }
+    /// Returns the full applied customization map across all ribbon tabs.
     pub fn applied_snapshot(&self) -> &BTreeMap<RibbonTab, Vec<Entry>> {
         &self.applied
     }
+    /// Updates the expanded placement flag for a command across applied, staged, and removed entries.
     pub fn relocate(&mut self, tab: RibbonTab, command: Command, expanded: bool) {
         for lists in [&mut self.applied, &mut self.staged, &mut self.removed] {
             if let Some(entries) = lists.get_mut(&tab) {
@@ -185,6 +91,7 @@ impl Draft {
             }
         }
     }
+    /// Replaces the staged customization entries with an imported map and marks affected tabs changed.
     pub fn import(&mut self, staged: BTreeMap<RibbonTab, Vec<Entry>>) {
         self.changed_tabs.extend(self.staged.keys().copied());
         self.changed_tabs.extend(staged.keys().copied());
@@ -200,12 +107,15 @@ impl Draft {
         self.source_selection = SourceSelection::Ordinary;
         self.normalize();
     }
+    /// Returns whether any ribbon tab has unapplied customization changes.
     pub fn changed(&self) -> bool {
         !self.changed_tabs.is_empty()
     }
+    /// Returns whether the currently targeted ribbon tab has unapplied customization changes.
     pub fn target_changed(&self) -> bool {
         self.changed_tabs.contains(&self.target)
     }
+    /// Switches the active customization target tab and reconciles source and target selections.
     pub fn switch(&mut self, target: RibbonTab) {
         self.target = target;
         self.selected = None;
@@ -220,10 +130,12 @@ impl Draft {
         self.source_extra = additional;
         self.source_selection = SourceSelection::Ordinary;
     }
+    /// Returns whether a command is eligible to be added to the active target tab under the current category.
     pub fn available(&self, command: Command) -> bool {
         (command == Command::Separator || !self.rows().iter().any(|row| row.command == command))
             && self.category.contains(command)
     }
+    /// Changes the active command category filter and adjusts the source selection accordingly.
     pub fn set_category(&mut self, category: Category) {
         self.category = category;
         self.source = self.source.map(|command| {
@@ -236,8 +148,9 @@ impl Draft {
         self.source_extra.clear();
         self.source_selection = SourceSelection::Ordinary;
     }
+    /// Returns the sorted list of commands currently available to add to the target tab.
     pub fn available_commands(&self) -> Vec<Command> {
-        let mut commands: Vec<_> = COMMANDS
+        let mut commands: Vec<_> = all_commands()
             .into_iter()
             .filter(|command| self.available(*command))
             .collect();
@@ -251,77 +164,88 @@ impl Draft {
         });
         commands
     }
+    /// Toggles the sort direction of the available commands list.
     pub fn reverse_source_order(&mut self) {
         self.source_descending = !self.source_descending;
         if let SourceSelection::Range(_) = self.source_selection {
             self.source_selection = SourceSelection::Ordinary;
         }
     }
+    /// Transfers the selected source commands into the staged target tab entries.
     pub fn add(&mut self) {
-        let Some(command) = self.source.filter(|command| self.available(*command)) else {
+        let Some(command) = self.source.filter(|c| self.available(*c)) else {
             return;
         };
         let available = self.available_commands();
+        let commands = self.selected_source_commands(command, &available);
+        let index = self.insert_target_commands(&commands);
+        self.selected = Some(index);
+        self.target_extra = (index + 1..index + commands.len()).collect();
+        self.target_extent = Some(index + commands.len() - 1);
+        self.mark_changed();
+        self.advance_source_after_add(command, commands.len(), available);
+    }
+
+    fn selected_source_commands(&self, command: Command, available: &[Command]) -> Vec<Command> {
         let mut commands: Vec<_> = available
             .iter()
             .copied()
-            .filter(|candidate| *candidate == command || self.source_extra.contains(candidate))
+            .filter(|c| *c == command || self.source_extra.contains(c))
             .collect();
-        // Ctrl+A retains a focused row as the first entry of the transfer.
         if let SourceSelection::Visible = self.source_selection
-            && let Some(anchor) = commands.iter().position(|candidate| *candidate == command)
+            && let Some(anchor) = commands.iter().position(|c| *c == command)
         {
             commands[..=anchor].rotate_right(1);
         }
-        let index = self.selected.map_or(self.rows().len(), |index| {
-            (index + 1).min(self.rows().len())
-        });
+        commands
+    }
+
+    fn insert_target_commands(&mut self, commands: &[Command]) -> usize {
+        let len = self.rows().len();
+        let index = self.selected.map_or(len, |i| (i + 1).min(len));
         let entries: Vec<_> = commands
             .iter()
-            .map(|command| self.restore_or_default(*command))
+            .map(|c| self.restore_or_default(*c))
             .collect();
         let rows = self.staged.entry(self.target).or_default();
         for (offset, entry) in entries.into_iter().enumerate() {
             rows.insert(index + offset, entry);
         }
-        self.selected = Some(index);
-        self.target_extra = (index + 1..index + commands.len()).collect();
-        self.target_extent = Some(index + commands.len() - 1);
-        self.mark_changed();
-        let successor = if commands.len() == 1 {
-            available
-                .into_iter()
-                .skip_while(|item| *item != command)
-                .nth(1)
-        } else {
-            None
-        };
+        index
+    }
+
+    fn advance_source_after_add(
+        &mut self,
+        command: Command,
+        count: usize,
+        available: Vec<Command>,
+    ) {
+        let successor = (count == 1)
+            .then(|| {
+                available
+                    .into_iter()
+                    .skip_while(|item| *item != command)
+                    .nth(1)
+            })
+            .flatten();
         self.source_extra.clear();
         self.source_selection = SourceSelection::Ordinary;
         if command != Command::Separator {
             self.source = successor;
         }
     }
+
+    /// Removes the selected entries from the staged target tab and records them for potential restoration.
     pub fn remove(&mut self) {
         let Some(index) = self.selected.filter(|index| *index < self.rows().len()) else {
             return;
         };
-        let Some(rows) = self.staged.get_mut(&self.target) else {
+        let Some((removed, next)) = self.remove_selected_rows(index) else {
             return;
         };
-        let mut indices = self.target_extra.clone();
-        indices.insert(index);
-        let mut removed = Vec::new();
-        for selected in indices.iter().rev() {
-            if *selected < rows.len() {
-                removed.push(rows.remove(*selected));
-            }
-        }
-        let next = index - indices.range(..index).count();
-        self.selected = (!rows.is_empty()).then_some(next.min(rows.len().saturating_sub(1)));
+        self.selected = next;
         self.target_extra.clear();
         self.target_extent = None;
-        removed.reverse();
         let first = removed.first().map(|entry| entry.command);
         self.removed.entry(self.target).or_default().extend(removed);
         self.source = first.filter(|command| self.available(*command));
@@ -330,17 +254,31 @@ impl Draft {
         self.mark_changed();
         self.normalize();
     }
+
+    fn remove_selected_rows(&mut self, index: usize) -> Option<(Vec<Entry>, Option<usize>)> {
+        let rows = self.staged.get_mut(&self.target)?;
+        let mut indices = self.target_extra.clone();
+        indices.insert(index);
+        let mut removed = Vec::new();
+        for &selected in indices.iter().rev() {
+            if selected < rows.len() {
+                removed.push(rows.remove(selected));
+            }
+        }
+        removed.reverse();
+        let next = index - indices.range(..index).count();
+        let selected = (!rows.is_empty()).then_some(next.min(rows.len().saturating_sub(1)));
+        Some((removed, selected))
+    }
+
+    /// Moves a single selected target entry up or down by `delta` positions.
     pub fn move_selected(&mut self, delta: isize) {
         if !self.target_extra.is_empty() {
             return;
         }
-        let Some(index) = self.selected else {
-            return;
-        };
-        let Some(next) = index
-            .checked_add_signed(delta)
-            .filter(|next| *next < self.rows().len())
-        else {
+        let len = self.rows().len();
+        let Some(index) = self.selected else { return };
+        let Some(next) = index.checked_add_signed(delta).filter(|n| *n < len) else {
             return;
         };
         let Some(rows) = self.staged.get_mut(&self.target) else {
@@ -351,6 +289,7 @@ impl Draft {
         self.target_extent = None;
         self.mark_changed();
     }
+    /// Updates the large-icon and text-visibility flags on a staged target entry.
     pub fn set_options(&mut self, index: usize, large: bool, text: bool) {
         let Some(entry) = self
             .staged
@@ -365,6 +304,7 @@ impl Draft {
             self.mark_changed();
         }
     }
+    /// Commits all staged customization changes to the applied state.
     pub fn apply(&mut self) {
         self.normalize();
         self.retained_panels
@@ -378,19 +318,23 @@ impl Draft {
         self.changed_tabs.clear();
         self.removed.clear();
     }
+    /// Marks the currently targeted ribbon tab as having unapplied changes.
     pub fn mark_changed(&mut self) {
         self.changed_tabs.insert(self.target);
     }
+    /// Sets a single source command selection and clears any multi-select state.
     pub fn reset_source_selection(&mut self, command: Command) {
         self.source = Some(command);
         self.source_extra.clear();
         self.source_selection = SourceSelection::Ordinary;
     }
+    /// Sets a single target row selection and clears any multi-select state.
     pub fn reset_target_selection(&mut self, index: usize) {
         self.selected = Some(index);
         self.target_extra.clear();
         self.target_extent = None;
     }
+    /// Selects all visible source commands while preserving the current anchor if visible.
     pub fn select_visible_source(&mut self, visible: &[Command]) {
         let Some(first) = visible.first().copied() else {
             return;
@@ -407,6 +351,7 @@ impl Draft {
             .collect();
         self.source_selection = SourceSelection::Visible;
     }
+    /// Selects every staged row in the active target tab.
     pub fn select_all_target(&mut self) {
         let count = self.rows().len();
         if count == 0 {
@@ -417,12 +362,11 @@ impl Draft {
         self.target_extra = (0..count).filter(|index| *index != anchor).collect();
         self.target_extent = None;
     }
+    /// Extends the source command range selection by `direction` steps.
     pub fn extend_source(&mut self, direction: isize) {
-        let Some(anchor) = self.source else {
-            return;
-        };
+        let Some(anchor) = self.source else { return };
         let available = self.available_commands();
-        let Some(index) = available.iter().position(|command| *command == anchor) else {
+        let Some(index) = available.iter().position(|c| *c == anchor) else {
             return;
         };
         let extent = match self.source_selection {
@@ -431,16 +375,14 @@ impl Draft {
         };
         let Some(next) = extent
             .checked_add_signed(direction)
-            .filter(|next| *next < available.len())
+            .filter(|n| *n < available.len())
         else {
             return;
         };
         self.source_selection = SourceSelection::Range(next);
-        self.source_extra = (index.min(next)..=index.max(next))
-            .filter(|item| *item != index)
-            .map(|item| available[item])
-            .collect();
+        self.source_extra = range_excluding(&available, index, next);
     }
+    /// Extends the target row range selection by `direction` steps.
     pub fn extend_target(&mut self, direction: isize) {
         let Some(index) = self.selected else {
             return;
@@ -474,6 +416,13 @@ impl Draft {
             expanded: false,
         }
     }
+}
+
+fn range_excluding(available: &[Command], index: usize, next: usize) -> Vec<Command> {
+    (index.min(next)..=index.max(next))
+        .filter(|&i| i != index)
+        .map(|i| available[i])
+        .collect()
 }
 
 fn sort_name(command: Command) -> String {

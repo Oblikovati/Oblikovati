@@ -12,9 +12,11 @@ pub struct BoundExpression<Id> {
 }
 
 impl<Id: Copy + Ord> BoundExpression<Id> {
+    /// Return whether both bound expressions map references to identical IDs.
     pub fn same_id_bindings(&self, other: &Self) -> bool {
         self.bindings == other.bindings
     }
+    /// Return the bound ID for a referenced parameter name, if resolved.
     pub fn reference_id(&self, name: &str) -> Option<Id> {
         let index = self
             .expression

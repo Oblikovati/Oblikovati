@@ -22,35 +22,57 @@ const RELATION_METHODS: [&str; 3] = [
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn try_prompt_modal_shell_action(&mut self, action: &GuiShellAction) -> bool {
-        if self.try_spatial_mark_action(action) {
+        if self.try_spatial_mark_action(action)
+            || self.try_assembly_modal_action(action)
+            || self.try_editor_modal_action(action)
+        {
             return true;
         }
-        if let GuiShellAction::SetPromptFrequency { prompt, frequency } = action {
-            self.apply_prompt_frequency_action(*prompt, *frequency);
-            return true;
-        }
+        self.try_modal_prompt_action(action)
+    }
+
+    fn try_modal_prompt_action(&mut self, action: &GuiShellAction) -> bool {
+        use GuiShellAction as A;
         match action {
-            GuiShellAction::SectionView(sv) => self.apply_section_view_shell_action(sv),
-            GuiShellAction::DismissConstraintDialog => drop(self.dismiss_constraint_dialog()),
-            GuiShellAction::AnswerSuppression(accepted) => self.answer_suppression(*accepted),
-            GuiShellAction::CloseSheetNotice => self.frame.sheet_notice = None,
-            GuiShellAction::StyleEditor(it) => self.style_editor_action(it),
-            GuiShellAction::Table(it) => self.table_action(it),
-            GuiShellAction::CloseComponentProperties => self.frame.component_properties = None,
-            GuiShellAction::Appearance(it) => self.appearance_action(it),
-            GuiShellAction::Relationship(it) => self.relationship_action(it),
-            GuiShellAction::Motion(it) => self.motion_action(it),
-            GuiShellAction::Analysis(it) => self.analysis_action(*it),
-            GuiShellAction::Bill(it) => self.bill_action(it),
-            GuiShellAction::Pattern(it) => self.pattern_action(it),
-            GuiShellAction::CopyComponents(it) => self.copy_action(it),
-            GuiShellAction::SimplifyAssembly(it) => self.simplify_action(it),
-            GuiShellAction::Placement(it) => self.placement_action(it),
-            GuiShellAction::ComponentCreation(it) => self.component_creation_action(it),
-            GuiShellAction::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
-            GuiShellAction::ConstrainSketch(c) => {
-                self.start_sketch_relation(constraint_command(*c))
+            A::SetPromptFrequency { prompt, frequency } => {
+                self.apply_prompt_frequency_action(*prompt, *frequency)
             }
+            A::SectionView(sv) => self.apply_section_view_shell_action(sv),
+            A::DismissConstraintDialog => drop(self.dismiss_constraint_dialog()),
+            A::AnswerSuppression(ok) => self.answer_suppression(*ok),
+            A::AnswerCloseLoop(ok) => self.answer_close_loop(*ok),
+            A::SketchMove(mv) => self.apply_sketch_move_shell_action(*mv),
+            A::ConstrainSketch(c) => self.start_sketch_relation(constraint_command(*c)),
+            _ => return false,
+        }
+        true
+    }
+
+    fn try_editor_modal_action(&mut self, action: &GuiShellAction) -> bool {
+        use GuiShellAction as A;
+        match action {
+            A::CloseSheetNotice => drop(self.close_sheet_notice()),
+            A::StyleEditor(it) => self.style_editor_action(it),
+            A::Table(it) => self.table_action(it),
+            A::CloseComponentProperties => self.frame.component_properties = None,
+            A::Appearance(it) => self.appearance_action(it),
+            _ => return false,
+        }
+        true
+    }
+
+    fn try_assembly_modal_action(&mut self, action: &GuiShellAction) -> bool {
+        use GuiShellAction as A;
+        match action {
+            A::Relationship(it) => self.relationship_action(it),
+            A::Motion(it) => self.motion_action(it),
+            A::Analysis(it) => self.analysis_action(*it),
+            A::Bill(it) => self.bill_action(it),
+            A::Pattern(it) => self.pattern_action(it),
+            A::CopyComponents(it) => self.copy_action(it),
+            A::SimplifyAssembly(it) => self.simplify_action(it),
+            A::Placement(it) => self.placement_action(it),
+            A::ComponentCreation(it) => self.component_creation_action(it),
             _ => return false,
         }
         true
@@ -59,11 +81,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The user read the cause in the notice, thus the status bar does not keep it. False when no
     /// notice is open.
     pub(super) fn dismiss_constraint_dialog(&mut self) -> bool {
-        let closed = self.frame.constraint_dialog.take().is_some();
-        if closed {
+        let Some(dialog) = self.frame.constraint_dialog.take() else {
+            return false;
+        };
+        self.frame.popup_open = false;
+        self.frame.sketch_input.refused.clear();
+        if let Some(command) = self.active_sketch_tool() {
+            if starts_tool_again(&dialog.kind) {
+                self.restart_sketch_tool(&command, Some(self.kept_sizes()));
+            }
+            self.show_sketch_tool_panel();
+            self.select_refused_sides();
+        } else {
             self.status_message = "Ready".into();
         }
-        closed
+        true
     }
 
     pub(super) fn clear_sketch_operation_prompts(&mut self) {
@@ -72,6 +104,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             ApplicationPrompt::DuplicateSketchConstraint,
             ApplicationPrompt::OverConstrainedSketch,
             ApplicationPrompt::RemoveSketchConstraintsOnMove,
+            ApplicationPrompt::CloseLoop,
+            ApplicationPrompt::RelaxSketchDimensions,
         ] {
             self.frame.shown_once_prompts.remove(&kind);
         }
@@ -90,10 +124,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Err(cause) = self.leave_edited_sketch() {
             self.status_message = cause;
         }
-        self.frame.sketch_move = None;
-        self.frame.sketch_move_picked.clear();
-        self.frame.sketch_move_base = None;
-        self.frame.sketch_move_approved_geom = false;
+        self.finish_sketch_move_session();
         self.frame.constraint_dialog = None;
         self.clear_sketch_operation_prompts();
     }
@@ -165,21 +196,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_constraint_dialog(GuiConstraintDialogKind::AlreadyExists);
     /// ```
     pub fn open_constraint_dialog(&mut self, kind: GuiConstraintDialogKind) {
-        let suppressed = match kind {
-            GuiConstraintDialogKind::AlreadyExists => {
-                self.should_suppress_prompt(ApplicationPrompt::DuplicateSketchConstraint)
-            }
-            GuiConstraintDialogKind::OverConstrained => {
-                self.should_suppress_prompt(ApplicationPrompt::OverConstrainedSketch)
-            }
-            GuiConstraintDialogKind::FixedOrReference
-            | GuiConstraintDialogKind::OverConstrainedDimension(_)
-            | GuiConstraintDialogKind::DimensionExists(_)
-            | GuiConstraintDialogKind::DimensionStaysDriven
-            | GuiConstraintDialogKind::FailedToCreate => false,
-        };
-        if !suppressed {
+        let prompt = suppressible_prompt(kind);
+        if !prompt.is_some_and(|prompt| self.should_suppress_prompt(prompt)) {
             self.frame.constraint_dialog = Some(GuiConstraintDialogState { kind });
+            self.shell.close_property_panel();
         }
     }
 
@@ -212,56 +232,45 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         res: &oblikovati_api::wire::CommandLineResult,
     ) {
         if !res.error.is_empty() {
-            self.status_message = res.error.clone();
-            if prev_cmd.is_some_and(is_sketch_command_id) {
-                self.reset_constraint_once_prompts();
-            }
-            self.maybe_open_constraint_dialog_for_error(&res.error);
-            return;
+            return self.handle_repl_submit_error(prev_cmd, &res.error);
         }
         if !res.prompt.is_empty() {
             self.status_message = res.prompt.clone();
         }
-        if self.workspace.repl().active_tool().is_none()
-            && !res.awaiting
-            && repl_committed_part_feature(prev_cmd, line)
-        {
+        let no_tool = self.workspace.repl().active_tool().is_none() && !res.awaiting;
+        if no_tool && repl_committed_part_feature(prev_cmd, line) {
             self.clear_active_sketch_for_part_feature();
         }
+    }
+
+    fn handle_repl_submit_error(&mut self, prev_cmd: Option<&str>, error: &str) {
+        self.status_message = error.to_owned();
+        if prev_cmd.is_some_and(is_sketch_command_id) {
+            self.reset_constraint_once_prompts();
+        }
+        self.maybe_open_constraint_dialog_for_error(error);
     }
 }
 
 pub(super) fn is_sketch_command_id(command_id: &str) -> bool {
-    if command_id.starts_with("Sketch.") {
-        return true;
-    }
-    command_id.starts_with("Sketch3D.")
+    command_id.starts_with("Sketch.") || command_id.starts_with("Sketch3D.")
 }
+
+const PART_FEATURE_REPL_WORDS: &[&str] = &[
+    "EXTRUDE", "REVOLVE", "LOFT", "SWEEP", "FILLET", "CHAMFER", "HOLE", "SHELL", "DRAFT", "RIB",
+    "COIL", "EMBOSS", "THICKEN", "SPLIT", "COMBINE", "MIRROR",
+];
 
 fn repl_committed_part_feature(prev_cmd: Option<&str>, line: &str) -> bool {
     if let Some(cmd) = prev_cmd {
         return !is_sketch_command_id(cmd);
     }
-    let word = line.split_whitespace().next().unwrap_or_default();
-    matches!(
-        word.to_ascii_uppercase().as_str(),
-        "EXTRUDE"
-            | "REVOLVE"
-            | "LOFT"
-            | "SWEEP"
-            | "FILLET"
-            | "CHAMFER"
-            | "HOLE"
-            | "SHELL"
-            | "DRAFT"
-            | "RIB"
-            | "COIL"
-            | "EMBOSS"
-            | "THICKEN"
-            | "SPLIT"
-            | "COMBINE"
-            | "MIRROR"
-    )
+    let word = line
+        .split_whitespace()
+        .next()
+        .unwrap_or_default()
+        .to_ascii_uppercase();
+    PART_FEATURE_REPL_WORDS.contains(&word.as_str())
 }
 
 /// The tool of a constraint button.
@@ -313,16 +322,67 @@ fn noticed_dimension(refusal: &str) -> GuiNoticedDimension {
 
 pub(super) fn constraint_dialog_kind_for_error(message: &str) -> Option<GuiConstraintDialogKind> {
     let lower = message.to_ascii_lowercase();
-    if lower.contains("already exists")
-        || (lower.contains("duplicate") && lower.contains("constraint"))
-    {
-        return Some(GuiConstraintDialogKind::AlreadyExists);
+    if lower.contains("reference or fixed geometry") {
+        return Some(GuiConstraintDialogKind::FixedOrReference);
     }
-    if lower.contains("over-constrain")
-        || lower.contains("overconstrain")
-        || (lower.contains("conflict") && lower.contains("constraint"))
-    {
+    if lower.contains("block definition") && lower.contains("expected a unique name") {
+        return Some(GuiConstraintDialogKind::BlockNameUsed);
+    }
+    if is_smooth_constraint_failure(&lower) || is_slot_creation_failure(&lower) {
+        return Some(GuiConstraintDialogKind::FailedToCreate);
+    }
+    let tells = |cause: &str| lower.contains(cause) && lower.contains("constraint");
+    if lower.contains("already exists") || tells("duplicate") {
+        return Some(duplicate_notice(&lower));
+    }
+    if lower.contains("over-constrain") || lower.contains("overconstrain") || tells("conflict") {
         return Some(GuiConstraintDialogKind::OverConstrained);
     }
     None
+}
+
+/// Fix on fixed geometry gives a tip, because the geometry has the state that the user wants.
+fn duplicate_notice(lower: &str) -> GuiConstraintDialogKind {
+    match lower.contains("sketch constraint \"ground\"") {
+        true => GuiConstraintDialogKind::AlreadyFixed,
+        false => GuiConstraintDialogKind::AlreadyExists,
+    }
+}
+
+fn is_slot_creation_failure(lower: &str) -> bool {
+    lower.contains("slot overall length")
+}
+
+fn is_smooth_constraint_failure(lower: &str) -> bool {
+    lower.contains("sketch constraint \"smooth\"")
+        || lower.contains("smooth curves ")
+        || lower.contains("smooth spline ")
+        || lower.contains("failed to create constraint")
+}
+
+/// True for a notice after which the tool starts again with the sizes that the user typed.
+fn starts_tool_again(kind: &GuiConstraintDialogKind) -> bool {
+    use GuiConstraintDialogKind as K;
+    matches!(
+        kind,
+        K::DimensionExists(_) | K::OverConstrainedDimension(_) | K::BlockNameUsed
+    )
+}
+
+/// The preference that can keep the dialog away. The other dialogs always open.
+fn suppressible_prompt(kind: GuiConstraintDialogKind) -> Option<ApplicationPrompt> {
+    use GuiConstraintDialogKind as K;
+    match kind {
+        K::AlreadyExists | K::AlreadyFixed => Some(ApplicationPrompt::DuplicateSketchConstraint),
+        K::OverConstrained => Some(ApplicationPrompt::OverConstrainedSketch),
+        K::FixedOrReference
+        | K::OverConstrainedDimension(_)
+        | K::DimensionExists(_)
+        | K::DimensionStaysDriven
+        | K::FailedToCreate
+        | K::BlockNameUsed
+        | K::NoCutEdges(_)
+        | K::TooFewPolygonSides
+        | K::TooManyPolygonSides => None,
+    }
 }

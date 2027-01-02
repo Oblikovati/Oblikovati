@@ -12,17 +12,12 @@ const MOST_LINES: f64 = 1024.0;
 /// The even-odd rule finds the material: a line enters it at each odd border and leaves it at
 /// each even border, thus holes and bodies in holes need no special case.
 pub(super) fn hatch(borders: &[PlanarCurve]) -> Vec<PlanarCurve> {
-    let chords: Vec<[[f64; 2]; 2]> = borders
-        .iter()
-        .flat_map(|border| {
-            let points = border.display_points(crate::DISPLAY_MESH.chord_error);
-            points.windows(2).map(|p| [p[0], p[1]]).collect::<Vec<_>>()
-        })
-        .map(|chord| chord.map(along_and_across))
-        .collect();
+    let chords = rotated_chords(borders);
     let levels = chords.iter().flatten().map(|p| p[1]);
-    let low = levels.clone().fold(f64::INFINITY, f64::min);
-    let high = levels.fold(f64::NEG_INFINITY, f64::max);
+    let (low, high) = (
+        levels.clone().fold(f64::INFINITY, f64::min),
+        levels.fold(f64::NEG_INFINITY, f64::max),
+    );
     if high - low <= GEOM_EPS {
         return Vec::new();
     }
@@ -31,6 +26,17 @@ pub(super) fn hatch(borders: &[PlanarCurve]) -> Vec<PlanarCurve> {
     let (first, last) = ((low / spacing).ceil(), (high / spacing).floor());
     (0..=(last - first).max(-1.0) as i64)
         .flat_map(|step| line_at(&chords, (first + step as f64) * spacing))
+        .collect()
+}
+
+fn rotated_chords(borders: &[PlanarCurve]) -> Vec<[[f64; 2]; 2]> {
+    borders
+        .iter()
+        .flat_map(|border| {
+            let points = border.display_points(crate::DISPLAY_MESH.chord_error);
+            points.windows(2).map(|p| [p[0], p[1]]).collect::<Vec<_>>()
+        })
+        .map(|chord| chord.map(along_and_across))
         .collect()
 }
 

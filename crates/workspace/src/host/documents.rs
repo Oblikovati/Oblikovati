@@ -47,16 +47,13 @@ pub(super) fn try_dispatch<F: DocumentFiles>(
     if method == METHOD_APPLICATION_API_VERSION {
         return Some(api_version());
     }
-    if let Some(reply) = super::updater::try_dispatch(&mut ws.state, version, method, request) {
-        return Some(reply);
-    }
     if method.starts_with("documents.") {
         return try_document(ws, guids, version, method, request);
     }
     if method.starts_with("transaction.") {
         return super::transactions::try_transaction(&mut ws.state, method, request);
     }
-    None
+    super::updater::try_dispatch(&mut ws.state, version, method, request)
 }
 
 fn api_version() -> Result<Vec<u8>, Error> {
@@ -112,20 +109,25 @@ fn doc_create(
 ) -> Result<Vec<u8>, Error> {
     let args: CreateDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_CREATE, request)?;
     let kind = parse_doc_kind(&args.type_)?;
-    let name = if args.name.is_empty() {
-        format!("Untitled {}", doc_kind_label(kind))
-    } else {
-        args.name
-    };
+    let name = default_doc_name(args.name, kind);
     let id = ws
         .create_document(kind, name, version, guids)
-        .map_err(|e| Error(e.to_string()))?;
-    if !args.sub_type.trim().is_empty() {
+        .map_err(ws_err)?;
+    let sub = args.sub_type.trim();
+    if !sub.is_empty() {
         ws.require_document_mut(id)
-            .map_err(|cause| Error(cause.to_string()))?
-            .declare_sub_type(args.sub_type.trim());
+            .map_err(ws_err)?
+            .declare_sub_type(sub);
     }
     encode_wire_reply(&document_info(ws, id)?)
+}
+
+fn default_doc_name(name: String, kind: DocumentKind) -> String {
+    if name.is_empty() {
+        format!("Untitled {}", doc_kind_label(kind))
+    } else {
+        name
+    }
 }
 
 fn doc_open<F: DocumentFiles>(
@@ -136,21 +138,15 @@ fn doc_open<F: DocumentFiles>(
 ) -> Result<Vec<u8>, Error> {
     let args: OpenDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_OPEN, request)?;
     if args.defer_content {
-        // The caller expects a document that does not read or update its sources.
         return Err(Error(format!(
-            "documents.open {:?}, deferContent true: expected false, because this version \
-             always reads the content",
+            "documents.open {:?}, deferContent true: expected false, because this version always reads the content",
             args.full_document_name
         )));
     }
+    let path = Path::new(&args.full_document_name);
     let id = ws
-        .open_document_with_options(
-            Path::new(&args.full_document_name),
-            args.express,
-            version,
-            guids,
-        )
-        .map_err(|e| Error(e.to_string()))?;
+        .open_document_with_options(path, args.express, version, guids)
+        .map_err(ws_err)?;
     encode_wire_reply(&document_info(&ws.state, id)?)
 }
 
@@ -229,22 +225,33 @@ fn close_one_document<F: DocumentFiles>(
     id: DocumentId,
     force: bool,
 ) -> Result<Vec<SaveWarning>, Error> {
-    let mut warnings = Vec::new();
-    if ws.state.document(id).is_none() {
-        // A component closed together with the last assembly that used it.
-        return Ok(warnings);
-    }
-    let dirty = ws.state.document(id).is_some_and(OpenDocument::is_dirty);
-    if !force && dirty {
-        let saved = ws.save_document(id, version, guids).map_err(ws_err)?;
-        warnings.extend(saved.into_iter().map(|w| SaveWarning {
+    let Some(doc) = ws.state.document(id) else {
+        return Ok(Vec::new());
+    };
+    let warnings = if !force && doc.is_dirty() {
+        save_before_close(ws, guids, version, id)?
+    } else {
+        Vec::new()
+    };
+    ws.close_document(id, force).map_err(ws_err)?;
+    Ok(warnings)
+}
+
+fn save_before_close<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    guids: &mut dyn GuidSource,
+    version: &str,
+    id: DocumentId,
+) -> Result<Vec<SaveWarning>, Error> {
+    let saved = ws.save_document(id, version, guids).map_err(ws_err)?;
+    Ok(saved
+        .into_iter()
+        .map(|w| SaveWarning {
             document: id.raw(),
             code: w.code,
             detail: w.detail,
-        }));
-    }
-    ws.close_document(id, force).map_err(ws_err)?;
-    Ok(warnings)
+        })
+        .collect())
 }
 
 type CloseGraph = (
@@ -340,9 +347,7 @@ fn doc_requires_update(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
 fn doc_update(ws: &mut WorkspaceState, request: &[u8], rebuild: bool) -> Result<Vec<u8>, Error> {
     let args: UpdateDocumentArgs = decode_wire_arguments(METHOD_DOCUMENTS_UPDATE, request)?;
     let id = active_id(ws)?;
-    if rebuild {
-        ws.part_service_mut(id).clear();
-    }
+    ws.renew_result(id, rebuild);
     let errors = evaluate_active_document(ws, id)?;
     if !errors.is_empty() && !args.accept_errors_and_continue {
         return Err(Error(format!(
@@ -382,7 +387,7 @@ fn evaluate_part_update(
     ws: &mut WorkspaceState,
     id: DocumentId,
 ) -> Result<Vec<FeatureError>, Error> {
-    let _ = ws.sync_part_cut_edges(id);
+    let _ = ws.sync_part_projections(id);
     let evaluated = ws.evaluate_part(id).map_err(|e| Error(e.to_string()))?;
     let Some(part) = ws.document(id).and_then(OpenDocument::as_part) else {
         return Ok(Vec::new());

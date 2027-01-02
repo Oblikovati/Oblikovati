@@ -88,28 +88,29 @@ impl ComponentRows<'_> {
     fn pattern_element_menu(
         &self,
         pattern: u64,
-        element: &GuiPatternElement,
+        el: &GuiPatternElement,
         actions: &mut Vec<GuiShellAction>,
     ) {
         let Some(_menu) = self.ui.item_menu(None) else {
             return;
         };
-        let can_change = !self.state.transaction_open && element.index > 0;
-        let suppress = self.ui.menu_row_config("Suppress");
-        let suppress = suppress.selected(element.suppressed);
-        if suppress.enabled(can_change && !element.independent).build() {
-            let choice = GuiPatternChoice::Suppress(element.index, !element.suppressed);
+        let can = !self.state.transaction_open && el.index > 0;
+        if self.pattern_toggle("Suppress", el.suppressed, can && !el.independent) {
+            let choice = GuiPatternChoice::Suppress(el.index, !el.suppressed);
             actions.push(self.pattern_action(pattern, choice));
         }
-        if element.suppressed {
-            return;
-        }
-        let independent = self.ui.menu_row_config("Independent");
-        let independent = independent.selected(element.independent);
-        if independent.enabled(can_change).build() {
-            let choice = GuiPatternChoice::Independent(element.index, !element.independent);
+        if !el.suppressed && self.pattern_toggle("Independent", el.independent, can) {
+            let choice = GuiPatternChoice::Independent(el.index, !el.independent);
             actions.push(self.pattern_action(pattern, choice));
         }
+    }
+
+    fn pattern_toggle(&self, label: &str, selected: bool, enabled: bool) -> bool {
+        self.ui
+            .menu_row_config(label)
+            .selected(selected)
+            .enabled(enabled)
+            .build()
     }
 
     fn pattern_action(&self, id: u64, choice: GuiPatternChoice) -> GuiShellAction {

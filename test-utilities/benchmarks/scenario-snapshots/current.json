@@ -1,11 +1,11 @@
 {
-  "snapshot_commit": "25dab33a7eaa6953865a29e729d594098ada86ea",
+  "snapshot_commit": "8197edb7c654b6761749bcc107903b7660dc91b0",
   "branch": "snapshot",
-  "bundle": "mcad-scenarios-2026-12-24-25dab33.bundle",
-  "bundle_sha256": "4cd82c0be61ca373638a2951544a2a9cc1e0fa8c1050c0787c1ad4522635abcb",
-  "manifest": "mcad-scenarios-2026-12-24-25dab33.sha256.json",
-  "manifest_sha256": "27b2ed606ea544b318a099bb5609d2dd78641f2c4023021c97dc14a26b837480",
-  "file_count": 5038,
-  "captured_utc_date": "2026-12-24",
-  "provenance": "Local snapshot of unversioned MCAD-Scenarios including all 7 areas (application, sketch, solid-model, assembly, drawing, sketch3d, advanced-surfacing). BLOCKERS.md, build artifacts, and reference captures are excluded. Parts that were saved with the old -Y normal of the XZ plane are corrected (Oblikovati #4346)."
+  "bundle": "mcad-scenarios-2026-12-27-8197edb.bundle",
+  "bundle_sha256": "a478b5a58057231a60eabd80a4ea2fa5e3933f8fc187551a8116e78dd8c7175a",
+  "manifest": "mcad-scenarios-2026-12-27-8197edb.sha256.json",
+  "manifest_sha256": "ab2a8eee928405d889ec45157afb7b02a90026998fc773fe0c944b5dc294feac",
+  "file_count": 5640,
+  "captured_utc_date": "2026-12-27",
+  "provenance": "Local snapshot of unversioned MCAD-Scenarios including all 7 areas (application, sketch, solid-model, assembly, drawing, sketch3d, advanced-surfacing) after commit 0e3416bd7a9d67e837496d93dabcd25e86bc272d (saved-document audit of advanced-surfacing). BLOCKERS.md, build artifacts, and reference captures are excluded."
 }

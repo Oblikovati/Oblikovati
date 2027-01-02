@@ -7,6 +7,7 @@ use crate::dockable_window::DockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 use oblikovati_command_core::ApplicationPrompt;
+use std::cell::Cell;
 
 const REJECTION_POPUP: &str = "Move could not be completed";
 const DIM_RELAX_POPUP: &str = "Relax Dimensions";
@@ -36,6 +37,7 @@ pub enum GuiSketchMoveDimPolicy {
 
 impl GuiSketchMoveDimPolicy {
     pub const ALL: [Self; 4] = [Self::Prompt, Self::Always, Self::Never, Self::IfNoEquation];
+    /// Returns the display label for this dimension-breaking policy.
     pub fn label(self) -> &'static str {
         match self {
             Self::Prompt => "Prompt",
@@ -57,6 +59,7 @@ pub enum GuiSketchMoveGeomPolicy {
 
 impl GuiSketchMoveGeomPolicy {
     pub const ALL: [Self; 3] = [Self::Prompt, Self::Always, Self::Never];
+    /// Returns the display label for this geometric-constraint-breaking policy.
     pub fn label(self) -> &'static str {
         match self {
             Self::Prompt => "Prompt",
@@ -98,6 +101,7 @@ const MOVE_WINDOW: &str = "Move";
 #[derive(Default)]
 pub(crate) struct SketchMoveUi {
     dock: DockableState,
+    precise_input: Cell<bool>,
 }
 
 impl DockableWindow for SketchMoveUi {}
@@ -109,16 +113,37 @@ impl SketchMoveUi {
 
     pub(crate) fn sync_before_docking(&self, state: &GuiCommandState) {
         self.dock.set_open(state.sketch_move.is_some());
+        // The Precise Input window closes with the sketch, thus its check box also clears.
+        if state.active_sketch.is_none() {
+            self.precise_input.set(false);
+        }
     }
 
-    pub(crate) fn draw(&self, ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    pub(crate) fn set_precise_input(&self, enabled: bool) {
+        self.precise_input.set(enabled);
+    }
+
+    #[cfg(test)]
+    pub(super) fn precise_input_checked(&self) -> bool {
+        self.precise_input.get()
+    }
+
+    pub(crate) fn draw(
+        &self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> Option<bool> {
         let status = state.sketch_move;
-        if let Some(status) = status.filter(|_| self.dock.is_open()) {
-            self.draw_window(ui, state, status, actions);
-        }
+        let toggled = if let Some(status) = status.filter(|_| self.dock.is_open()) {
+            self.draw_window(ui, state, status, actions)
+        } else {
+            None
+        };
         rejected_move_dialog(ui, status, actions);
         dim_relax_dialog(ui, status, actions);
         constraint_removal_dialog(ui, state, status, actions);
+        toggled
     }
 
     fn draw_window(
@@ -127,14 +152,17 @@ impl SketchMoveUi {
         state: &GuiCommandState,
         status: GuiSketchMoveStatus,
         actions: &mut Vec<GuiShellAction>,
-    ) {
-        Self::fit_dockable(ui, MOVE_WINDOW, [1100., 250.], [340., 280.]);
+    ) -> Option<bool> {
+        Self::fit_dockable(ui, MOVE_WINDOW, [1100., 250.], [340., 300.]);
         let mut open = true;
-        Self::dockable_window(ui, MOVE_WINDOW, &mut open)
-            .build(|| draw_body(ui, state, status, actions));
+        let mut toggled = None;
+        Self::dockable_window(ui, MOVE_WINDOW, &mut open).build(|| {
+            toggled = draw_body(ui, state, status, &self.precise_input, actions);
+        });
         if !open {
             actions.push(GuiShellAction::SketchMove(GuiSketchMoveAction::Done));
         }
+        toggled
     }
 }
 
@@ -155,10 +183,26 @@ fn draw_body(
     ui: &Ui,
     state: &GuiCommandState,
     status: GuiSketchMoveStatus,
+    precise_input: &Cell<bool>,
     actions: &mut Vec<GuiShellAction>,
-) {
+) -> Option<bool> {
     ui.plain_text(stage_prompt(status.stage));
     draw_selection_options(ui, status, actions);
+    let toggled = draw_precise_input_row(ui, precise_input);
+    draw_action_buttons(ui, state, actions);
+    draw_policies(ui, status, actions);
+    toggled
+}
+
+fn draw_precise_input_row(ui: &Ui, precise_input: &Cell<bool>) -> Option<bool> {
+    let mut precise = precise_input.get();
+    ui.check_row("Precise Input", &mut precise).then(|| {
+        precise_input.set(precise);
+        precise
+    })
+}
+
+fn draw_action_buttons(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
     let base = GuiShellAction::SketchMove(GuiSketchMoveAction::ChooseBase);
     let disabled = ui.begin_disabled(!base.enabled(state));
     if ui.push_button("Base Point") {
@@ -169,7 +213,6 @@ fn draw_body(
     if ui.push_button("Done") {
         actions.push(GuiShellAction::SketchMove(GuiSketchMoveAction::Done));
     }
-    draw_policies(ui, status, actions);
 }
 
 fn draw_selection_options(ui: &Ui, status: GuiSketchMoveStatus, actions: &mut Vec<GuiShellAction>) {
@@ -189,7 +232,7 @@ fn draw_selection_options(ui: &Ui, status: GuiSketchMoveStatus, actions: &mut Ve
 }
 
 fn draw_policies(ui: &Ui, status: GuiSketchMoveStatus, actions: &mut Vec<GuiShellAction>) {
-    if !ui.collapsing_header("Constraint Policies", imgui::TreeNodeFlags::empty()) {
+    if !ui.section_header("Constraint Policies", imgui::TreeNodeFlags::empty()) {
         return;
     }
     let dim = draw_policy_combo(
@@ -199,7 +242,6 @@ fn draw_policies(ui: &Ui, status: GuiSketchMoveStatus, actions: &mut Vec<GuiShel
         &GuiSketchMoveDimPolicy::ALL,
         GuiSketchMoveDimPolicy::label,
     );
-    actions.extend(dim.map(|p| GuiShellAction::SketchMove(GuiSketchMoveAction::SetDimPolicy(p))));
     let geom = draw_policy_combo(
         ui,
         "Break Constraints",
@@ -207,6 +249,15 @@ fn draw_policies(ui: &Ui, status: GuiSketchMoveStatus, actions: &mut Vec<GuiShel
         &GuiSketchMoveGeomPolicy::ALL,
         GuiSketchMoveGeomPolicy::label,
     );
+    push_policy_changes(dim, geom, actions);
+}
+
+fn push_policy_changes(
+    dim: Option<GuiSketchMoveDimPolicy>,
+    geom: Option<GuiSketchMoveGeomPolicy>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    actions.extend(dim.map(|p| GuiShellAction::SketchMove(GuiSketchMoveAction::SetDimPolicy(p))));
     actions.extend(geom.map(|p| GuiShellAction::SketchMove(GuiSketchMoveAction::SetGeomPolicy(p))));
 }
 
@@ -227,12 +278,29 @@ fn draw_policy_combo<P: Copy + PartialEq>(
     })
 }
 
+fn draw_yes_no_buttons(
+    ui: &Ui,
+    yes: GuiSketchMoveAction,
+    no: GuiSketchMoveAction,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if ui.push_button("Yes") {
+        ui.close_current_popup();
+        actions.push(GuiShellAction::SketchMove(yes));
+    }
+    ui.same_line();
+    if ui.push_button("No") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
+        ui.close_current_popup();
+        actions.push(GuiShellAction::SketchMove(no));
+    }
+}
+
 fn dim_relax_dialog(
     ui: &Ui,
     status: Option<GuiSketchMoveStatus>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let asking = status.is_some_and(|value| value.stage == GuiSketchMoveStage::ConfirmDimRelax);
+    let asking = status.is_some_and(|v| v.stage == GuiSketchMoveStage::ConfirmDimRelax);
     if asking {
         ui.open_popup(DIM_RELAX_POPUP);
     }
@@ -240,24 +308,12 @@ fn dim_relax_dialog(
         return;
     };
     if !asking {
-        ui.close_current_popup();
-        return;
+        return ui.close_current_popup();
     }
     ui.plain_text("Existing dimensions on the selected geometry may need to be relaxed. Relax dimensions if necessary?");
     ui.spacing();
-    if ui.push_button("Yes") {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchMove(
-            GuiSketchMoveAction::RespondDimRelax(true),
-        ));
-    }
-    ui.same_line();
-    if ui.push_button("No") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchMove(
-            GuiSketchMoveAction::RespondDimRelax(false),
-        ));
-    }
+    use GuiSketchMoveAction::RespondDimRelax as R;
+    draw_yes_no_buttons(ui, R(true), R(false), actions);
 }
 
 fn constraint_removal_dialog(
@@ -266,8 +322,7 @@ fn constraint_removal_dialog(
     status: Option<GuiSketchMoveStatus>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let asking =
-        status.is_some_and(|value| value.stage == GuiSketchMoveStage::ConfirmConstraintRemoval);
+    let asking = status.is_some_and(|v| v.stage == GuiSketchMoveStage::ConfirmConstraintRemoval);
     if asking {
         ui.open_popup(CONSTRAINT_REMOVAL_POPUP);
     }
@@ -275,26 +330,33 @@ fn constraint_removal_dialog(
         return;
     };
     if !asking {
-        ui.close_current_popup();
-        return;
+        return ui.close_current_popup();
     }
+    draw_constraint_removal_body(ui, state, actions);
+}
+
+fn draw_constraint_removal_body(
+    ui: &Ui,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) {
     ui.plain_text("The geometry being moved is constrained. Remove constraints?");
     ui.spacing();
     let prompt = ApplicationPrompt::RemoveSketchConstraintsOnMove;
     actions.extend(frequency_list(ui, state, prompt));
     ui.spacing();
-    if ui.push_button("Yes") {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchMove(
-            GuiSketchMoveAction::RespondConstraintRemoval(true),
-        ));
-    }
-    ui.same_line();
-    if ui.push_button("No") || ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
-        ui.close_current_popup();
-        actions.push(GuiShellAction::SketchMove(
-            GuiSketchMoveAction::RespondConstraintRemoval(false),
-        ));
+    use GuiSketchMoveAction::RespondConstraintRemoval as R;
+    draw_yes_no_buttons(ui, R(true), R(false), actions);
+}
+
+fn rejection_copy(stage: GuiSketchMoveStage) -> Option<(Option<&'static str>, &'static str)> {
+    const MSG: &str = "The selected geometry could not be moved. Check Constraint Settings for Sketch Edit Tools.";
+    match stage {
+        GuiSketchMoveStage::ZeroDisplacement => {
+            Some((Some("The base point and end point must be different."), MSG))
+        }
+        GuiSketchMoveStage::ConstrainedRejection => Some((None, MSG)),
+        _ => None,
     }
 }
 
@@ -303,17 +365,7 @@ fn rejected_move_dialog(
     status: Option<GuiSketchMoveStatus>,
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let rejection = status.and_then(|value| match value.stage {
-        GuiSketchMoveStage::ZeroDisplacement => Some((
-            Some("The base point and end point must be different."),
-            "The selected geometry could not be moved. Check Constraint Settings for Sketch Edit Tools.",
-        )),
-        GuiSketchMoveStage::ConstrainedRejection => Some((
-            None,
-            "The selected geometry could not be moved. Check Constraint Settings for Sketch Edit Tools.",
-        )),
-        _ => None,
-    });
+    let rejection = status.and_then(|value| rejection_copy(value.stage));
     if rejection.is_some() {
         ui.open_popup(REJECTION_POPUP);
     }
@@ -321,9 +373,17 @@ fn rejected_move_dialog(
         return;
     };
     let Some((detail, message)) = rejection else {
-        ui.close_current_popup();
-        return;
+        return ui.close_current_popup();
     };
+    draw_rejection_body(ui, detail, message, actions);
+}
+
+fn draw_rejection_body(
+    ui: &Ui,
+    detail: Option<&str>,
+    message: &str,
+    actions: &mut Vec<GuiShellAction>,
+) {
     if let Some(line) = detail {
         ui.plain_text(line);
     }
@@ -337,26 +397,19 @@ fn rejected_move_dialog(
 }
 
 /// Whether `action` applies at the current Move stage.
-pub(crate) fn sketch_move_enabled(
-    state: &GuiCommandState,
-    action: crate::GuiSketchMoveAction,
-) -> bool {
+pub(crate) fn sketch_move_enabled(state: &GuiCommandState, action: GuiSketchMoveAction) -> bool {
     use crate::{GuiSketchMoveAction as A, GuiSketchMoveStage as S};
     let st = state.sketch_move;
+    let at = |stage| st.is_some_and(|s| s.stage == stage);
     match action {
         A::Start => state.sketch_at_ready && !state.transaction_open,
         A::Done | A::SetDimPolicy(_) | A::SetGeomPolicy(_) => st.is_some(),
-        A::SetOptimizeSingle(_) | A::SetCopy(_) => st.is_some_and(|s| s.stage == S::Geometry),
-        A::CancelRejection => {
-            st.is_some_and(|s| matches!(s.stage, S::ZeroDisplacement | S::ConstrainedRejection))
-        }
-        A::RespondDimRelax(_) => st.is_some_and(|s| s.stage == S::ConfirmDimRelax),
-        A::RespondConstraintRemoval(_) => {
-            st.is_some_and(|s| s.stage == S::ConfirmConstraintRemoval)
-        }
+        A::SetOptimizeSingle(_) | A::SetCopy(_) => at(S::Geometry),
+        A::CancelRejection => at(S::ZeroDisplacement) || at(S::ConstrainedRejection),
+        A::RespondDimRelax(_) => at(S::ConfirmDimRelax),
+        A::RespondConstraintRemoval(_) => at(S::ConfirmConstraintRemoval),
         A::ChooseBase => {
-            st.is_some_and(|s| s.stage == S::Geometry && s.selection_count > 0)
-                && !state.transaction_open
+            at(S::Geometry) && st.is_some_and(|s| s.selection_count > 0) && !state.transaction_open
         }
     }
 }

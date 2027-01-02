@@ -7,14 +7,16 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     feature::surfacing_feature::{
-        CvSculptOffset, SurfacingInputRefs, SurfacingOperation, local_cv_uvn_frame,
+        CvSculptOffset, CvSculptReach, SurfacingGeometryRef, SurfacingInputRefs,
+        SurfacingOperation, local_cv_uvn_frame, resolve_work_plane_ref,
     },
     features::{
-        feature_args::refuse_unused,
         wire_helpers::wire_err,
+        wire_plane_ref::resolve_origin_or_work_plane,
         wire_surfacing_refs::{eval_length_expr, resolve_canonical_surface, single_body_refs},
+        wire_surfacing_trim::plane_reference,
     },
-    surfacing::{cv_edit::ProportionalFalloff, primary_surfaces::NurbsSurfacePatch},
+    surfacing::{SymmetryPlane, cv_edit::ProportionalFalloff, primary_surfaces::NurbsSurfacePatch},
     vec3,
 };
 use oblikovati_api::wire::featureargs::{CvSculpt, CvSculptDelta, CvSculptFalloff, KIND_CV_SCULPT};
@@ -27,32 +29,46 @@ pub(super) fn parse_cv_sculpt_args(
     eval: &mut PartEvaluationService,
     p: &Value,
 ) -> Result<(SurfacingOperation, SurfacingInputRefs), DomainError> {
-    let args: CvSculpt =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_CV_SCULPT, e))?;
-    let deltas = args.deltas.as_deref().unwrap_or_default();
-    let unused = [
-        (
-            "symmetryWorkPlaneRef",
-            !args.symmetry_work_plane_ref.is_empty(),
-        ),
-        ("weight", deltas.iter().any(|moved| moved.weight.is_some())),
-    ];
-    refuse_unused(KIND_CV_SCULPT, &unused)?;
-    let world_frame = parse_sculpt_frame(&args.frame)?;
-    let resolved = resolve_canonical_surface(
-        doc,
-        eval,
-        args.target_feature_id,
-        &args.target_face_key,
-        "",
-        KIND_CV_SCULPT,
-    )?;
-    let offsets = collect_cv_offsets(doc, &args, &resolved.patch, world_frame)?;
+    let args = serde_json::from_value::<CvSculpt>(p.clone());
+    let args = args.map_err(|cause| wire_err(KIND_CV_SCULPT, cause))?;
+    let (made_by, key) = (args.target_feature_id, args.target_face_key.as_str());
+    let resolved = resolve_canonical_surface(doc, eval, made_by, key, "", KIND_CV_SCULPT)?;
+    let offsets = collect_cv_offsets(doc, &args, &resolved.patch)?;
+    let falloff = args.falloff.as_deref().map(|it| sculpt_reach(doc, it));
+    let (symmetry, plane) = parse_symmetry(doc, &args.symmetry_work_plane_ref)?.unzip();
     let op = SurfacingOperation::CvSculpt {
         base_surface: resolved.patch,
         offsets,
+        falloff: falloff.transpose()?,
+        symmetry,
     };
-    Ok((op, single_body_refs(resolved.geom_ref)))
+    Ok((op, sculpt_refs(resolved.geom_ref, plane)))
+}
+
+fn sculpt_refs(
+    surface: Option<SurfacingGeometryRef>,
+    plane: Option<SurfacingGeometryRef>,
+) -> SurfacingInputRefs {
+    let mut refs = single_body_refs(surface);
+    refs.face_refs.extend(plane);
+    refs
+}
+
+/// The plane whose other side gets the same moves, and the reference that lets it follow a change.
+fn parse_symmetry(
+    doc: &PartDocument,
+    raw: &str,
+) -> Result<Option<(SymmetryPlane, SurfacingGeometryRef)>, DomainError> {
+    let raw = raw.trim();
+    if raw.is_empty() {
+        return Ok(None);
+    }
+    let label = "cvSculpt.symmetryWorkPlaneRef";
+    let reference = plane_reference(doc, resolve_origin_or_work_plane(doc, raw, label)?)?;
+    let frame = resolve_work_plane_ref(&doc.to_eval_snapshot(), &reference);
+    let plane = frame.and_then(|(origin, normal)| SymmetryPlane::new(origin, normal));
+    let plane = plane.map_err(|cause| wire_err(label, cause))?;
+    Ok(Some((plane, reference)))
 }
 
 fn parse_sculpt_frame(raw: &str) -> Result<bool, DomainError> {
@@ -70,8 +86,8 @@ fn collect_cv_offsets(
     doc: &PartDocument,
     args: &CvSculpt,
     patch: &NurbsSurfacePatch,
-    world_frame: bool,
 ) -> Result<Vec<CvSculptOffset>, DomainError> {
+    let world_frame = parse_sculpt_frame(&args.frame)?;
     let deltas = args.deltas.as_deref().unwrap_or(&[]);
     let anchors: Vec<CvSculptOffset> = deltas
         .iter()
@@ -80,10 +96,10 @@ fn collect_cv_offsets(
     if anchors.is_empty() {
         return Err(wire_err(KIND_CV_SCULPT, "at least one CV delta in deltas"));
     }
-    let Some(falloff) = args.falloff.as_deref() else {
-        return Ok(anchors);
-    };
-    expand_falloff_offsets(doc, patch, &anchors, falloff)
+    for moved in &anchors {
+        resolve_anchor_cv(patch, moved.u_index, moved.v_index)?;
+    }
+    Ok(anchors)
 }
 
 fn delta_to_offset(
@@ -95,15 +111,15 @@ fn delta_to_offset(
     let u_index = parse_cv_index(delta.u, "cvSculpt.deltas.u")?;
     let v_index = parse_cv_index(delta.v, "cvSculpt.deltas.v")?;
     let raw = resolve_delta_vector(doc, delta)?;
-    let delta_uvn = if world_frame {
-        world_to_uvn(patch, u_index, v_index, raw)?
-    } else {
-        raw
+    let delta_uvn = match world_frame {
+        true => world_to_uvn(patch, u_index, v_index, raw)?,
+        false => raw,
     };
     Ok(CvSculptOffset {
         u_index,
         v_index,
         delta_uvn,
+        weight: delta.weight.as_deref().copied(),
     })
 }
 
@@ -138,19 +154,26 @@ fn world_to_uvn(
 ) -> Result<[f64; 3], DomainError> {
     let _ = resolve_anchor_cv(patch, u_index, v_index)?;
     let (u_tan, v_tan, normal) = local_cv_uvn_frame(patch, u_index, v_index);
-    Ok([
-        vec3::dot(world, u_tan),
-        vec3::dot(world, v_tan),
-        vec3::dot(world, normal),
-    ])
+    Ok(along_skew_axes(world, [u_tan, v_tan, normal]))
 }
 
-fn expand_falloff_offsets(
+/// The parts of `world` along U, V and the normal. U and V are not always at a right angle, and
+/// then the projections alone do not give the vector again.
+fn along_skew_axes(world: [f64; 3], [u_tan, v_tan, normal]: [[f64; 3]; 3]) -> [f64; 3] {
+    let shared = vec3::dot(u_tan, v_tan);
+    let [on_u, on_v] = [u_tan, v_tan].map(|axis| vec3::dot(world, axis));
+    let free = 1.0 - shared * shared;
+    [
+        (on_u - shared * on_v) / free,
+        (on_v - shared * on_u) / free,
+        vec3::dot(world, normal),
+    ]
+}
+
+fn sculpt_reach(
     doc: &PartDocument,
-    patch: &NurbsSurfacePatch,
-    anchors: &[CvSculptOffset],
     falloff: &CvSculptFalloff,
-) -> Result<Vec<CvSculptOffset>, DomainError> {
+) -> Result<CvSculptReach, DomainError> {
     let radius = eval_length_expr(doc, &falloff.radius, "cvSculpt.falloff.radius")?;
     if !radius.is_finite() || radius <= 0.0 {
         return Err(wire_err(
@@ -159,11 +182,7 @@ fn expand_falloff_offsets(
         ));
     }
     let shape = parse_falloff_shape(&falloff.shape)?;
-    let mut out = Vec::new();
-    for anchor in anchors {
-        expand_single_anchor(patch, anchor, radius, shape, &mut out)?;
-    }
-    Ok(out)
+    Ok(CvSculptReach { radius, shape })
 }
 
 fn parse_falloff_shape(raw: &str) -> Result<ProportionalFalloff, DomainError> {
@@ -176,20 +195,6 @@ fn parse_falloff_shape(raw: &str) -> Result<ProportionalFalloff, DomainError> {
             format!("linear|smooth|gaussian|bell, got {other:?}"),
         )),
     }
-}
-
-fn expand_single_anchor(
-    patch: &NurbsSurfacePatch,
-    anchor: &CvSculptOffset,
-    radius: f64,
-    shape: ProportionalFalloff,
-    out: &mut Vec<CvSculptOffset>,
-) -> Result<(), DomainError> {
-    let origin = resolve_anchor_cv(patch, anchor.u_index, anchor.v_index)?;
-    for (u_index, row) in patch.cv_grid.iter().enumerate() {
-        append_row_falloff(u_index, row, origin, anchor.delta_uvn, radius, shape, out);
-    }
-    Ok(())
 }
 
 fn resolve_anchor_cv(
@@ -210,23 +215,6 @@ fn resolve_anchor_cv(
         })
 }
 
-fn append_row_falloff(
-    u_index: usize,
-    row: &[[f64; 3]],
-    origin: [f64; 3],
-    delta_uvn: [f64; 3],
-    radius: f64,
-    shape: ProportionalFalloff,
-    out: &mut Vec<CvSculptOffset>,
-) {
-    for (v_index, cv) in row.iter().enumerate() {
-        let w = shape.weight(vec3::dist(*cv, origin), radius);
-        if w > 0.0 {
-            out.push(CvSculptOffset {
-                u_index,
-                v_index,
-                delta_uvn: vec3::scale(delta_uvn, w),
-            });
-        }
-    }
-}
+#[cfg(test)]
+#[path = "wire_surfacing_cv_tests.rs"]
+mod tests;

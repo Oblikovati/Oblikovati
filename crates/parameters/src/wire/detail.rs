@@ -32,7 +32,34 @@ pub fn parameter_detail(
 }
 
 fn presentation(state: &ParameterState<u64>) -> Result<ParameterDetail, Error> {
-    Ok(ParameterDetail {
+    let display = display_name(state.annotations.display_format).ok_or_else(|| {
+        Error(format!(
+            "parameter display {:?}: expected a supported format",
+            state.annotations.display_format
+        ))
+    })?;
+    let selection = selection_name(state.model_value_type).ok_or_else(|| {
+        Error(format!(
+            "model selection {:?}: expected a supported selection",
+            state.model_value_type
+        ))
+    })?;
+    let mut detail = base_detail(state, display, selection);
+    detail.custom_property_format = Some(std::boxed::Box::new(property_format(state)?));
+    detail.expression_list = optional_choices(&state.choices);
+    Ok(detail)
+}
+
+fn optional_choices(choices: &ExpressionListInfo) -> Option<std::boxed::Box<ExpressionListInfo>> {
+    choices
+        .expressions
+        .as_ref()
+        .filter(|v| !v.is_empty())
+        .map(|_| std::boxed::Box::new(choices.clone()))
+}
+
+fn base_detail(state: &ParameterState<u64>, display: &str, selection: &str) -> ParameterDetail {
+    ParameterDetail {
         comment: state.annotations.comment.clone(),
         is_key: state.annotations.is_key,
         visible: state.annotations.visible,
@@ -40,32 +67,11 @@ fn presentation(state: &ParameterState<u64>) -> Result<ParameterDetail, Error> {
         exposed_as_property: state.annotations.exposed_as_property,
         built_in: state.built_in,
         renamed: state.renamed,
-        display_format: display_name(state.annotations.display_format)
-            .ok_or_else(|| {
-                Error(format!(
-                    "parameter display {:?}: expected a supported format",
-                    state.annotations.display_format
-                ))
-            })?
-            .into(),
-        model_value_type: selection_name(state.model_value_type)
-            .ok_or_else(|| {
-                Error(format!(
-                    "model selection {:?}: expected a supported selection",
-                    state.model_value_type
-                ))
-            })?
-            .into(),
+        display_format: display.into(),
+        model_value_type: selection.into(),
         disabled_action_types: Some(action_names(state.disabled_actions)),
-        custom_property_format: Some(std::boxed::Box::new(property_format(state)?)),
-        expression_list: state
-            .choices
-            .expressions
-            .as_ref()
-            .filter(|v| !v.is_empty())
-            .map(|_| std::boxed::Box::new(state.choices.clone())),
         ..Default::default()
-    })
+    }
 }
 
 fn numeric(
@@ -74,21 +80,25 @@ fn numeric(
     state: &ParameterState<u64>,
     detail: &mut ParameterDetail,
 ) -> Result<(), Error> {
-    let quantity = parameters
+    let Some(quantity) = parameters
         .inspection_value(id)
-        .map_err(|e| Error(e.to_string()))?;
-    let Some(quantity) = quantity else {
-        detail.units = match state.last_good_value {
-            Some(ParameterValue::Text(_)) => "text",
-            _ => "boolean",
-        }
-        .into();
+        .map_err(|e| Error(e.to_string()))?
+    else {
+        detail.units = non_numeric_unit(&state.last_good_value).into();
         return Ok(());
     };
     detail.units = unit_name(parameters, quantity.dimension);
     detail.model_value = quantity.value;
     detail.tolerance = Some(std::boxed::Box::new(tolerance_info(&state.tolerance)?));
     Ok(())
+}
+
+fn non_numeric_unit(value: &Option<ParameterValue>) -> &'static str {
+    if matches!(value, Some(ParameterValue::Text(_))) {
+        "text"
+    } else {
+        "boolean"
+    }
 }
 
 fn tolerance_info(tolerance: &Tolerance) -> Result<ToleranceInfo, Error> {
@@ -122,32 +132,34 @@ fn unit_name(parameters: &ParameterCollection<u64>, dimension: Dimension) -> Str
 }
 
 fn property_format(state: &ParameterState<u64>) -> Result<CustomPropertyFormatInfo, Error> {
-    let property = &state.custom_property;
-    let precision = PRECISION_NAMES
-        .iter()
-        .find(|(_, value)| *value == property.precision)
-        .ok_or_else(|| {
-            Error(format!(
-                "property precision {:?}: expected a defined precision",
-                property.precision
-            ))
-        })?
-        .0;
-    let property_type = match property.property_type {
+    let p = &state.custom_property;
+    let property_type = match p.property_type {
         CUSTOM_PROPERTY_TEXT => "text",
         CUSTOM_PROPERTY_NUMBER => "number",
-        value => {
+        v => {
             return Err(Error(format!(
-                "property type {value:?}: expected text or number"
+                "property type {v:?}: expected text or number"
             )));
         }
     };
     Ok(CustomPropertyFormatInfo {
         property_type: property_type.into(),
-        units: property.units.clone(),
-        precision: precision.into(),
-        show_leading_zeros: property.show_leading_zeros,
-        show_trailing_zeros: property.show_trailing_zeros,
-        show_units_string: property.show_units_string,
+        units: p.units.clone(),
+        precision: property_precision_name(p.precision)?.into(),
+        show_leading_zeros: p.show_leading_zeros,
+        show_trailing_zeros: p.show_trailing_zeros,
+        show_units_string: p.show_units_string,
     })
+}
+
+fn property_precision_name(precision: CustomPropertyPrecision) -> Result<&'static str, Error> {
+    PRECISION_NAMES
+        .iter()
+        .find(|(_, value)| *value == precision)
+        .map(|(name, _)| *name)
+        .ok_or_else(|| {
+            Error(format!(
+                "property precision {precision:?}: expected a defined precision"
+            ))
+        })
 }

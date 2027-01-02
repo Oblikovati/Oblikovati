@@ -41,24 +41,27 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
     ) -> Result<Vec<(Id, Expression)>, ParameterError<Id>> {
         self.order
             .iter()
-            .filter_map(|reader| {
-                self.records[reader]
+            .filter_map(|&reader| {
+                let source = self.records[&reader]
                     .formula
                     .as_ref()?
                     .binding
-                    .renamed_source(id, name)
-                    .map(|source| (*reader, source))
+                    .renamed_source(id, name)?;
+                Some((reader, source))
             })
-            .map(|(reader, source)| {
-                super::expression_context::compile_context_source(
-                    &source,
-                    &self.units,
-                    self.records[&reader].state.expression_context.as_ref(),
-                )
-                .map(|expression| (reader, expression))
-                .map_err(Into::into)
-            })
+            .map(|(reader, source)| self.compile_renamed(reader, &source))
             .collect()
+    }
+
+    fn compile_renamed(
+        &self,
+        reader: Id,
+        source: &str,
+    ) -> Result<(Id, Expression), ParameterError<Id>> {
+        let context = self.records[&reader].state.expression_context.as_ref();
+        super::expression_context::compile_context_source(source, &self.units, context)
+            .map(|expression| (reader, expression))
+            .map_err(Into::into)
     }
 
     fn update_display_name(&mut self, id: Id, name: &str) {
@@ -84,12 +87,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
             .order
             .iter()
             .copied()
-            .filter(|id| {
-                self.records[id]
-                    .references()
-                    .iter()
-                    .any(|reference| reference == name)
-            })
+            .filter(|id| self.records[id].references().iter().any(|r| r == name))
             .collect();
         let changed: Vec<Id> = candidates
             .into_iter()

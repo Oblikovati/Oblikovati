@@ -77,18 +77,11 @@ impl DrawingMarkupAnnotation {
     /// ```
     pub fn validate(&self) -> Result<(), DrawingError> {
         require_label("annotation name", &self.name)?;
-        for value in self
-            .position_mm
-            .iter()
-            .chain(self.leader_mm.iter())
-            .copied()
-        {
-            if !value.is_finite() {
-                return Err(DrawingError(format!(
-                    "annotation {:?}: expected finite sheet coordinates",
-                    self.name
-                )));
-            }
+        if !self.has_finite_coords() {
+            return Err(DrawingError(format!(
+                "annotation {:?}: expected finite sheet coordinates",
+                self.name
+            )));
         }
         if self.tag.contains('\0') || self.view_name.contains('\0') {
             return Err(DrawingError(format!(
@@ -97,5 +90,12 @@ impl DrawingMarkupAnnotation {
             )));
         }
         Ok(())
+    }
+
+    fn has_finite_coords(&self) -> bool {
+        self.position_mm
+            .into_iter()
+            .chain(self.leader_mm)
+            .all(f64::is_finite)
     }
 }

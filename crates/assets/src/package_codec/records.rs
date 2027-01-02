@@ -58,6 +58,7 @@ impl AppearanceRecord {
     }
 }
 impl AssetRecipe {
+    /// Restore embedded document assets, metadata, and assignments from this recipe.
     pub fn restore(&self, schema: u32) -> Result<DocumentAssets, String> {
         let mut assets = DocumentAssets::default();
         for asset in decode_material_definitions(&self.materials, ASSET_DOCUMENT)? {
@@ -78,18 +79,12 @@ impl AssetRecipe {
         }
         Ok(assets)
     }
+
+    /// Capture embedded document assets, metadata, and assignments into a recipe.
     pub fn capture(assets: &DocumentAssets) -> Result<Self, String> {
         Ok(Self {
-            materials: assets
-                .materials()
-                .ordered()
-                .map(|asset| stored_record(&asset.info(), true))
-                .collect::<Result<_, _>>()?,
-            appearances: assets
-                .appearances()
-                .ordered()
-                .map(|asset| stored_record(&asset.info(), false))
-                .collect::<Result<_, _>>()?,
+            materials: capture_records(assets.materials().ordered().map(|a| a.info()), true)?,
+            appearances: capture_records(assets.appearances().ordered().map(|a| a.info()), false)?,
             appearance_metadata: assets
                 .appearance_metadata_entries()
                 .map(|(id, metadata)| (id.to_owned(), AppearanceRecord::new(metadata)))
@@ -102,6 +97,21 @@ impl AssetRecipe {
         })
     }
 }
+
+fn capture_records<T: Serialize>(
+    items: impl Iterator<Item = T>,
+    material: bool,
+) -> Result<Vec<Value>, String> {
+    items.map(|info| stored_record(&info, material)).collect()
+}
+
+const MATERIAL_FIELD_ALIASES: &[(&str, &str)] = &[
+    ("name", "displayName"),
+    ("appearance", "appearanceId"),
+    ("isotropy", "isotropyClass"),
+    ("orthotropic", "anisotropic"),
+];
+
 pub(crate) fn decode_material_definitions(
     records: &[Value],
     source: oblikovati_api::types::AssetSource,
@@ -112,12 +122,7 @@ pub(crate) fn decode_material_definitions(
         let info: MaterialInfo = crate::storage_assets::stored_asset_record(
             "document materials",
             record.clone(),
-            &[
-                ("name", "displayName"),
-                ("appearance", "appearanceId"),
-                ("isotropy", "isotropyClass"),
-                ("orthotropic", "anisotropic"),
-            ],
+            MATERIAL_FIELD_ALIASES,
             source.clone(),
         )?;
         require_unique_asset(&mut seen, &info.id)?;

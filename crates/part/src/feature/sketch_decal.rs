@@ -66,42 +66,52 @@ impl SketchDecalDefinition {
         })
     }
 
+    /// Return a clone of the underlying sketch decal recipe.
     pub fn recipe(&self) -> SketchDecalRecipe {
         self.recipe.clone()
     }
 
+    /// Return the driving sketch identifier.
     pub fn sketch(&self) -> DocumentSketchId {
         self.recipe.sketch
     }
 
+    /// Return the sketch image entity identifier.
     pub fn image(&self) -> SketchEntityId {
         self.recipe.image
     }
 
+    /// Return the encoded target face reference.
     pub fn target_face(&self) -> &[u8] {
         &self.recipe.target_face
     }
 
+    /// Return the encoded target body reference and its producing feature identifier.
     pub fn target_body(&self) -> (&[u8], FeatureId) {
         (&self.recipe.target_body, self.target_feature)
     }
 
+    /// Return whether the decal chains across tangent adjacent faces.
     pub fn chain_faces(&self) -> bool {
         self.recipe.chain_faces
     }
 
+    /// Return whether the decal wraps onto curved target faces.
     pub fn wrap_to_face(&self) -> bool {
         self.recipe.wrap_to_face
     }
 
+    /// Return whether `other` has an identical decal recipe.
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.recipe == other.recipe
     }
 
+    /// Return the direct feature read footprint for this decal definition.
     pub fn source_reads(&self) -> FeatureReadFootprint {
         FeatureReadFootprint::new(vec![FeatureReadKey::Feature(self.target_feature)], false)
     }
 
+    /// Return the combined sketch and target-body read footprint for this decal.
     pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
@@ -120,6 +130,7 @@ impl SketchDecalDefinition {
         ))
     }
 
+    /// Resolve the driving sketch and image entity for feature replay.
     pub fn resolve_for_replay<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,
@@ -128,17 +139,7 @@ impl SketchDecalDefinition {
         let sketch = snapshot
             .require_converged_sketch_with_datums(self.recipe.sketch, datums)
             .map_err(|cause| format!("decal sketch {}: {cause}", self.recipe.sketch.0))?;
-        let image = sketch
-            .sketch
-            .images()
-            .iter()
-            .find(|item| item.id == self.recipe.image)
-            .ok_or_else(|| {
-                format!(
-                    "decal image {}: expected an inserted image in sketch {}",
-                    self.recipe.image.0, self.recipe.sketch.0
-                )
-            })?;
+        let image = find_decal_image(sketch.sketch, self.recipe.sketch, self.recipe.image)?;
         Ok(ResolvedSketchDecal {
             sketch,
             image,
@@ -147,6 +148,23 @@ impl SketchDecalDefinition {
             wrap_to_face: self.recipe.wrap_to_face,
         })
     }
+}
+
+fn find_decal_image(
+    sketch: &crate::document_sketch::PlacedSketch,
+    sketch_id: DocumentSketchId,
+    image_id: SketchEntityId,
+) -> Result<&oblikovati_sketch::SketchImage, String> {
+    sketch
+        .images()
+        .iter()
+        .find(|item| item.id == image_id)
+        .ok_or_else(|| {
+            format!(
+                "decal image {}: expected an inserted image in sketch {}",
+                image_id.0, sketch_id.0
+            )
+        })
 }
 
 impl PartialEq for SketchDecalDefinition {

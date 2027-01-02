@@ -33,6 +33,9 @@ pub enum ViewportInput {
         position: [i32; 2],
         modifiers: ViewportModifiers,
     },
+    /// Comes before a press: true when it came fast after the last press of the same button.
+    /// A platform that does not send it leaves the time between two clicks to the frames.
+    RepeatedPress(bool),
     Motion {
         position: [i32; 2],
         modifiers: ViewportModifiers,

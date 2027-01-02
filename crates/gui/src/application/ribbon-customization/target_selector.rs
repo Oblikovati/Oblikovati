@@ -51,28 +51,33 @@ impl RibbonCustomization {
         self.target_cursor = move_cursor(ui, self.target_cursor, TARGETS.len());
         let enter = ui.is_key_pressed_no_repeat(Key::Enter);
         for (index, target) in TARGETS.into_iter().enumerate() {
+            let selected = index == self.target_cursor;
             let clicked = ui
                 .choice_row_config(target_caption(target, ""))
-                .selected(index == self.target_cursor)
+                .selected(selected)
                 .build();
-            if clicked || (enter && index == self.target_cursor) {
+            if clicked || (enter && selected) {
                 self.draft.switch(target);
                 self.scroll_target_to_selection = false;
                 self.source_scroll_ratio = self.draft.source.map(|_| 0.5);
                 ui.close_current_popup();
             }
         }
-        for (environment, tabs) in [
-            ("Part", UNAVAILABLE_PART_TABS),
-            ("Assembly", UNAVAILABLE_ASSEMBLY_TABS),
-        ] {
-            for tab in tabs {
-                ui.choice_row_config(format!("{environment} | {tab}"))
-                    .disabled(true)
-                    .build();
-                if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-                    ui.tip_text("This ribbon target is unavailable in this build.");
-                }
+        draw_unavailable_targets(ui);
+    }
+}
+
+fn draw_unavailable_targets(ui: &Ui) {
+    for (environment, tabs) in [
+        ("Part", UNAVAILABLE_PART_TABS),
+        ("Assembly", UNAVAILABLE_ASSEMBLY_TABS),
+    ] {
+        for tab in tabs {
+            ui.choice_row_config(format!("{environment} | {tab}"))
+                .disabled(true)
+                .build();
+            if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
+                ui.tip_text("This ribbon target is unavailable in this build.");
             }
         }
     }

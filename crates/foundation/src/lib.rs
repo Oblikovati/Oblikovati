@@ -15,6 +15,7 @@ mod document;
 mod enclosure;
 mod evaluation;
 mod exact_bindings;
+mod exact_names;
 mod fits;
 mod guid;
 mod identity;

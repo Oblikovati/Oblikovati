@@ -25,12 +25,8 @@ pub(super) fn named_items(
 ) -> Result<Vec<NamedItem>, DomainError> {
     // A request that is not JSON gets its error from the command itself.
     let request: Value = serde_json::from_slice(request).unwrap_or_default();
-    let lists = REFERENCE_FIELDS
-        .iter()
-        .filter_map(|field| request.get(field)?.as_array());
-    let names = lists.flatten().filter_map(Value::as_str);
     let mut items = Vec::new();
-    for name in names {
+    for name in request_reference_names(&request) {
         if is_clicked_item(name) {
             items.push(named_item(evaluated, part, name)?);
         } else {
@@ -38,6 +34,14 @@ pub(super) fn named_items(
         }
     }
     Ok(items)
+}
+
+fn request_reference_names(request: &Value) -> impl Iterator<Item = &str> {
+    REFERENCE_FIELDS
+        .iter()
+        .filter_map(|field| request.get(field)?.as_array())
+        .flatten()
+        .filter_map(Value::as_str)
 }
 
 /// The exact edge or vertex of a short name such as `edge:3` or `vertex/0` (#4397). A number

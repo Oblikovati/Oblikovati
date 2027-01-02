@@ -4,9 +4,11 @@
 use super::*;
 use oblikovati_command_core::ToolLaunchMode;
 
+#[path = "sketch3d_transform_bar_tests.rs"]
+mod transform_bar;
+
 #[test]
-fn all_17_sketch3d_panel_kinds_round_trip_command_ids_and_build_specs() {
-    assert_eq!(Sketch3DPanelKind::ALL.len(), 17);
+fn each_sketch3d_panel_kind_round_trips_its_command_id_and_builds_specs() {
     for &kind in Sketch3DPanelKind::ALL {
         assert_eq!(
             Sketch3DPanelKind::from_command_id(kind.command_id()),
@@ -26,6 +28,44 @@ fn all_17_sketch3d_panel_kinds_round_trip_command_ids_and_build_specs() {
         assert_eq!(edit_spec.title, format!("Edit {}", kind.title()));
     }
     assert_eq!(Sketch3DPanelKind::from_command_id("Sketch3D.Unknown"), None);
+}
+
+/// The fields stay at the top, because the user needs them first.
+#[test]
+fn only_intersection_curve_has_a_picture_and_it_is_below_the_fields() {
+    let mut ctx = panel_tests::small_context();
+    let mut place = |kind: Sketch3DPanelKind, label: &str| {
+        let mut panel = GenericPropertyPanel::default();
+        panel.open(kind.panel_spec(ToolLaunchMode::Create));
+        panel_tests::draw_once(&mut panel, &mut ctx);
+        let widgets = panel_tests::draw_once(&mut panel, &mut ctx);
+        let found = widgets.iter().find(|it| it.label.starts_with(label));
+        found.map(|it| it.bounds)
+    };
+    let picture = "Intersecting geometry illustration";
+    let crossing = Sketch3DPanelKind::IntersectionCurve;
+    let shown = place(crossing, picture).expect("the picture");
+    let field = place(crossing, "2").expect("the second field");
+    assert!(shown[1] >= field[3], "{shown:?} below {field:?}");
+    assert!(place(Sketch3DPanelKind::ProjectToSurface, picture).is_none());
+}
+
+#[test]
+fn the_mirror_palette_applies_only_with_geometry_and_a_plane_and_ends_with_done() {
+    let mut spec = Sketch3DPanelKind::Mirror.panel_spec(ToolLaunchMode::Create);
+    let actions = spec.actions;
+    assert!(actions.can_apply && !actions.can_ok);
+    assert_eq!(actions.cancel_label, "Done");
+    for field in 0..2 {
+        assert!(!spec.is_valid(), "{field} of 2 fields has a selection");
+        let control = &mut spec.sections[0].controls[field];
+        let oblikovati_command_core::PanelControlSpec::Selector { selected_count, .. } = control
+        else {
+            panic!("expected a selection field, got {control:?}");
+        };
+        *selected_count = 1;
+    }
+    assert!(spec.is_valid());
 }
 
 #[test]

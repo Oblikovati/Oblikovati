@@ -244,17 +244,7 @@ impl Picked<'_> {
 /// The first row is the revision of the sheet, as in the reference application.
 fn revision_table(picked: &Picked<'_>) -> Result<WireRequest, String> {
     let [xmm, ymm] = picked.location()?.0;
-    let current = picked.scene.revision.as_str();
-    let first = RevisionTableRow {
-        revision: if current.is_empty() {
-            FIRST_REVISION
-        } else {
-            current
-        }
-        .into(),
-        ..Default::default()
-    };
-    let rows = Some(vec![first]);
+    let rows = Some(vec![first_revision_row(&picked.scene.revision)]);
     let args = AddRevisionTableArgs {
         xmm,
         ymm,
@@ -262,6 +252,17 @@ fn revision_table(picked: &Picked<'_>) -> Result<WireRequest, String> {
         ..Default::default()
     };
     WireRequest::new(METHOD_DRAWING_ANNOTATIONS_ADD_REV_TABLE, &args)
+}
+
+fn first_revision_row(current: &str) -> RevisionTableRow {
+    let revision = match current.is_empty() {
+        true => FIRST_REVISION,
+        false => current,
+    };
+    RevisionTableRow {
+        revision: revision.into(),
+        ..Default::default()
+    }
 }
 
 fn chain(picked: &Picked<'_>) -> Result<WireRequest, String> {

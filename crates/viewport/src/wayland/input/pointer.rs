@@ -44,14 +44,26 @@ impl WindowState {
             PointerEventKind::Enter { .. } => self.handle_enter(connection, position),
             PointerEventKind::Motion { .. } => self.point_at(connection, position),
             PointerEventKind::Leave { .. } => self.input.scroll_remainder = 0.,
-            PointerEventKind::Press { serial, button, .. } => {
-                self.pointer_button(seat, serial, button, true, position);
-            }
-            PointerEventKind::Release { serial, button, .. } => {
-                self.pointer_button(seat, serial, button, false, position);
-            }
             PointerEventKind::Axis { vertical, .. } => self.handle_axis(vertical, position),
+            _ => self.copy_button(seat, &event.kind, position),
         }
+    }
+
+    fn copy_button(&mut self, seat: &wl_seat::WlSeat, kind: &PointerEventKind, at: [i32; 2]) {
+        let (pressed, serial, native, time_ms) = match *kind {
+            PointerEventKind::Press {
+                serial,
+                button,
+                time,
+            } => (true, serial, button, time),
+            PointerEventKind::Release {
+                serial,
+                button,
+                time,
+            } => (false, serial, button, time),
+            _ => return,
+        };
+        self.pointer_button((seat, serial), native, (pressed, time_ms), at);
     }
 
     fn handle_enter(&mut self, connection: &Connection, position: [i32; 2]) {
@@ -84,10 +96,9 @@ impl WindowState {
 
     fn pointer_button(
         &mut self,
-        seat: &wl_seat::WlSeat,
-        serial: u32,
+        (seat, serial): (&wl_seat::WlSeat, u32),
         native: u32,
-        pressed: bool,
+        (pressed, time_ms): (bool, u32),
         position: [i32; 2],
     ) {
         let Some(button) = decode_button(native) else {
@@ -96,8 +107,21 @@ impl WindowState {
         if pressed {
             self.input.last_serial = Some((seat.clone(), serial));
         }
-        if button == ViewportButton::Left && self.frame_press(seat, serial, pressed, position) {
+        if button == ViewportButton::Left && self.frame_press((seat, serial), pressed, position) {
             return;
+        }
+        self.send_button(button, (pressed, time_ms), position);
+    }
+
+    fn send_button(
+        &mut self,
+        button: ViewportButton,
+        (pressed, time_ms): (bool, u32),
+        position: [i32; 2],
+    ) {
+        let clock = &self.input.press_clock;
+        if let Some(repeated) = clock.before_button(button, pressed, time_ms) {
+            self.send_input(repeated);
         }
         self.send_input(ViewportInput::Button {
             button,
@@ -109,16 +133,15 @@ impl WindowState {
 
     fn frame_press(
         &mut self,
-        seat: &wl_seat::WlSeat,
-        serial: u32,
+        (seat, serial): (&wl_seat::WlSeat, u32),
         pressed: bool,
-        position: [i32; 2],
+        pos: [i32; 2],
     ) -> bool {
         if !pressed {
             self.input.pointer_press = None;
             return std::mem::take(&mut self.input.resize_grab);
         }
-        if let Some((edge, _)) = self.frame_edge(position) {
+        if let Some((edge, _)) = self.frame_edge(pos) {
             self.shell.resize(seat, serial, edge);
             self.input.resize_grab = true;
             return true;
@@ -155,17 +178,17 @@ fn resize_edge(
     [width, height]: [u32; 2],
     border: i32,
 ) -> Option<(ResizeEdge, CursorIcon)> {
-    use CursorIcon as Cursor;
-    use ResizeEdge as Edge;
-    if x < 0 || y < 0 || x >= width as i32 || y >= height as i32 {
+    let (w, h) = (width as i32, height as i32);
+    if x < 0 || y < 0 || x >= w || y >= h {
         return None;
     }
-    match (
-        x < border,
-        x >= width as i32 - border,
-        y < border,
-        y >= height as i32 - border,
-    ) {
+    edge_from_flags((x < border, x >= w - border, y < border, y >= h - border))
+}
+
+fn edge_from_flags(flags: (bool, bool, bool, bool)) -> Option<(ResizeEdge, CursorIcon)> {
+    use CursorIcon as Cursor;
+    use ResizeEdge as Edge;
+    match flags {
         (true, _, true, _) => Some((Edge::TopLeft, Cursor::NwResize)),
         (_, true, true, _) => Some((Edge::TopRight, Cursor::NeResize)),
         (true, _, _, true) => Some((Edge::BottomLeft, Cursor::SwResize)),

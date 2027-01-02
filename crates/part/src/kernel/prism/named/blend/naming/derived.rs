@@ -96,19 +96,13 @@ impl BlendNamedTopology {
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        let body = derived_body_key(document, feature, tag, ordinal)?;
-        Self::from_derived_with_bodies(DerivedNamingSpec {
+        let spec = new_derived_spec(
             history,
-            document,
-            feature,
-            tag,
-            ordinal,
-            primary_body: body.clone(),
-            active_body: body,
-            deleted: Vec::new(),
+            (document, feature, tag, ordinal),
             shape,
             resolution,
-        })
+        )?;
+        Self::from_derived_with_bodies(spec)
     }
 
     pub(crate) fn from_derived(
@@ -138,6 +132,24 @@ impl BlendNamedTopology {
     ) -> Result<Self, String> {
         let (tag, ordinal) = ("derived-part", u64::from(output) + 1);
         Self::from_derived_ordinal(history, document, feature, tag, ordinal, shape, resolution)
+    }
+
+    /// Name one body of a derived part with a stable caller-supplied ordinal.
+    pub(crate) fn from_derived_with_ordinal(
+        history: &DocumentEditHistory,
+        (document, feature, ordinal): (DocumentGuid, FeatureId, u64),
+        shape: Shape,
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        Self::from_derived_ordinal(
+            history,
+            document,
+            feature,
+            "derived-part",
+            ordinal,
+            shape,
+            resolution,
+        )
     }
 
     pub(crate) fn from_simplify_envelope(
@@ -283,19 +295,24 @@ impl BlendNamedTopology {
         shape: Shape,
         resolution: Option<PrismResolution>,
     ) -> Result<Self, String> {
-        let body = derived_body_key(document, feature, tag, 1)?;
-        Self::from_tagged_shell_with_bodies(DerivedNamingSpec {
-            history,
-            document,
-            feature,
-            tag,
-            ordinal: 1,
-            primary_body: body.clone(),
-            active_body: body,
-            deleted: Vec::new(),
-            shape,
-            resolution,
-        })
+        let spec = new_derived_spec(history, (document, feature, tag, 1), shape, resolution)?;
+        Self::from_tagged_shell_with_bodies(spec)
+    }
+
+    /// Name a surface body whose edges keep the numbers of its source. `numbers` has the number of
+    /// each edge of `shape`; a later edge keeps its own place.
+    pub(crate) fn from_renumbered_surface(
+        history: &DocumentEditHistory,
+        (document, feature): (DocumentGuid, FeatureId),
+        (shape, numbers): (Shape, &[usize]),
+        resolution: Option<PrismResolution>,
+    ) -> Result<Self, String> {
+        let names = (document, feature, "base-surface", 1);
+        let spec = new_derived_spec(history, names, shape, resolution)?;
+        let faces = tag_derived_entities(&spec, spec.tag, ShapeEnum::Face)?;
+        let mut edges = tag_derived_entities(&spec, spec.tag, ShapeEnum::Edge)?;
+        renumber(&mut edges, numbers);
+        Self::finalize_derived_with_edges(spec, faces, edges)
     }
 
     pub(super) fn from_tagged_shell_with_bodies(
@@ -305,6 +322,39 @@ impl BlendNamedTopology {
         let edges = tag_derived_entities(&spec, spec.tag, ShapeEnum::Edge)?;
         Self::finalize_derived_with_edges(spec, faces, edges)
     }
+}
+
+/// Give shape `i` the name of place `numbers[i]`. The sides of a closed surface share an edge, thus it
+/// has fewer edges than numbers, and it keeps the sequence of the kernel.
+fn renumber(edges: &mut [(Vec<u8>, Shape)], numbers: &[usize]) {
+    if numbers.len() > edges.len() {
+        return;
+    }
+    let shapes: Vec<_> = edges.iter().map(|(_, shape)| shape.clone()).collect();
+    for (shape, number) in shapes.into_iter().zip(numbers) {
+        edges[*number].1 = shape;
+    }
+}
+
+pub(super) fn new_derived_spec<'a>(
+    history: &'a DocumentEditHistory,
+    (document, feature, tag, ordinal): (DocumentGuid, FeatureId, &'a str, u64),
+    shape: Shape,
+    resolution: Option<PrismResolution>,
+) -> Result<DerivedNamingSpec<'a>, String> {
+    let body = derived_body_key(document, feature, tag, ordinal)?;
+    Ok(DerivedNamingSpec {
+        history,
+        document,
+        feature,
+        tag,
+        ordinal,
+        primary_body: body.clone(),
+        active_body: body,
+        deleted: Vec::new(),
+        shape,
+        resolution,
+    })
 }
 
 pub(super) fn derived_body_key(
@@ -320,18 +370,8 @@ pub(super) fn bind_derived_entries(
     history: &DocumentEditHistory,
     document: DocumentGuid,
     entries: Vec<(Vec<u8>, Shape)>,
-) -> Result<(ExactReferenceBindings<Shape>, Vec<Vec<u8>>), String> {
-    let bindings = ExactReferenceBindings::from_entries(
-        document,
-        history.evaluation_scope(),
-        entries.clone(),
-    )?;
-    verify_round_trip(&bindings, history, document, &entries)?;
-    let live = bindings
-        .encoded_keys(history, document)?
-        .map(<[u8]>::to_vec)
-        .collect();
-    Ok((bindings, live))
+) -> Result<(ExactReferenceBindings<Shape>, LiveNames), String> {
+    verified_bindings((history, document), history.evaluation_scope(), entries)
 }
 
 fn collect_derived_entries(
@@ -357,15 +397,11 @@ fn tag_derived_entities(
 ) -> Result<Vec<(Vec<u8>, Shape)>, String> {
     let (ref_kind, role) = derived_kind_role(kind)?;
     let (doc, fid) = (spec.document, spec.feature.0);
-    shapes(&spec.shape, kind)?
-        .into_iter()
-        .enumerate()
-        .map(|(index, entity)| {
-            let ordinals = entity_ordinals(spec.ordinal, index);
-            let name =
-                SemanticReferenceName::new(doc, fid, ref_kind, tag, role, &ordinals)?.encode()?;
-            Ok((name, entity))
-        })
+    let first = entity_ordinals(spec.ordinal, 0);
+    let names = SemanticReferenceName::new(doc, fid, ref_kind, tag, role, &first)?.numbered()?;
+    (1..)
+        .zip(shapes(&spec.shape, kind)?)
+        .map(|(number, entity)| Ok((names.name(number)?, entity)))
         .collect()
 }
 

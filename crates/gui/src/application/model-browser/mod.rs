@@ -22,5 +22,7 @@ pub(crate) mod find_dialog;
 pub(crate) mod find_prompts;
 #[path = "geometry_properties.rs"]
 pub(crate) mod geometry_properties;
+#[path = "line_style_lists.rs"]
+pub(crate) mod line_style_lists;
 #[path = "relationships.rs"]
 pub(crate) mod relationships;

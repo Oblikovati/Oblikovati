@@ -134,25 +134,21 @@ fn replace_sections() -> Vec<PanelSection> {
     )]
 }
 
+const SHRINKWRAP_STYLES: &[&str] = &["Single Solid Body", "Maintain Each Solid"];
+
 fn shrinkwrap_sections() -> Vec<PanelSection> {
+    let style = choice("style", "Style", SHRINKWRAP_STYLES, SHRINKWRAP_STYLES[0]);
+    let min_vol = quantity(
+        "min_volume",
+        "Remove Parts Smaller Than",
+        Dimension::Length,
+        "0 mm",
+    );
+    let fill = toggle("fill_voids", "Fill Internal Voids", true);
     vec![section(
         "shrinkwrap",
         "Shrinkwrap",
-        vec![
-            choice(
-                "style",
-                "Style",
-                &["Single Solid Body", "Maintain Each Solid"],
-                "Single Solid Body",
-            ),
-            quantity(
-                "min_volume",
-                "Remove Parts Smaller Than",
-                Dimension::Length,
-                "0 mm",
-            ),
-            toggle("fill_voids", "Fill Internal Voids", true),
-        ],
+        vec![style, min_vol, fill],
     )]
 }
 

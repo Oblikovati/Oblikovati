@@ -3,6 +3,8 @@
 
 use super::{
     SketchToolKind,
+    chamfer_shape::{corner_size, lines_at_corner},
+    fillet_memory::{FilletAnchor, equal_fillet, has_own_radius},
     tool_recipe::{SketchToolRecipe, ToolEntity, ToolPoint},
 };
 use crate::{
@@ -14,14 +16,17 @@ use crate::{
         },
     },
     sketch::{
-        Sketch2D, SketchArcLineFillet, SketchConstructionPolicy, SketchCornerEdit,
-        SketchCornerSize, SketchCurveFormat, SketchEntityId, SketchError, SketchLineEnd,
-        SketchPointInput, SketchPrimitiveCreation, SketchSelectionTransform, SketchSplineKind,
-        SketchTFillet, SketchTangentArc, SketchTangentCircle, append_primitive, entity_id,
+        PlanarConstraint, Sketch2D, SketchArcLineFillet, SketchConstraintId,
+        SketchConstructionPolicy, SketchCornerEdit, SketchCornerSize, SketchCurveFormat,
+        SketchEntityId, SketchError, SketchLineEnd, SketchPointInput, SketchPrimitiveCreation,
+        SketchSelectionTransform, SketchSplineKind, SketchTFillet, SketchTangentArc,
+        SketchTangentCircle, append_primitive, entity_id,
     },
     tolerances::GEOMETRIC_COINCIDENCE_TOL,
 };
-use oblikovati_api::types::SPLINE_FIT_SMOOTH;
+use oblikovati_api::types::{
+    SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET, SplineFitMethod,
+};
 use oblikovati_foundation::{DomainError, RecipeIdAllocator};
 use oblikovati_parameters::ParameterSheet;
 
@@ -31,6 +36,7 @@ pub(super) struct SketchModification<'a> {
     pub points: Vec<ToolPoint>,
     pub entities: Vec<ToolEntity>,
     pub sheet: &'a ParameterSheet,
+    pub fillet_anchor: Option<FilletAnchor>,
     pub sketch: &'a mut Sketch2D,
     pub ids: &'a mut RecipeIdAllocator,
 }
@@ -47,19 +53,32 @@ impl SketchModification<'_> {
             K::Trim => self.trim(),
             K::Extend => self.extend(),
             K::Split => self.split(),
+            K::SplineInsertPoint => self.insert_spline_point(),
             K::Fillet => self.fillet(),
             K::Chamfer => self.chamfer(),
-            K::Stretch | K::Scale | K::Rotate => self.transform(),
+            K::Rotate | K::Scale | K::Stretch => self.change_places(),
             K::Spline | K::SplineControlVertex => self.spline(),
             K::TangentArc => self.tangent_arc(),
             K::TangentCircle => self.tangent_circle(),
             K::Construction => self.toggle(SketchCurveFormat::Construction),
             K::Centerline => self.toggle(SketchCurveFormat::Centerline),
             K::Format => self.format(),
-            other => Err(self
-                .recipe
-                .refused(&format!("a tool that changes the sketch, got {other:?}"))),
+            K::CloseLoop => self.close_loop(),
+            other => Err(self.changes_nothing(other)),
         }
+    }
+
+    fn change_places(mut self) -> Result<Vec<SketchEntityId>, DomainError> {
+        match self.recipe.kind {
+            SketchToolKind::Rotate => self.rotate(),
+            SketchToolKind::Scale => self.scale(),
+            _ => self.stretch(),
+        }
+    }
+
+    fn changes_nothing(&self, kind: SketchToolKind) -> DomainError {
+        let expected = format!("a tool that changes the sketch, got {kind:?}");
+        self.recipe.refused(&expected)
     }
 
     pub(super) fn ids(&self) -> Vec<SketchEntityId> {
@@ -77,7 +96,7 @@ impl SketchModification<'_> {
     }
 
     /// The picked position tells which part of the curve the user wants.
-    fn picked(&self, index: usize) -> Result<(SketchEntityId, [f64; 2]), DomainError> {
+    pub(super) fn picked(&self, index: usize) -> Result<(SketchEntityId, [f64; 2]), DomainError> {
         let entity = self.entity(index)?;
         let expected = "an entity with its picked position \"id@x,y\"";
         let at = entity.at.ok_or_else(|| self.recipe.refused(expected))?;
@@ -128,18 +147,24 @@ impl SketchModification<'_> {
     }
 
     fn chamfer(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
-        let first = self.recipe.value("primary", self.sheet)?;
-        // One distance makes a symmetric chamfer; the second distance is on the second line.
-        let second = self.recipe.optional("secondary", self.sheet)?;
-        let lines = [self.entity(0)?.id, self.entity(1)?.id];
+        let size = corner_size(self.recipe, self.sheet)?;
+        let lines = self.corner_curves()?.map(|line| line.id);
         let ends = shared_line_ends(self.sketch, lines)
             .map_err(invalid)?
             .ok_or_else(|| self.recipe.refused("two lines that meet at a corner"))?;
-        self.corner(
-            lines,
-            ends,
-            SketchCornerSize::Chamfer([first, second.unwrap_or(first)]),
-        )
+        self.corner(lines, ends, size)
+    }
+
+    /// The two picked curves. A pick on the corner point gives this point two times, and the lines
+    /// that end there are then the curves.
+    fn corner_curves(&self) -> Result<[ToolEntity; 2], DomainError> {
+        let [first, second] = [self.entity(0)?, self.entity(1)?];
+        if first.id != second.id {
+            return Ok([first, second]);
+        }
+        let lines = lines_at_corner(self.sketch, first.id)
+            .ok_or_else(|| self.recipe.refused("a point where only two lines end"))?;
+        Ok(lines.map(|id| ToolEntity { id, at: None }))
     }
 
     fn corner(
@@ -162,16 +187,32 @@ impl SketchModification<'_> {
 
     fn fillet(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
         let radius = self.recipe.value("primary", self.sheet)?;
-        let (first, second) = (self.entity(0)?, self.entity(1)?);
-        match (
+        let [first, second] = self.corner_curves()?;
+        let made = match (
             self.sketch.arc(first.id).is_ok(),
             self.sketch.arc(second.id).is_ok(),
         ) {
-            (true, false) => self.arc_line_fillet(first.id, second.id, radius),
-            (false, true) => self.arc_line_fillet(second.id, first.id, radius),
-            (true, true) => Err(self.recipe.refused("two lines, or an arc and a line")),
-            (false, false) => self.line_fillet([first, second], radius),
-        }
+            (true, false) => self.arc_line_fillet(first.id, second.id, radius)?,
+            (false, true) => self.arc_line_fillet(second.id, first.id, radius)?,
+            (true, true) => return Err(self.recipe.refused("two lines, or an arc and a line")),
+            (false, false) => self.line_fillet([first, second], radius)?,
+        };
+        self.link_session_fillet(&made, radius)?;
+        Ok(made)
+    }
+
+    fn link_session_fillet(&mut self, made: &[SketchEntityId], r: f64) -> Result<(), DomainError> {
+        let Some(&arc) = made.first().filter(|_| !has_own_radius(self.recipe)) else {
+            return Ok(());
+        };
+        let Some(prev) = equal_fillet(self.fillet_anchor, self.sketch, (arc, r)) else {
+            return Ok(());
+        };
+        let cid = SketchConstraintId(self.ids.allocate()?);
+        let rel = PlanarConstraint::EqualRadius {
+            curves: [prev, arc],
+        };
+        self.sketch.add_constraint(cid, rel).map_err(invalid)
     }
 
     fn line_fillet(
@@ -201,20 +242,15 @@ impl SketchModification<'_> {
         stem_end: SketchLineEnd,
         radius: f64,
     ) -> Result<Vec<SketchEntityId>, DomainError> {
-        let expected = "the picked position on the through line";
-        let side_point = through.at.ok_or_else(|| self.recipe.refused(expected))?;
+        let side = through.at.ok_or_else(|| {
+            self.recipe
+                .refused("the picked position on the through line")
+        })?;
         let bound = self.residual_bound()?;
-        SketchTFillet {
-            through: through.id,
-            stem,
-            stem_end,
-            side_point,
-            radius,
-            construction: self.recipe.construction,
-        }
-        .commit(self.sketch, &MartensiteSketchConstruction, bound, self.ids)
-        .map(|arc| vec![arc])
-        .map_err(invalid)
+        let c = self.recipe.construction;
+        let fillet = build_t_fillet(through.id, (stem, stem_end), side, radius, c);
+        let arc = fillet.commit(self.sketch, &MartensiteSketchConstruction, bound, self.ids);
+        arc.map(|id| vec![id]).map_err(invalid)
     }
 
     fn arc_line_fillet(
@@ -223,28 +259,28 @@ impl SketchModification<'_> {
         line: SketchEntityId,
         radius: f64,
     ) -> Result<Vec<SketchEntityId>, DomainError> {
-        let (arc_end, line_end) = shared_arc_line_ends(self.sketch, arc, line)
-            .map_err(invalid)?
-            .ok_or_else(|| {
-                self.recipe
-                    .refused("an arc and a line that meet at one point")
-            })?;
-        SketchArcLineFillet {
-            arc,
-            arc_end,
-            line,
-            line_end,
-            radius,
-            construction: self.recipe.construction,
-        }
-        .commit(self.sketch, self.ids)
-        .map(|blend| vec![blend])
-        .map_err(invalid)
+        let ends = shared_arc_line_ends(self.sketch, arc, line).map_err(invalid)?;
+        let (ae, le) = ends.ok_or_else(|| {
+            self.recipe
+                .refused("an arc and a line that meet at one point")
+        })?;
+        let fillet = build_arc_line_fillet((arc, ae), (line, le), radius, self.recipe.construction);
+        fillet
+            .commit(self.sketch, self.ids)
+            .map(|b| vec![b])
+            .map_err(invalid)
     }
 
-    fn transform(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
-        self.entity(0)?;
+    pub(super) fn transform(&mut self) -> Result<Vec<SketchEntityId>, DomainError> {
         let transform = self.selection_transform()?;
+        self.transform_by(transform)
+    }
+
+    pub(super) fn transform_by(
+        &mut self,
+        transform: SketchSelectionTransform,
+    ) -> Result<Vec<SketchEntityId>, DomainError> {
+        self.entity(0)?;
         let mut candidate = self.sketch.clone();
         let mut entities = self.ids();
         if self.recipe.copy {
@@ -263,10 +299,6 @@ impl SketchModification<'_> {
     fn selection_transform(&self) -> Result<SketchSelectionTransform, DomainError> {
         let base = self.point(0)?;
         Ok(match self.recipe.kind {
-            SketchToolKind::Scale => SketchSelectionTransform::Scale {
-                base,
-                factor: self.recipe.value("primary", self.sheet)?,
-            },
             SketchToolKind::Rotate => SketchSelectionTransform::Rotate {
                 center: base,
                 radians: self.recipe.value("primary", self.sheet)?,
@@ -278,7 +310,7 @@ impl SketchModification<'_> {
         })
     }
 
-    fn point(&self, index: usize) -> Result<[f64; 2], DomainError> {
+    pub(super) fn point(&self, index: usize) -> Result<[f64; 2], DomainError> {
         self.points.get(index).map(|point| point.at).ok_or_else(|| {
             self.recipe.refused(&format!(
                 "at least {} points, got {}",
@@ -293,15 +325,12 @@ impl SketchModification<'_> {
             SketchSplineKind::Control
         } else {
             SketchSplineKind::Fit {
-                method: SPLINE_FIT_SMOOTH,
+                method: spline_fit_method(self.recipe)?,
             }
         };
+        let points = self.points.iter().map(|p| point_input(*p)).collect();
         let input = SketchPrimitiveCreation::Spline {
-            points: self
-                .points
-                .iter()
-                .map(|point| point_input(*point))
-                .collect(),
+            points,
             kind,
             closed: self.recipe.closed,
             construction: self.recipe.construction,
@@ -358,6 +387,15 @@ fn point_input(point: ToolPoint) -> SketchPointInput {
         .map_or(SketchPointInput::New(point.at), SketchPointInput::Owned)
 }
 
+fn spline_fit_method(recipe: &SketchToolRecipe) -> Result<SplineFitMethod, DomainError> {
+    match recipe.text("fitMethod") {
+        "" | "smooth" | "standard" | "auto" => Ok(SPLINE_FIT_SMOOTH),
+        "chord" => Ok(SPLINE_FIT_CHORD),
+        "sweet" | "minimum_energy" => Ok(SPLINE_FIT_SWEET),
+        other => Err(recipe.refused(&format!("fitMethod smooth, chord, or sweet, got {other:?}"))),
+    }
+}
+
 const ENDS: [SketchLineEnd; 2] = [SketchLineEnd::First, SketchLineEnd::Last];
 
 /// The ends where two lines meet, or `None` when they do not meet at an end.
@@ -401,21 +439,55 @@ fn end_inside_line(
     stem: SketchEntityId,
     through: SketchEntityId,
 ) -> Result<Option<SketchLineEnd>, SketchError> {
-    let at = |id| sketch.point(id).map(|point| point.position);
     let [a, b] = sketch.line(through)?.endpoints;
-    let (a, b) = (at(a)?, at(b)?);
-    let direction = [b[0] - a[0], b[1] - a[1]];
-    let length = direction[0].hypot(direction[1]);
+    let (a, b) = (sketch.point(a)?.position, sketch.point(b)?.position);
+    let dir = [b[0] - a[0], b[1] - a[1]];
+    let len = dir[0].hypot(dir[1]);
     for (point, end) in sketch.line(stem)?.endpoints.into_iter().zip(ENDS) {
-        let point = at(point)?;
-        let offset = [point[0] - a[0], point[1] - a[1]];
-        let along = (offset[0] * direction[0] + offset[1] * direction[1]) / length;
-        let beside = (offset[0] * direction[1] - offset[1] * direction[0]).abs() / length;
-        let inside =
-            along > GEOMETRIC_COINCIDENCE_TOL && along < length - GEOMETRIC_COINCIDENCE_TOL;
-        if inside && beside <= GEOMETRIC_COINCIDENCE_TOL {
+        if point_inside_segment(sketch.point(point)?.position, a, dir, len) {
             return Ok(Some(end));
         }
     }
     Ok(None)
+}
+
+fn build_t_fillet(
+    through: SketchEntityId,
+    (stem, stem_end): (SketchEntityId, SketchLineEnd),
+    side_point: [f64; 2],
+    radius: f64,
+    construction: bool,
+) -> SketchTFillet {
+    SketchTFillet {
+        through,
+        stem,
+        stem_end,
+        side_point,
+        radius,
+        construction,
+    }
+}
+
+fn build_arc_line_fillet(
+    (arc, arc_end): (SketchEntityId, SketchLineEnd),
+    (line, line_end): (SketchEntityId, SketchLineEnd),
+    radius: f64,
+    construction: bool,
+) -> SketchArcLineFillet {
+    SketchArcLineFillet {
+        arc,
+        arc_end,
+        line,
+        line_end,
+        radius,
+        construction,
+    }
+}
+
+fn point_inside_segment(pt: [f64; 2], a: [f64; 2], dir: [f64; 2], len: f64) -> bool {
+    let offset = [pt[0] - a[0], pt[1] - a[1]];
+    let along = (offset[0] * dir[0] + offset[1] * dir[1]) / len;
+    let beside = (offset[0] * dir[1] - offset[1] * dir[0]).abs() / len;
+    let tol = GEOMETRIC_COINCIDENCE_TOL;
+    along > tol && along < len - tol && beside <= tol
 }

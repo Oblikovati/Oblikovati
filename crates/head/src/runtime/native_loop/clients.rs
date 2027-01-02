@@ -66,18 +66,26 @@ impl AutomationClients {
         };
         let left = server.take_left_graphics();
         desktop.workspace_mut().forget_client_graphics(&left);
-        for (number, answer) in addins.take_control_answers() {
-            if let Some(pending) = self.waiting.remove(&number) {
-                let reply = decode_wire_reply(pending.request.id, answer);
-                finish(server, addins, pending, reply, &[]);
-            }
-        }
+        answer_control_replies(server, &mut self.waiting, addins);
         for pending in server.drain_pending() {
             let Some(pending) = wait_for_addin(&mut self.waiting, addins, pending) else {
                 continue;
             };
             let (reply, events) = answer_client(window, desktop, addins, &pending.request);
             finish(server, addins, pending, reply, &events);
+        }
+    }
+}
+
+fn answer_control_replies(
+    server: &AutomationTcpServer,
+    waiting: &mut BTreeMap<u64, PendingRpc>,
+    addins: &mut AddIns,
+) {
+    for (number, answer) in addins.take_control_answers() {
+        if let Some(pending) = waiting.remove(&number) {
+            let reply = decode_wire_reply(pending.request.id, answer);
+            finish(server, addins, pending, reply, &[]);
         }
     }
 }

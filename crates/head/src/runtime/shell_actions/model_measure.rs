@@ -5,14 +5,16 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_api::{
     json::EmptyObject,
     wire::{
-        METHOD_ANALYSIS_MEASURE, METHOD_MODEL_REFERENCE_KEYS, MeasureArgs, MeasureResult,
+        BodyFaceGeometryArgs, BodyFaceGeometryResult, METHOD_ANALYSIS_MEASURE,
+        METHOD_BODY_FACE_GEOMETRY, METHOD_MODEL_REFERENCE_KEYS, MeasureArgs, MeasureResult,
         ReferenceKeysResult,
     },
 };
 use oblikovati_foundation::DocumentId;
-use oblikovati_workspace::DocumentFiles;
+use oblikovati_workspace::{DocumentFiles, Workspace};
 
-const PROMPT: &str = "Measure: select a face or an edge";
+const MM_PER_CM: f64 = 10.0;
+const PROMPT: &str = "Measure: select a face, an edge, or a curve";
 
 /// The running command, with the items that its report is about.
 #[derive(Default)]
@@ -38,7 +40,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn model_measure_runs(&self) -> bool {
+    pub(in crate::runtime) fn model_measure_runs(&self) -> bool {
         let running = self.frame.model_measure.as_ref();
         running.is_some_and(|it| it.document == self.workspace.active_document_id())
     }
@@ -77,13 +79,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The lines of the panel and the line of the status bar.
     fn measure_items(&mut self, items: &[String]) -> Result<(Vec<String>, String), String> {
+        if items
+            .iter()
+            .any(|item| Workspace::<F>::is_finished_curve(item))
+        {
+            return self.measure_sketch_curves(items);
+        }
+        self.measure_body_items(items)
+    }
+
+    fn measure_body_items(&mut self, items: &[String]) -> Result<(Vec<String>, String), String> {
         let mut rows = Vec::new();
         for (index, item) in items.iter().enumerate().take(2) {
-            let (kind, name) = size_of(item)?;
-            let title = if kind == "area" { "Face" } else { "Edge" };
-            rows.push(format!("Selection {}: {title}", index + 1));
-            let size = self.measure_value(kind, item, None)?;
-            rows.push(format!("{name} {size}"));
+            self.append_item_measurement(&mut rows, index, item)?;
         }
         let message = match items {
             [] => PROMPT.into(),
@@ -98,30 +106,87 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok((rows, message))
     }
 
+    /// A curve of a finished sketch gives the same rows as in the open sketch.
+    fn measure_sketch_curves(&mut self, items: &[String]) -> Result<(Vec<String>, String), String> {
+        let rows = self.workspace.measure_finished_curves(items);
+        let rows = rows.map_err(|cause| format!("Measure: {cause}"))?;
+        let distance = rows.iter().find(|row| row.starts_with("Minimum Distance"));
+        let message = distance.or(rows.get(1)).cloned().unwrap_or_default();
+        Ok((rows, message))
+    }
+
+    fn append_item_measurement(
+        &mut self,
+        rows: &mut Vec<String>,
+        index: usize,
+        item: &str,
+    ) -> Result<(), String> {
+        let (kind, name) = size_of(item)?;
+        let title = if kind == "area" { "Face" } else { "Edge" };
+        rows.push(format!("Selection {}: {title}", index + 1));
+        let size = self.measure_value(kind, item, None)?;
+        rows.push(format!("{name} {size}"));
+        if kind == "area" {
+            self.append_cylinder_sizes(rows, item)?;
+        }
+        Ok(())
+    }
+
+    /// A cylinder also has a diameter and a radius; each other face adds nothing.
+    fn append_cylinder_sizes(&mut self, rows: &mut Vec<String>, face: &str) -> Result<(), String> {
+        let (body_index, face_key) = self.body_of(face)?;
+        let args = BodyFaceGeometryArgs {
+            body_index,
+            face_key,
+            ..BodyFaceGeometryArgs::default()
+        };
+        let found: BodyFaceGeometryResult = self.read_reply(METHOD_BODY_FACE_GEOMETRY, &args)?;
+        if found.surface.kind == "cylinder" {
+            let radius = found.surface.radius * MM_PER_CM;
+            rows.push(format!("Diameter {} mm", three_decimals(2.0 * radius)));
+            rows.push(format!("Radius {} mm", three_decimals(radius)));
+        }
+        Ok(())
+    }
+
     fn measure_value(
         &mut self,
         kind: &str,
         first: &str,
         second: Option<&String>,
     ) -> Result<String, String> {
-        let (body, key) = self.body_of(first)?;
-        let mut args = MeasureArgs {
-            body_index: body,
+        let (body_index, key_a) = self.body_of(first)?;
+        let key_b = self.optional_second_key(body_index, second)?;
+        let args = MeasureArgs {
+            body_index,
             type_: kind.into(),
-            key_a: key,
+            key_a,
+            key_b,
             ..MeasureArgs::default()
         };
-        if let Some(second) = second {
-            let (other, key) = self.body_of(second)?;
-            if other != body {
-                return Err(format!(
-                    "Measure: expected two items of one body, got bodies {body} and {other}"
-                ));
-            }
-            args.key_b = key;
-        }
         let found: MeasureResult = self.read_reply(METHOD_ANALYSIS_MEASURE, &args)?;
-        Ok(format!("{} {}", rounded(found.value), found.unit))
+        Ok(format!("{} {}", three_decimals(found.value), found.unit))
+    }
+
+    fn optional_second_key(
+        &mut self,
+        body: i64,
+        second: Option<&String>,
+    ) -> Result<String, String> {
+        match second {
+            Some(other) => self.same_body_key(body, other),
+            None => Ok(String::new()),
+        }
+    }
+
+    fn same_body_key(&mut self, body: i64, second: &str) -> Result<String, String> {
+        let (other, key) = self.body_of(second)?;
+        if other != body {
+            return Err(format!(
+                "Measure: expected two items of one body, got bodies {body} and {other}"
+            ));
+        }
+        Ok(key)
     }
 
     /// The index of the body that has the selected face or edge, and the key of this item.
@@ -157,8 +222,7 @@ fn measure_refusal(items: &[String]) -> String {
     format!("Measure: expected one or two selected faces or edges, got {items:?}")
 }
 
-/// Three decimals, without zeros at the end.
-fn rounded(value: f64) -> String {
-    let text = format!("{value:.3}");
-    text.trim_end_matches('0').trim_end_matches('.').to_owned()
+/// The zeros stay: they tell the user how exact the size is (#4432).
+fn three_decimals(value: f64) -> String {
+    format!("{value:.3}")
 }

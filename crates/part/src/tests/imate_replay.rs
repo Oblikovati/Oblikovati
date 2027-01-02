@@ -104,6 +104,7 @@ fn build_block_history() -> (
         holes: Vec::new(),
     };
     let prism_def = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(1),
         selection,
@@ -118,6 +119,7 @@ fn build_block_history() -> (
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         extent: None,
@@ -179,6 +181,7 @@ fn imate_create_edit_suppress_and_persist_v88_round_trip() {
         min_limit_enabled: false,
         min_limit: String::new(),
         matching_list: Vec::new(),
+        suppressed: false,
     };
     let definition = IMateDefinition::from_recipe(recipe.clone()).unwrap();
     let token = history.begin("Create iMate").unwrap();
@@ -283,6 +286,7 @@ fn imate_rejects_missing_face_during_martensite_replay() {
         min_limit_enabled: false,
         min_limit: String::new(),
         matching_list: Vec::new(),
+        suppressed: false,
     })
     .unwrap();
     let token = history.begin("Create invalid iMate").unwrap();

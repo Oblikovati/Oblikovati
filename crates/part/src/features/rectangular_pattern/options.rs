@@ -127,30 +127,39 @@ fn read_cell(cell: &str) -> Result<[i64; 2], DomainError> {
     cell_of.ok_or_else(|| wire_err(format!("occurrence {cell:?}"), "two whole numbers"))
 }
 
+fn boundary_base_point(
+    input: &mut PanelInput<'_>,
+    base: Option<CircularPatternPointRef>,
+) -> Result<Option<PatternPointRef>, DomainError> {
+    match base {
+        None => Ok(None),
+        Some(CircularPatternPointRef::OriginCenter) => Ok(Some(PatternPointRef::OriginCenter)),
+        // The recipe has no link to a work point, thus it stores the place.
+        Some(_) => Ok(input
+            .points("occurrence_base")?
+            .first()
+            .copied()
+            .map(PatternPointRef::Point)),
+    }
+}
+
 fn panel_boundary(
     input: &mut PanelInput<'_>,
 ) -> Result<Option<PatternBoundaryOptions>, DomainError> {
     let Some(boundary) = input.pattern_boundary(ALL_INSIDE)? else {
         return Ok(None);
     };
-    let base = match boundary.base {
-        None => None,
-        Some(CircularPatternPointRef::OriginCenter) => Some(PatternPointRef::OriginCenter),
-        // The recipe has no link to a work point, thus it stores the place.
-        Some(_) => {
-            let at = input.points("occurrence_base")?;
-            at.first().copied().map(PatternPointRef::Point)
-        }
+    let occurrence_base = boundary_base_point(input, boundary.base)?;
+    let inclusion = match boundary.inclusion.as_str() {
+        "Centroid" => Inclusion::Centroid,
+        BY_POINT => Inclusion::OccurrenceBase,
+        _ => Inclusion::AllInside,
     };
     Ok(Some(PatternBoundaryOptions {
         face: boundary.face,
         offset_cm: boundary.offset_cm,
-        inclusion: match boundary.inclusion.as_str() {
-            "Centroid" => Inclusion::Centroid,
-            BY_POINT => Inclusion::OccurrenceBase,
-            _ => Inclusion::AllInside,
-        },
-        occurrence_base: base,
+        inclusion,
+        occurrence_base,
     }))
 }
 

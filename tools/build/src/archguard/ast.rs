@@ -11,7 +11,7 @@ use crate::{
             use_legacy_bridge_target,
         },
         dag::NotApplicableEntry,
-        facade::check_facade_file,
+        facade::{check_facade_file, check_no_pub_test_mods},
         function_limits::{FunctionCensus, is_test_function},
         rules::CrateRule,
     },
@@ -50,15 +50,8 @@ pub(crate) fn inspect_crate_sources(
         return Ok(summary);
     }
     check_bc_facade(crate_name, src_dir, rule, &mut summary)?;
-    for file_path in collect_rust_files(src_dir)? {
-        inspect_file(
-            crate_name,
-            src_dir,
-            &file_path,
-            rule,
-            allowlist,
-            &mut summary,
-        )?;
+    for path in collect_rust_files(src_dir)? {
+        inspect_file(crate_name, src_dir, &path, rule, allowlist, &mut summary)?;
     }
     Ok(summary)
 }
@@ -70,10 +63,15 @@ fn check_bc_facade(
     summary: &mut CrateAstSummary,
 ) -> BuildResult<()> {
     let lib_rs = src_dir.join("lib.rs");
-    if rule.enforces_bc_strict() && lib_rs.is_file() {
-        let issues = check_facade_file(crate_name, &lib_rs, rule.max_facade_items)?;
-        summary.violations.extend(issues);
+    if !lib_rs.is_file() {
+        return Ok(());
     }
+    let issues = if rule.enforces_bc_strict() {
+        check_facade_file(crate_name, &lib_rs, rule.max_facade_items)?
+    } else {
+        check_no_pub_test_mods(crate_name, &lib_rs)?
+    };
+    summary.violations.extend(issues);
     Ok(())
 }
 
@@ -102,7 +100,10 @@ fn inspect_file(
     let parsed = syn::parse_file(&read_text(file_path)?)
         .map_err(|error| format!("{}: syn parse failed: {error}", file_path.display()))?;
     let mut visitor = SourceVisitor::new(
-        crate_name, src_dir, file_path, rule, allowlist, &parsed, summary,
+        (crate_name, src_dir, file_path),
+        (rule, allowlist),
+        &parsed,
+        summary,
     );
     visitor.visit_file(&parsed);
     Ok(())
@@ -135,11 +136,8 @@ pub(super) struct SourceVisitor<'a> {
 
 impl<'a> SourceVisitor<'a> {
     fn new(
-        crate_name: &'a str,
-        src_dir: &'a Path,
-        file_path: &'a Path,
-        rule: &'a CrateRule,
-        allowlist: &'a BTreeSet<NotApplicableEntry>,
+        (crate_name, src_dir, file_path): (&'a str, &'a Path, &'a Path),
+        (rule, allowlist): (&'a CrateRule, &'a BTreeSet<NotApplicableEntry>),
         parsed: &syn::File,
         summary: &'a mut CrateAstSummary,
     ) -> Self {

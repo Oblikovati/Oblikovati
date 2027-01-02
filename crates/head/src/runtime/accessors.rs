@@ -227,7 +227,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.camera_dirty || camera == self.current_camera {
             return;
         }
-        let state = super::scene_upload::camera_state_from_viewport(&camera);
+        let shown = self.workspace.camera();
+        let state = super::view_tools::optics::camera_of_picture(&camera, shown);
         let projection = oblikovati_workspace::CameraState::resolve_projection(
             state.orthographic,
             self.workspace.camera_projection(),
@@ -264,26 +265,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &self,
         extent: [u32; 2],
     ) -> Vec<super::accessibility_nodes::UiAccessibleNode> {
-        let mut nodes = if !self.frame.accessible_widgets.is_empty() {
-            super::accessibility_ui::collect_gui_widgets_ui_nodes(&self.frame.accessible_widgets)
-        } else {
-            super::accessibility_legacy::collect_runtime_fallback_nodes(
-                &self.shell,
-                &self.frame.browser_rows,
-                &self.status_message,
-                extent,
-            )
-        };
+        let mut nodes = self.base_ui_nodes(extent);
         if let Some(prompt) = &self.frame.close_prompt {
-            let kind = if prompt.title == "Exit environment" {
-                oblikovati_foundation::ApplicationPrompt::ExitEnvironment
-            } else {
-                oblikovati_foundation::ApplicationPrompt::SaveChanges
-            };
+            let kind = close_prompt_kind(prompt);
             let freq = self.frame.prompt_preferences.frequency(kind).label();
             append_close_prompt_text_nodes(&mut nodes, prompt, freq);
         }
         nodes
+    }
+
+    #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+    fn base_ui_nodes(&self, extent: [u32; 2]) -> Vec<super::accessibility_nodes::UiAccessibleNode> {
+        if !self.frame.accessible_widgets.is_empty() {
+            return super::accessibility_ui::collect_gui_widgets_ui_nodes(
+                &self.frame.accessible_widgets,
+            );
+        }
+        super::accessibility_legacy::collect_runtime_fallback_nodes(
+            &self.shell,
+            &self.frame.browser_rows,
+            &self.status_message,
+            extent,
+        )
     }
 
     /// Build a live `AccessKit` [`accesskit::TreeUpdate`] for this runtime.
@@ -391,12 +394,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .iter()
             .cloned()
             .partition(|path| is_project_path(path));
-        // Each project is read, thus a bad file is reported; the first one stays active.
-        for project in projects.into_iter().rev() {
-            self.workspace
-                .load_project_file(&project)
-                .map_err(|e| format!("{}: {e}", project.display()))?;
-        }
+        self.load_startup_projects(projects)?;
+        self.persist_active_project();
         for doc_path in documents {
             self.workspace
                 .open_document(&doc_path, &self.version, &mut self.guids)
@@ -404,6 +403,38 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         self.sync_display_from_workspace()?;
         Ok(())
+    }
+
+    fn load_startup_projects(&mut self, projects: Vec<PathBuf>) -> Result<(), String> {
+        let mut loaded = Vec::with_capacity(projects.len());
+        for project in projects.into_iter().rev() {
+            self.workspace
+                .load_project_file(&project)
+                .map_err(|e| format!("{}: {e}", project.display()))?;
+            if let Some(mut p) = super::template_catalog::shown_project(self.workspace.project()) {
+                p.active = false;
+                loaded.push(p);
+            }
+        }
+        loaded.reverse();
+        if let Some(first) = loaded.first_mut() {
+            first.active = true;
+            self.frame.known_projects = loaded;
+        }
+        Ok(())
+    }
+
+    fn persist_active_project(&self) {
+        let Some(project_file) = self.workspace.project().file().map(Path::to_path_buf) else {
+            return;
+        };
+        if let Some(options) = self.frame.prompt_prefs_path.as_deref() {
+            let _ = super::prompt_preferences::save_section(
+                options,
+                "active_project_file",
+                &project_file,
+            );
+        }
     }
     /// The number that the API and the GUI give to the active document.
     pub(crate) fn active_document_number(&self) -> Option<u64> {
@@ -445,6 +476,17 @@ fn append_close_prompt_text_nodes(
         Role::ComboBox,
         frequency,
     ));
+}
+
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos", test))]
+fn close_prompt_kind(
+    prompt: &oblikovati_gui::GuiClosePrompt,
+) -> oblikovati_foundation::ApplicationPrompt {
+    if prompt.title == "Exit environment" {
+        oblikovati_foundation::ApplicationPrompt::ExitEnvironment
+    } else {
+        oblikovati_foundation::ApplicationPrompt::SaveChanges
+    }
 }
 
 fn is_project_path(path: &Path) -> bool {

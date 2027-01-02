@@ -4,9 +4,16 @@ use oblikovati_api::types::{
     SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET, SplineFitMethod,
 };
 mod dimension;
+mod handle_place;
+mod handle_relation;
+mod insertion;
 mod owner;
+mod part;
+mod polygon;
+mod redefine;
 mod storage;
 mod variables;
+pub use insertion::SketchSplineInsertion;
 /// Defining points either control the curve or are interpolated by the chosen fit method.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
@@ -16,6 +23,12 @@ pub enum SketchSplineKind {
 }
 fn is_zero_u8(value: &u8) -> bool {
     *value == 0
+}
+fn default_true() -> bool {
+    true
+}
+fn is_true(value: &bool) -> bool {
+    *value
 }
 /// Authored parent identity and shared defining points; no sampled geometry is stored.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
@@ -27,6 +40,8 @@ pub struct SketchSpline2D {
     kind: SketchSplineKind,
     #[serde(default, skip_serializing_if = "is_zero_u8")]
     tension: u8,
+    #[serde(default = "default_true", skip_serializing_if = "is_true")]
+    polygon_visible: bool,
 }
 impl SketchSpline2D {
     /// Prepare a parent before ownership resolution; example: `SketchSpline2D::new(id, points, false, SketchSplineKind::Control)?`.
@@ -43,6 +58,7 @@ impl SketchSpline2D {
             closed,
             kind,
             tension: 0,
+            polygon_visible: true,
         })
     }
     /// Inspect the curve identity; example: `spline.id()`.
@@ -64,6 +80,10 @@ impl SketchSpline2D {
     /// Inspect spline tension in 0..=100; example: `spline.tension()`.
     pub fn tension(&self) -> u8 {
         self.tension
+    }
+    /// Inspect whether a control-vertex spline's control polygon is visible; example: `spline.polygon_visible()`.
+    pub fn polygon_visible(&self) -> bool {
+        self.polygon_visible
     }
 }
 fn require_spline_definition(
@@ -115,6 +135,41 @@ pub enum SketchSplineHandleMode {
     Curvature,
     Flat,
 }
+
+impl SketchSplineHandleMode {
+    const ALL: [Self; 3] = [Self::Standard, Self::Curvature, Self::Flat];
+
+    /// The name that the menu of a handle shows.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
+    /// let info = Sketch2D::default().fit_point_handle_info(SketchEntityId(1));
+    /// assert_eq!(info.and_then(|(_, _, mode)| mode).map(|mode| mode.name()), None);
+    /// ```
+    pub fn name(self) -> &'static str {
+        match self {
+            Self::Standard => "Standard",
+            Self::Curvature => "Curvature",
+            Self::Flat => "Flat",
+        }
+    }
+}
+
+/// Reads the name of a mode; example: `"Flat".parse::<SketchSplineHandleMode>()`.
+impl std::str::FromStr for SketchSplineHandleMode {
+    type Err = SketchError;
+
+    fn from_str(name: &str) -> Result<Self, SketchError> {
+        let mode = Self::ALL.into_iter().find(|mode| mode.name() == name);
+        mode.ok_or_else(|| {
+            SketchError::Definition(format!(
+                "spline handle mode {name:?}: expected Standard, Curvature or Flat"
+            ))
+        })
+    }
+}
+
 fn is_standard_handle_mode(mode: &SketchSplineHandleMode) -> bool {
     *mode == SketchSplineHandleMode::Standard
 }

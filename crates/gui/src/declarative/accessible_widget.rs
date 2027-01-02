@@ -12,6 +12,8 @@ pub enum GuiAccessibleRole {
     ModalDialog,
     StaticText,
     TextInput,
+    /// A track with a thumb; its value is the number at the thumb.
+    Slider,
     CheckBox,
     RadioButton,
     ListItem,

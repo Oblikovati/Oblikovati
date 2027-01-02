@@ -50,14 +50,17 @@ impl DeclarativeModelBrowser {
         registry.register::<Self>(DECLARATIVE_MODEL_BROWSER_TITLE, &self.open)
     }
 
+    /// Returns whether the declarative model browser window is currently open.
     pub fn is_open(&self) -> bool {
         self.open.is_open()
     }
 
+    /// Opens or closes the declarative model browser window.
     pub fn set_open(&mut self, open: bool) {
         self.open.set_open(open);
     }
 
+    /// Returns the currently selected feature identifier in the model browser, if any.
     pub fn selected(&self) -> Option<FeatureId> {
         self.selected
     }
@@ -97,24 +100,28 @@ impl DeclarativeModelBrowser {
         }
         let mut open = true;
         crate::widget_abi::window_size(ui, [260., 460.], imgui::Condition::FirstUseEver);
-        Self::dockable_window(ui, DECLARATIVE_MODEL_BROWSER_TITLE, &mut open).build(|| {
-            ui.plain_text(document_title);
-            crate::accessibility::record_last_item(
-                ui,
-                crate::GuiAccessibleRole::TreeItem,
-                document_title,
-                true,
-            );
-            ui.separator();
-            if rows.is_empty() {
-                ui.muted_text("No features yet");
-                return;
-            }
-            for row in rows {
-                self.draw_row(ui, row, events);
-            }
-        });
+        Self::dockable_window(ui, DECLARATIVE_MODEL_BROWSER_TITLE, &mut open)
+            .build(|| self.draw_tree_body(ui, document_title, rows, events));
         self.open.set_open(open);
+    }
+
+    fn draw_tree_body(
+        &mut self,
+        ui: &Ui,
+        document_title: &str,
+        rows: &[BrowserFeatureRow],
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) {
+        ui.plain_text(document_title);
+        let role = crate::GuiAccessibleRole::TreeItem;
+        crate::accessibility::record_last_item(ui, role, document_title, true);
+        ui.separator();
+        if rows.is_empty() {
+            return ui.muted_text("No features yet");
+        }
+        for row in rows {
+            self.draw_row(ui, row, events);
+        }
     }
 
     fn draw_row(
@@ -123,26 +130,31 @@ impl DeclarativeModelBrowser {
         row: &BrowserFeatureRow,
         events: &mut Vec<DeclarativeGuiEvent>,
     ) {
-        let selected = self.selected == Some(row.id);
         let suffix = row_status_suffix(row);
         let label = format!("{} ({}){suffix}##brow-{}", row.name, row.kind, row.id.raw());
         let _color = (!row.healthy).then(|| {
             crate::widget_abi::push_style_color(ui, StyleColor::Text, [0.95, 0.36, 0.36, 1.0])
         });
-        let clicked = crate::widget_abi::selectable(ui, &label, selected, row.editable);
-        crate::accessibility::record_last_item(
-            ui,
-            crate::GuiAccessibleRole::TreeItem,
-            &row.name,
-            !row.suppressed,
-        );
+        let clicked =
+            crate::widget_abi::selectable(ui, &label, self.selected == Some(row.id), row.editable);
+        let role = crate::GuiAccessibleRole::TreeItem;
+        crate::accessibility::record_last_item(ui, role, &row.name, !row.suppressed);
         if clicked {
-            self.selected = Some(row.id);
-            if row.editable && ui.is_mouse_double_clicked(MouseButton::Left) {
-                self.trigger_edit_feature(row.id, events);
-            }
+            self.handle_row_click(ui, row, events);
         }
         self.draw_row_context_menu(ui, row, events);
+    }
+
+    fn handle_row_click(
+        &mut self,
+        ui: &Ui,
+        row: &BrowserFeatureRow,
+        events: &mut Vec<DeclarativeGuiEvent>,
+    ) {
+        self.selected = Some(row.id);
+        if row.editable && ui.is_mouse_double_clicked(MouseButton::Left) {
+            self.trigger_edit_feature(row.id, events);
+        }
     }
 
     fn draw_row_context_menu(

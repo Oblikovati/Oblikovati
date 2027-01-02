@@ -42,25 +42,34 @@ impl<F: DocumentFiles> Workspace<F> {
         if state.wire_extensions.panels.follow_tool(tool) {
             state.wire_extensions.scene_gizmos.drop_command_gizmos();
         }
-        let panels = &state.wire_extensions.panels;
-        let stores = &state.shell.stores;
-        let environment = &stores.active_parallel_env;
-        // A layout can belong to one environment only.
-        let here = |id: &str| id.is_empty() || environment.as_deref() == Some(id);
-        let layout = Some(&stores.workspace_layout).filter(|one| here(&one.environment_id));
-        let current = AddInPanelRevision {
-            changes: panels.revision(),
-            environment: environment.clone(),
-            layout: layout.cloned().unwrap_or_default(),
-        };
+        let current = current_panel_revision(state);
         if *known == current {
             return None;
         }
-        let mut specs = panels.shown(environment.as_deref());
+        let mut specs = state
+            .wire_extensions
+            .panels
+            .shown(current.environment.as_deref());
         specs.layout.clone_from(&current.layout);
         Some((current, specs))
     }
+}
 
+fn current_panel_revision(state: &crate::workspace_state::WorkspaceState) -> AddInPanelRevision {
+    let panels = &state.wire_extensions.panels;
+    let stores = &state.shell.stores;
+    let environment = &stores.active_parallel_env;
+    // A layout can belong to one environment only.
+    let here = |id: &str| id.is_empty() || environment.as_deref() == Some(id);
+    let layout = Some(&stores.workspace_layout).filter(|one| here(&one.environment_id));
+    AddInPanelRevision {
+        changes: panels.revision(),
+        environment: environment.clone(),
+        layout: layout.cloned().unwrap_or_default(),
+    }
+}
+
+impl<F: DocumentFiles> Workspace<F> {
     /// Apply what a person did in an add-in panel, and tell it to the add-ins.
     ///
     /// # Example

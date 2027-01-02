@@ -7,7 +7,7 @@ impl PlacedSketch {
     pub fn hidden_constraint_glyphs(
         &self,
     ) -> &std::collections::BTreeSet<crate::sketch::SketchConstraintId> {
-        &self.hidden_constraint_glyphs
+        &self.glyph_display.hidden_constraint_glyphs
     }
     /// Read saved display state without requiring a successful solve; example: `sketch.visible()`.
     pub fn visible(&self) -> bool {
@@ -19,11 +19,11 @@ impl PlacedSketch {
     }
     /// Whether relations draw their marks; example: `sketch.constraints_shown()`.
     pub fn constraints_shown(&self) -> bool {
-        self.constraints_shown
+        self.glyph_display.constraints_shown
     }
     /// Whether freedom indicators draw while edited; example: `sketch.degrees_of_freedom_shown()`.
     pub fn degrees_of_freedom_shown(&self) -> bool {
-        self.degrees_of_freedom_shown
+        self.glyph_display.degrees_of_freedom_shown
     }
 }
 impl DocumentSketches {
@@ -36,22 +36,13 @@ impl DocumentSketches {
         visible: bool,
     ) -> Result<(), SketchError> {
         let index = self.index(id)?;
-        if !self.sketches[index]
-            .geometry
-            .has_geometric_relation(relation)
-        {
-            return Err(SketchError::Definition(format!(
-                "sketch constraint {relation:?}: expected a geometric relation for glyph visibility"
-            )));
-        }
+        let sketch = &mut self.sketches[index];
+        require_geometric_glyph(&sketch.geometry, relation)?;
+        let hidden = &mut sketch.glyph_display.hidden_constraint_glyphs;
         if visible {
-            self.sketches[index]
-                .hidden_constraint_glyphs
-                .remove(&relation);
+            hidden.remove(&relation);
         } else {
-            self.sketches[index]
-                .hidden_constraint_glyphs
-                .insert(relation);
+            hidden.insert(relation);
         }
         Ok(())
     }
@@ -78,9 +69,12 @@ impl DocumentSketches {
         shown: bool,
     ) -> Result<(), SketchError> {
         let index = self.index(id)?;
-        self.sketches[index].constraints_shown = shown;
+        self.sketches[index].glyph_display.constraints_shown = shown;
         if shown {
-            self.sketches[index].hidden_constraint_glyphs.clear();
+            self.sketches[index]
+                .glyph_display
+                .hidden_constraint_glyphs
+                .clear();
         }
         Ok(())
     }
@@ -91,9 +85,21 @@ impl DocumentSketches {
         shown: bool,
     ) -> Result<(), SketchError> {
         let index = self.index(id)?;
-        self.sketches[index].degrees_of_freedom_shown = shown;
+        self.sketches[index].glyph_display.degrees_of_freedom_shown = shown;
         Ok(())
     }
+}
+
+fn require_geometric_glyph(
+    geometry: &crate::sketch::Sketch2D,
+    relation: crate::sketch::SketchConstraintId,
+) -> Result<(), SketchError> {
+    if !geometry.has_geometric_relation(relation) {
+        return Err(SketchError::Definition(format!(
+            "sketch constraint {relation:?}: expected a geometric relation for glyph visibility"
+        )));
+    }
+    Ok(())
 }
 
 /// Restore visibility after its geometric relation identities exist.
@@ -110,13 +116,17 @@ pub(super) fn restore_hidden_glyphs(
     let mut unique = std::collections::BTreeSet::new();
     for relation in &recipe.hidden_constraint_glyphs {
         if !unique.insert(*relation) {
-            return Err(SketchError::Definition(format!(
-                "duplicate hidden constraint glyph {relation:?}: expected unique geometric relation identities"
-            )));
+            return Err(duplicate_hidden_glyph_error(*relation));
         }
         sketches.set_constraint_glyph_visible(recipe.id, *relation, false)?;
     }
     Ok(())
+}
+
+fn duplicate_hidden_glyph_error(relation: crate::sketch::SketchConstraintId) -> SketchError {
+    SketchError::Definition(format!(
+        "duplicate hidden constraint glyph {relation:?}: expected unique geometric relation identities"
+    ))
 }
 pub(super) fn restore_visibility(
     sketches: &mut DocumentSketches,
@@ -160,7 +170,7 @@ pub(super) fn restore_constraints_shown(
 
 impl oblikovati_api::contract::ConstraintGlyphVisibility for PlacedSketch {
     fn constraint_glyphs_shown(&self) -> bool {
-        self.constraints_shown
+        self.glyph_display.constraints_shown
     }
     fn constraint_glyph_visible(&self, id: u64) -> Result<bool, oblikovati_api::Error> {
         let relation = crate::sketch::SketchConstraintId(id);
@@ -169,6 +179,7 @@ impl oblikovati_api::contract::ConstraintGlyphVisibility for PlacedSketch {
                 "sketch constraint {id}: expected a geometric relation for glyph visibility"
             )));
         }
-        Ok(self.constraints_shown && !self.hidden_constraint_glyphs.contains(&relation))
+        let glyphs = &self.glyph_display;
+        Ok(glyphs.constraints_shown && !glyphs.hidden_constraint_glyphs.contains(&relation))
     }
 }

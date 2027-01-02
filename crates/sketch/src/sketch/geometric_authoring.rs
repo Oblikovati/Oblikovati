@@ -25,6 +25,7 @@ pub enum SketchGeometricConstraintCreation {
     },
 }
 impl SketchGeometricConstraintCreation {
+    /// Validate that the geometric constraint relation and its operands are valid for `geometry`.
     pub fn validate(&self, geometry: &Sketch2D) -> Result<(), SketchError> {
         if let Self::Relation(relation) = self {
             require_direct_relation(relation)?;
@@ -36,34 +37,34 @@ impl SketchGeometricConstraintCreation {
         &self,
         geometry: &Sketch2D,
     ) -> Result<PlanarConstraint, SketchError> {
-        // These temporary records validate ownership only; append selects and retains the real seed branch.
-        Ok(match self {
-            Self::Relation(relation) => relation.clone(),
-            Self::Ground { entity } => capture_entity_ground(geometry, *entity)?,
-            Self::Fix { point } => PlanarConstraint::Fix {
-                point: *point,
-                position: geometry.point(*point)?.position,
-            },
-            Self::FixCircle { circle } => {
-                let shape = geometry.circle(*circle)?;
-                PlanarConstraint::FixCircle {
-                    circle: *circle,
-                    center: geometry.point(shape.center)?.position,
-                    radius: shape.radius,
-                }
-            }
-            Self::LineTangent { line, curve } => PlanarConstraint::LineTangent {
-                line: *line,
-                curve: *curve,
-                side: LineContactSide::Left,
-            },
-            Self::CircularTangent { curves } => PlanarConstraint::CircularTangent {
-                curves: *curves,
-                contact: CircleContact::External,
-            },
+        Ok(match *self {
+            Self::Relation(ref relation) => relation.clone(),
+            Self::Ground { entity } => capture_entity_ground(geometry, entity)?,
+            Self::Fix { point } => capture_fix_point(geometry, point)?,
+            Self::FixCircle { circle } => capture_fix_circle(geometry, circle)?,
+            Self::LineTangent { line, curve } => dummy_line_tangent(line, curve),
+            Self::CircularTangent { curves } => dummy_circular_tangent(curves),
         })
     }
+}
 
+fn dummy_line_tangent(line: SketchEntityId, curve: SketchEntityId) -> PlanarConstraint {
+    PlanarConstraint::LineTangent {
+        line,
+        curve,
+        side: LineContactSide::Left,
+    }
+}
+
+fn dummy_circular_tangent(curves: [SketchEntityId; 2]) -> PlanarConstraint {
+    PlanarConstraint::CircularTangent {
+        curves,
+        contact: CircleContact::External,
+    }
+}
+
+impl SketchGeometricConstraintCreation {
+    /// Append the geometric constraint with identity `id` into `geometry`.
     pub fn append(
         &self,
         geometry: &mut Sketch2D,
@@ -75,31 +76,36 @@ impl SketchGeometricConstraintCreation {
                 geometry.add_constraint(id, capture_entity_ground(geometry, *entity)?)
             }
             Self::Fix { point } => {
-                let position = geometry.point(*point)?.position;
-                geometry.add_constraint(
-                    id,
-                    PlanarConstraint::Fix {
-                        point: *point,
-                        position,
-                    },
-                )
+                geometry.add_constraint(id, capture_fix_point(geometry, *point)?)
             }
             Self::FixCircle { circle } => {
-                let shape = geometry.circle(*circle)?;
-                let center = geometry.point(shape.center)?.position;
-                geometry.add_constraint(
-                    id,
-                    PlanarConstraint::FixCircle {
-                        circle: *circle,
-                        center,
-                        radius: shape.radius,
-                    },
-                )
+                geometry.add_constraint(id, capture_fix_circle(geometry, *circle)?)
             }
             Self::LineTangent { line, curve } => geometry.add_line_tangent(id, *line, *curve),
             Self::CircularTangent { curves } => geometry.add_circular_tangent(id, *curves),
         }
     }
+}
+
+fn capture_fix_point(
+    geometry: &Sketch2D,
+    point: SketchEntityId,
+) -> Result<PlanarConstraint, SketchError> {
+    let position = geometry.point(point)?.position;
+    Ok(PlanarConstraint::Fix { point, position })
+}
+
+fn capture_fix_circle(
+    geometry: &Sketch2D,
+    circle: SketchEntityId,
+) -> Result<PlanarConstraint, SketchError> {
+    let shape = geometry.circle(circle)?;
+    let center = geometry.point(shape.center)?.position;
+    Ok(PlanarConstraint::FixCircle {
+        circle,
+        center,
+        radius: shape.radius,
+    })
 }
 fn require_direct_relation(relation: &PlanarConstraint) -> Result<(), SketchError> {
     if dimension_parameter(relation).is_some()

@@ -5,18 +5,15 @@
 
 use super::{
     SurfacingSliceConfig,
-    between_panels::{
-        BRIDGE_SECTIONS, FILL_SECTIONS, OFFSET_SECTIONS, hydrate_bridge, hydrate_fill,
-        hydrate_offset,
-    },
+    between_panels::{BRIDGE_SECTIONS, OFFSET_SECTIONS, hydrate_bridge, hydrate_offset},
+    boundary_panel::{BOUNDARY_SECTIONS, boundary_request},
     edits::{
         boundary_patch_edit, boundary_patch_scalars, bridge_edit, bridge_scalars, fill_edit,
         fill_scalars, fit_edit, fit_scalars, network_edit, network_scalars, offset_edit,
         offset_scalars, ruled_edit, ruled_scalars,
     },
-    primary_panels::{
-        BOUNDARY_SECTIONS, FIT_SECTIONS, NETWORK_SECTIONS, RULED_SECTIONS, RULING_OPTS, hydrate_fit,
-    },
+    fill_panel::{FILL_SECTIONS, fill_request, hydrate_fill},
+    primary_panels::{FIT_SECTIONS, NETWORK_SECTIONS, RULED_SECTIONS, RULING_OPTS, hydrate_fit},
     primary_values::{hydrate_boundary, hydrate_network, hydrate_ruled},
     surfacing_slice_spec,
 };
@@ -24,7 +21,7 @@ use crate::features::spec::prelude::*;
 
 const CONTINUITY_OPTS: &[&str] = &["G0", "G1", "G2", "G3"];
 pub(crate) const BOUNDARY_PATCH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Surface.BoundaryPatch",
+    command_id: super::boundary_panel::COMMAND,
     label: "Boundary Patch",
     tab: "Surface",
     category: "Create",
@@ -42,7 +39,7 @@ pub(crate) const BOUNDARY_PATCH_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     hydrate_edit: hydrate_boundary,
     scalars: boundary_patch_scalars,
     apply_edit: boundary_patch_edit,
-    panel_request: super::primary_panels::boundary_request,
+    panel_request: boundary_request,
 });
 
 pub(crate) const RULED_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
@@ -108,7 +105,7 @@ pub(crate) const FILL_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfaci
     hydrate_edit: hydrate_fill,
     scalars: fill_scalars,
     apply_edit: fill_edit,
-    panel_request: super::between_panels::fill_request,
+    panel_request: fill_request,
 });
 
 pub(crate) const FIT_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {

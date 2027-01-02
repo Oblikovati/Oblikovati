@@ -130,8 +130,7 @@ impl SurfaceDefinition {
         if let Some(slot) = slot {
             return self.change_texture(slot, id, value);
         }
-        let mut sections = self.family.sections.iter();
-        if let Some(section) = sections.find(|section| section.id == id) {
+        if let Some(section) = self.family.sections.iter().find(|s| s.id == id) {
             return self.switch(section, value);
         }
         let field = find_field(self.family.sections, id).ok_or_else(|| {
@@ -140,6 +139,14 @@ impl SurfaceDefinition {
                 self.family.name
             )
         })?;
+        self.change_field(field, value)
+    }
+
+    fn change_field(
+        &mut self,
+        field: &Field,
+        value: SurfaceValue,
+    ) -> Result<Option<String>, String> {
         if let Kind::Image(_) = field.kind {
             return self.fill_slot(field, value);
         }
@@ -169,8 +176,10 @@ impl SurfaceDefinition {
 
     fn switch(&mut self, section: &Section, value: SurfaceValue) -> Result<Option<String>, String> {
         let SurfaceValue::Flag(is_on) = value else {
-            let id = section.id;
-            return Err(format!("section {id:?} got {value:?}: expected a flag"));
+            return Err(format!(
+                "section {:?} got {value:?}: expected a flag",
+                section.id
+            ));
         };
         if self.read().switch(section).is_none() {
             return Err(format!(
@@ -179,14 +188,15 @@ impl SurfaceDefinition {
             ));
         }
         self.values.insert(section.id.into(), Stored::Flag(is_on));
-        let Some(slot) = leading_slot(section) else {
-            return Ok(None);
-        };
+        Ok(self.update_leading_slot(section, is_on))
+    }
+
+    fn update_leading_slot(&mut self, section: &Section, is_on: bool) -> Option<String> {
+        let slot = leading_slot(section)?;
         if !is_on {
             self.textures.remove(slot);
         }
-        let is_empty = !self.textures.contains_key(slot);
-        Ok((is_on && is_empty).then(|| slot.to_owned()))
+        (is_on && !self.textures.contains_key(slot)).then(|| slot.to_owned())
     }
 
     fn fill_slot(&mut self, field: &Field, value: SurfaceValue) -> Result<Option<String>, String> {

@@ -7,6 +7,7 @@ use super::{
     field::build_controls,
     panel_input::PanelRequestFn,
     shown_fields::{is_shown, without_unavailable},
+    surfacing_slices::{subdiv_tools, surface_repair, tool_title},
 };
 use crate::{
     document::PartDocument,
@@ -95,6 +96,8 @@ pub(crate) struct PartSliceSpec {
     pub(crate) scalars: FeatureScalarsFn,
     pub(crate) apply_edit: ApplyEditFn,
     pub(crate) panel_request: PanelRequestFn,
+    /// The bodies of a new feature are the selection after OK (#4405).
+    pub(crate) selects_result: bool,
 }
 
 /// Hydrated panel values used when opening a slice in `ToolLaunchMode::Edit`.
@@ -187,23 +190,32 @@ fn push_unique_alias(out: &mut Vec<String>, candidate: &str, primary: &str) {
     }
 }
 
+fn panel_title(label: &str, mode: ToolLaunchMode) -> String {
+    match mode {
+        ToolLaunchMode::Create => label.to_owned(),
+        ToolLaunchMode::Edit { .. } => format!("Edit {label}"),
+    }
+}
+
 /// Build a [`PropertyPanelSpec`] from static blueprints plus live field overrides.
 pub(crate) fn build_panel(
     spec: &PartSliceSpec,
     mode: ToolLaunchMode,
     values: &BTreeMap<String, PanelValue>,
 ) -> PropertyPanelSpec {
-    let title = match mode {
-        ToolLaunchMode::Create => spec.meta.label.to_owned(),
-        ToolLaunchMode::Edit { .. } => format!("Edit {}", spec.meta.label),
-    };
-    let mut panel = PropertyPanelSpec::new(spec.meta.command_id, title);
+    let command = spec.meta.command_id;
+    let title = panel_title(tool_title(command, values).unwrap_or(spec.meta.label), mode);
+    let mut panel = PropertyPanelSpec::new(command, title);
     panel.has_small_tables = true;
-    panel.sections = spec
-        .sections
-        .iter()
-        .map(|sec| build_section(spec.meta.command_id, sec, values))
-        .collect();
+    let sections = spec.sections.iter();
+    let sections = sections.map(|sec| build_section(command, sec, values));
+    // A title without a control tells nothing.
+    panel.sections = sections.filter(|it| !it.controls.is_empty()).collect();
+    match command {
+        surface_repair::EDIT_MESH_COMMAND => surface_repair::fit_panel(&mut panel, mode, values),
+        subdiv_tools::COMMAND => subdiv_tools::fit_panel(&mut panel, mode, values),
+        _ => {}
+    }
     panel
 }
 
@@ -302,6 +314,7 @@ pub(crate) const fn modify_slice_spec(cfg: ModifySliceConfig) -> PartSliceSpec {
         scalars: cfg.scalars,
         apply_edit: cfg.apply_edit,
         panel_request: cfg.panel_request,
+        selects_result: false,
     }
 }
 

@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod assign;
 mod material_metadata;
+mod merge;
+mod usage;
 use super::{AppearanceAsset, AssetAssignments, AssetCollection, MaterialAsset};
 pub use assign::{AppearanceAssignmentTarget, MaterialAssignmentTarget};
 pub use material_metadata::{MaterialMetadata, MaterialType};
@@ -44,9 +46,7 @@ impl DocumentAssets {
         if asset.source() == ASSET_BUILTIN {
             return Ok(false);
         }
-        let mut record = asset.info();
-        record.source = ASSET_DOCUMENT.0.into_owned();
-        self.appearances.insert(AppearanceAsset::from_info(record)?);
+        self.appearances.insert(asset.with_source(ASSET_DOCUMENT)?);
         Ok(true)
     }
     /// Borrow document physical definitions; example: `assets.materials().get(id)`.
@@ -93,6 +93,20 @@ impl DocumentAssets {
         id: &str,
         metadata: AppearanceMetadata,
     ) -> Result<(), String> {
+        self.validate_appearance_metadata(id, &metadata)?;
+        if metadata == AppearanceMetadata::default() {
+            self.appearance_metadata.remove(id);
+        } else {
+            self.appearance_metadata.insert(id.into(), metadata);
+        }
+        Ok(())
+    }
+
+    fn validate_appearance_metadata(
+        &self,
+        id: &str,
+        metadata: &AppearanceMetadata,
+    ) -> Result<(), String> {
         if self.appearances.get(id).is_none() {
             return Err(format!(
                 "appearance {id:?}: expected a document-owned definition for its information"
@@ -102,11 +116,6 @@ impl DocumentAssets {
             return Err(format!(
                 "appearance {id:?}: expected description and keywords without NUL characters"
             ));
-        }
-        if metadata == AppearanceMetadata::default() {
-            self.appearance_metadata.remove(id);
-        } else {
-            self.appearance_metadata.insert(id.into(), metadata);
         }
         Ok(())
     }

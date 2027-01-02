@@ -1,48 +1,104 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Exhaustive registration and enums for all 50 2D sketch tools and 13 sketch constraints.
+//! Exhaustive registration and enums for all 52 2D sketch tools and 13 sketch constraints.
 
+#[cfg(test)]
+mod arc_slot_edit_tests;
+mod auto_dimension_tool;
+mod block_stage;
+#[cfg(test)]
+mod block_stage_tests;
+mod chamfer_links;
+mod chamfer_shape;
 mod click_preview;
 mod constraint_meta;
 mod constraint_session;
 mod constraint_slice;
 mod curve_picks;
 #[cfg(test)]
+mod dimension_axis_tests;
+#[cfg(test)]
 mod dimension_edit_tests;
 mod dimension_measure;
 mod dimension_operands;
 mod doctor;
+mod drawing_file;
+mod drawing_insert;
+mod equation_shape;
+mod fillet_memory;
 mod line_inference;
+mod line_midpoint;
+mod move_preview;
+mod new_curve_format;
+mod offset_shape;
+mod offset_stage;
+mod overlapping_curve;
+mod pattern_circular;
+mod pattern_face;
+mod pattern_panel;
+mod pattern_picks;
+mod pattern_rectangular;
+mod pattern_region;
+mod pattern_shape;
+mod pattern_span;
+mod pattern_stage;
 mod pick_check;
 mod placed_lines;
+mod polygon_shape;
 mod relation_edit;
 #[cfg(test)]
 mod relation_edit_tests;
 mod relation_operands;
+mod relation_preserve;
+mod repeated_pair;
 mod sketch3d_meta;
 mod sketch3d_slice;
 #[cfg(test)]
 mod sketch3d_tool_tests;
 mod sketch3d_wire;
+mod split_places;
+mod status_sizes;
+#[cfg(test)]
+mod status_sizes_tests;
+#[cfg(test)]
+pub(crate) mod test_pattern_support;
 mod text_markup;
 mod tool_arc;
+#[cfg(test)]
+mod tool_arc_tests;
+mod tool_cartesian;
+#[cfg(test)]
+mod tool_cartesian_tests;
+#[cfg(test)]
+mod tool_chamfer_arc_tests;
+mod tool_close_loop;
 mod tool_direction;
 mod tool_eval;
 mod tool_fields;
+#[cfg(test)]
+mod tool_fillet_mirror_tests;
 mod tool_format;
 mod tool_frame;
+mod tool_measures;
 mod tool_meta;
 mod tool_meta_ext;
 mod tool_meta_inspect;
 mod tool_modify;
 mod tool_panel;
 mod tool_place;
+#[cfg(test)]
+mod tool_point_tests;
 mod tool_prompts;
 mod tool_recipe;
 mod tool_request;
+mod tool_rotate;
 mod tool_session;
 mod tool_sizes;
 mod tool_slice;
+mod tool_spline_insert;
 mod tool_steps;
+mod tool_stretch;
+mod transform_policy;
+mod transform_stage;
 mod wire;
 
 pub use constraint_slice::SketchConstraintSlice;
@@ -111,10 +167,12 @@ pub enum SketchToolKind {
     RegionProperties,
     Doctor,
     EditCoordinateSystem,
+    SplineInsertPoint,
+    CloseLoop,
 }
 
 impl SketchToolKind {
-    /// Complete ordered catalog of all 50 2D sketch tools.
+    /// Complete ordered catalog of all 52 2D sketch tools.
     pub const ALL: &'static [Self] = &[
         Self::Line,
         Self::MidpointLine,
@@ -166,6 +224,8 @@ impl SketchToolKind {
         Self::RegionProperties,
         Self::Doctor,
         Self::EditCoordinateSystem,
+        Self::SplineInsertPoint,
+        Self::CloseLoop,
     ];
 }
 

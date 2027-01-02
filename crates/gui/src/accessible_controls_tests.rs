@@ -133,7 +133,22 @@ fn only_the_open_page_tab_is_checked() {
     assert_eq!(states(&widgets), expected);
 }
 
-const RAW_CONTROLS: [&str; 24] = [
+#[test]
+fn section_headers_and_bullet_lines_report_their_state() {
+    let widgets = reported(|ui| {
+        let _closed = ui.section_header("Constraint Policies", imgui::TreeNodeFlags::empty());
+        let _open = ui.section_header("Parameter Groups", imgui::TreeNodeFlags::DEFAULT_OPEN);
+        ui.bullet_line("d0 = 10 mm");
+    });
+    let expected = [
+        (Role::TreeItem, "Constraint Policies", true, Some(false)),
+        (Role::TreeItem, "Parameter Groups", true, Some(true)),
+        (Role::StaticText, "d0 = 10 mm", true, None),
+    ];
+    assert_eq!(states(&widgets), expected);
+}
+
+const RAW_CONTROLS: [&str; 26] = [
     "ui.begin_menu_with_enabled(",
     "ui.menu(",
     "ui.menu_with_enabled(",
@@ -158,6 +173,8 @@ const RAW_CONTROLS: [&str; 24] = [
     "ui.small_button(",
     "ui.button_with_size(",
     "ui.combo_simple_string(",
+    "ui.collapsing_header(",
+    "ui.bullet_text(",
 ];
 
 /// A field or a list keeps its raw builder, which has many options; a later call tells the text.
@@ -168,9 +185,11 @@ const RAW_FIELDS: [&str; 5] = [
     ".slider(",
     "begin_combo(",
 ];
-const TOLD_FIELD: [&str; 4] = [
+const TOLD_FIELD: [&str; 6] = [
     "tell_field(",
+    "tell_slider(",
     "record_input(",
+    "record_input_box(",
     "record_field(",
     "record_last_value(",
 ];
@@ -260,6 +279,8 @@ fn buttons_lists_and_fields_report_their_name_and_value() {
             .choose(&mut 1, &["Numeric", "Text"]);
         ui.input_text("##name", &mut "Width".to_owned()).build();
         ui.tell_field("Name", "Width");
+        ui.slider_config("##height", 0, 100).build(&mut 40);
+        ui.tell_slider("Height", "40");
     });
     let shown = |it: &GuiAccessibleWidget| (it.role, it.label.clone(), it.value.clone());
     let expected = [
@@ -268,6 +289,7 @@ fn buttons_lists_and_fields_report_their_name_and_value() {
         (Role::Button, "Clear search", None),
         (Role::ListItem, "Kind", Some("Text")),
         (Role::TextInput, "Name", Some("Width")),
+        (Role::Slider, "Height", Some("40")),
     ];
     let expected = expected.map(|(role, name, value)| (role, name.into(), value.map(String::from)));
     assert_eq!(widgets.iter().map(shown).collect::<Vec<_>>(), expected);

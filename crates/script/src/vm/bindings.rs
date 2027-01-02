@@ -9,20 +9,27 @@ pub(super) fn install(
     for method in methods {
         install_group(lua, &root, pipe.clone(), method)?;
     }
-    let generic = pipe.clone();
+    install_root_helpers(lua, &root, pipe.clone(), methods)?;
+    lua.globals().set("oblikovati", root)?;
+    install_print(lua, pipe)
+}
+fn install_root_helpers(
+    lua: &Lua,
+    root: &Table,
+    pipe: Rc<RefCell<LuaHostPipe>>,
+    methods: &[String],
+) -> mlua::Result<()> {
     root.set(
         "call",
         lua.create_function(move |lua, (method, arguments): (String, Option<Table>)| {
-            invoke(lua, &generic, method, arguments)
+            invoke(lua, &pipe, method, arguments)
         })?,
     )?;
     let methods = methods.to_vec();
     root.set(
         "methods",
         lua.create_function(move |lua, ()| lua.create_sequence_from(methods.clone()))?,
-    )?;
-    lua.globals().set("oblikovati", root)?;
-    install_print(lua, pipe)
+    )
 }
 fn install_group(
     lua: &Lua,
@@ -31,20 +38,18 @@ fn install_group(
     method: &str,
 ) -> mlua::Result<()> {
     let segments: Vec<&str> = method.split('.').collect();
-    if segments.len() < 2 {
+    let Some((leaf, parents)) = segments.split_last().filter(|(_, p)| !p.is_empty()) else {
         return Ok(());
-    }
+    };
     let mut parent = root.clone();
-    for segment in &segments[..segments.len() - 1] {
+    for segment in parents {
         parent = group_table(lua, &parent, segment)?;
     }
     let method = method.to_owned();
-    parent.set(
-        segments[segments.len() - 1],
-        lua.create_function(move |lua, arguments: Option<Table>| {
-            invoke(lua, &pipe, method.clone(), arguments)
-        })?,
-    )
+    let func = lua.create_function(move |lua, arguments: Option<Table>| {
+        invoke(lua, &pipe, method.clone(), arguments)
+    })?;
+    parent.set(*leaf, func)
 }
 fn group_table(lua: &Lua, parent: &Table, segment: &str) -> mlua::Result<Table> {
     if let Value::Table(table) = parent.get::<Value>(segment)? {

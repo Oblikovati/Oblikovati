@@ -5,8 +5,9 @@ use super::DesktopRuntime;
 use oblikovati_api::{
     types::{
         DisplayModeEnum, MONOCHROME_RENDERING, POINT_LIGHT, SHADED_RENDERING,
-        SHADED_WITH_HIDDEN_EDGES_RENDERING, SPOT_LIGHT, VIEW_SPACE_LIGHT,
-        WIREFRAME_NO_HIDDEN_EDGES, WIREFRAME_RENDERING, WIREFRAME_WITH_HIDDEN_EDGES_RENDERING,
+        SHADED_WITH_EDGES_RENDERING, SHADED_WITH_HIDDEN_EDGES_RENDERING, SPOT_LIGHT,
+        VIEW_SPACE_LIGHT, WIREFRAME_NO_HIDDEN_EDGES, WIREFRAME_RENDERING,
+        WIREFRAME_WITH_HIDDEN_EDGES_RENDERING,
     },
     wire::LightInfo,
 };
@@ -28,30 +29,58 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The look of a view with its own display mode; the lights and the shadows are for all views.
     pub(super) fn look_for(&self, mode: DisplayModeEnum) -> ViewportLook {
         let (faces, edges) = faces_and_edges(mode);
-        let style = self.workspace.lighting_style();
-        let shadows = self.workspace.shadows();
-        let shadow = if shadows.object_shadows {
-            shadows.density
-        } else {
-            0.0
-        };
-        let strength = style.brightness * style.exposure / FULL_INTENSITY;
-        let lights = self.workspace.lights().iter().filter(|light| light.on);
-        let lights = lights.map(|light| view_light(light, strength, shadow));
-        let lights = ViewportLightRig {
-            ambient: style.ambience,
-            lights: lights.collect(),
-        };
+        let lights = self.viewport_light_rig();
         ViewportLook {
             faces,
             edges,
             lights,
+            samples: self.samples_for(faces),
         }
+    }
+
+    fn viewport_light_rig(&self) -> ViewportLightRig {
+        let style = self.workspace.lighting_style();
+        let shadows = self.workspace.shadows();
+        let shadow = match shadows.object_shadows {
+            true => shadows.density,
+            false => 0.0,
+        };
+        let strength = style.brightness * style.exposure / FULL_INTENSITY;
+        let lights = self
+            .shading_lights()
+            .into_iter()
+            .filter(|light| light.on)
+            .map(|light| view_light(light, strength, shadow))
+            .collect();
+        ViewportLightRig {
+            ambient: style.ambience,
+            lights,
+        }
+    }
+
+    /// Draw the model in the display mode that a command of the view names.
+    pub(super) fn try_display_mode_command(&mut self, command_id: &str) -> bool {
+        let Some(mode) = display_mode_of(command_id) else {
+            return false;
+        };
+        self.workspace.set_display_mode(mode);
+        true
     }
 
     pub(super) fn report_look_failure(&mut self, cause: &str) {
         self.status_message = format!("The view keeps its look: {cause}");
     }
+}
+
+/// The view has no look for the other styles of the vocabulary, such as `View.Watercolor`.
+fn display_mode_of(command_id: &str) -> Option<DisplayModeEnum> {
+    Some(match command_id {
+        "View.Shaded" => SHADED_RENDERING,
+        "View.ShadedWithEdges" => SHADED_WITH_EDGES_RENDERING,
+        "View.Wireframe" => WIREFRAME_RENDERING,
+        "View.Monochrome" => MONOCHROME_RENDERING,
+        _ => return None,
+    })
 }
 
 fn faces_and_edges(mode: DisplayModeEnum) -> (Faces, Edges) {

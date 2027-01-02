@@ -262,9 +262,7 @@ fn apply_inspection(
         DrawingInspectionShape::Rounded,
         DrawingInspectionShape::Angular,
     ];
-    let shape = shapes
-        .into_iter()
-        .find(|shape| shape_label(*shape) == label);
+    let shape = shapes.into_iter().find(|s| shape_label(*s) == label);
     let expected = || wire_err("inspection", format!("a shape of the list, got {label:?}"));
     dimension.inspection_shape = shape.ok_or_else(expected)?;
     dimension.inspection_enabled = input.is_checked("inspected")?;

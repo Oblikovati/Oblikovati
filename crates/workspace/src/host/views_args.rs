@@ -11,22 +11,15 @@ pub(super) fn resolve_view_doc(
     raw: u64,
     method: &str,
 ) -> Result<DocumentId, Error> {
+    let err = |detail: &str| Error(format!("{method} document {raw}: {detail}"));
     if raw == 0 {
-        return ws.active_document_id().ok_or_else(|| {
-            Error(format!(
-                "{method} document 0: expected an active open document when document is 0, got none"
-            ))
-        });
+        return ws
+            .active_document_id()
+            .ok_or_else(|| err("expected an active open document when document is 0, got none"));
     }
-    let id = DocumentId::new(raw).map_err(|e| {
-        Error(format!(
-            "{method} document {raw}: expected a valid non-zero document id ({e})"
-        ))
-    })?;
-    ws.document(id).ok_or_else(|| {
-        Error(format!(
-            "{method} document {raw}: expected the id of an open document"
-        ))
-    })?;
+    let id = DocumentId::new(raw)
+        .map_err(|e| err(&format!("expected a valid non-zero document id ({e})")))?;
+    ws.document(id)
+        .ok_or_else(|| err("expected the id of an open document"))?;
     Ok(id)
 }

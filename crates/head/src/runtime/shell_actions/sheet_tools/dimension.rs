@@ -89,19 +89,22 @@ fn plan_two(
     location: [f64; 2],
 ) -> Result<Dimension, String> {
     match (first.shape, second.shape) {
-        // An angle of 90° between a level and an upright edge tells the reader nothing.
-        (Shape::Line(a), Shape::Line(b)) if is_right_angle(a, b) => {
-            let kind = side_of([a[0], a[1], b[0], b[1]], location);
-            across(kind, far_ends(kind, a, b, location))
-        }
-        (Shape::Line(a), Shape::Line(b)) if !are_parallel(a, b) => {
-            let ends = [first.at, second.at];
-            Ok(Dimension::Angular { ends })
-        }
-        (Shape::Line(a), Shape::Line(b)) => between_parallels(a, b, location),
+        (Shape::Line(a), Shape::Line(b)) => plan_two_lines(a, b, [first.at, second.at], location),
         (Shape::Line(line), _) => from_line(line, second.point(), location),
         (_, Shape::Line(line)) => from_line(line, first.point(), location),
         _ => linear(first.point(), second.point(), location),
+    }
+}
+
+fn plan_two_lines(a: Line, b: Line, ends: Line, location: [f64; 2]) -> Result<Dimension, String> {
+    // An angle of 90° between a level and an upright edge tells the reader nothing.
+    if is_right_angle(a, b) {
+        let kind = side_of([a[0], a[1], b[0], b[1]], location);
+        across(kind, far_ends(kind, a, b, location))
+    } else if !are_parallel(a, b) {
+        Ok(Dimension::Angular { ends })
+    } else {
+        between_parallels(a, b, location)
     }
 }
 
@@ -304,19 +307,21 @@ pub(super) fn request(picked: &Picked<'_>) -> Result<WireRequest, String> {
             let offset_mm = offset_mm(kind, ends, location);
             linear_request(view_name, kind, ends, offset_mm)
         }
-        Dimension::Radial { kind, at, .. } => {
-            let args = AddRadialDimensionArgs {
-                name: String::new(),
-                view_name,
-                type_: kind.to_owned(),
-                pick_xmm: at[0],
-                pick_ymm: at[1],
-                ..Default::default()
-            };
-            WireRequest::new(METHOD_DRAWING_DIMENSIONS_ADD_RADIAL, &args)
-        }
+        Dimension::Radial { kind, at, .. } => radial_request(view_name, kind, at),
         Dimension::Angular { ends } => angular_request(view_name, ends),
     }
+}
+
+fn radial_request(view_name: String, kind: &str, at: [f64; 2]) -> Result<WireRequest, String> {
+    let args = AddRadialDimensionArgs {
+        name: String::new(),
+        view_name,
+        type_: kind.to_owned(),
+        pick_xmm: at[0],
+        pick_ymm: at[1],
+        ..Default::default()
+    };
+    WireRequest::new(METHOD_DRAWING_DIMENSIONS_ADD_RADIAL, &args)
 }
 
 fn linear_request(

@@ -137,15 +137,9 @@ impl CommandVocabulary {
         let mut action_to_index = BTreeMap::new();
         for (idx, spec) in entries.iter().enumerate() {
             action_to_index.entry(spec.action_id).or_insert(idx);
-            let canonical = spec.canonical.to_ascii_uppercase();
-            if canonical.chars().count() >= 2 {
-                word_to_index.entry(canonical).or_insert(idx);
-            }
+            insert_word(&mut word_to_index, spec.canonical, idx);
             for alias in spec.aliases {
-                let upper = alias.to_ascii_uppercase();
-                if upper.chars().count() >= 2 {
-                    word_to_index.entry(upper).or_insert(idx);
-                }
+                insert_word(&mut word_to_index, alias, idx);
             }
         }
         Self {
@@ -189,51 +183,19 @@ impl CommandVocabulary {
         if needle.is_empty() {
             return Vec::new();
         }
-        let mut ranked: Vec<(u8, u8, &CommandSpec)> = Vec::new();
-        for spec in &self.entries {
-            let Some(match_tier) = match_rank(spec, &needle) else {
-                continue;
-            };
-            let ctx_tier = context_rank(spec.context, active_context);
-            ranked.push((match_tier, ctx_tier, spec));
-        }
-        ranked.sort_by(|a, b| {
-            a.0.cmp(&b.0)
-                .then_with(|| a.1.cmp(&b.1))
-                .then_with(|| a.2.canonical.cmp(b.2.canonical))
-        });
+        let mut ranked: Vec<_> = self
+            .entries
+            .iter()
+            .filter_map(|s| rank_spec(s, &needle, active_context))
+            .collect();
+        ranked.sort_by_key(|&(m, c, s)| (m, c, s.canonical));
         ranked.into_iter().map(|(_, _, spec)| spec).collect()
     }
 
     /// Format help lines for `HELP` or `HELP <command>`; example: `vocab.help_lines(Some("LINE"))`.
     pub fn help_lines(&self, query: Option<&str>) -> Vec<String> {
         if let Some(word) = query.map(str::trim).filter(|s| !s.is_empty()) {
-            if let Some(spec) = self.resolve(word) {
-                let aliases = if spec.aliases.is_empty() {
-                    "none".to_owned()
-                } else {
-                    spec.aliases.join(", ")
-                };
-                return vec![
-                    format!(
-                        "{} [{} / {}] — {}",
-                        spec.canonical,
-                        spec.category.label(),
-                        spec.context.label(),
-                        spec.summary
-                    ),
-                    format!("Aliases: {aliases} | Example: {}", spec.example),
-                ];
-            }
-            let matches = self.completions(word, None);
-            if !matches.is_empty() {
-                let names: Vec<&str> = matches.iter().take(12).map(|s| s.canonical).collect();
-                return vec![format!(
-                    "No exact command {word:?}. Matches: {}",
-                    names.join(", ")
-                )];
-            }
-            return vec![format!("No command matching {word:?}.")];
+            return self.help_lines_for_word(word);
         }
         vec![
             format!(
@@ -242,6 +204,21 @@ impl CommandVocabulary {
             ),
             "Built-ins: HELP [cmd], CLEAR, HISTORY, STATUS | Press Tab to autocomplete, Up/Down for history, Enter to submit/repeat, Esc to cancel.".into(),
         ]
+    }
+
+    fn help_lines_for_word(&self, word: &str) -> Vec<String> {
+        if let Some(spec) = self.resolve(word) {
+            return format_spec_help(spec);
+        }
+        let matches = self.completions(word, None);
+        if !matches.is_empty() {
+            let names: Vec<&str> = matches.iter().take(12).map(|s| s.canonical).collect();
+            return vec![format!(
+                "No exact command {word:?}. Matches: {}",
+                names.join(", ")
+            )];
+        }
+        vec![format!("No command matching {word:?}.")]
     }
 
     /// Render a Markdown Command Manual grouped by category; example: `vocab.render_manual()`.
@@ -253,54 +230,95 @@ impl CommandVocabulary {
         let mut out = String::from("# Command manual\n");
         for (category, mut specs) in grouped {
             specs.sort_by_key(|s| s.canonical);
-            out.push_str(&format!("\n## {}\n\n", category.label()));
-            out.push_str("| Command | Aliases | Context | Description | Example |\n");
-            out.push_str("| --- | --- | --- | --- | --- |\n");
-            for spec in specs {
-                let aliases = if spec.aliases.is_empty() {
-                    "—".to_owned()
-                } else {
-                    spec.aliases
-                        .iter()
-                        .map(|a| format!("`{a}`"))
-                        .collect::<Vec<_>>()
-                        .join(", ")
-                };
-                out.push_str(&format!(
-                    "| `{}` | {} | {} | {} | `{}` |\n",
-                    spec.canonical,
-                    aliases,
-                    spec.context.label(),
-                    spec.summary,
-                    spec.example
-                ));
-            }
+            append_manual_section(&mut out, category, &specs);
         }
         out
     }
 }
 
+fn insert_word(map: &mut BTreeMap<String, usize>, word: &str, idx: usize) {
+    let upper = word.to_ascii_uppercase();
+    if upper.chars().count() >= 2 {
+        map.entry(upper).or_insert(idx);
+    }
+}
+
+fn format_spec_help(spec: &CommandSpec) -> Vec<String> {
+    let aliases = if spec.aliases.is_empty() {
+        "none".to_owned()
+    } else {
+        spec.aliases.join(", ")
+    };
+    vec![
+        format!(
+            "{} [{} / {}] — {}",
+            spec.canonical,
+            spec.category.label(),
+            spec.context.label(),
+            spec.summary
+        ),
+        format!("Aliases: {aliases} | Example: {}", spec.example),
+    ]
+}
+
+fn append_manual_section(out: &mut String, category: CommandCategory, specs: &[&CommandSpec]) {
+    out.push_str(&format!("\n## {}\n\n", category.label()));
+    out.push_str("| Command | Aliases | Context | Description | Example |\n");
+    out.push_str("| --- | --- | --- | --- | --- |\n");
+    for spec in specs {
+        let aliases = format_manual_aliases(spec.aliases);
+        out.push_str(&format!(
+            "| `{}` | {} | {} | {} | `{}` |\n",
+            spec.canonical,
+            aliases,
+            spec.context.label(),
+            spec.summary,
+            spec.example
+        ));
+    }
+}
+
+fn format_manual_aliases(aliases: &[&str]) -> String {
+    if aliases.is_empty() {
+        return "—".to_owned();
+    }
+    aliases
+        .iter()
+        .map(|a| format!("`{a}`"))
+        .collect::<Vec<_>>()
+        .join(", ")
+}
+
+fn rank_spec<'a>(
+    spec: &'a CommandSpec,
+    needle: &str,
+    active: Option<CommandContext>,
+) -> Option<(u8, u8, &'a CommandSpec)> {
+    Some((
+        match_rank(spec, needle)?,
+        context_rank(spec.context, active),
+        spec,
+    ))
+}
+
 fn match_rank(spec: &CommandSpec, needle: &str) -> Option<u8> {
     if spec.canonical == needle {
-        return Some(0);
-    }
-    if spec.aliases.iter().any(|a| a.eq_ignore_ascii_case(needle)) {
-        return Some(1);
-    }
-    if spec.canonical.starts_with(needle) {
-        return Some(2);
-    }
-    if spec
+        Some(0)
+    } else if spec.aliases.iter().any(|a| a.eq_ignore_ascii_case(needle)) {
+        Some(1)
+    } else if spec.canonical.starts_with(needle) {
+        Some(2)
+    } else if spec
         .aliases
         .iter()
         .any(|a| a.to_ascii_uppercase().starts_with(needle))
     {
-        return Some(3);
+        Some(3)
+    } else if spec.canonical.contains(needle) {
+        Some(4)
+    } else {
+        None
     }
-    if spec.canonical.contains(needle) {
-        return Some(4);
-    }
-    None
 }
 
 fn context_rank(spec_ctx: CommandContext, active: Option<CommandContext>) -> u8 {

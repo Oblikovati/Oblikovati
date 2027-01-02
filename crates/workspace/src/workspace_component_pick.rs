@@ -7,7 +7,7 @@
 
 use crate::{DocumentFiles, Workspace, WorkspaceError};
 use oblikovati_api::wire::ViewportPickedEvent;
-use oblikovati_assembly::{AssemblyLoadMode, EvaluatedAssembly, EvaluatedOccurrence};
+use oblikovati_assembly::{AssemblyLoadMode, EvaluatedOccurrence};
 use oblikovati_command_core::{ComponentItem, GeometryKind, ModelItem, OriginItem, SelectorKind};
 use oblikovati_foundation::DocumentId;
 use oblikovati_part::{EvaluatedPart, PartDocument};
@@ -107,22 +107,37 @@ impl<F: DocumentFiles> Workspace<F> {
             return self.edge_of_component(&shown, sight);
         }
         let front = self.front_face(&shown, sight)?;
-        let is_plane = |front: &FrontFace<'_>| face_frame(front.placed, &front.face_key).is_some();
-        let item = match kind {
+        self.resolve_face_pick(kind, front, sight)
+    }
+
+    fn resolve_face_pick(
+        &mut self,
+        kind: SelectorKind,
+        front: Option<FrontFace<'_>>,
+        sight: &ViewSight,
+    ) -> Result<Option<String>, WorkspaceError> {
+        match kind {
             SelectorKind::Body | SelectorKind::AnyEntity => {
-                front.map(|front| component_text(&front.placed.occurrence_path[..1]))
+                Ok(front.map(|f| component_text(&f.placed.occurrence_path[..1])))
             }
-            SelectorKind::Face => front.map(|front| face_text(&front)),
-            SelectorKind::WorkPlane => {
-                let face = front.filter(is_plane).map(|front| face_text(&front));
-                return match face {
-                    None => self.sketch_item_of_assembly(kind, sight),
-                    found => Ok(found),
-                };
-            }
-            other => return Err(unknown_pick(other)),
-        };
-        Ok(item)
+            SelectorKind::Face => Ok(front.map(|f| face_text(&f))),
+            SelectorKind::WorkPlane => self.resolve_work_plane_pick(front, sight),
+            other => Err(unknown_pick(other)),
+        }
+    }
+
+    fn resolve_work_plane_pick(
+        &mut self,
+        front: Option<FrontFace<'_>>,
+        sight: &ViewSight,
+    ) -> Result<Option<String>, WorkspaceError> {
+        let face = front
+            .filter(|f| face_frame(f.placed, &f.face_key).is_some())
+            .map(|f| face_text(&f));
+        match face {
+            None => self.sketch_item_of_assembly(SelectorKind::WorkPlane, sight),
+            found => Ok(found),
+        }
     }
 
     /// The nearest face of a shown component on the view line, in the frame of the assembly.
@@ -184,19 +199,7 @@ impl<F: DocumentFiles> Workspace<F> {
         for placed in &shown {
             faces.extend(self.face_of_component(placed, &sight)?);
         }
-        faces.sort_by(|a, b| a.reach.total_cmp(&b.reach));
-        let mut found: Vec<(u64, Point)> = Vec::new();
-        for face in faces {
-            let id = face.placed.occurrence_path[0];
-            if found.iter().all(|(other, _)| *other != id) {
-                let [start, along] = line;
-                found.push((
-                    id,
-                    std::array::from_fn(|i| start[i] + along[i] * face.reach),
-                ));
-            }
-        }
-        Ok(found)
+        Ok(unique_component_hits(faces, line))
     }
 
     pub(crate) fn shown_components(&mut self) -> Result<Vec<EvaluatedOccurrence>, WorkspaceError> {
@@ -226,7 +229,7 @@ impl<F: DocumentFiles> Workspace<F> {
                     .to_owned(),
             ));
         }
-        let veiled = &self.state.veiled;
+        let veiled = &self.state.aux.veiled;
         let is_shown =
             |it: &&EvaluatedOccurrence| !it.hidden && !veiled.has(id, &it.occurrence_path);
         let shown = evaluated.occurrences().iter().filter(is_shown);
@@ -372,28 +375,23 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
-/// The origin and the two axes in the assembly of a planar face of a shown component.
-pub(crate) fn component_face_axes(
-    evaluated: &EvaluatedAssembly,
-    item: &str,
-) -> Result<[Point; 3], WorkspaceError> {
-    let frame = component_face(item).and_then(|(path, key)| {
-        let mut placed = evaluated.occurrences().iter();
-        let placed = placed.find(|it| it.occurrence_path == path)?;
-        Some((placed, face_frame(placed, key)?))
-    });
-    let (placed, [origin, x, y, _]) = frame.ok_or_else(|| {
-        refused(format!(
-            "selected plane {item:?}: expected a planar face of a component"
-        ))
-    })?;
-    let start = placed.point_in_assembly(origin);
-    let along = |axis: Point| {
-        let end = placed.point_in_assembly(std::array::from_fn(|i| origin[i] + axis[i]));
-        std::array::from_fn(|i| end[i] - start[i])
-    };
-    Ok([start, along(x), along(y)])
+fn unique_component_hits(
+    mut faces: Vec<FrontFace<'_>>,
+    [start, along]: [Point; 2],
+) -> Vec<(u64, Point)> {
+    faces.sort_by(|a, b| a.reach.total_cmp(&b.reach));
+    let mut found: Vec<(u64, Point)> = Vec::new();
+    for face in faces {
+        let id = face.placed.occurrence_path[0];
+        if found.iter().all(|(other, _)| *other != id) {
+            let pt = std::array::from_fn(|i| start[i] + along[i] * face.reach);
+            found.push((id, pt));
+        }
+    }
+    found
 }
+
+pub(crate) use crate::workspace_component_items::component_face_axes;
 
 /// An item of a sketch or of the origin of the assembly, and not of a component.
 pub(crate) fn is_sketch_kind(kind: SelectorKind) -> bool {

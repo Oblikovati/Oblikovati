@@ -25,7 +25,7 @@ const NORMAL: &[FieldBlueprint] = &[
 pub(crate) const TWO_EDGES_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.TwoEdges",
-        label: "Plane through Two Coplanar Edges",
+        label: "Work Plane: Plane through Two Coplanar Edges",
         alias: "WPE",
         primary_word: "PLANEEDGES",
         syntax: "PLANEEDGES (edge1) (edge2)",
@@ -45,7 +45,7 @@ pub(crate) const TWO_EDGES_SPEC: PartSliceSpec = PartSliceSpec {
 pub(crate) const NORMAL_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.NormalToEdge",
-        label: "Plane Normal to Curve at Point",
+        label: "Work Plane: Plane Normal to Curve at Point",
         alias: "WPNE",
         primary_word: "PLANENORMALEDGE",
         syntax: "PLANENORMALEDGE (edge) (point)",

@@ -12,6 +12,8 @@ use oblikovati_api::types::{
 struct TestPartDoc {
     base: DocumentBase,
     feature_count: u32,
+    /// A reservation that the document keeps outside its base.
+    given_names: u32,
 }
 
 impl Document for TestPartDoc {
@@ -32,6 +34,10 @@ impl Document for TestPartDoc {
             self.base.mark_dirty();
         }
         Ok(())
+    }
+
+    fn keep_reservations_of(&mut self, live: &Self) {
+        self.given_names = self.given_names.max(live.given_names);
     }
 }
 
@@ -69,6 +75,7 @@ fn edit_history_supports_transactions_undo_redo_checkpoints_and_monotonic_ids() 
         TestPartDoc {
             base,
             feature_count: 0,
+            given_names: 0,
         },
         2,
     );
@@ -117,4 +124,72 @@ fn edit_history_supports_transactions_undo_redo_checkpoints_and_monotonic_ids() 
     history.restore_checkpoint(cp0).unwrap();
     assert_eq!(history.current().feature_count, 0);
     assert_eq!(history.current().base().reservations().high_water(), 2);
+}
+
+/// A cancelled inspection after an undo leaves no redo (pattern-circular-08).
+#[test]
+fn a_forgotten_redo_keeps_the_document_and_its_undo_steps() {
+    let base = DocumentBase::new(DocumentId::new(1).unwrap(), "Bracket");
+    let first = TestPartDoc {
+        base,
+        feature_count: 0,
+        given_names: 0,
+    };
+    let mut history = EditHistory::new(first, 4);
+    for count in [1, 2] {
+        history.begin_transaction().unwrap().feature_count = count;
+        history.commit().unwrap();
+    }
+    history.undo().unwrap();
+    history.forget_redo();
+    assert!(!history.can_redo() && history.can_undo());
+    assert_eq!(history.current().feature_count, 1);
+}
+
+#[test]
+fn a_smaller_depth_removes_the_oldest_undo_steps() {
+    let base = DocumentBase::new(DocumentId::new(1).unwrap(), "Bracket");
+    let first = TestPartDoc {
+        base,
+        feature_count: 0,
+        given_names: 0,
+    };
+    let mut history = EditHistory::new(first, 4);
+    for count in 1..=6 {
+        history.begin_transaction().unwrap().feature_count = count;
+        history.commit().unwrap();
+    }
+    assert_eq!(history.undo_count(), 4);
+    history.set_max_depth(2);
+    assert_eq!(history.undo_count(), 2);
+    history.undo().unwrap();
+    history.undo().unwrap();
+    assert!(!history.can_undo());
+    assert_eq!(history.current().feature_count, 4);
+}
+
+/// A dimension name was free again after an undo (dimension-settings-18, #4430).
+#[test]
+fn each_way_back_keeps_the_reservations_of_the_document() {
+    let base = DocumentBase::new(DocumentId::new(1).unwrap(), "Bracket");
+    let first = TestPartDoc {
+        base,
+        feature_count: 0,
+        given_names: 0,
+    };
+    let mut history = EditHistory::new(first, 4);
+    let start = history.checkpoint().unwrap();
+    history.begin_transaction().unwrap().given_names = 1;
+    history.commit().unwrap();
+    history.undo().unwrap();
+    assert_eq!(history.current().given_names, 1, "undo");
+    history.redo().unwrap();
+    history.begin_transaction().unwrap().given_names = 2;
+    history.rollback().unwrap();
+    assert_eq!(history.current().given_names, 2, "rollback");
+    history.undo().unwrap();
+    history.redo().unwrap();
+    assert_eq!(history.current().given_names, 2, "redo");
+    history.restore_checkpoint(start).unwrap();
+    assert_eq!(history.current().given_names, 2, "checkpoint");
 }

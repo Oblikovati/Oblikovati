@@ -19,6 +19,7 @@ mod derived;
 pub use derived::{DerivedTable, DerivedTableHealth};
 mod edit;
 mod editor;
+mod editor_edits;
 mod exposure;
 mod expression_context;
 pub use expression_context::DimensionExpressionContext;
@@ -44,6 +45,7 @@ pub use settings::{
 };
 mod sweep;
 mod tolerance;
+mod value_type;
 pub use tolerance::tolerance_offset;
 
 use crate::expression::{BoundExpression, Expression};
@@ -55,7 +57,7 @@ use oblikovati_foundation::{DependencyError, DependencyGraph, UnitsOfMeasure};
 pub use state::{ParameterFailure, ParameterHealth, ParameterState, ParameterValue};
 use std::{
     collections::{BTreeMap, BTreeSet},
-    fmt::Debug,
+    fmt::{Debug, Display},
 };
 
 use record::{ParameterFormula, ParameterRecord};
@@ -121,6 +123,7 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         self.names.get(name).copied()
     }
 
+    /// Look up the bound target ID for a referenced name inside `owner`'s formula.
     pub fn bound_reference_id(&self, owner: Id, name: &str) -> Option<Id> {
         self.records
             .get(&owner)?

@@ -34,13 +34,17 @@ impl SketchSweepRecipe {
 }
 
 impl SketchSweepDefinition {
-    /// Join this Sweep to a named body. Example: `sweep.with_join_target(body_key)?`.
-    pub fn with_join_target(self, key: Vec<u8>) -> Result<Self, SketchSweepError> {
-        let version = if self.0.thin_feature.is_some() {
+    fn target_version_with(&self, fallback: u32) -> u32 {
+        if self.0.thin_feature.is_some() {
             THIN_VERSION
         } else {
-            JOIN_VERSION
-        };
+            fallback
+        }
+    }
+
+    /// Join this Sweep to a named body. Example: `sweep.with_join_target(body_key)?`.
+    pub fn with_join_target(self, key: Vec<u8>) -> Result<Self, SketchSweepError> {
+        let version = self.target_version_with(JOIN_VERSION);
         Self::from_recipe(SketchSweepRecipe {
             version,
             join_target: Some(key),
@@ -64,11 +68,7 @@ impl SketchSweepDefinition {
         if operation == PrismBoolean::Join {
             return self.with_join_target(key);
         }
-        let version = if self.0.thin_feature.is_some() {
-            THIN_VERSION
-        } else {
-            BOOLEAN_VERSION
-        };
+        let version = self.target_version_with(BOOLEAN_VERSION);
         Self::from_recipe(SketchSweepRecipe {
             version,
             join_target: None,
@@ -115,9 +115,7 @@ pub(super) fn target_version(recipe: &SketchSweepRecipe, base: u32) -> u32 {
     }
 }
 
-pub(super) fn target_source(
-    recipe: &SketchSweepRecipe,
-) -> Result<Option<FeatureId>, SketchSweepError> {
+fn validate_target_exclusivity(recipe: &SketchSweepRecipe) -> Result<(), SketchSweepError> {
     if recipe.surface && (recipe.boolean_target.is_some() || recipe.join_target.is_some()) {
         return Err(SketchSweepError::Definition(
             "surface Sweep: expected independent output without a Boolean target".into(),
@@ -130,19 +128,21 @@ pub(super) fn target_source(
             "sweep: expected one canonical Boolean target".into(),
         ));
     }
-    recipe
+    Ok(())
+}
+
+pub(super) fn target_source(
+    recipe: &SketchSweepRecipe,
+) -> Result<Option<FeatureId>, SketchSweepError> {
+    validate_target_exclusivity(recipe)?;
+    let key = recipe
         .join_target
         .as_deref()
-        .or_else(|| {
-            recipe
-                .boolean_target
-                .as_ref()
-                .map(|target| target.key.as_slice())
-        })
-        .map(|key| {
-            reference_identity(key, 4, "sweep Boolean target")
-                .map(|(_, source)| source)
-                .map_err(SketchSweepError::Definition)
-        })
-        .transpose()
+        .or_else(|| recipe.boolean_target.as_ref().map(|t| t.key.as_slice()));
+    key.map(|key| {
+        reference_identity(key, 4, "sweep Boolean target")
+            .map(|(_, source)| source)
+            .map_err(SketchSweepError::Definition)
+    })
+    .transpose()
 }

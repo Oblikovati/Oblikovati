@@ -5,7 +5,12 @@ use super::linked;
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
-    feature::{FeatureId, part::PartFeatureDefinition, work_geometry::DatumLength},
+    feature::{
+        FeatureId,
+        part::PartFeatureDefinition,
+        work_geometry::DatumLength,
+        work_point::{WorkPointConstruction, cloud_anchor::cloud_of_item},
+    },
     features::wire_helpers::{
         dto::{json_selector_str, reject_unsupported_choice},
         point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
@@ -13,7 +18,9 @@ use crate::{
     features::{feature_args::refuse_unused, wire_index::WorkList},
 };
 use oblikovati_api::{
-    types::{WORK_POINT_ON_POINT, WORK_POINT_POSITION},
+    types::{
+        WORK_POINT_CLOUD, WORK_POINT_CURVE_AND_ENTITY, WORK_POINT_ON_POINT, WORK_POINT_POSITION,
+    },
     wire::{
         CreateWorkPointArgs, CreateWorkPointResult, EditFeatureArgs, FeatureScalar,
         ListWorkPointsResult, METHOD_WORK_POINTS_CREATE, WorkPointInfo,
@@ -28,8 +35,17 @@ pub(crate) fn create(
     eval: &mut PartEvaluationService,
     req: &CreateWorkPointArgs,
 ) -> Result<CreateWorkPointResult, DomainError> {
-    let def = parse_point_def(req)?;
-    let name = format!("Work Point {}", doc.features().features().len() + 1);
+    let def = parse_point_def(doc, req)?;
+    place(doc, eval, def)
+}
+
+/// Add the point to the part.
+pub(crate) fn place(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    def: PartFeatureDefinition,
+) -> Result<CreateWorkPointResult, DomainError> {
+    let name = WorkList::Points.next_name(doc);
     let id = doc.append_feature(&name, def)?;
     let evaluated = eval.evaluate(doc)?;
     let (healthy, reason) = point_health(&evaluated, id);
@@ -96,13 +112,8 @@ pub(crate) fn edit_coordinates(
         return Err(wire_err("edit workPoint", msg));
     };
     if let Some(args) = req.args.0.as_ref().filter(|v| !v.is_null()) {
-        reject_unsupported_choice(
-            args,
-            "edit workPoint",
-            "frame",
-            "ModelOrigin",
-            "coordinate scalars 0..=2",
-        )?;
+        let exp = "coordinate scalars 0..=2";
+        reject_unsupported_choice(args, "edit workPoint", "frame", "ModelOrigin", exp)?;
     }
     apply_point_scalars(*coords, req).map(PartFeatureDefinition::Point)
 }
@@ -132,7 +143,7 @@ fn point_edit_args(req: &EditFeatureArgs) -> Result<&serde_json::Value, DomainEr
 }
 
 pub(crate) fn edit_at_reference(
-    _doc: &mut PartDocument,
+    doc: &mut PartDocument,
     _eval: &mut PartEvaluationService,
     _def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
@@ -148,28 +159,50 @@ pub(crate) fn edit_at_reference(
     let raw = json_selector_str(args, "refs")?.or(json_selector_str(args, "reference")?);
     let r =
         raw.ok_or_else(|| wire_err("edit workPoint", format!("refs or reference, got {args}")))?;
-    on_reference(r)
+    on_reference(doc, r)
 }
 
-fn on_reference(raw: &str) -> Result<PartFeatureDefinition, DomainError> {
+fn on_reference(doc: &PartDocument, raw: &str) -> Result<PartFeatureDefinition, DomainError> {
+    if let Some((cloud, index)) = cloud_of_item(raw) {
+        let anchor = doc.cloud_anchor(cloud, index)?;
+        return linked::point(WorkPointConstruction::OnCloud(anchor));
+    }
     match point_ref(raw) {
         Ok(point) => Ok(PartFeatureDefinition::PointAtReference(point)),
         Err(_) => linked::on_entity(raw),
     }
 }
 
-fn parse_point_def(req: &CreateWorkPointArgs) -> Result<PartFeatureDefinition, DomainError> {
+fn parse_point_def(
+    doc: &PartDocument,
+    req: &CreateWorkPointArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let has_references = req.kind == WORK_POINT_CURVE_AND_ENTITY.0;
     let unused = [
         ("construction", req.construction),
-        ("proximity", req.proximity.is_some()),
+        ("proximity", req.proximity.is_some() && !has_references),
     ];
     refuse_unused(METHOD_WORK_POINTS_CREATE, &unused)?;
     match req.kind.as_str() {
         "" => parse_point_coords(req.at.as_deref()),
         k if k == WORK_POINT_POSITION.0 => parse_point_coords(req.at.as_deref()),
-        k if k == WORK_POINT_ON_POINT.0 => parse_on_point(req.refs.as_deref().unwrap_or(&[])),
-        other => linked::parse(other, req.refs.as_deref().unwrap_or(&[])),
+        k if k == WORK_POINT_CLOUD.0 => parse_on_cloud(doc, req),
+        other => parse_linked(doc, other, req),
     }
+}
+
+fn parse_linked(
+    doc: &PartDocument,
+    kind: &str,
+    req: &CreateWorkPointArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let refs = req.refs.as_deref().unwrap_or(&[]);
+    if kind == WORK_POINT_ON_POINT.0 {
+        return parse_on_point(doc, refs);
+    }
+    let near = req.proximity.as_deref();
+    let near = near.map(|near| vec3_from(Some(near), [0.0; 3]));
+    linked::parse(kind, refs, near.transpose()?)
 }
 
 fn parse_point_coords(raw: Option<&[f64]>) -> Result<PartFeatureDefinition, DomainError> {
@@ -179,11 +212,27 @@ fn parse_point_coords(raw: Option<&[f64]>) -> Result<PartFeatureDefinition, Doma
     ))
 }
 
-fn parse_on_point(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
+/// The scan point that is nearest to the given place.
+fn parse_on_cloud(
+    doc: &PartDocument,
+    req: &CreateWorkPointArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let (Some([cloud]), Some(at)) = (req.refs.as_deref(), req.at.as_deref()) else {
+        let subject = format!("create point cloud-point {:?} at {:?}", req.refs, req.at);
+        return Err(wire_err(subject, "1 name of a point cloud and a place"));
+    };
+    let anchor = doc.nearest_cloud_anchor(cloud, vec3_from(Some(at), [0.0; 3])?)?;
+    linked::point(WorkPointConstruction::OnCloud(anchor))
+}
+
+fn parse_on_point(
+    doc: &PartDocument,
+    refs: &[String],
+) -> Result<PartFeatureDefinition, DomainError> {
     let [r] = refs else {
         return Err(wire_err("create point onPoint", "1 point ref"));
     };
-    on_reference(r)
+    on_reference(doc, r)
 }
 
 fn point_info(
@@ -206,7 +255,11 @@ fn point_info(
 
 fn point_eval_fields(eval: &EvaluatedPart, id: FeatureId) -> (Option<Vec<f64>>, bool, String) {
     match eval.datum_point(id) {
-        Ok(p) => (Some(p.to_vec()), true, String::new()),
+        // A point that lost its reference keeps its last place and tells what it lost (#4405).
+        Ok(p) => {
+            let reason = eval.feature_defect_text(id);
+            (Some(p.to_vec()), reason.is_empty(), reason)
+        }
         Err(err) => (None, false, eval.datum_reason(id, &err)),
     }
 }
@@ -220,8 +273,6 @@ fn point_wire_kind(def: &PartFeatureDefinition) -> String {
 }
 
 fn point_health(eval: &EvaluatedPart, id: FeatureId) -> (bool, String) {
-    match eval.datum_point(id) {
-        Ok(_) => (true, String::new()),
-        Err(err) => (false, eval.datum_reason(id, &err)),
-    }
+    let (_, healthy, reason) = point_eval_fields(eval, id);
+    (healthy, reason)
 }

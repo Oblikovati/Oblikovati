@@ -206,12 +206,7 @@ impl Sketch3DPanelInteraction {
             .or_default();
         push_capped_pick(slot, (point, entity.to_owned()), max_count);
         self.picks.push((point, entity.to_owned()));
-        Some(Sketch3DViewportAction::Pick {
-            kind,
-            entity: entity.to_owned(),
-            point,
-            pick_count: self.picks.len(),
-        })
+        Some(make_pick_action(kind, entity, point, self.picks.len()))
     }
 
     /// Synchronize a selector's recorded picks from a declarative `PanelValue::Selection` edit,
@@ -406,6 +401,20 @@ impl Sketch3DPanelInteraction {
     /// ```
     pub fn all_selector_picks(&self) -> &BTreeMap<String, Vec<([f64; 3], String)>> {
         &self.selector_picks
+    }
+}
+
+fn make_pick_action(
+    kind: Sketch3DPanelKind,
+    entity: &str,
+    point: [f64; 3],
+    pick_count: usize,
+) -> Sketch3DViewportAction {
+    Sketch3DViewportAction::Pick {
+        kind,
+        entity: entity.to_owned(),
+        point,
+        pick_count,
     }
 }
 

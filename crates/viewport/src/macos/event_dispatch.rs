@@ -4,7 +4,8 @@ use super::WindowEvents;
 use crate::{
     ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers,
     macos_input::{
-        appkit_point_to_physical, macos_keycode_to_physical, macos_modifier_flags, macos_text_chars,
+        appkit_point_to_physical, macos_event_milliseconds, macos_keycode_to_physical,
+        macos_modifier_flags, macos_text_chars,
     },
 };
 use objc2_app_kit::{NSEvent, NSEventType, NSView, NSWindow};
@@ -33,22 +34,34 @@ fn dispatch_pointer(
 ) -> bool {
     let position = event_pixel_position(window, view, event);
     let modifiers = modifiers_of(event);
+    dispatch_pointer_kind(events, event, event_type, position, modifiers)
+}
+
+fn dispatch_pointer_kind(
+    events: &WindowEvents,
+    event: &NSEvent,
+    event_type: NSEventType,
+    position: [i32; 2],
+    modifiers: ViewportModifiers,
+) -> bool {
     if is_pointer_motion(event_type) {
-        events.push(ViewportEvent::Input(ViewportInput::Motion {
-            position,
-            modifiers,
-        }));
-        return true;
-    }
-    if let Some((button, pressed)) = pointer_button(event_type) {
+        push_motion(events, position, modifiers);
+    } else if let Some((button, pressed)) = pointer_button(event_type) {
+        push_press_time(events, event, button, pressed);
         push_button(events, button, pressed, position, modifiers);
-        return true;
-    }
-    if event_type == NSEventType::ScrollWheel {
+    } else if event_type == NSEventType::ScrollWheel {
         push_scroll(events, event, position);
-        return true;
+    } else {
+        return false;
     }
-    false
+    true
+}
+
+fn push_motion(events: &WindowEvents, position: [i32; 2], modifiers: ViewportModifiers) {
+    events.push(ViewportEvent::Input(ViewportInput::Motion {
+        position,
+        modifiers,
+    }));
 }
 
 fn is_pointer_motion(event_type: NSEventType) -> bool {
@@ -89,6 +102,13 @@ fn dispatch_keyboard(events: &WindowEvents, event: &NSEvent, event_type: NSEvent
             false
         }
         _ => false,
+    }
+}
+
+fn push_press_time(events: &WindowEvents, event: &NSEvent, button: ViewportButton, pressed: bool) {
+    let time_ms = macos_event_milliseconds(event.timestamp());
+    if let Some(repeated) = events.press_clock.before_button(button, pressed, time_ms) {
+        events.push(ViewportEvent::Input(repeated));
     }
 }
 
@@ -138,14 +158,16 @@ fn push_key_and_text(
             modifiers,
         }));
     }
-    if !pressed {
-        return;
+    if pressed {
+        push_key_text(events, event, modifiers);
     }
-    let Some(chars) = event.characters() else {
-        return;
-    };
-    for ch in macos_text_chars(&chars.to_string(), modifiers) {
-        events.push(ViewportEvent::Input(ViewportInput::Text(ch)));
+}
+
+fn push_key_text(events: &WindowEvents, event: &NSEvent, modifiers: ViewportModifiers) {
+    if let Some(chars) = event.characters() {
+        for ch in macos_text_chars(&chars.to_string(), modifiers) {
+            events.push(ViewportEvent::Input(ViewportInput::Text(ch)));
+        }
     }
 }
 

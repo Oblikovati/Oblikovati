@@ -38,9 +38,22 @@ pub(super) fn native_gui_driver(
 pub(super) async fn webgpu_gui_driver_async(
     options: ViewportOptions,
 ) -> Result<Handle<Graphic3dRenderDriver>, String> {
-    let primary = WebGpuRenderDriver::with_policies_async(
+    match create_webgpu_driver(options.validation, false).await {
+        Ok(driver) => Ok(driver),
+        Err(first_error) => create_webgpu_driver(options.validation, true)
+            .await
+            .map_err(|_| first_error),
+    }
+}
+
+async fn create_webgpu_driver(
+    validation: bool,
+    force_fallback_adapter: bool,
+) -> Result<Handle<Graphic3dRenderDriver>, String> {
+    WebGpuRenderDriver::with_policies_async(
         WebGpuOptions {
-            validation: options.validation,
+            validation,
+            force_fallback_adapter,
             ..WebGpuOptions::default()
         },
         viewport_pipeline_policies(),
@@ -48,23 +61,8 @@ pub(super) async fn webgpu_gui_driver_async(
         RenderLineWidthPolicy::default(),
         RenderBehaviorConfiguration::default(),
     )
-    .await;
-    match primary {
-        Ok(driver) => Ok(driver),
-        Err(first_error) => WebGpuRenderDriver::with_policies_async(
-            WebGpuOptions {
-                validation: options.validation,
-                force_fallback_adapter: true,
-                ..WebGpuOptions::default()
-            },
-            viewport_pipeline_policies(),
-            RenderCoordinateConvention::default(),
-            RenderLineWidthPolicy::default(),
-            RenderBehaviorConfiguration::default(),
-        )
-        .await
-        .map_err(|_| first_error.to_string()),
-    }
+    .await
+    .map_err(|error| error.to_string())
 }
 
 /// Select checked WebGPU GUI publication synchronously on native targets.

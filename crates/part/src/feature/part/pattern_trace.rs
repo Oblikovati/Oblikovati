@@ -15,6 +15,12 @@ use crate::{
 
 type Occurrences = Vec<ExtrusionPatternOccurrence>;
 
+fn has_reflection(occurrences: &[ExtrusionPatternOccurrence]) -> bool {
+    occurrences
+        .iter()
+        .any(|o| matches!(o.motion, ResolvedBodyMotion::Reflection { .. }))
+}
+
 /// The boundary face that a rectangular pattern must not leave.
 pub(super) fn resolve_boundary(
     pattern: Option<&RectangularPatternDefinition>,
@@ -48,11 +54,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         occurrences: &[ExtrusionPatternOccurrence],
         boundary: Option<&ResolvedPatternBoundary>,
     ) {
-        let is_reflection = |one: &ExtrusionPatternOccurrence| {
-            matches!(one.motion, ResolvedBodyMotion::Reflection { .. })
-        };
-        // A mirror uses the same evaluation, but it is not a pattern.
-        if occurrences.iter().any(is_reflection) {
+        if has_reflection(occurrences) {
             return;
         }
         let kept = match boundary {

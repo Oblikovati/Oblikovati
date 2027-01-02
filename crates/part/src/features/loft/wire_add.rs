@@ -10,8 +10,8 @@ use crate::{
         part::PartFeatureDefinition,
         sketch_loft::{
             LoftTakeoffCondition, SketchLoftCenterLine, SketchLoftDefinition, SketchLoftOutput,
-            SketchLoftPlacedSection, SketchLoftProfile, SketchLoftRecipe, SketchLoftSection,
-            SketchLoftSections,
+            SketchLoftPlacedSection, SketchLoftProfile, SketchLoftRail, SketchLoftRecipe,
+            SketchLoftSection, SketchLoftSections, loop_boundary,
         },
         sketch_prism::SketchPrismSelection,
         sketch_sweep::planar_sweep_paths,
@@ -31,9 +31,7 @@ use oblikovati_sketch::DocumentSketchId;
 use serde_json::Value;
 
 const NOT_AVAILABLE: &[&str] = &[
-    "closed",
     "last",
-    "rails",
     "mapCurves",
     "crownMode",
     "crownValue",
@@ -57,47 +55,121 @@ pub(crate) fn wire_add(
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let args: Loft = contract_args(v, featureargs::KIND_LOFT)?;
     require_unused(v, NOT_AVAILABLE, "loft")?;
-    let recipe = SketchLoftRecipe {
-        sections: sections(doc, v)?,
-        output: output(&args.operation)?,
-        center_line: args
-            .centerline
-            .as_deref()
-            .map(|rail| center_line(doc, rail))
-            .transpose()?,
-        placed: placed_section(args.area_graph.as_deref().unwrap_or_default())?,
-        takeoff: args
-            .first
-            .as_deref()
-            .map(|end| takeoff(doc, end))
-            .transpose()?
-            .flatten(),
-    };
+    let recipe = build_loft_recipe(doc, v, &args)?;
     let def = SketchLoftDefinition::from_recipe(recipe).map_err(|cause| wire_err("loft", cause))?;
-    let def = PartFeatureDefinition::SketchLoft(Box::new(def));
-    Ok((json_name(v, "Loft"), def))
+    // A surface has its own numbers, as for Revolve and Sweep.
+    let base = match def.recipe().output {
+        SketchLoftOutput::Solid => "Loft",
+        SketchLoftOutput::Surface => "LoftSrf",
+    };
+    Ok((
+        json_name(v, base),
+        PartFeatureDefinition::SketchLoft(Box::new(def)),
+    ))
 }
 
-fn sections(doc: &PartDocument, v: &Value) -> Result<SketchLoftSections, DomainError> {
-    let items = v["sections"].as_array().map(Vec::as_slice);
-    let items = items.unwrap_or_default();
+fn build_loft_recipe(
+    doc: &PartDocument,
+    v: &Value,
+    args: &Loft,
+) -> Result<SketchLoftRecipe, DomainError> {
+    let rails = parse_guide_rails(doc, args.rails.as_deref().unwrap_or_default())?;
+    let center_line = parse_opt_center_line(doc, args.centerline.as_deref())?;
+    let takeoff = parse_opt_takeoff(doc, args.first.as_deref())?;
+    let placed = placed_section(args.area_graph.as_deref().unwrap_or_default())?;
+    Ok(SketchLoftRecipe {
+        sections: sections(doc, v, !rails.is_empty())?,
+        output: output(&args.operation)?,
+        center_line,
+        placed,
+        takeoff,
+        rails,
+        closed: args.closed,
+    })
+}
+
+fn parse_opt_center_line(
+    doc: &PartDocument,
+    raw: Option<&LoftRail>,
+) -> Result<Option<SketchLoftCenterLine>, DomainError> {
+    raw.map(|r| center_line(doc, r)).transpose()
+}
+
+fn parse_opt_takeoff(
+    doc: &PartDocument,
+    raw: Option<&oblikovati_api::wire::featureargs::LoftEnd>,
+) -> Result<Option<LoftTakeoffCondition>, DomainError> {
+    Ok(raw.map(|e| takeoff(doc, e)).transpose()?.flatten())
+}
+
+fn parse_guide_rails(
+    doc: &PartDocument,
+    rails: &[LoftRail],
+) -> Result<Vec<SketchLoftRail>, DomainError> {
+    rails.iter().map(|rail| guide_rail(doc, rail)).collect()
+}
+
+fn sections(
+    doc: &PartDocument,
+    v: &Value,
+    has_rails: bool,
+) -> Result<SketchLoftSections, DomainError> {
+    let items = v["sections"]
+        .as_array()
+        .map(Vec::as_slice)
+        .unwrap_or_default();
     if items.len() < 2 {
-        let subject = format!("loft with {} sections", items.len());
-        return Err(wire_err(subject, "two sections or more"));
+        let msg = format!("loft with {} sections", items.len());
+        return Err(wire_err(msg, "two sections or more"));
     }
-    let profiles = items.iter().map(|item| profile(doc, item));
-    let profiles = profiles.collect::<Result<Vec<_>, _>>()?;
-    if let [first, last] = profiles.as_slice()
-        && let (Some(first), Some(last)) = (circle_of(doc, first), circle_of(doc, last))
-    {
-        return Ok(SketchLoftSections::Circles([first, last]));
+    let profiles = parse_loft_profiles(doc, items)?;
+    require_own_planes(doc, &profiles)?;
+    if !has_rails && let Some(circles) = two_circle_sections(doc, &profiles) {
+        return Ok(SketchLoftSections::Circles(circles));
     }
     Ok(SketchLoftSections::Profiles(profiles))
+}
+
+fn parse_loft_profiles(
+    doc: &PartDocument,
+    items: &[Value],
+) -> Result<Vec<SketchLoftProfile>, DomainError> {
+    items.iter().map(|i| profile(doc, i)).collect()
+}
+
+/// Two profiles of one 2D sketch are in one plane, and no wall can go between them.
+fn require_own_planes(
+    doc: &PartDocument,
+    profiles: &[SketchLoftProfile],
+) -> Result<(), DomainError> {
+    let planar = profiles.iter().map(|section| section.sketch);
+    let planar: Vec<_> = planar
+        .filter(|id| doc.sketches().spatial(*id).is_none())
+        .collect();
+    let repeated = (1..planar.len()).find(|index| planar[..*index].contains(&planar[*index]));
+    let Some(index) = repeated else {
+        return Ok(());
+    };
+    let subject = format!("loft with two sections in the sketch {:?}", planar[index]);
+    Err(wire_err(subject, "each 2D profile in its own sketch"))
+}
+
+fn two_circle_sections(
+    doc: &PartDocument,
+    profiles: &[SketchLoftProfile],
+) -> Option<[SketchLoftSection; 2]> {
+    let [first, last] = profiles else {
+        return None;
+    };
+    Some([circle_of(doc, first)?, circle_of(doc, last)?])
 }
 
 fn profile(doc: &PartDocument, v: &Value) -> Result<SketchLoftProfile, DomainError> {
     let other_forms = ["point", "faceRef", "featureId", "edgeRef"];
     require_unused(v, &other_forms, "loft section")?;
+    if v.get("sketch3dIndex").is_some_and(|raw| !raw.is_null()) {
+        return spatial_profile(doc, v);
+    }
     let sketch = sketch_at_index(doc, index(v, "sketchIndex")?)?;
     let profile = index(v, "profileIndex")? as usize;
     let selection = resolve_open_or_closed_profile(doc, sketch, profile, None, false)?;
@@ -109,12 +181,38 @@ fn profile(doc: &PartDocument, v: &Value) -> Result<SketchLoftProfile, DomainErr
     Ok(SketchLoftProfile { sketch, boundary })
 }
 
+/// A loop of a 3D sketch, by the index that `sketch3d.profiles` gives.
+fn spatial_profile(doc: &PartDocument, v: &Value) -> Result<SketchLoftProfile, DomainError> {
+    let index = index(v, "sketch3dIndex")? as usize;
+    let sketches = doc.sketches().spatial_sketches();
+    let sketch = sketches.get(index).ok_or_else(|| {
+        let subject = format!("loft section sketch3dIndex {index}");
+        wire_err(subject, format!("a 3D sketch below {}", sketches.len()))
+    })?;
+    let profile = self::index(v, "profileIndex")? as usize;
+    let loops = sketch.closed_loops();
+    let found = loops.get(profile).ok_or_else(|| {
+        let subject = format!("loft section profileIndex {profile} of the 3D sketch {index}");
+        wire_err(subject, format!("one of its {} closed loops", loops.len()))
+    })?;
+    Ok(SketchLoftProfile {
+        sketch: sketch.id(),
+        boundary: loop_boundary(&found.boundary),
+    })
+}
+
 /// The number of the profile in its sketch that has only the curves of this section.
 pub(super) fn profile_index(
     doc: &PartDocument,
     sketch: DocumentSketchId,
     curves: &[SketchEntityId],
 ) -> Option<usize> {
+    if let Some(sketch) = doc.sketches().spatial(sketch) {
+        return sketch.closed_loops().iter().position(|found| {
+            let boundary = found.boundary.iter().map(|side| side.0);
+            boundary.eq(curves.iter().copied())
+        });
+    }
     let profile = |index| resolve_open_or_closed_profile(doc, sketch, index, None, false).ok();
     let is_section = |profile: SketchPrismSelection| {
         let boundary = profile.outer.iter().map(|member| member.curve);
@@ -157,28 +255,59 @@ fn output(operation: &str) -> Result<SketchLoftOutput, DomainError> {
 }
 
 fn center_line(doc: &PartDocument, rail: &LoftRail) -> Result<SketchLoftCenterLine, DomainError> {
-    let refuse = || {
-        let (sketch, path) = (rail.path_sketch_index, rail.path_index);
-        let subject = format!("loft centerline sketch {sketch}, path {path}");
-        wire_err(subject, "one straight sketch line")
-    };
-    if rail
-        .points
-        .as_ref()
-        .is_some_and(|points| !points.is_empty())
-    {
+    if rail.points.as_ref().is_some_and(|pts| !pts.is_empty()) {
         return Err(wire_err("loft centerline points", "a path of a sketch"));
     }
-    let sketch = u64::try_from(rail.path_sketch_index).map_err(|_| refuse())?;
-    let sketch = sketch_at_index(doc, sketch)?;
+    let refuse = || {
+        let subj = format!(
+            "loft centerline sketch {}, path {}",
+            rail.path_sketch_index, rail.path_index
+        );
+        wire_err(subj, "one straight sketch line")
+    };
+    let sketch = sketch_at_index(
+        doc,
+        u64::try_from(rail.path_sketch_index).map_err(|_| refuse())?,
+    )?;
     let placed = doc.sketches().get(sketch).map_err(|_| refuse())?;
     let path = usize::try_from(rail.path_index).map_err(|_| refuse())?;
-    let paths = planar_sweep_paths(placed.geometry());
-    let line = match paths.get(path).map(Vec::as_slice) {
-        Some([only]) if placed.geometry().line(only.curve).is_ok() => only.curve,
-        _ => return Err(refuse()),
-    };
+    let line = single_line_in_path(placed.geometry(), path).ok_or_else(refuse)?;
     Ok(SketchLoftCenterLine { sketch, line })
+}
+
+fn single_line_in_path(geom: &crate::sketch::Sketch2D, path: usize) -> Option<SketchEntityId> {
+    let paths = planar_sweep_paths(geom);
+    match paths.get(path).map(Vec::as_slice) {
+        Some([only]) if geom.line(only.curve).is_ok() => Some(only.curve),
+        _ => None,
+    }
+}
+
+fn guide_rail(doc: &PartDocument, rail: &LoftRail) -> Result<SketchLoftRail, DomainError> {
+    let err = || rail_err(rail);
+    if rail.points.as_ref().is_some_and(|pts| !pts.is_empty()) {
+        return Err(wire_err("loft rail points", "a path of a sketch"));
+    }
+    let idx = u64::try_from(rail.path_sketch_index).map_err(|_| err())?;
+    let sketch = sketch_at_index(doc, idx)?;
+    let placed = doc.sketches().get(sketch).map_err(|_| err())?;
+    let path = usize::try_from(rail.path_index).map_err(|_| err())?;
+    let paths = planar_sweep_paths(placed.geometry());
+    let [only] = paths.get(path).map(Vec::as_slice).unwrap_or_default() else {
+        return Err(err());
+    };
+    Ok(SketchLoftRail {
+        sketch,
+        curve: only.curve,
+    })
+}
+
+fn rail_err(rail: &LoftRail) -> DomainError {
+    let subject = format!(
+        "loft rail sketch {}, path {}",
+        rail.path_sketch_index, rail.path_index
+    );
+    wire_err(subject, "one sketch curve")
 }
 
 /// The contract keeps the area at both ends, so only a stop between them has an effect.

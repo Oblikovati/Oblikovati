@@ -64,17 +64,27 @@ fn sprite(
             "point mark of {extent} pixels: expected allocated RGBA pixels"
         ));
     }
+    fill_sprite_pixels(&image, mark, extent, reach, &color);
+    Graphic3dMarkerImage::from_images(Handle::new(image).into_upcast(), Handle::default())
+        .map(Handle::new)
+        .map_err(|cause| cause.to_string())
+}
+
+fn fill_sprite_pixels(
+    image: &ImagePixMap,
+    mark: Mark,
+    extent: usize,
+    reach: f64,
+    color: &ColorRgba,
+) {
     let clear = ColorRgba::from_rgb(Color::named(NamedColor::BLACK), 0.);
     for y in 0..extent {
         for x in 0..extent {
             let inside = covers(mark, [x as f64 - reach, y as f64 - reach], reach);
-            let pixel = if inside { &color } else { &clear };
+            let pixel = if inside { color } else { &clear };
             image.set_pixel_color_rgba(x as i32, y as i32, pixel, false);
         }
     }
-    Graphic3dMarkerImage::from_images(Handle::new(image).into_upcast(), Handle::default())
-        .map(Handle::new)
-        .map_err(|cause| cause.to_string())
 }
 
 /// True when the mark covers the pixel at `offset` from its center.

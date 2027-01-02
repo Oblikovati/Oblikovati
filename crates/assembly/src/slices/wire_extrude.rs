@@ -51,18 +51,13 @@ fn add_extrude(
     args: &AddAssemblyExtrudeArgs,
     reversed: bool,
 ) -> Result<String, DomainError> {
-    const METHOD: &str = METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE;
-    let operation = validate_sketch_op(
-        METHOD,
-        &args.operation,
-        args.sketch_index,
-        args.profile_index,
-    )?;
-    require_positive(METHOD, "distance", args.distance)?;
+    const M: &str = METHOD_ASSEMBLY_FEATURES_ADD_EXTRUDE;
+    let operation = validate_sketch_op(M, &args.operation, args.sketch_index, args.profile_index)?;
+    require_positive(M, "distance", args.distance)?;
     let scalars = vec![make_scalar(0, "Distance", "cm", args.distance)];
     let op = StoredAssemblyFeatureOp::Extrude {
         operation,
-        sketch: sketch_of(doc, METHOD, args.sketch_index)?,
+        sketch: sketch_of(doc, M, args.sketch_index)?,
         profile_index: args.profile_index,
         distance: args.distance,
         reversed,

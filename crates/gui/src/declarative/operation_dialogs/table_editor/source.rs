@@ -33,20 +33,30 @@ impl SourceWindow {
             }
             return;
         };
-        let frame = ModalFrame {
-            title: TITLE,
-            size: SIZE,
-            is_new: self.open.is_none(),
-        };
+        let is_new = self.open.is_none();
         let (spec, files) = self.open.get_or_insert_with(|| choice_in(folder));
-        let chosen = frame.draw(ui, || {
-            let entered = files.fields(ui, spec);
-            files.buttons(ui, spec, entered)
-        });
+        let chosen = draw_source_modal(ui, is_new, spec, files);
         if let Some(paths) = chosen {
             asked.push(GuiTableAction::Source(paths.into_iter().next()));
         }
     }
+}
+
+fn draw_source_modal(
+    ui: &Ui,
+    is_new: bool,
+    spec: &ShowFileDialogArgs,
+    files: &mut FileChoice,
+) -> Option<Vec<String>> {
+    let frame = ModalFrame {
+        title: TITLE,
+        size: SIZE,
+        is_new,
+    };
+    frame.draw(ui, || {
+        let entered = files.fields(ui, spec);
+        files.buttons(ui, spec, entered)
+    })
 }
 
 fn choice_in(folder: &str) -> (ShowFileDialogArgs, FileChoice) {

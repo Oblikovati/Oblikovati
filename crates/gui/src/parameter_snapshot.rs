@@ -60,12 +60,24 @@ impl GuiParameterRow {
         )
     }
 }
+/// When a changed parameter goes into the model.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq)]
+pub enum GuiModelUpdate {
+    /// Each change goes into the model at once.
+    #[default]
+    Immediate,
+    /// Changes wait for an update, and no change waits now.
+    Deferred,
+    /// The model does not show the last change.
+    Waiting,
+}
 /// One document's immutable parameter view; edits retain document and parameter identities.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiParameterSnapshot {
     pub document: u64,
     /// The name without the file ending; an exported file gets its name from it.
     pub document_name: String,
+    pub update: GuiModelUpdate,
     pub rows: Vec<GuiParameterRow>,
     pub linked_tables: Vec<oblikovati_api::wire::DerivedParameterTableInfo>,
     pub link_sources: Vec<GuiParameterLinkSource>,
@@ -100,6 +112,13 @@ impl GuiParameterSnapshot {
         if self.document == 0 {
             return Err("GUI parameter document 0: expected an active document identity".into());
         }
+        let identities = self.validate_rows()?;
+        validate_linked_tables(&self.linked_tables)
+            .and_then(|()| validate_link_sources(&self.link_sources, self.document))
+            .and_then(|()| validate_groups(&self.groups, &identities))
+    }
+
+    fn validate_rows(&self) -> Result<BTreeSet<u64>, String> {
         let mut identities = BTreeSet::new();
         for row in &self.rows {
             if !identities.insert(row.parameter) {
@@ -110,105 +129,140 @@ impl GuiParameterSnapshot {
             }
             validate_parameter_row(row)?;
         }
-        validate_linked_tables(&self.linked_tables)
-            .and_then(|()| validate_link_sources(&self.link_sources, self.document))
-            .and_then(|()| validate_groups(&self.groups, &identities))
+        Ok(identities)
     }
 }
 fn validate_groups(groups: &[GuiParameterGroup], parameters: &BTreeSet<u64>) -> Result<(), String> {
     let mut keys = BTreeSet::new();
     for group in groups {
-        if group.key.is_empty() || group.key.contains('\0') || !keys.insert(&group.key) {
+        validate_group_header(group, &mut keys)?;
+        validate_group_members(group, parameters)?;
+    }
+    Ok(())
+}
+
+fn validate_group_header<'a>(
+    group: &'a GuiParameterGroup,
+    keys: &mut BTreeSet<&'a String>,
+) -> Result<(), String> {
+    let key = &group.key;
+    if key.is_empty() || key.contains('\0') || !keys.insert(key) {
+        return Err(format!(
+            "GUI parameter group {key:?}: expected a unique nonempty NUL-free key"
+        ));
+    }
+    let bad = group.display_name.is_empty()
+        || group.display_name.contains('\0')
+        || group.client_id.contains('\0');
+    if bad {
+        return Err(format!(
+            "GUI parameter group {key:?}: expected a nonempty NUL-free display name and NUL-free client ID"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_group_members(
+    group: &GuiParameterGroup,
+    parameters: &BTreeSet<u64>,
+) -> Result<(), String> {
+    let mut members = BTreeSet::new();
+    for member in &group.members {
+        if !parameters.contains(member) || !members.insert(member) {
             return Err(format!(
-                "GUI parameter group {:?}: expected a unique nonempty NUL-free key",
-                group.key
+                "GUI parameter group {:?}, member {}: expected a unique current parameter identity",
+                group.key, member
             ));
-        }
-        if group.display_name.is_empty()
-            || group.display_name.contains('\0')
-            || group.client_id.contains('\0')
-        {
-            return Err(format!(
-                "GUI parameter group {:?}: expected a nonempty NUL-free display name and NUL-free client ID",
-                group.key
-            ));
-        }
-        let mut members = BTreeSet::new();
-        for member in &group.members {
-            if !parameters.contains(member) || !members.insert(member) {
-                return Err(format!(
-                    "GUI parameter group {:?}, member {}: expected a unique current parameter identity",
-                    group.key, member
-                ));
-            }
         }
     }
     Ok(())
 }
+
 fn validate_link_sources(sources: &[GuiParameterLinkSource], target: u64) -> Result<(), String> {
     let mut documents = BTreeSet::new();
     for source in sources {
-        if source.document == 0 || source.document == target || !documents.insert(source.document) {
-            return Err(format!(
-                "GUI link source document {}: expected a unique non-target identity",
-                source.document
-            ));
-        }
-        if source.source_document.is_empty()
-            || source.source_document.contains('\0')
-            || source.display_name.contains('\0')
+        validate_link_source_header(source, target, &mut documents)?;
+        validate_link_source_params(source)?;
+    }
+    Ok(())
+}
+
+fn validate_link_source_header(
+    src: &GuiParameterLinkSource,
+    target: u64,
+    docs: &mut BTreeSet<u64>,
+) -> Result<(), String> {
+    let doc = src.document;
+    if doc == 0 || doc == target || !docs.insert(doc) {
+        return Err(format!(
+            "GUI link source document {doc}: expected a unique non-target identity"
+        ));
+    }
+    if !has_valid_link_names(src) {
+        return Err(format!(
+            "GUI link source document {doc}: expected nonempty NUL-free names"
+        ));
+    }
+    Ok(())
+}
+
+fn has_valid_link_names(src: &GuiParameterLinkSource) -> bool {
+    !src.source_document.is_empty()
+        && !src.source_document.contains('\0')
+        && !src.display_name.contains('\0')
+}
+
+fn validate_link_source_params(source: &GuiParameterLinkSource) -> Result<(), String> {
+    let mut parameters = BTreeSet::new();
+    for parameter in &source.parameters {
+        if !parameters.insert(parameter.parameter)
+            || parameter.name.is_empty()
+            || parameter.name.contains('\0')
         {
             return Err(format!(
-                "GUI link source document {}: expected nonempty NUL-free names",
-                source.document
+                "GUI link source parameter {} in document {}: expected a unique nonempty NUL-free name",
+                parameter.parameter, source.document
             ));
-        }
-        let mut parameters = BTreeSet::new();
-        for parameter in &source.parameters {
-            if !parameters.insert(parameter.parameter)
-                || parameter.name.is_empty()
-                || parameter.name.contains('\0')
-            {
-                return Err(format!(
-                    "GUI link source parameter {} in document {}: expected a unique nonempty NUL-free name",
-                    parameter.parameter, source.document
-                ));
-            }
         }
     }
     Ok(())
 }
+
 fn validate_parameter_row(row: &GuiParameterRow) -> Result<(), String> {
-    let detail = &row.detail;
+    validate_row_strings(row)?;
+    if !row.detail.model_value.is_finite() {
+        return Err(format!(
+            "GUI parameter {}, model value {}: expected a finite presentation value",
+            row.parameter, row.detail.model_value
+        ));
+    }
+    validate_parameter_choices(row)
+}
+
+fn validate_row_strings(row: &GuiParameterRow) -> Result<(), String> {
     let consumers = row
         .feature_consumers
         .iter()
-        .map(|(_, name)| ("consuming feature", name.as_str()));
-    let dependents = detail
+        .map(|(_, n)| ("consuming feature", n.as_str()));
+    let deps = row
+        .detail
         .dependents
         .as_deref()
         .into_iter()
         .flatten()
-        .map(|name| ("dependent parameter", name.as_str()));
-    for (field, text) in display_fields(row)
-        .into_iter()
-        .chain(consumers)
-        .chain(dependents)
-    {
-        if let Some(offset) = text.as_bytes().iter().position(|byte| *byte == 0) {
-            return Err(format!(
-                "GUI parameter {}, field {field}, NUL at byte {offset}: expected display-safe text",
-                row.parameter
-            ));
-        }
+        .map(|n| ("dependent parameter", n.as_str()));
+    for (field, text) in display_fields(row).into_iter().chain(consumers).chain(deps) {
+        validate_display_text(row.parameter, field, text)?;
     }
-    if !detail.model_value.is_finite() {
+    Ok(())
+}
+fn validate_display_text(parameter: u64, field: &str, text: &str) -> Result<(), String> {
+    if let Some(offset) = text.as_bytes().iter().position(|byte| *byte == 0) {
         return Err(format!(
-            "GUI parameter {}, model value {}: expected a finite presentation value",
-            row.parameter, detail.model_value
+            "GUI parameter {parameter}, field {field}, NUL at byte {offset}: expected display-safe text"
         ));
     }
-    validate_parameter_choices(row)
+    Ok(())
 }
 fn display_fields(row: &GuiParameterRow) -> [(&'static str, &str); 9] {
     let detail = &row.detail;
@@ -254,16 +308,23 @@ fn validate_linked_tables(
                 table.id
             ));
         }
-        let strings = [&table.source_document, &table.health]
-            .into_iter()
-            .chain(table.linked.iter().flatten());
-        for text in strings {
-            if text.contains('\0') {
-                return Err(format!(
-                    "GUI linked table {}, text {text:?}: expected NUL-free display text",
-                    table.id
-                ));
-            }
+        validate_linked_table_strings(table)?;
+    }
+    Ok(())
+}
+
+fn validate_linked_table_strings(
+    table: &oblikovati_api::wire::DerivedParameterTableInfo,
+) -> Result<(), String> {
+    let strings = [&table.source_document, &table.health]
+        .into_iter()
+        .chain(table.linked.iter().flatten());
+    for text in strings {
+        if text.contains('\0') {
+            return Err(format!(
+                "GUI linked table {}, text {text:?}: expected NUL-free display text",
+                table.id
+            ));
         }
     }
     Ok(())

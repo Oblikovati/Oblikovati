@@ -33,6 +33,7 @@ pub enum GuiCurvatureChange {
 #[derive(Default)]
 pub(crate) struct CurvatureSettingsUi {
     staged: Option<CurvatureCombLook>,
+    veil: crate::widget_abi::ModalVeil,
 }
 
 impl CurvatureSettingsUi {
@@ -42,26 +43,45 @@ impl CurvatureSettingsUi {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(applied) = state.curvature_settings else {
-            self.staged = None;
-            return;
-        };
+        // The user compares the combs with their curve while a slider moves, thus the sketch must
+        // keep its own colors behind the window (#4430).
+        self.veil.lift(ui, state.curvature_settings.is_some());
+        match state.curvature_settings {
+            Some(applied) => self.draw_window(ui, applied, actions),
+            None => self.staged = None,
+        }
+    }
+
+    fn draw_window(
+        &mut self,
+        ui: &Ui,
+        applied: CurvatureCombLook,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         if self.staged.is_none() {
             ui.open_popup(TITLE);
         }
         let staged = self.staged.get_or_insert(applied);
-        let Some(_dialog) = ui.modal_dialog(TITLE) else {
-            return;
-        };
-        let before = *staged;
-        draw_slider(ui, "Density", &mut staged.density);
-        draw_slider(ui, "Height", &mut staged.height);
-        if *staged != before {
-            actions.push(change(GuiCurvatureChange::Preview(*staged)));
+        if let Some(_dialog) = ui.modal_dialog(TITLE) {
+            draw_curvature_body(ui, staged, applied, actions);
         }
-        ui.separator();
-        draw_answers(ui, (*staged, applied), actions);
     }
+}
+
+fn draw_curvature_body(
+    ui: &Ui,
+    staged: &mut CurvatureCombLook,
+    applied: CurvatureCombLook,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let before = *staged;
+    draw_slider(ui, "Density", &mut staged.density);
+    draw_slider(ui, "Height", &mut staged.height);
+    if *staged != before {
+        actions.push(change(GuiCurvatureChange::Preview(*staged)));
+    }
+    ui.separator();
+    draw_answers(ui, (*staged, applied), actions);
 }
 
 /// The track has no number, because its ends have no unit.
@@ -72,7 +92,7 @@ fn draw_slider(ui: &Ui, name: &str, value: &mut u8) {
     ui.set_next_item_width(TRACK_WIDTH);
     let track = ui.slider_config(format!("##{name}"), 0, MAXIMUM);
     track.display_format("").build(value);
-    ui.tell_field(name, &value.to_string());
+    ui.tell_slider(name, &value.to_string());
     ui.same_line();
     ui.plain_text("Maximum");
 }
@@ -82,7 +102,21 @@ fn draw_answers(
     (staged, applied): (CurvatureCombLook, CurvatureCombLook),
     actions: &mut Vec<GuiShellAction>,
 ) {
-    let unchanged = ui.begin_disabled(staged == applied);
+    draw_accept_buttons(ui, staged, staged == applied, actions);
+    ui.same_line();
+    if ui.push_button("Cancel") {
+        ui.close_current_popup();
+        actions.push(change(GuiCurvatureChange::Cancel));
+    }
+}
+
+fn draw_accept_buttons(
+    ui: &Ui,
+    staged: CurvatureCombLook,
+    unchanged: bool,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let _disabled = ui.begin_disabled(unchanged);
     if ui.push_button("OK") {
         ui.close_current_popup();
         actions.push(change(GuiCurvatureChange::Accept(staged)));
@@ -90,12 +124,6 @@ fn draw_answers(
     ui.same_line();
     if ui.push_button("Apply") {
         actions.push(change(GuiCurvatureChange::Apply(staged)));
-    }
-    drop(unchanged);
-    ui.same_line();
-    if ui.push_button("Cancel") {
-        ui.close_current_popup();
-        actions.push(change(GuiCurvatureChange::Cancel));
     }
 }
 

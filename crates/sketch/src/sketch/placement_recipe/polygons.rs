@@ -20,6 +20,7 @@ impl SketchPlacementRecipe {
     }
 }
 impl SketchPlacementRelation {
+    /// Yield radial point-on-circle and equal-length chord relations for a regular `sides`-gon.
     pub fn polygon(sides: usize) -> impl Iterator<Item = Self> {
         let radial = (0..sides).map(move |point| Self::PointOnCircle {
             point,
@@ -36,20 +37,16 @@ fn polygon_fields(
     radius: f64,
     sides: usize,
 ) -> Vec<SketchPlacementField> {
-    let vector = [vertex[0] - center[0], vertex[1] - center[1]];
+    let angle = (vertex[1] - center[1]).atan2(vertex[0] - center[0]);
+    let span = [center, vertex];
     vec![
         field(
             "Diameter",
             2. * radius,
-            [center, vertex],
+            span,
             SketchPlacementBinding::Diameter(sides),
         ),
-        field(
-            "Angle",
-            vector[1].atan2(vector[0]),
-            [center, vertex],
-            SketchPlacementBinding::SteeringAngle,
-        ),
+        field("Angle", angle, span, SketchPlacementBinding::SteeringAngle),
     ]
 }
 

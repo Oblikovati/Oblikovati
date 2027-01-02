@@ -45,10 +45,7 @@ impl BendNotice {
         let Some(message) = self.message else {
             return false;
         };
-        let size = [430., 130.];
-        let display = ui.io().display_size;
-        let origin = std::array::from_fn(|axis| ((display[axis] - size[axis]) * 0.5).max(0.));
-        crate::widget_abi::fit_dialog(ui, TITLE, origin, size);
+        fit_bend_notice_dialog(ui);
         let Some(_notice) = ui.modal_dialog(TITLE) else {
             return false;
         };
@@ -60,6 +57,13 @@ impl BendNotice {
         self.message = None;
         true
     }
+}
+
+fn fit_bend_notice_dialog(ui: &Ui) {
+    let size = [430., 130.];
+    let display = ui.io().display_size;
+    let origin = std::array::from_fn(|axis| ((display[axis] - size[axis]) * 0.5).max(0.));
+    crate::widget_abi::fit_dialog(ui, TITLE, origin, size);
 }
 
 #[cfg(test)]

@@ -36,16 +36,24 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
             let resolved = &self.require_record(id)?.state.tolerance;
             (tolerance.upper, tolerance.lower) = (resolved.upper, resolved.lower);
         }
-        if tolerance.type_.0 == 0 || tolerance.type_ == TOLERANCE_DEFAULT {
-            self.set_tolerance_default(id)?;
-        } else {
-            self.set_tolerance(id, tolerance)?;
-        }
+        self.apply_tolerance_band(id, tolerance)?;
         if let Some(precision) = precision {
             self.edit_annotations(id, |notes| notes.precision = precision)?;
         }
         self.set_model_value_type(id, selection)?;
         self.model_value(id).map(|_| ())
+    }
+
+    fn apply_tolerance_band(
+        &mut self,
+        id: Id,
+        tolerance: Tolerance,
+    ) -> Result<(), ParameterError<Id>> {
+        if tolerance.type_.0 == 0 || tolerance.type_ == TOLERANCE_DEFAULT {
+            self.set_tolerance_default(id)
+        } else {
+            self.set_tolerance(id, tolerance)
+        }
     }
 
     /// Change the comment, the key mark, or another note of a parameter.
@@ -64,7 +72,27 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
     /// Example: `parameters.model_value_text(depth_id)?`.
     pub fn model_value_text(&self, id: Id) -> Result<String, String> {
         let value = self.inspection_value(id).map_err(|e| e.to_string())?;
-        value.map_or_else(|| Ok(String::new()), |quantity| self.precise_text(quantity))
+        Ok(value.map_or_else(String::new, |quantity| self.table_text(quantity)))
+    }
+
+    /// Write the size without its tolerance; `None` for a text or a Boolean.
+    /// Example: `parameters.nominal_value_text(depth_id)?`.
+    pub fn nominal_value_text(&self, id: Id) -> Result<Option<String>, String> {
+        let state = &self.require_record(id).map_err(|e| e.to_string())?.state;
+        Ok(match &state.last_good_value {
+            Some(ParameterValue::Numeric(quantity)) => Some(self.table_text(*quantity)),
+            _ => None,
+        })
+    }
+
+    /// Write a value for a table, with six decimals and the unit of the document.
+    /// Example: `parameters.table_text(quantity)` is "3.000000 mm".
+    pub fn table_text(&self, quantity: Quantity) -> String {
+        let number = format!("{:.6}", self.units().to_preferred(quantity));
+        let is_zero = number.parse::<f64>() == Ok(0.0);
+        let number = if is_zero { "0.000000" } else { &number };
+        let unit = self.units().preferred_name(quantity.dimension);
+        format!("{number} {unit}").trim_end().to_owned()
     }
 
     /// Write the tolerance band as "upper / lower"; a default tolerance gives "".

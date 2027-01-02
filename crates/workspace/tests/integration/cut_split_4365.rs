@@ -73,45 +73,26 @@ fn body_below(part: &mut TestPart, x: f64) -> Option<String> {
     picked.expect("pick")
 }
 
+/// A disc that a thin cut splits into a core of 9.5 mm and a ring from 10.5 mm to 20 mm.
+pub(crate) fn split_disc() -> TestPart {
+    let mut part = part_mm();
+    let mut extrude = |radius_mm: f64, mut args: serde_json::Value| {
+        args["sketchIndex"] = json!(add_circle_sketch(&mut part, radius_mm));
+        args["distance"] = json!("10 mm");
+        let kind = "extrude".into();
+        let args = JsonValue(Some(args));
+        let added = part.client().features().add(&AddFeatureArgs { kind, args });
+        added.unwrap_or_else(|cause| panic!("extrude {radius_mm} mm: {cause}"));
+    };
+    extrude(20.0, json!({ "operation": "new" }));
+    let wall = json!({ "operation": "cut", "thinThickness": "1 mm", "thinDirection": "mid-plane" });
+    extrude(10.0, wall);
+    part
+}
+
 #[test]
 fn thin_annular_extrude_cut_splits_disc_into_two_independent_bodies_4365() {
-    let mut part = part_mm();
-    let sk_disc = add_circle_sketch(&mut part, 20.0);
-    {
-        let client = part.client();
-        client
-            .features()
-            .add(&AddFeatureArgs {
-                kind: "extrude".into(),
-                args: JsonValue(Some(json!({
-                    "sketchIndex": sk_disc,
-                    "profileIndex": 0,
-                    "distance": "10 mm",
-                    "operation": "new"
-                }))),
-            })
-            .expect("extrude base disc");
-    }
-
-    let sk_cut = add_circle_sketch(&mut part, 10.0);
-    {
-        let client = part.client();
-        client
-            .features()
-            .add(&AddFeatureArgs {
-                kind: "extrude".into(),
-                args: JsonValue(Some(json!({
-                    "sketchIndex": sk_cut,
-                    "profileIndex": 0,
-                    "distance": "10 mm",
-                    "operation": "cut",
-                    "thinThickness": "1 mm",
-                    "thinDirection": "mid-plane"
-                }))),
-            })
-            .expect("annular thin cut splitting disc into 2 solids must succeed");
-    }
-
+    let mut part = split_disc();
     let bodies = inspect_solid_bodies_mm3(&mut part);
     assert_eq!(bodies.len(), 2, "expected 2 solid bodies after annular cut");
     assert_ne!(bodies[0].0, bodies[1].0, "body keys must be distinct");

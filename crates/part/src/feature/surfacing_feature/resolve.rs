@@ -5,21 +5,30 @@
 
 pub use super::resolve_params::apply_parameter_expressions;
 
+use super::cage_revolve::refresh_cage;
+use super::contour_sections::refresh_sections;
 use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
-    resolve_work_plane_ref,
 };
 use super::network::{
-    refresh_network, refresh_rail_curves, refresh_ruled_profile, refresh_skin_sections,
+    refresh_network, refresh_planar_loops, refresh_rail_curves, refresh_ruled_profile,
+    refresh_skin_sections,
 };
+use super::object_copy::refresh_instance;
+use super::parameter_links::apply_parameter_links;
 use super::resolve_curves::refresh_curve3d;
-use super::resolve_mesh_subd::{refresh_mesh_surface, refresh_subd_surface};
-use super::{
-    CurveEditRecipe, SurfaceTrimTool, SurfacingFeatureDefinition, SurfacingInputRefs,
-    SurfacingOperation,
+use super::resolve_mesh_subd::refresh_mesh;
+use super::resolve_offset::refresh_offset_source;
+use super::resolve_pieces::{
+    EditedSurface, refresh_fillet, refresh_symmetry, refresh_symmetry_align, refresh_trim_surface,
+    refresh_untrimmed,
 };
+use super::surface_curve::refresh_surface_curve;
+use super::{CurveEditRecipe, SurfacingFeatureDefinition, SurfacingInputRefs, SurfacingOperation};
 use crate::feature::non_parametric_base::BrepBodyModel;
-use crate::feature::{FeatureId, FeatureReadFootprint, FeatureReadKey};
+use crate::feature::{
+    FeatureId, FeatureReadFootprint, FeatureReadKey, work_axis::WorkAxisReference,
+};
 use crate::history::DocumentSnapshot;
 use crate::surfacing::curve_tools::reverse_curve;
 use crate::surfacing::curves::NurbsCurve3D;
@@ -27,6 +36,7 @@ use crate::surfacing::curves_math::endpoints_prefer_reversed;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 use crate::tolerances::{CONFUSION_TOL, SPATIAL_CLOSURE_TOL_CM};
 use crate::vec3;
+use std::cell::RefCell;
 use std::collections::BTreeSet;
 
 impl SurfacingFeatureDefinition {
@@ -42,23 +52,28 @@ impl SurfacingFeatureDefinition {
     pub fn reads(&self) -> FeatureReadFootprint {
         let refs = &self.recipe.input_refs;
         let mut keys = BTreeSet::new();
-        for r in refs
-            .sketch_curve_refs
-            .iter()
-            .chain(&refs.body_refs)
-            .chain(&refs.face_refs)
-        {
-            if let Some(fid) = r.bound_feature_id() {
-                keys.insert(FeatureReadKey::Feature(fid));
-            }
-            if let Some(sid) = r.bound_sketch_id() {
-                keys.insert(FeatureReadKey::Sketch(sid.0));
-            }
+        let geometry = [&refs.sketch_curve_refs, &refs.body_refs, &refs.face_refs];
+        for r in geometry.into_iter().flatten() {
+            keys.extend(r.bound_feature_id().map(FeatureReadKey::Feature));
+            keys.extend(r.bound_sketch_id().map(|s| FeatureReadKey::Sketch(s.0)));
         }
-        for &pid in &refs.parameter_ids {
-            keys.insert(FeatureReadKey::Parameter(pid));
-        }
+        keys.extend(self.picked_axis().map(FeatureReadKey::Feature));
+        keys.extend(
+            refs.parameter_ids
+                .iter()
+                .chain(refs.parameter_links.values())
+                .copied()
+                .map(FeatureReadKey::Parameter),
+        );
         FeatureReadFootprint::new(keys, false)
+    }
+
+    /// The work axis that gives the direction of a projection.
+    fn picked_axis(&self) -> Option<FeatureId> {
+        match self.curve_projection()?.picked? {
+            WorkAxisReference::Feature(axis) => Some(axis),
+            _ => None,
+        }
     }
 
     /// Return a copy of this definition with all `input_refs` bound to stable document IDs
@@ -72,14 +87,12 @@ impl SurfacingFeatureDefinition {
     /// }
     /// ```ignore
     pub fn with_bound_ids(self, snapshot: &DocumentSnapshot) -> Self {
-        let mut recipe = (*self.recipe).clone();
-        recipe.input_refs.bind_ids(snapshot);
-        if let Some(opts) = recipe.boundary_options.as_mut() {
-            super::resolve_boundary::bind_boundary_option_ids(opts, snapshot);
-        }
-        Self {
-            recipe: std::sync::Arc::new(recipe),
-        }
+        self.with_change(|recipe| {
+            recipe.input_refs.bind_ids(snapshot);
+            if let Some(opts) = recipe.boundary_options.as_mut() {
+                opts.bind_ids(snapshot);
+            }
+        })
     }
 
     /// Return the referenced upstream feature `FeatureId` whose body this feature supersedes
@@ -93,11 +106,17 @@ impl SurfacingFeatureDefinition {
     /// }
     /// ```ignore
     pub fn in_place_target_feature_id(&self) -> Option<FeatureId> {
-        if !self.operation().is_in_place_edit() {
+        self.replaced_source()
+            .and_then(SurfacingGeometryRef::bound_feature_id)
+    }
+
+    /// The reference to the body that the first body of this feature replaces.
+    pub(crate) fn replaced_source(&self) -> Option<&SurfacingGeometryRef> {
+        let is_edit = self.divides_or_joins() || self.operation().is_in_place_edit();
+        if self.recipe.keeps_source || !is_edit {
             return None;
         }
         self.in_place_target_ref()
-            .and_then(SurfacingGeometryRef::bound_feature_id)
     }
 
     /// Return the referenced upstream feature name whose body this feature replaces in place,
@@ -111,39 +130,23 @@ impl SurfacingFeatureDefinition {
     /// }
     /// ```ignore
     pub fn in_place_target_feature_name(&self) -> Option<&str> {
-        if !self.operation().is_in_place_edit() {
-            return None;
-        }
-        match self.in_place_target_ref()? {
-            SurfacingGeometryRef::SurfaceBody { feature, .. }
-            | SurfacingGeometryRef::ModelEdge { feature, .. } => Some(feature.as_str()),
-            SurfacingGeometryRef::SketchCurve { .. } | SurfacingGeometryRef::WorkPlane { .. } => {
-                None
-            }
-        }
+        self.replaced_source()
+            .and_then(SurfacingGeometryRef::body_feature_name)
     }
 
     fn in_place_target_ref(&self) -> Option<&SurfacingGeometryRef> {
         let refs = self.input_refs();
-        let is_target_ref = |r: &&SurfacingGeometryRef| {
+        let is_target = |r: &&SurfacingGeometryRef| {
             matches!(
                 r,
                 SurfacingGeometryRef::SurfaceBody { .. } | SurfacingGeometryRef::ModelEdge { .. }
             )
         };
+        let body_faces = refs.body_refs.iter().chain(&refs.face_refs);
         if matches!(self.operation(), SurfacingOperation::AlignSurface { .. }) {
-            return refs
-                .body_refs
-                .iter()
-                .chain(&refs.face_refs)
-                .filter(is_target_ref)
-                .nth(1);
+            return body_faces.filter(is_target).nth(1);
         }
-        refs.body_refs
-            .iter()
-            .chain(&refs.face_refs)
-            .chain(&refs.sketch_curve_refs)
-            .find(is_target_ref)
+        body_faces.chain(&refs.sketch_curve_refs).find(is_target)
     }
 
     /// A curve with its own points is made from them again also when it has no snaps.
@@ -170,26 +173,49 @@ impl SurfacingFeatureDefinition {
         self_id: Option<FeatureId>,
     ) -> Result<SurfacingOperation, String> {
         let part = snapshot.to_part_eval_snapshot();
+        self.resolve_with_trims(&part, self_id).map(|(op, _)| op)
+    }
+
+    /// The stored operation with its inputs and parameters read again.
+    pub(super) fn refreshed_operation(
+        &self,
+        part: &DocumentSnapshot,
+        self_id: Option<FeatureId>,
+    ) -> Result<EditedSurface, String> {
         let mut op = self.recipe.operation.clone();
+        let mut trims = None;
         let refs = &self.recipe.input_refs;
-        if has_geometry_refs(refs) || self.has_curve_points() {
-            let ctx = ResolveCtx {
-                refs,
-                snapshot: &part,
-                self_id,
-                curve_edit_recipe: self.recipe.curve_edit_recipe.as_ref(),
-            };
+        if refs.has_geometry() || self.has_curve_points() {
+            let curve_edit_recipe = self.recipe.curve_edit_recipe.as_ref();
+            let ctx = ResolveCtx::new(refs, part, self_id, curve_edit_recipe);
             refresh_geometry_inputs(&mut op, &ctx)?;
+            refresh_symmetry(&mut op, &ctx)?;
+            trims = ctx.trims.take().filter(|_| op.is_in_place_edit());
         }
-        if !refs.parameter_expressions.is_empty() {
-            apply_parameter_expressions(&mut op, &refs.parameter_expressions, &part.parameters)?;
-        }
-        Ok(op)
+        refresh_sizes(&mut op, refs, part)?;
+        refresh_curves_on_surfaces(&mut op, refs, part, self_id)?;
+        Ok((op, trims))
     }
 }
 
-fn has_geometry_refs(refs: &SurfacingInputRefs) -> bool {
-    !refs.sketch_curve_refs.is_empty() || !refs.body_refs.is_empty() || !refs.face_refs.is_empty()
+/// The sizes give the places of the section planes, thus this comes after `refresh_sizes`.
+fn refresh_curves_on_surfaces(
+    op: &mut SurfacingOperation,
+    refs: &SurfacingInputRefs,
+    part: &DocumentSnapshot,
+    self_id: Option<FeatureId>,
+) -> Result<(), String> {
+    refresh_sections(op, refs, part, self_id)?;
+    refresh_surface_curve(op, refs, part, self_id)
+}
+
+fn refresh_sizes(
+    op: &mut SurfacingOperation,
+    refs: &SurfacingInputRefs,
+    part: &DocumentSnapshot,
+) -> Result<(), String> {
+    apply_parameter_expressions(op, &refs.parameter_expressions, &part.parameters)?;
+    apply_parameter_links(op, &refs.parameter_links, &part.parameters)
 }
 
 pub(super) struct ResolveCtx<'a> {
@@ -197,9 +223,26 @@ pub(super) struct ResolveCtx<'a> {
     pub(super) snapshot: &'a DocumentSnapshot,
     pub(super) self_id: Option<FeatureId>,
     pub(super) curve_edit_recipe: Option<&'a CurveEditRecipe>,
+    /// The parts of the surface that the feature changes.
+    pub(super) trims: RefCell<Option<BrepBodyModel>>,
 }
 
 impl<'a> ResolveCtx<'a> {
+    fn new(
+        refs: &'a SurfacingInputRefs,
+        snapshot: &'a DocumentSnapshot,
+        self_id: Option<FeatureId>,
+        curve_edit_recipe: Option<&'a CurveEditRecipe>,
+    ) -> Self {
+        Self {
+            refs,
+            snapshot,
+            self_id,
+            curve_edit_recipe,
+            trims: RefCell::default(),
+        }
+    }
+
     pub(super) fn first_surf_ref(&self) -> Option<&'a SurfacingGeometryRef> {
         self.refs
             .body_refs
@@ -250,7 +293,7 @@ impl<'a> ResolveCtx<'a> {
         Ok(self.resolve_curves()?.into_iter().next())
     }
 
-    fn resolve_surface_pair(
+    pub(super) fn resolve_surface_pair(
         &self,
         a: &mut NurbsSurfacePatch,
         b: &mut NurbsSurfacePatch,
@@ -260,7 +303,7 @@ impl<'a> ResolveCtx<'a> {
             *a = resolve_surface_body_ref_before(self.snapshot, r, self.self_id)?.0;
         }
         if let Some(r) = rb {
-            *b = resolve_surface_body_ref_before(self.snapshot, r, self.self_id)?.0;
+            *b = self.edited_surface(r)?;
         }
         Ok(())
     }
@@ -273,7 +316,7 @@ fn refresh_geometry_inputs(
     if refresh_primary_inputs(op, ctx)? {
         return Ok(());
     }
-    if refresh_surface_op_inputs(op, ctx)? {
+    if refresh_offset_source(op, ctx)? || refresh_surface_op_inputs(op, ctx)? {
         return Ok(());
     }
     refresh_trim_or_curve_inputs(op, ctx)
@@ -283,36 +326,37 @@ fn refresh_primary_inputs(
     op: &mut SurfacingOperation,
     ctx: &ResolveCtx<'_>,
 ) -> Result<bool, String> {
+    use SurfacingOperation as Op;
     match op {
-        SurfacingOperation::Skin { sections, .. } => refresh_skin_sections(sections, ctx)?,
-        SurfacingOperation::Network {
+        Op::Skin { sections, .. } => refresh_skin_sections(sections, ctx)?,
+        Op::Network {
             u_curves, v_curves, ..
-        } => {
-            refresh_network(u_curves, v_curves, ctx)?;
-        }
-        SurfacingOperation::Rail {
-            profile,
-            rail_1,
-            rail_2: None,
-            parallel: true,
-            ..
-        } => {
-            refresh_ruled_profile(profile, rail_1, ctx)?;
-        }
-        SurfacingOperation::Rail {
-            profile,
-            rail_1,
-            rail_2,
-            ..
-        } => refresh_rail_curves(profile, rail_1, rail_2, ctx)?,
-        SurfacingOperation::Square { c0, c1, d0, d1, .. } => {
-            refresh_square_curves(c0, c1, d0, d1, ctx)?;
-        }
-        SurfacingOperation::Revolve { profile, .. } => refresh_single_curve(profile, ctx)?,
-        SurfacingOperation::SetPlanar { boundary, .. } => refresh_single_curve(boundary, ctx)?,
+        } => refresh_network(u_curves, v_curves, ctx)?,
+        Op::Rail { .. } => refresh_rail_or_ruled(op, ctx)?,
+        Op::Square { c0, c1, d0, d1, .. } => refresh_square_curves(c0, c1, d0, d1, ctx)?,
+        Op::Revolve { profile, .. } => refresh_single_curve(profile, ctx)?,
+        Op::SetPlanar { .. } => refresh_planar_loops(op, ctx)?,
         _ => return Ok(false),
     }
     Ok(true)
+}
+
+fn refresh_rail_or_ruled(op: &mut SurfacingOperation, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+    let SurfacingOperation::Rail {
+        profile,
+        more_profiles,
+        rail_1,
+        rail_2,
+        parallel,
+        ..
+    } = op
+    else {
+        return Ok(());
+    };
+    match rail_2 {
+        None if *parallel => refresh_ruled_profile(profile, rail_1, ctx),
+        _ => refresh_rail_curves((profile, more_profiles), (rail_1, rail_2), ctx),
+    }
 }
 
 fn refresh_square_curves(
@@ -366,7 +410,10 @@ fn best_shared_corner(c0: &NurbsCurve3D, d0: &NurbsCurve3D) -> Option<(bool, boo
     (dist <= SPATIAL_CLOSURE_TOL_CM).then_some(flips)
 }
 
-fn refresh_single_curve(target: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {
+pub(super) fn refresh_single_curve(
+    target: &mut NurbsCurve3D,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
     if let Some(c) = ctx.first_curve()? {
         *target = c;
     }
@@ -378,15 +425,17 @@ fn refresh_surface_op_inputs(
     ctx: &ResolveCtx<'_>,
 ) -> Result<bool, String> {
     match op {
-        SurfacingOperation::SurfaceOffset { base_surface, .. }
-        | SurfacingOperation::ExtendSurface { base_surface, .. }
+        SurfacingOperation::ExtendSurface { base_surface, .. }
         | SurfacingOperation::RebuildSurface { base_surface, .. }
         | SurfacingOperation::FairSurface { base_surface, .. }
+        | SurfacingOperation::ReverseUv { base_surface, .. }
         | SurfacingOperation::DeformSurface { base_surface, .. }
         | SurfacingOperation::CvSculpt { base_surface, .. } => {
             refresh_single_surface(base_surface, ctx)?;
         }
         SurfacingOperation::Flange { spec } => refresh_single_surface(&mut spec.base_surface, ctx)?,
+        SurfacingOperation::PlacedCopy { body, .. }
+        | SurfacingOperation::ScaledObject { body, .. } => refresh_instance(body, ctx)?,
         _ => return refresh_surface_pair_op_inputs(op, ctx),
     }
     Ok(true)
@@ -397,9 +446,7 @@ fn refresh_surface_pair_op_inputs(
     ctx: &ResolveCtx<'_>,
 ) -> Result<bool, String> {
     match op {
-        SurfacingOperation::SurfaceFillet { spec } => {
-            ctx.resolve_surface_pair(&mut spec.surface_a, &mut spec.surface_b)?;
-        }
+        SurfacingOperation::SurfaceFillet { spec } => refresh_fillet(spec, ctx)?,
         SurfacingOperation::FreeformBlend { spec } => {
             ctx.resolve_surface_pair(&mut spec.surface_a, &mut spec.surface_b)?;
         }
@@ -408,19 +455,19 @@ fn refresh_surface_pair_op_inputs(
             slave_surface,
             ..
         } => ctx.resolve_surface_pair(master_surface, slave_surface)?,
-        _ => return Ok(false),
+        _ => return refresh_symmetry_align(op, ctx),
     }
     Ok(true)
 }
 
-fn refresh_single_surface(
+pub(super) fn refresh_single_surface(
     target: &mut NurbsSurfacePatch,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
     let Some(r) = ctx.first_surf_ref() else {
         return Ok(());
     };
-    *target = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?.0;
+    *target = ctx.edited_surface(r)?;
     Ok(())
 }
 
@@ -436,56 +483,10 @@ fn refresh_trim_or_curve_inputs(
             ..
         } => refresh_trim_surface(base_surface, base_body, tool, ctx),
         SurfacingOperation::Curve3D { kind, curve } => refresh_curve3d(*kind, curve, ctx),
-        SurfacingOperation::UntrimSurface { body, .. } => refresh_trimmed_body(body, ctx),
-        SurfacingOperation::MeshSurface { mesh, .. } => refresh_mesh_surface(mesh, ctx),
-        SurfacingOperation::SubdSurface {
-            vertices, faces, ..
-        } => refresh_subd_surface(vertices, faces, ctx),
-        _ => Ok(()),
+        SurfacingOperation::UntrimSurface {
+            body, face_index, ..
+        } => refresh_untrimmed(body, face_index, ctx),
+        SurfacingOperation::MeshSurface { mesh, inputs, .. } => refresh_mesh((mesh, inputs), ctx),
+        _ => refresh_cage(op, ctx),
     }
-}
-
-fn refresh_trimmed_body(body: &mut BrepBodyModel, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    let Some(source) = ctx.first_surf_ref() else {
-        return Ok(());
-    };
-    let (_, trimmed) = resolve_surface_body_ref_before(ctx.snapshot, source, ctx.self_id)?;
-    *body = trimmed.ok_or_else(|| format!("surface {source:?} has no body: expected one"))?;
-    Ok(())
-}
-
-fn refresh_trim_surface(
-    base_surface: &mut NurbsSurfacePatch,
-    base_body: &mut Option<Box<BrepBodyModel>>,
-    tool: &mut SurfaceTrimTool,
-    ctx: &ResolveCtx<'_>,
-) -> Result<(), String> {
-    if let Some(r) = ctx.first_surf_ref() {
-        let (patch, prior_body) = resolve_surface_body_ref_before(ctx.snapshot, r, ctx.self_id)?;
-        *base_surface = patch;
-        *base_body = prior_body.map(Box::new);
-    }
-    refresh_trim_tool(tool, ctx)
-}
-
-fn refresh_trim_tool(tool: &mut SurfaceTrimTool, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    match tool {
-        SurfaceTrimTool::Curve3D { curve, .. } => refresh_single_curve(curve, ctx),
-        SurfaceTrimTool::Plane { origin, normal } => refresh_trim_plane(origin, normal, ctx),
-        SurfaceTrimTool::UvLoop { .. } => Ok(()),
-    }
-}
-
-fn refresh_trim_plane(
-    origin: &mut [f64; 3],
-    normal: &mut [f64; 3],
-    ctx: &ResolveCtx<'_>,
-) -> Result<(), String> {
-    let Some(wp) = ctx.work_plane_ref() else {
-        return Ok(());
-    };
-    let (o, n) = resolve_work_plane_ref(ctx.snapshot, wp)?;
-    *origin = o;
-    *normal = n;
-    Ok(())
 }

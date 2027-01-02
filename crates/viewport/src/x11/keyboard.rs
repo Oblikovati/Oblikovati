@@ -54,20 +54,28 @@ impl NativeKeyboard {
         translated: &mut xlib::XKeyEvent,
         filtered: bool,
     ) -> Result<Vec<ViewportEvent>, String> {
-        let mut events = Vec::new();
-        if let Some(input) = self.physical_input(api, original) {
-            events.push(ViewportEvent::Input(input));
-        }
-        if original.type_ != xlib::KeyPress || filtered || !plain_commit(original.state) {
-            return Ok(events);
-        }
-        events.extend(
-            self.input
-                .committed_text(translated)
-                .chars()
-                .map(|character| ViewportEvent::Input(ViewportInput::Text(character))),
-        );
+        let mut events: Vec<_> = self
+            .physical_input(api, original)
+            .map(ViewportEvent::Input)
+            .into_iter()
+            .collect();
+        self.push_committed_text(&mut events, original, translated, filtered);
         Ok(events)
+    }
+    fn push_committed_text(
+        &self,
+        events: &mut Vec<ViewportEvent>,
+        original: xlib::XKeyEvent,
+        translated: &mut xlib::XKeyEvent,
+        filtered: bool,
+    ) {
+        if original.type_ == xlib::KeyPress && !filtered && plain_commit(original.state) {
+            let text = self.input.committed_text(translated);
+            events.extend(
+                text.chars()
+                    .map(|ch| ViewportEvent::Input(ViewportInput::Text(ch))),
+            );
+        }
     }
     fn physical_input(&self, api: &xlib::Xlib, event: xlib::XKeyEvent) -> Option<ViewportInput> {
         // GLFW 3.4 XIM commits can carry keycode zero without a physical key transition.
@@ -90,6 +98,8 @@ impl NativeKeyboard {
         // XKB.h XkbGroupForCoreState: group occupies state bits 13..14; level zero ignores Shift.
         let group = ((event.state >> 13) & 3) as i32;
         let symbol =
+            // SAFETY: the event is from the open connection in `event.display`, and the keycode is
+            // at most 8 bits.
             unsafe { (api.XkbKeycodeToKeysym)(event.display, event.keycode as u8, group, 0) };
         HeldKeyboardKey {
             key,
@@ -110,6 +120,8 @@ impl NativeKeyboard {
 }
 fn require_detectable_repeat(api: &xlib::Xlib, owner: *mut xlib::Display) -> Result<(), String> {
     let mut supported = 0;
+    // SAFETY: the caller keeps the connection `owner` open, and `supported` is a live, writable
+    // number.
     let admitted = unsafe { (api.XkbSetDetectableAutoRepeat)(owner, 1, &mut supported) };
     if admitted == 0 || supported == 0 {
         return Err(format!(
@@ -130,24 +142,22 @@ fn keyboard_modifiers(
     held: &BTreeMap<u32, HeldKeyboardKey>,
 ) -> ViewportModifiers {
     let mut modifiers = input::copied_modifiers(state);
-    let Some(key) = key else {
-        return modifiers;
-    };
+    let Some(key) = key else { return modifiers };
     use ViewportPhysicalKey::*;
-    let remaining = |keys: &[ViewportPhysicalKey]| {
-        held.values()
-            .any(|held| held.key.is_some_and(|key| keys.contains(&key)))
-    };
+    let active = |keys: &[ViewportPhysicalKey]| pressed || any_held(held, keys);
     match key {
-        LeftCtrl | RightCtrl => modifiers.control = pressed || remaining(&[LeftCtrl, RightCtrl]),
-        LeftShift | RightShift => modifiers.shift = pressed || remaining(&[LeftShift, RightShift]),
-        LeftAlt | RightAlt => modifiers.alt = pressed || remaining(&[LeftAlt, RightAlt]),
-        LeftSuper | RightSuper => {
-            modifiers.super_key = pressed || remaining(&[LeftSuper, RightSuper])
-        }
+        LeftCtrl | RightCtrl => modifiers.control = active(&[LeftCtrl, RightCtrl]),
+        LeftShift | RightShift => modifiers.shift = active(&[LeftShift, RightShift]),
+        LeftAlt | RightAlt => modifiers.alt = active(&[LeftAlt, RightAlt]),
+        LeftSuper | RightSuper => modifiers.super_key = active(&[LeftSuper, RightSuper]),
         _ => {}
     }
     modifiers
+}
+
+fn any_held(held: &BTreeMap<u32, HeldKeyboardKey>, keys: &[ViewportPhysicalKey]) -> bool {
+    held.values()
+        .any(|h| h.key.is_some_and(|k| keys.contains(&k)))
 }
 
 impl NativeWindow {
@@ -162,39 +172,65 @@ impl NativeWindow {
         if !self.admit_input_event(&mut event)? {
             return Ok(Vec::new());
         }
+        if self.preprocess_window_event(event)? {
+            return Ok(Vec::new());
+        }
+        self.dispatch_filtered_event(event)
+    }
+    fn preprocess_window_event(&self, event: xlib::XEvent) -> Result<bool, String> {
         if event.get_type() == xlib::PropertyNotify
+            // SAFETY: the type of the event is `PropertyNotify`, thus Xlib filled `property`.
             && unsafe { event.property.atom } == self.state_atom
         {
             self.refresh_maximized()?;
         }
         if self.handle_frame_pointer(event)? {
-            return Ok(Vec::new());
+            return Ok(true);
         }
         if let Some(focused) = keyboard_focus_transition(event.get_type()) {
             self.keyboard.focus(focused)?;
         }
+        Ok(false)
+    }
+    fn dispatch_filtered_event(
+        &self,
+        mut event: xlib::XEvent,
+    ) -> Result<Vec<ViewportEvent>, String> {
         let original = event;
         let filtered =
+            // SAFETY: `event` is a live copy of an event of the connection that `self` owns.
             unsafe { (self.x11.api.XFilterEvent)(&mut event, self.window.native_handle()) } != 0;
         if matches!(original.get_type(), xlib::KeyPress | xlib::KeyRelease) {
             return self.keyboard.events(
                 &self.x11.api,
+                // SAFETY: the type of the event is a key type, thus Xlib filled `key`.
                 unsafe { original.key },
+                // SAFETY: the event has a key type, and this local copy has no other borrow.
                 unsafe { &mut event.key },
                 filtered,
             );
         }
-        Ok(self.translate(original).into_iter().collect())
+        Ok(self.pointer_events(original))
+    }
+    fn pointer_events(&self, event: xlib::XEvent) -> Vec<ViewportEvent> {
+        let repeated = super::input::repeated_press(&self.press_clock, event);
+        let repeated = repeated.map(ViewportEvent::Input).into_iter();
+        repeated.chain(self.translate(event)).collect()
     }
     fn admit_input_event(&self, event: &mut xlib::XEvent) -> Result<bool, String> {
+        // SAFETY: the event is from Xlib, and `any` is the common start of each member of the
+        // union.
         if unsafe { event.any.display } != self.pointer() {
             return Ok(false);
         }
         if event.get_type() == xlib::MappingNotify {
+            // SAFETY: the type of the event is `MappingNotify`, thus Xlib filled `mapping`.
             unsafe { (self.x11.api.XRefreshKeyboardMapping)(&mut event.mapping) };
             self.keyboard.reload(&self.x11.api, self.pointer())?;
             return Ok(false);
         }
+        // SAFETY: the event is from Xlib, and `any` is the common start of each member of the
+        // union.
         if unsafe { event.any.window } != self.window.native_handle() {
             return Ok(false);
         }
@@ -206,6 +242,7 @@ fn require_native_keycode(event: &xlib::XEvent) -> Result<(), String> {
     if !matches!(event.get_type(), xlib::KeyPress | xlib::KeyRelease) {
         return Ok(());
     }
+    // SAFETY: the event has a key type, thus Xlib filled `key`.
     let code = unsafe { event.key.keycode };
     if code > u32::from(u8::MAX) {
         return Err(format!(

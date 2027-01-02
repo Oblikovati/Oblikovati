@@ -78,25 +78,36 @@ pub(crate) fn extent(
     args: &Hole,
     subject: &str,
 ) -> Result<HoleExtent, DomainError> {
-    let termination = match args.termination.trim() {
-        "" if args.depth.trim().is_empty() => "through-all",
-        "" => "distance",
-        given => given,
-    };
-    let unused: &[&str] = match termination {
-        "distance" => &["toFace", "toFaceGeom"],
-        "through-all" => &["depth", "toFace", "toFaceGeom"],
-        "to-face" => &["depth"],
-        other => {
-            let subject = format!("{subject} termination {other:?}");
-            return Err(wire_err(subject, "distance, through-all, or to-face"));
-        }
-    };
+    let termination = normalized_termination(args);
+    let unused = unused_by_termination(termination, subject)?;
     require_unused(v, unused, &format!("{subject} {termination}:"))?;
     match termination {
         "distance" => positive_length(doc, v, "depth", subject).map(HoleExtent::Distance),
         "through-all" => Ok(HoleExtent::ThroughAll),
         _ => stop_surface(doc, part, args, subject).map(HoleExtent::ToSurface),
+    }
+}
+
+fn normalized_termination(args: &Hole) -> &str {
+    match args.termination.trim() {
+        "" if args.depth.trim().is_empty() => "through-all",
+        "" => "distance",
+        given => given,
+    }
+}
+
+fn unused_by_termination(
+    termination: &str,
+    subject: &str,
+) -> Result<&'static [&'static str], DomainError> {
+    match termination {
+        "distance" => Ok(&["toFace", "toFaceGeom"]),
+        "through-all" => Ok(&["depth", "toFace", "toFaceGeom"]),
+        "to-face" => Ok(&["depth"]),
+        other => Err(wire_err(
+            format!("{subject} termination {other:?}"),
+            "distance, through-all, or to-face",
+        )),
     }
 }
 
@@ -130,6 +141,28 @@ fn stop_face(part: &EvaluatedPart, text: &str, subject: &str) -> Result<Vec<u8>,
     Ok(found.keys.remove(0))
 }
 
+fn counter_seat(
+    doc: &PartDocument,
+    v: &Value,
+    subject: &str,
+    is_spotface: bool,
+) -> Result<HoleSeat, DomainError> {
+    let diameter = positive_length(doc, v, "counterDiameter", subject)?;
+    let depth = positive_length(doc, v, "counterDepth", subject)?;
+    Ok(if is_spotface {
+        HoleSeat::Spotface { diameter, depth }
+    } else {
+        HoleSeat::Counterbore { diameter, depth }
+    })
+}
+
+fn countersink_seat(doc: &PartDocument, v: &Value, subject: &str) -> Result<HoleSeat, DomainError> {
+    Ok(HoleSeat::Countersink {
+        diameter: positive_length(doc, v, "sinkDiameter", subject)?,
+        angle_deg: sink_angle(doc, v, subject)?,
+    })
+}
+
 /// The recess at the start of the tool.
 pub(crate) fn seat(
     doc: &PartDocument,
@@ -138,22 +171,12 @@ pub(crate) fn seat(
     subject: &str,
 ) -> Result<HoleSeat, DomainError> {
     let kind = args.type_.trim();
-    let unused = unused_by_seat(kind, subject)?;
-    require_unused(v, unused, &format!("{subject} {kind}:"))?;
-    let size = |key: &str| positive_length(doc, v, key, subject);
+    let label = format!("{subject} {kind}:");
+    require_unused(v, unused_by_seat(kind, subject)?, &label)?;
     match kind {
-        "counterbore" => Ok(HoleSeat::Counterbore {
-            diameter: size("counterDiameter")?,
-            depth: size("counterDepth")?,
-        }),
-        "spotface" => Ok(HoleSeat::Spotface {
-            diameter: size("counterDiameter")?,
-            depth: size("counterDepth")?,
-        }),
-        "countersink" => Ok(HoleSeat::Countersink {
-            diameter: size("sinkDiameter")?,
-            angle_deg: sink_angle(doc, v, subject)?,
-        }),
+        "counterbore" => counter_seat(doc, v, subject, false),
+        "spotface" => counter_seat(doc, v, subject, true),
+        "countersink" => countersink_seat(doc, v, subject),
         _ => Ok(HoleSeat::None),
     }
 }

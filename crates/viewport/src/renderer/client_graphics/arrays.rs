@@ -118,21 +118,29 @@ pub(super) fn add_corner(
     paint: &Paint,
 ) -> Result<(), String> {
     let at = corner.at.map(|cell| cell as f32);
-    let [x, y, z] = at;
     let added = match normal {
         Some(normal) => vertices.add_vertex_normal(at, normal),
-        None => vertices.add_vertex(x, y, z),
+        None => vertices.add_vertex(at[0], at[1], at[2]),
     };
     let index = added.map_err(|cause| cause.to_string())?;
     if paint.one.is_some() {
         return Ok(());
     }
-    let color = linear(corner.color)?;
+    set_corner_color(vertices, index, corner.color)
+}
+
+fn set_corner_color(
+    vertices: &Graphic3dArrayOfPrimitives,
+    index: i32,
+    rgba: [f32; 4],
+) -> Result<(), String> {
+    let color = linear(rgba)?;
     let rgb = color.rgb();
     let channels = [rgb.red(), rgb.green(), rgb.blue(), f64::from(color.alpha())];
     let [r, g, b, a] = channels.map(|channel| (channel * 255.).round() as u8);
-    let colored = vertices.set_vertex_color4(index, Vec4::new(r, g, b, a));
-    colored.map_err(|cause| cause.to_string())
+    vertices
+        .set_vertex_color4(index, Vec4::new(r, g, b, a))
+        .map_err(|cause| cause.to_string())
 }
 
 fn unit(normal: [f64; 3]) -> Option<[f32; 3]> {

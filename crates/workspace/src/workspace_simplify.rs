@@ -39,7 +39,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(!ws.veil_components(assembly, [vec![2]].into()));
     /// ```
     pub fn veil_components(&mut self, assembly: DocumentId, paths: BTreeSet<Vec<u64>>) -> bool {
-        let veiled = &mut self.state.veiled;
+        let veiled = &mut self.state.aux.veiled;
         let is_same =
             veiled.paths == paths && (paths.is_empty() || veiled.assembly == Some(assembly));
         *veiled = VeiledComponents {

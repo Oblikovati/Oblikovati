@@ -118,12 +118,7 @@ fn run_check(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
     let version = resolve_version(opts.current_version.as_deref())?;
     let manifest = load_and_verify_manifest(&opts, &version)?;
     let latest = resolve_host_manifest_version(&manifest, &opts);
-    let available = match &latest {
-        Some(ver) => {
-            compare_versions(ver, &version).map_err(|e| e.to_string())? == Ordering::Greater
-        }
-        None => false,
-    };
+    let available = is_newer_version(latest.as_deref(), &version)?;
     let reported = latest.as_deref().unwrap_or(&version);
     write_check_result(
         &version,
@@ -133,6 +128,13 @@ fn run_check(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
         opts.json,
         output,
     )
+}
+
+fn is_newer_version(latest: Option<&str>, current: &str) -> Result<bool, String> {
+    let Some(ver) = latest else {
+        return Ok(false);
+    };
+    Ok(compare_versions(ver, current).map_err(|e| e.to_string())? == Ordering::Greater)
 }
 
 fn resolve_host_manifest_version(manifest: &UpdateManifest, opts: &UpdateFlags) -> Option<String> {
@@ -238,15 +240,7 @@ fn load_and_verify_manifest(opts: &UpdateFlags, version: &str) -> Result<UpdateM
 
 fn fetch_manifest_pair(opts: &UpdateFlags) -> Result<(Vec<u8>, Vec<u8>), String> {
     if let Some(manifest_path) = &opts.manifest_file {
-        let sig_path = opts
-            .sig_file
-            .as_ref()
-            .ok_or("update: --manifest-file requires --sig-file")?;
-        let m_bytes = OsFileSystem
-            .read(manifest_path)
-            .map_err(|e| e.to_string())?;
-        let s_bytes = OsFileSystem.read(sig_path).map_err(|e| e.to_string())?;
-        return Ok((m_bytes, s_bytes));
+        return read_local_manifest_pair(manifest_path, opts.sig_file.as_deref());
     }
     let (manifest_url, sig_url) = resolve_feed_urls(
         opts.channel,
@@ -259,6 +253,18 @@ fn fetch_manifest_pair(opts: &UpdateFlags) -> Result<(Vec<u8>, Vec<u8>), String>
     let s_bytes = SystemHttpTransport
         .get_bytes(&sig_url)
         .map_err(|e| e.to_string())?;
+    Ok((m_bytes, s_bytes))
+}
+
+fn read_local_manifest_pair(
+    manifest_path: &Path,
+    sig_file: Option<&Path>,
+) -> Result<(Vec<u8>, Vec<u8>), String> {
+    let sig_path = sig_file.ok_or("update: --manifest-file requires --sig-file")?;
+    let m_bytes = OsFileSystem
+        .read(manifest_path)
+        .map_err(|e| e.to_string())?;
+    let s_bytes = OsFileSystem.read(sig_path).map_err(|e| e.to_string())?;
     Ok((m_bytes, s_bytes))
 }
 
@@ -275,7 +281,16 @@ fn run_apply(
     if !opts.yes {
         return Err("update apply: pass --yes to confirm replacing the active installation".into());
     }
-    let req = build_apply_request(origin, &opts)?;
+    let outcome = execute_native_apply(origin, &opts, cmd)?;
+    format_apply_outcome(&outcome, output)
+}
+
+fn execute_native_apply(
+    origin: InstallOrigin,
+    opts: &UpdateFlags,
+    cmd: &dyn CommandExecutor,
+) -> Result<ApplyOutcome, String> {
+    let req = build_apply_request(origin, opts)?;
     let policy = resolve_native_sig_policy(opts.channel);
     let os_verifier = OsSignatureVerifier::new(cmd);
     let allow_unsigned = UnsignedRehearsalVerifier;
@@ -284,9 +299,7 @@ fn run_apply(
     } else {
         &os_verifier
     };
-    let outcome = apply_staged_update(&req, &OsFileSystem, cmd, verifier, &policy)
-        .map_err(|e| e.to_string())?;
-    format_apply_outcome(&outcome, output)
+    apply_staged_update(&req, &OsFileSystem, cmd, verifier, &policy).map_err(|e| e.to_string())
 }
 
 struct UnsignedRehearsalVerifier;
@@ -309,22 +322,14 @@ fn handle_package_managed_apply(
     cmd: &dyn CommandExecutor,
     output: &mut dyn Write,
 ) -> Result<(), String> {
+    let (badge, manual) = (origin.badge_label(), &action.command);
     if !privileged {
-        return writeln!(
-            output,
-            "Managed by {}: run `{}`",
-            origin.badge_label(),
-            action.command
-        )
-        .map_err(|e| e.to_string());
+        return writeln!(output, "Managed by {badge}: run `{manual}`").map_err(|e| e.to_string());
     }
-    let priv_cmd = action.privileged_command.as_deref().ok_or_else(|| {
-        format!(
-            "{}: privileged upgrade unsupported; run `{}`",
-            origin.badge_label(),
-            action.command
-        )
-    })?;
+    let priv_cmd = action
+        .privileged_command
+        .as_deref()
+        .ok_or_else(|| format!("{badge}: privileged upgrade unsupported; run `{manual}`"))?;
     execute_privileged_pkg_command(priv_cmd, cmd, output)
 }
 
@@ -355,31 +360,17 @@ fn run_rollback(
 ) -> Result<(), String> {
     let opts = parse_update_flags(args)?;
     let origin = resolve_origin(opts.origin_override, opts.channel, cmd);
-    let active = opts
-        .active_path
-        .ok_or("update rollback: missing --active")?;
-    let backup = opts
-        .backup_path
-        .ok_or("update rollback: missing --backup")?;
+    let active = req_path(&opts.active_path, "--active")?;
+    let backup = req_path(&opts.backup_path, "--backup")?;
     rollback_from_backup(origin, &active, &backup, &OsFileSystem, cmd)
         .map_err(|e| e.to_string())?;
-    writeln!(
-        output,
-        "Rolled back {} from {}",
-        active.display(),
-        backup.display()
-    )
-    .map_err(|e| e.to_string())
+    let (a, b) = (active.display(), backup.display());
+    writeln!(output, "Rolled back {a} from {b}").map_err(|e| e.to_string())
 }
 
 fn build_apply_request(origin: InstallOrigin, opts: &UpdateFlags) -> Result<ApplyRequest, String> {
     let active_path = req_path(&opts.active_path, "--active")?;
-    let staged_path = req_path(&opts.staged_path, "--staged")?;
-    let backup_path = req_path(&opts.backup_path, "--backup")?;
-    let target_version = opts
-        .target_version
-        .clone()
-        .ok_or("update apply: missing --target-version")?;
+    let target_version = req_str(&opts.target_version, "--target-version")?;
     let cli_verify_path = opts
         .cli_verify_path
         .clone()
@@ -388,12 +379,17 @@ fn build_apply_request(origin: InstallOrigin, opts: &UpdateFlags) -> Result<Appl
         origin,
         channel: opts.channel,
         active_path,
-        staged_path,
-        backup_path,
+        staged_path: req_path(&opts.staged_path, "--staged")?,
+        backup_path: req_path(&opts.backup_path, "--backup")?,
         previous_msi_path: opts.previous_msi_path.clone(),
         target_version,
         cli_verify_path,
     })
+}
+
+fn req_str(slot: &Option<String>, flag: &str) -> Result<String, String> {
+    slot.clone()
+        .ok_or_else(|| format!("update apply: missing {flag}"))
 }
 
 fn req_path(slot: &Option<PathBuf>, flag: &str) -> Result<PathBuf, String> {
@@ -402,32 +398,28 @@ fn req_path(slot: &Option<PathBuf>, flag: &str) -> Result<PathBuf, String> {
 }
 
 fn format_apply_outcome(outcome: &ApplyOutcome, output: &mut dyn Write) -> Result<(), String> {
+    let line = format_outcome_line(outcome)?;
+    writeln!(output, "{line}").map_err(|e| e.to_string())
+}
+
+fn format_outcome_line(outcome: &ApplyOutcome) -> Result<String, String> {
     match outcome {
         ApplyOutcome::Upgraded {
-            version,
-            backup_path,
-        } => writeln!(
-            output,
-            "Upgraded to {version} (backup at {})",
-            backup_path.display()
-        )
-        .map_err(|e| e.to_string()),
+            version: v,
+            backup_path: p,
+        } => Ok(format!("Upgraded to {v} (backup at {})", p.display())),
         ApplyOutcome::DeferredRestart {
-            version,
-            trampoline_path,
+            version: v,
+            trampoline_path: p,
             ..
-        } => writeln!(
-            output,
-            "Scheduled post-exit upgrade to {version} via {}",
-            trampoline_path.display()
-        )
-        .map_err(|e| e.to_string()),
+        } => Ok(format!(
+            "Scheduled post-exit upgrade to {v} via {}",
+            p.display()
+        )),
         ApplyOutcome::RolledBack { reason } => {
             Err(format!("update apply rolled back automatically: {reason}"))
         }
-        ApplyOutcome::ManagedByPackageManager(action) => {
-            writeln!(output, "Run `{}`", action.command).map_err(|e| e.to_string())
-        }
+        ApplyOutcome::ManagedByPackageManager(action) => Ok(format!("Run `{}`", action.command)),
     }
 }
 

@@ -2,11 +2,13 @@
 //! `pointClouds.*`: attach a scan file to the active part, and change or measure the scans.
 
 use super::{decode_wire_arguments, encode_wire_reply, part_body::active_part_id};
-use crate::workspace_state::WorkspaceState;
+use crate::{types::WorkspaceError, workspace::Workspace, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, types::Point, wire::*};
 use oblikovati_foundation::DomainError;
 use oblikovati_part::{PartDocument, PartFeatureDefinition};
 use oblikovati_sketch::SketchPlane;
+use oblikovati_storage::DocumentFiles;
+use std::path::Path;
 
 pub(super) const METHODS: &[&str] = &[
     METHOD_POINT_CLOUDS_ADD_CROP,
@@ -52,6 +54,35 @@ pub(super) fn attach(
     });
     let (info, _) = attached.map_err(|cause| Error(cause.to_string()))?;
     encode_wire_reply(&info)
+}
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// Attach the sampled points of a scan file to the active part as one undo step. The limits
+    /// are a part in percent and the largest number of points.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{DocumentKind, SystemGuidSource};
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// ws.create_document(DocumentKind::Part, "Hood", "0.171.0", &mut SystemGuidSource).unwrap();
+    /// ws.files_mut().insert("/a.xyz", b"0 0 0\n1 0 0\n".to_vec()).unwrap();
+    /// let made = ws.import_point_cloud("/a.xyz", [50.0, 1e6]).unwrap();
+    /// assert_eq!(made.total_point_count, 1);
+    /// ```
+    pub fn import_point_cloud(
+        &mut self,
+        file: &str,
+        limits: [f64; 2],
+    ) -> Result<PointCloudInfo, WorkspaceError> {
+        let id = active_part_id(&self.state);
+        let id = id.map_err(|cause| WorkspaceError::Invalid(cause.0))?;
+        let (_, bytes) = self.read_canonical(Path::new(file))?;
+        let attached = self.state.edit_part(id, "Import Cloud", |part| {
+            part.attach_thinned_cloud(file, &bytes, limits)
+        });
+        attached.map(|(info, _)| info)
+    }
 }
 
 fn query_or_edit(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
@@ -114,7 +145,7 @@ fn fit_plane(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> 
 }
 
 fn add_plane(doc: &mut PartDocument, plane: SketchPlane) -> Result<String, DomainError> {
-    let name = format!("Work Plane {}", doc.features().features().len() + 1);
+    let name = doc.next_work_plane_name();
     doc.append_feature(&name, PartFeatureDefinition::work_plane_fixed(plane))?;
     Ok(name)
 }

@@ -367,9 +367,8 @@ pub(crate) fn assemble(
     version: &str,
 ) -> BuildResult<PathBuf> {
     crate::platform::validate_version(version)?;
-    let app = root
-        .join("dist")
-        .join(Channel::from_version(version).identity().macos_app_name);
+    let app_name = Channel::from_version(version).identity().macos_app_name;
+    let app = root.join("dist").join(app_name);
     if app.exists() {
         return Err(format!("{}: expected a new app bundle", app.display()));
     }

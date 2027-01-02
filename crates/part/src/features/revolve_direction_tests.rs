@@ -136,3 +136,17 @@ fn the_full_turn_button_sets_one_full_turn() {
     assert_eq!(values["angle"], typed("360 deg"));
     assert_eq!(values["direction"], chosen("Default"));
 }
+
+#[test]
+fn the_to_extent_shows_from_and_to_and_requires_a_face() {
+    let mut tool = revolve_tool();
+    let shown_to = |field| is_shown(COMMAND, field, &panel_map([("extent", chosen("To"))]));
+    assert!(shown_to("from") && shown_to("to_face"));
+    assert!(!shown_to("angle") && !shown_to("angle2") && !shown_to("direction"));
+    tool.on_panel_edit("extent", chosen("To"));
+    let spec = tool.panel_spec();
+    assert!(!spec.is_valid(), "empty To face must disable OK");
+    assert!(spec.refused_fields.contains("to_face"));
+    tool.on_panel_edit("extent", chosen("Angle"));
+    assert!(!tool.panel_spec().refused_fields.contains("to_face"));
+}

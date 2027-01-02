@@ -16,7 +16,12 @@ impl FeatureSequence<WorkGeometryDefinition> {
         visible: bool,
     ) -> Result<(), FeatureSequenceError> {
         let position = self.position(id)?;
-        std::sync::Arc::make_mut(&mut self.features)[position].datum_visible = visible;
+        let feature = &mut std::sync::Arc::make_mut(&mut self.features)[position];
+        feature.datum_visible = visible;
+        // The recipe of a coordinate system has its own flag, and the view needs both (#4432).
+        if let WorkGeometryDefinition::Ucs(ucs) = &mut feature.definition {
+            **ucs = ucs.with_visible(visible);
+        }
         Ok(())
     }
 }

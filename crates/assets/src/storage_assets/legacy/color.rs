@@ -8,20 +8,19 @@ pub(super) fn linear_hex_color(hex: &str) -> Result<Color3, String> {
             "legacy color {hex:?}: expected #RRGGBB or #RRGGBBAA"
         ));
     }
-    let channels = (0..3)
-        .map(|axis| {
-            u8::from_str_radix(&body[axis * 2..axis * 2 + 2], 16)
-                .map(|channel| f32::from_bits(GAMMA_BITS[channel as usize]))
-        })
-        .collect::<Result<Vec<_>, _>>()
+    Ok(Color3 {
+        r: hex_channel(hex, &body[0..2])?,
+        g: hex_channel(hex, &body[2..4])?,
+        b: hex_channel(hex, &body[4..6])?,
+    })
+}
+
+fn hex_channel(hex: &str, pair: &str) -> Result<f32, String> {
+    u8::from_str_radix(pair, 16)
+        .map(|channel| f32::from_bits(GAMMA_BITS[channel as usize]))
         .map_err(|cause| {
             format!("legacy color {hex:?}: expected hexadecimal byte channels: {cause}")
-        })?;
-    Ok(Color3 {
-        r: channels[0],
-        g: channels[1],
-        b: channels[2],
-    })
+        })
 }
 /// The linear light of one byte of a display color.
 pub(crate) fn linear_channel(byte: u8) -> f32 {

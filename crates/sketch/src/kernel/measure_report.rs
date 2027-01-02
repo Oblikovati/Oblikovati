@@ -17,15 +17,9 @@ type Rows = Result<Vec<String>, String>;
 /// One item that Measure reads. It names the geometry, thus an edit or an undo changes the report.
 ///
 /// # Example
-/// ```
-/// use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchMeasurePick};
-/// let mut sketch = Sketch2D::default();
-/// sketch.add_point(SketchEntityId(1), [2.0, 3.0]).unwrap();
-/// let pick = SketchMeasurePick::at(&sketch, [2.0, 3.1], 0.5);
-/// assert_eq!(pick, Some(SketchMeasurePick::Point(SketchEntityId(1))));
-/// ```
+/// `SketchMeasurePick::at(&sketch, [2.0, 3.1], 0.5)` is `Point` for a point at (2, 3).
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
-pub enum SketchMeasurePick {
+pub(crate) enum SketchMeasurePick {
     Point(SketchEntityId),
     /// The middle of the line or of the arc with this number.
     Middle(SketchEntityId),
@@ -67,6 +61,15 @@ impl SketchMeasurePick {
     pub fn entity(self) -> SketchEntityId {
         match self {
             Self::Point(id) | Self::Middle(id) | Self::Curve(id) => id,
+        }
+    }
+
+    /// The same kind of pick on another entity; example: the copy of a line in a placed block.
+    pub(crate) fn with_entity(self, entity: SketchEntityId) -> Self {
+        match self {
+            Self::Point(_) => Self::Point(entity),
+            Self::Middle(_) => Self::Middle(entity),
+            Self::Curve(_) => Self::Curve(entity),
         }
     }
 
@@ -162,22 +165,9 @@ impl Reader<'_> {
     }
 
     fn pair_rows(&self, picks: [SketchMeasurePick; 2]) -> Rows {
-        let mut rows = Vec::new();
-        if let [
-            SketchMeasurePick::Curve(first),
-            SketchMeasurePick::Curve(second),
-        ] = picks
-        {
-            if let Some(angle) = lines_angle(self.sketch, [first, second])? {
-                rows.push(format!("Angle {}", self.angle(angle)?));
-            }
-            let conics = [self.measure(first)?.conic, self.measure(second)?.conic];
-            if let [Some(a), Some(b)] = conics {
-                let distance = self.length(gap([a.center, b.center]))?;
-                rows.push(format!("Center Distance {distance}"));
-            }
-        }
+        let mut rows = self.curve_pair_rows(picks)?;
         let places = self.nearest(picks)?;
+        rows.extend(self.center_row(picks)?);
         rows.push(format!("Minimum Distance {}", self.length(gap(places))?));
         if matches!(picks[1], SketchMeasurePick::Curve(_)) {
             rows.push(format!("Measure Point {}", self.model_place(places[1])?));
@@ -185,6 +175,43 @@ impl Reader<'_> {
         rows.push(format!("Delta {}", self.model_delta(places)?));
         rows.extend(self.greatest_row(picks)?);
         Ok(rows)
+    }
+
+    fn curve_pair_rows(&self, picks: [SketchMeasurePick; 2]) -> Rows {
+        let mut rows = Vec::new();
+        let [
+            SketchMeasurePick::Curve(first),
+            SketchMeasurePick::Curve(second),
+        ] = picks
+        else {
+            return Ok(rows);
+        };
+        if let Some(angle) = lines_angle(self.sketch, [first, second])? {
+            rows.push(format!("Angle {}", self.angle(angle)?));
+        }
+        Ok(rows)
+    }
+
+    /// The distance between two centers, or between a center and a point (pattern-rectangular-11).
+    fn center_row(&self, picks: [SketchMeasurePick; 2]) -> Result<Option<String>, String> {
+        let is_curve = |pick: &SketchMeasurePick| matches!(pick, SketchMeasurePick::Curve(_));
+        let [first, second] = [self.center_of(picks[0])?, self.center_of(picks[1])?];
+        let (Some(first), Some(second)) = (first, second) else {
+            return Ok(None);
+        };
+        if !picks.iter().any(is_curve) {
+            return Ok(None);
+        }
+        let distance = self.length(gap([first, second]))?;
+        Ok(Some(format!("Center Distance {distance}")))
+    }
+
+    /// The center of a round curve, or the place of a point.
+    fn center_of(&self, pick: SketchMeasurePick) -> Result<Option<[f64; 2]>, String> {
+        match pick {
+            SketchMeasurePick::Curve(id) => Ok(self.measure(id)?.conic.map(|conic| conic.center)),
+            _ => pick.place(self.sketch),
+        }
     }
 
     /// Two points have one distance only, thus they have no row.
@@ -210,18 +237,26 @@ impl Reader<'_> {
 
     fn nearest(&self, [first, second]: [SketchMeasurePick; 2]) -> Result<NearestPlaces, String> {
         let places = [first.place(self.sketch)?, second.place(self.sketch)?];
-        let on_curve = |pick: SketchMeasurePick, from| {
-            let near = SketchKernelService::pick_entity(self.sketch, pick.entity(), from);
-            near.map(|near| near.position)
-                .map_err(|cause| cause.to_string())
-        };
         match places {
             [Some(a), Some(b)] => Ok([a, b]),
-            [Some(a), None] => Ok([a, on_curve(second, a)?]),
-            [None, Some(b)] => Ok([on_curve(first, b)?, b]),
+            [Some(a), None] => Ok([a, self.nearest_to_point(second.entity(), a)?]),
+            [None, Some(b)] => Ok([self.nearest_to_point(first.entity(), b)?, b]),
             [None, None] => nearest_places(self.sketch, [first.entity(), second.entity()])
                 .map_err(|cause| cause.to_string()),
         }
+    }
+
+    /// The place on a curve that is nearest to a point. A line is measured along its full straight
+    /// line, thus a point beyond its end but in its direction is at distance zero (coincident-06).
+    fn nearest_to_point(&self, curve: SketchEntityId, point: [f64; 2]) -> Result<[f64; 2], String> {
+        if let Ok(line) = self.sketch.line(curve) {
+            let [a, b] = line.endpoints;
+            let ends = [point_pos(self.sketch, a)?, point_pos(self.sketch, b)?];
+            return Ok(foot_on_line(ends, point));
+        }
+        SketchKernelService::pick_entity(self.sketch, curve, point)
+            .map(|near| near.position)
+            .map_err(|cause| cause.to_string())
     }
 
     fn measure(&self, id: SketchEntityId) -> Result<SketchCurveMeasure, String> {
@@ -283,32 +318,45 @@ fn gap([a, b]: NearestPlaces) -> f64 {
     (a[0] - b[0]).hypot(a[1] - b[1])
 }
 
+/// The foot of the perpendicular from `point` to the straight line through two ends. A line without
+/// a length is one place.
+fn foot_on_line([a, b]: [[f64; 2]; 2], point: [f64; 2]) -> [f64; 2] {
+    let [along, offset] = [ray(a, b), ray(a, point)];
+    let square = along[0] * along[0] + along[1] * along[1];
+    if square == 0.0 {
+        return a;
+    }
+    let part = (along[0] * offset[0] + along[1] * offset[1]) / square;
+    [a[0] + part * along[0], a[1] + part * along[1]]
+}
+
 /// The angle that a dimension holds, the inner angle of a corner, or the acute angle between two
 /// lines without a common end. `None` when an item is not a line.
 fn lines_angle(sketch: &Sketch2D, lines: [SketchEntityId; 2]) -> Result<Option<f64>, String> {
-    let ends = lines.map(|id| sketch.line(id).map(|line| line.endpoints));
-    let [Ok(first), Ok(second)] = ends else {
+    let [Ok(first), Ok(second)] = lines.map(|id| sketch.line(id).map(|line| line.endpoints)) else {
         return Ok(None);
     };
     if let Some(angle) = dimension_angle(sketch, lines)? {
         return Ok(Some(angle));
     }
-    let at = |id| {
-        sketch
-            .point(id)
-            .map(|point| point.position)
-            .map_err(|cause| cause.to_string())
-    };
-    if let Some([corner, a, b]) = corner(sketch, first, second)? {
-        let corner = at(corner)?;
+    if let Some([c, a, b]) = corner(sketch, first, second)? {
+        let c = point_pos(sketch, c)?;
         return Ok(Some(angle_between(
-            ray(corner, at(a)?),
-            ray(corner, at(b)?),
+            ray(c, point_pos(sketch, a)?),
+            ray(c, point_pos(sketch, b)?),
         )));
     }
-    let along = |ends: [SketchEntityId; 2]| Ok::<_, String>(ray(at(ends[0])?, at(ends[1])?));
-    let angle = angle_between(along(first)?, along(second)?);
+    let r1 = ray(point_pos(sketch, first[0])?, point_pos(sketch, first[1])?);
+    let r2 = ray(point_pos(sketch, second[0])?, point_pos(sketch, second[1])?);
+    let angle = angle_between(r1, r2);
     Ok(Some(angle.min(std::f64::consts::PI - angle)))
+}
+
+fn point_pos(sketch: &Sketch2D, id: SketchEntityId) -> Result<[f64; 2], String> {
+    sketch
+        .point(id)
+        .map(|p| p.position)
+        .map_err(|e| e.to_string())
 }
 
 fn dimension_angle(sketch: &Sketch2D, wanted: [SketchEntityId; 2]) -> Result<Option<f64>, String> {

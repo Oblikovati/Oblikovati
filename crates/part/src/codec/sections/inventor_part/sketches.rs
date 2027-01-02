@@ -26,21 +26,39 @@ pub(super) fn project_planar_sketches(
 ) -> Result<BTreeMap<String, DocumentSketchId>, PackageCodecError> {
     let mut by_name = BTreeMap::new();
     for source in part.sketches() {
-        let name = source
-            .name
-            .clone()
-            .unwrap_or_else(|| format!("Sketch{}", source.index));
-        let Some(plane) = extract_sketch_plane(&source, &name, unsupported) else {
-            continue;
-        };
-        let geometry = build_sketch_geometry(&source, &name, entity_ids, unsupported)?;
-        let id = DocumentSketchId(allocate_id(sketch_ids, "sketch")?);
-        doc_sketches
-            .add(id, &name, plane, geometry)
-            .map_err(|error| inventor_error(format!("Inventor sketch {name:?}: {error}")))?;
-        by_name.insert(name, id);
+        if let Some((name, id)) =
+            project_one_planar_sketch(&source, doc_sketches, sketch_ids, entity_ids, unsupported)?
+        {
+            by_name.insert(name, id);
+        }
     }
     Ok(by_name)
+}
+
+fn project_one_planar_sketch(
+    source: &Sketch,
+    doc_sketches: &mut DocumentSketches,
+    sketch_ids: &mut RecipeIdAllocator,
+    entity_ids: &mut RecipeIdAllocator,
+    unsupported: &mut Vec<String>,
+) -> Result<Option<(String, DocumentSketchId)>, PackageCodecError> {
+    let name = planar_sketch_name(source);
+    let Some(plane) = extract_sketch_plane(source, &name, unsupported) else {
+        return Ok(None);
+    };
+    let geometry = build_sketch_geometry(source, &name, entity_ids, unsupported)?;
+    let id = DocumentSketchId(allocate_id(sketch_ids, "sketch")?);
+    doc_sketches
+        .add(id, &name, plane, geometry)
+        .map_err(|error| inventor_error(format!("Inventor sketch {name:?}: {error}")))?;
+    Ok(Some((name, id)))
+}
+
+fn planar_sketch_name(source: &Sketch) -> String {
+    source
+        .name
+        .clone()
+        .unwrap_or_else(|| format!("Sketch{}", source.index))
 }
 
 pub(super) fn project_spatial_sketches(
@@ -69,24 +87,14 @@ fn extract_sketch_plane(
 ) -> Option<SketchPlane> {
     let Some(m) = source.matrix else {
         unsupported.push(format!("sketch {name:?}: missing placement matrix"));
-        return SketchPlane::new(
-            [0.0; 3],
-            [1.0, 0.0, 0.0],
-            [0.0, 1.0, 0.0],
-            SketchPlaneOptions::default(),
-        )
-        .ok();
+        return Some(SketchPlane::xy());
     };
     let origin = [m[0][3], m[1][3], m[2][3]];
     let x_axis = [m[0][0], m[1][0], m[2][0]];
     let y_axis = [m[0][1], m[1][1], m[2][1]];
-    match SketchPlane::from_directions(origin, x_axis, y_axis, SketchPlaneOptions::default()) {
-        Ok(plane) => Some(plane),
-        Err(error) => {
-            unsupported.push(format!("sketch {name:?}: invalid placement frame: {error}"));
-            None
-        }
-    }
+    SketchPlane::from_directions(origin, x_axis, y_axis, SketchPlaneOptions::default())
+        .map_err(|e| unsupported.push(format!("sketch {name:?}: invalid placement frame: {e}")))
+        .ok()
 }
 
 fn build_sketch_geometry(
@@ -114,22 +122,32 @@ fn add_lines(
     entity_ids: &mut RecipeIdAllocator,
 ) -> Result<(), PackageCodecError> {
     for line in &source.lines {
-        let start = find_or_insert_point(geometry, points, line.start, entity_ids)?;
-        let end = find_or_insert_point(geometry, points, line.end, entity_ids)?;
-        if start == end {
-            continue;
-        }
-        let id = SketchEntityId(allocate_id(entity_ids, "line")?);
-        geometry
-            .add_line(id, [start, end])
-            .map_err(|error| inventor_error(format!("Inventor line {}: {error}", line.index)))?;
-        if line.reference {
-            geometry
-                .set_curve_construction(&[id], true)
-                .map_err(|error| {
-                    inventor_error(format!("Inventor line {}: {error}", line.index))
-                })?;
-        }
+        add_single_line(
+            geometry,
+            points,
+            (line.index, line.start, line.end, line.reference),
+            entity_ids,
+        )?;
+    }
+    Ok(())
+}
+
+fn add_single_line(
+    geometry: &mut Sketch2D,
+    points: &mut Vec<(SketchEntityId, [f64; 2])>,
+    (index, start_pos, end_pos, reference): (usize, [f64; 2], [f64; 2], bool),
+    entity_ids: &mut RecipeIdAllocator,
+) -> Result<(), PackageCodecError> {
+    let start = find_or_insert_point(geometry, points, start_pos, entity_ids)?;
+    let end = find_or_insert_point(geometry, points, end_pos, entity_ids)?;
+    if start == end {
+        return Ok(());
+    }
+    let id = SketchEntityId(allocate_id(entity_ids, "line")?);
+    let err = |error| inventor_error(format!("Inventor line {index}: {error}"));
+    geometry.add_line(id, [start, end]).map_err(err)?;
+    if reference {
+        geometry.set_curve_construction(&[id], true).map_err(err)?;
     }
     Ok(())
 }

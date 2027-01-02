@@ -57,6 +57,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
 }
 
 impl PartKernelEvaluator<'_> {
+    /// Verify that the encoded body reference `key` resolves against `body`.
     pub fn verify_body_reference(&self, body: &NamedSolid, key: &[u8]) -> Result<(), String> {
         match body {
             NamedSolid::Prism(body) => body
@@ -67,6 +68,7 @@ impl PartKernelEvaluator<'_> {
                 .map(|_| ()),
         }
     }
+    /// Resolve an encoded planar face reference `key` on `body` to its `SketchPlane`.
     pub fn resolve_planar_face(
         &self,
         body: &NamedSolid,
@@ -212,19 +214,14 @@ impl PartKernelEvaluator<'_> {
         if input.neutral.is_some() {
             return self.evaluate_two_sided_tapered_prism_outputs(feature, input);
         }
-        let Some(policy) = self.resolution else {
-            return Err(PartFeatureFailure::Unsupported(
-                "extrusion outputs: expected an explicit model resolution policy".into(),
-            ));
-        };
-        self.evaluate_certified_prism_outputs(feature, policy, input)
-            .map(|bodies| {
-                bodies
-                    .into_iter()
-                    .map(|body| NamedSolid::Prism(Box::new(body)))
-                    .collect()
-            })
-            .map_err(PartFeatureFailure::Kernel)
+        let policy = self.require_policy("extrusion outputs")?;
+        let bodies = self
+            .evaluate_certified_prism_outputs(feature, policy, input)
+            .map_err(PartFeatureFailure::Kernel)?;
+        Ok(bodies
+            .into_iter()
+            .map(|b| NamedSolid::Prism(Box::new(b)))
+            .collect())
     }
     pub(crate) fn evaluate_prism(
         &mut self,
@@ -232,6 +229,9 @@ impl PartKernelEvaluator<'_> {
         input: ResolvedSketchPrism<'_>,
     ) -> Result<NamedSolid, EvaluationFailure> {
         self.record_prism_evaluation();
+        if input.surface {
+            return self.evaluate_profile_sheet(feature, input);
+        }
         if input.neutral.is_some() {
             return self.evaluate_two_sided_tapered_prism(feature, input);
         }
@@ -415,11 +415,18 @@ impl PartKernelEvaluator<'_> {
     }
     delegate_named_body_eval! {
         @create
-        evaluate_derived_part(crate::feature::derived_part::ResolvedDerivedPart) => evaluate_named_derived_part;
         evaluate_boundary_patch(crate::feature::boundary_patch::ResolvedBoundaryPatch<'_>) => evaluate_named_boundary_patch;
         evaluate_freeform(crate::feature::freeform::ResolvedFreeform) => evaluate_named_freeform;
         evaluate_non_parametric_base(crate::feature::non_parametric_base::ResolvedNonParametricBase) => evaluate_named_non_parametric_base;
         evaluate_surfacing_feature(crate::feature::surfacing_feature::ResolvedSurfacingFeature) => evaluate_named_surfacing_feature;
+    }
+    pub(crate) fn evaluate_derived_part(
+        &mut self,
+        feature: FeatureId,
+        input: crate::feature::derived_part::ResolvedDerivedPart,
+    ) -> Result<Vec<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        self.record_evaluation();
+        self.evaluate_named_derived_part(feature, input)
     }
     pub(crate) fn evaluate_stitch(
         &mut self,

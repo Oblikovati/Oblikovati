@@ -59,6 +59,10 @@ impl RuntimeUpdater {
         sig_verifier: Option<Box<dyn NativeSignatureVerifier>>,
     ) -> Self {
         let ports = SharedPorts::from_boxed(fs, http, clock, cmd, sig_verifier);
+        Self::from_shared_ports(config, ports)
+    }
+
+    fn from_shared_ports(config: UpdateServiceConfig, ports: SharedPorts) -> Self {
         let status = ports.initial_status(&config);
         Self {
             config,
@@ -239,26 +243,36 @@ fn interpret_apply_outcome(
     status: &UpdateStatus,
     outcome: Result<ApplyOutcome, oblikovati_cli::updater::UpdaterError>,
 ) -> (SoftwareUpdateSnapshot, String, bool) {
-    let (detail, should_exit) = match outcome {
-        Ok(ApplyOutcome::Upgraded { version, .. }) => {
-            (format!("Upgraded to {version}; restarting..."), true)
-        }
-        Ok(ApplyOutcome::DeferredRestart { version, .. }) => (
-            format!("Scheduled upgrade to {version}; restarting..."),
-            true,
-        ),
-        Ok(ApplyOutcome::RolledBack { reason }) => (
-            format!("Upgrade rolled back automatically: {reason}"),
-            false,
-        ),
-        Ok(ApplyOutcome::ManagedByPackageManager(action)) => (
-            format!("Managed by package manager: run `{}`", action.command),
-            false,
-        ),
-        Err(err) => (format!("Upgrade failed: {err}"), false),
-    };
+    let (detail, should_exit) = apply_outcome_detail(outcome);
     let snap = project_snapshot(status, false, Some(detail.clone()));
     (snap, detail, should_exit)
+}
+
+fn apply_outcome_detail(
+    outcome: Result<ApplyOutcome, oblikovati_cli::updater::UpdaterError>,
+) -> (String, bool) {
+    match outcome {
+        Ok(ok) => apply_ok_detail(ok),
+        Err(err) => (format!("Upgrade failed: {err}"), false),
+    }
+}
+
+fn apply_ok_detail(outcome: ApplyOutcome) -> (String, bool) {
+    match outcome {
+        ApplyOutcome::Upgraded { version: v, .. } => {
+            (format!("Upgraded to {v}; restarting..."), true)
+        }
+        ApplyOutcome::DeferredRestart { version: v, .. } => {
+            (format!("Scheduled upgrade to {v}; restarting..."), true)
+        }
+        ApplyOutcome::RolledBack { reason: r } => {
+            (format!("Upgrade rolled back automatically: {r}"), false)
+        }
+        ApplyOutcome::ManagedByPackageManager(a) => (
+            format!("Managed by package manager: run `{}`", a.command),
+            false,
+        ),
+    }
 }
 
 fn resolve_runtime_version(version: &str) -> String {
@@ -288,26 +302,21 @@ fn format_check_outcome(
 
 /// Resolve `(active_path, backup_path, cli_verify_path)` for Linux, Windows, and macOS `.app` bundles.
 pub fn resolve_runtime_paths(exe: &Path) -> (PathBuf, PathBuf, PathBuf) {
-    let cli_name = if exe
+    let is_exe = exe
         .extension()
-        .is_some_and(|ext| ext.eq_ignore_ascii_case("exe"))
-    {
+        .is_some_and(|e| e.eq_ignore_ascii_case("exe"));
+    let cli = if is_exe {
         "oblikovati-cli.exe"
     } else {
         "oblikovati-cli"
     };
-    let cli_verify_path = exe
+    let cli_path = exe
         .parent()
-        .map_or_else(|| PathBuf::from(cli_name), |dir| dir.join(cli_name));
+        .map_or_else(|| PathBuf::from(cli), |d| d.join(cli));
     if let Some(bundle) = macos_enclosing_app_bundle(exe) {
-        let backup = macos_backup_bundle(bundle);
-        return (bundle.to_path_buf(), backup, cli_verify_path);
+        return (bundle.to_path_buf(), macos_backup_bundle(bundle), cli_path);
     }
-    (
-        exe.to_path_buf(),
-        exe.with_extension("bak"),
-        cli_verify_path,
-    )
+    (exe.to_path_buf(), exe.with_extension("bak"), cli_path)
 }
 
 fn macos_enclosing_app_bundle(exe: &Path) -> Option<&Path> {
@@ -398,11 +407,8 @@ impl SharedPorts {
 }
 
 fn default_runtime_config(version: &str) -> UpdateServiceConfig {
-    let current_version = resolve_runtime_version(version);
-    let channel = channel_for_version(&current_version);
-    let (manifest_url, signature_url) = resolve_feed_urls(channel, None, None);
-    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("oblikovati"));
-    let (active_path, backup_path, cli_verify_path) = resolve_runtime_paths(&exe);
+    let (current_version, channel, manifest_url, signature_url) = runtime_feed(version);
+    let (exe, active_path, backup_path, cli_verify_path) = current_runtime_paths();
     UpdateServiceConfig {
         current_version,
         channel,
@@ -421,12 +427,20 @@ fn default_runtime_config(version: &str) -> UpdateServiceConfig {
     }
 }
 
-fn channel_for_version(version: &str) -> UpdateChannel {
-    if version.contains("-nightly.") {
-        UpdateChannel::Nightly
-    } else {
-        UpdateChannel::Stable
-    }
+fn runtime_feed(version: &str) -> (String, UpdateChannel, String, String) {
+    let current = resolve_runtime_version(version);
+    let channel = match current.contains("-nightly.") {
+        true => UpdateChannel::Nightly,
+        false => UpdateChannel::Stable,
+    };
+    let (manifest_url, signature_url) = resolve_feed_urls(channel, None, None);
+    (current, channel, manifest_url, signature_url)
+}
+
+fn current_runtime_paths() -> (PathBuf, PathBuf, PathBuf, PathBuf) {
+    let exe = std::env::current_exe().unwrap_or_else(|_| PathBuf::from("oblikovati"));
+    let (active, backup, cli) = resolve_runtime_paths(&exe);
+    (exe, active, backup, cli)
 }
 
 fn resolve_staging_dir() -> PathBuf {
@@ -442,12 +456,6 @@ fn project_snapshot(
     detail_override: Option<String>,
 ) -> SoftwareUpdateSnapshot {
     let action = status.origin.package_manager_action(status.channel);
-    let progress = match status.phase {
-        UpdatePhase::Downloading => Some(0.5),
-        UpdatePhase::ReadyToApply => Some(1.0),
-        _ => None,
-    };
-    let status_detail = detail_override.unwrap_or_else(|| default_phase_detail(status));
     SoftwareUpdateSnapshot {
         current_version: status.current_version.clone(),
         channel: status.channel.as_str().to_owned(),
@@ -456,10 +464,18 @@ fn project_snapshot(
         privileged_package_command: action.and_then(|a| a.privileged_command),
         available_version: status.available.as_ref().map(|a| a.product_version.clone()),
         release_notes_summary: String::new(),
-        download_progress: progress,
+        download_progress: phase_download_progress(status.phase),
         ready_to_apply: status.phase == UpdatePhase::ReadyToApply,
         has_unsaved_documents,
-        status_detail,
+        status_detail: detail_override.unwrap_or_else(|| default_phase_detail(status)),
+    }
+}
+
+const fn phase_download_progress(phase: UpdatePhase) -> Option<f32> {
+    match phase {
+        UpdatePhase::Downloading => Some(0.5),
+        UpdatePhase::ReadyToApply => Some(1.0),
+        _ => None,
     }
 }
 

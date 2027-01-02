@@ -6,6 +6,7 @@ use super::{
     SketchConstraintKind, SketchConstraintSlice,
     constraint_meta::constraint_meta,
     dimension_measure::{AUTOMATIC, MEASURE_FIELD, MEASURES},
+    line_midpoint::MIDPOINTS,
 };
 use oblikovati_command_core::{
     CommandToken, InteractiveTool, PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec,
@@ -27,6 +28,7 @@ pub(super) fn create_constraint_tool(
         mode,
         entities: Vec::new(),
         points: 0,
+        midpoints: Vec::new(),
         value: String::new(),
         driven: false,
         measure: AUTOMATIC.into(),
@@ -41,6 +43,8 @@ struct SketchConstraintTool {
     entities: Vec<String>,
     /// How many of the picks are sketch points.
     points: usize,
+    /// The picked lines and arcs that stand for their midpoint.
+    midpoints: Vec<String>,
     /// The typed dimension; empty means the measured size.
     value: String,
     /// The dimension shows the size and does not set it.
@@ -70,13 +74,35 @@ impl SketchConstraintTool {
         }
     }
 
+    fn gives_direction(&self) -> bool {
+        SketchConstraintSlice::new(self.kind).relates_handles()
+    }
+
+    /// A line that is fixed, or that comes after a point, cannot be horizontal by itself.
+    fn takes_midpoint(&self, role: &str) -> bool {
+        match role {
+            SketchConstraintSlice::FIXED_MIDPOINT_ROLE => self.gives_direction(),
+            SketchConstraintSlice::MIDPOINT_ROLE => self.gives_direction() && self.points > 0,
+            SketchConstraintSlice::ARC_MIDPOINT_ROLE => {
+                self.is_dimension() || self.gives_direction()
+            }
+            _ => false,
+        }
+    }
+
+    /// The midpoint of an arc and the arc itself are two different picks.
+    fn has_pick(&self, id: &String, is_midpoint: bool) -> bool {
+        let picks = self.entities.iter().filter(|held| *held == id).count();
+        let midpoints = self.midpoints.iter().filter(|held| *held == id).count();
+        match is_midpoint {
+            true => midpoints > 0,
+            false => picks > midpoints,
+        }
+    }
+
     /// One line can be horizontal or vertical, but one point can not.
     fn needed(&self) -> usize {
-        let direction = matches!(
-            self.kind,
-            SketchConstraintKind::Horizontal | SketchConstraintKind::Vertical
-        );
-        if direction && self.points > 0 {
+        if self.gives_direction() && self.points > 0 {
             return 2;
         }
         constraint_meta(self.kind).min_entities
@@ -84,13 +110,17 @@ impl SketchConstraintTool {
 
     fn select(&mut self, id: &str, role: &str) -> ToolStepOutcome {
         let id = id.split('@').next().unwrap_or(id).to_owned();
-        if self.entities.contains(&id) {
+        let is_midpoint = self.takes_midpoint(role);
+        if self.has_pick(&id, is_midpoint) {
             return self.reject(format_args!(
                 "expected a different entity, got {id:?} again"
             ));
         }
+        if is_midpoint {
+            self.midpoints.push(id.clone());
+        }
         self.entities.push(id);
-        self.points += usize::from(role == SKETCH_POINT_ROLE);
+        self.points += usize::from(is_midpoint || role == SKETCH_POINT_ROLE);
         self.dim_focused = self.is_dimension();
         // A dimension waits for its value, or for one more entity.
         if !self.is_dimension() && self.entities.len() >= self.needed() {
@@ -122,26 +152,51 @@ impl SketchConstraintTool {
             selected_count: self.entities.len(),
         }];
         if self.is_dimension() {
-            controls.push(PanelControlSpec::TextInput {
-                id: "value".into(),
-                label: "Size (optional)".into(),
-                value: self.value.clone(),
-                required: false,
-            });
-            controls.push(PanelControlSpec::EnumChoice {
-                id: MEASURE_FIELD.into(),
-                label: "Measure".into(),
-                options: MEASURES.map(String::from).to_vec(),
-                selected: self.measure.clone(),
-                radio: false,
-            });
-            controls.push(PanelControlSpec::Toggle {
-                id: "driven".into(),
-                label: "Driven".into(),
-                checked: self.driven,
-            });
+            self.push_dimension_controls(&mut controls);
         }
         controls
+    }
+
+    fn push_dimension_controls(&self, controls: &mut Vec<PanelControlSpec>) {
+        controls.push(PanelControlSpec::TextInput {
+            id: "value".into(),
+            label: "Size (optional)".into(),
+            value: self.value.clone(),
+            required: false,
+        });
+        controls.push(PanelControlSpec::EnumChoice {
+            id: MEASURE_FIELD.into(),
+            label: "Measure".into(),
+            options: MEASURES.map(String::from).to_vec(),
+            selected: self.measure.clone(),
+            radio: false,
+        });
+        controls.push(PanelControlSpec::Toggle {
+            id: "driven".into(),
+            label: "Driven".into(),
+            checked: self.driven,
+        });
+    }
+
+    fn edit_dimension_field(
+        &mut self,
+        field_id: &str,
+        value: &PanelValue,
+    ) -> Option<ToolStepOutcome> {
+        match (field_id, value) {
+            ("value", PanelValue::Expression(raw) | PanelValue::Text(raw)) => {
+                Some(self.set_value(raw.clone()))
+            }
+            (MEASURE_FIELD, PanelValue::Choice(m)) if MEASURES.contains(&m.as_str()) => {
+                self.measure = m.clone();
+                Some(self.proceed("Option changed"))
+            }
+            ("driven", PanelValue::Toggle(on)) => {
+                self.driven = *on;
+                Some(self.proceed("Option changed"))
+            }
+            _ => None,
+        }
     }
 }
 
@@ -179,6 +234,9 @@ impl InteractiveTool for SketchConstraintTool {
     fn commit_values(&self) -> BTreeMap<String, PanelValue> {
         let entities = PanelValue::Selection(self.entities.clone());
         let mut values = BTreeMap::from([("entities".to_owned(), entities)]);
+        if !self.midpoints.is_empty() {
+            values.insert(MIDPOINTS.into(), PanelValue::Text(self.midpoints.join(",")));
+        }
         if self.is_dimension() {
             values.insert("value".into(), PanelValue::Expression(self.value.clone()));
             values.insert(
@@ -210,32 +268,21 @@ impl InteractiveTool for SketchConstraintTool {
     }
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
-        match (field_id, value) {
-            ("entities", PanelValue::Selection(ids)) => {
-                self.entities = ids;
-                self.points = 0;
-                self.dim_focused = self.is_dimension() && !self.entities.is_empty();
-                self.proceed("Selection changed")
-            }
-            ("value", PanelValue::Expression(raw) | PanelValue::Text(raw))
-                if self.is_dimension() =>
-            {
-                self.set_value(raw)
-            }
-            (MEASURE_FIELD, PanelValue::Choice(measure))
-                if self.is_dimension() && MEASURES.contains(&measure.as_str()) =>
-            {
-                self.measure = measure;
-                self.proceed("Option changed")
-            }
-            ("driven", PanelValue::Toggle(on)) if self.is_dimension() => {
-                self.driven = on;
-                self.proceed("Option changed")
-            }
-            (_, value) => self.reject(format_args!(
-                "expected a field of this constraint, got {field_id:?} = {value:?}"
-            )),
+        if let ("entities", PanelValue::Selection(ids)) = (field_id, &value) {
+            self.entities = ids.clone();
+            self.midpoints.retain(|line| ids.contains(line));
+            self.points = self.midpoints.len();
+            self.dim_focused = self.is_dimension() && !self.entities.is_empty();
+            return self.proceed("Selection changed");
         }
+        if self.is_dimension()
+            && let Some(outcome) = self.edit_dimension_field(field_id, &value)
+        {
+            return outcome;
+        }
+        self.reject(format_args!(
+            "expected a field of this constraint, got {field_id:?} = {value:?}"
+        ))
     }
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {

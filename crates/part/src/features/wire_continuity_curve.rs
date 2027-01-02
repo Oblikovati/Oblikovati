@@ -1,15 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Curve-endpoint continuity sampling and shared continuity math helpers (#4304).
 
-use super::wire_helpers::wire_err;
+use super::{wire_continuity::RatedSample, wire_helpers::wire_err};
 use crate::{
     eval::EvaluatedPart,
     kernel::{
         NamedSolid,
         body_queries::{EDGE_EVAL_CURVATURE, EDGE_EVAL_POINT},
     },
-    tolerances::SINGULARITY_TOL,
-    vec3::{dist, dot},
+    tolerances::{CONFUSION_TOL, SINGULARITY_TOL},
+    vec3::{dist, dot, norm as length_of},
 };
 use oblikovati_api::wire::{
     AnalysisContinuityArgs, CURVATURE_NORM_MAX, CURVATURE_NORM_RELATIVE, CURVATURE_NORM_SUM,
@@ -39,9 +39,11 @@ impl CurvatureNormMode {
         }
     }
 
-    pub(super) fn diff(self, ka: f64, kb: f64) -> f64 {
+    /// The difference of two curvatures, 0 when it is not more than `same`. Two flat sides
+    /// have only rounding noise, and the ratio of two noise values has no meaning (#4432).
+    pub(super) fn diff(self, (ka, kb): (f64, f64), same: f64) -> f64 {
         let num = (ka - kb).abs();
-        if ka.abs() <= SINGULARITY_TOL && kb.abs() <= SINGULARITY_TOL {
+        if num <= same.max(SINGULARITY_TOL) {
             return 0.0;
         }
         let denom = match self {
@@ -57,13 +59,25 @@ impl CurvatureNormMode {
     }
 }
 
+/// The largest curvature difference that nobody can measure along a seam: the two sides stay
+/// in the linear tolerance of each other over the length of the seam (sagitta `k * l^2 / 8`).
+pub(super) fn same_curvature_limit(seam_points: &[f64]) -> f64 {
+    let point = |i: usize| [0, 1, 2].map(|axis| seam_points[3 * i + axis]);
+    let count = seam_points.len() / 3;
+    let length: f64 = (1..count).map(|i| dist(point(i - 1), point(i))).sum();
+    if length <= CONFUSION_TOL {
+        return 0.0;
+    }
+    8.0 * CONFUSION_TOL / (length * length)
+}
+
 pub(super) fn sample_curve_endpoints(
     solid_a: &NamedSolid,
     solid_b: &NamedSolid,
     evaluated: &EvaluatedPart,
     args: &AnalysisContinuityArgs,
     norm: CurvatureNormMode,
-) -> Result<ContinuitySample, DomainError> {
+) -> Result<RatedSample, DomainError> {
     let ea = resolve_edge_key(solid_a, evaluated, &args.a.edge_key)?;
     let eb = resolve_edge_key(solid_b, evaluated, &args.b.edge_key)?;
     let ((ta, a_end), (tb, b_start)) = choose_endpoints(
@@ -76,21 +90,29 @@ pub(super) fn sample_curve_endpoints(
     Ok(build_curve_sample(ta, jet_a, jet_b, norm))
 }
 
+/// The end of a curve: its place, its direction, its curvature (1/cm), and the change of the
+/// curvature vector along the direction (1/cm²).
+type CurveEnd = ([f64; 3], [f64; 3], f64, [f64; 3]);
+
 fn build_curve_sample(
     t: f64,
-    (point_a, dir_a, ka): ([f64; 3], [f64; 3], f64),
-    (point_b, dir_b, kb): ([f64; 3], [f64; 3], f64),
+    (point_a, dir_a, ka, rate_a): CurveEnd,
+    (point_b, dir_b, kb, rate_b): CurveEnd,
     norm: CurvatureNormMode,
-) -> ContinuitySample {
-    ContinuitySample {
+) -> RatedSample {
+    let sample = ContinuitySample {
         t,
         point_a,
         point_b,
         g0_gap: dist(point_a, point_b),
         g1_angle_deg: angle_between_deg(dir_a, dir_b),
-        g2_curv_diff: norm.diff(ka, kb),
-        g3_rate_diff: 0.0,
-    }
+        g2_curv_diff: norm.diff((ka, kb), 0.0),
+        g3_rate_diff: dist(rate_a, rate_b),
+    };
+    // The rates of two curves are vectors, which can also have different directions.
+    let larger = length_of(rate_a).max(length_of(rate_b));
+    let rates = [larger, larger - sample.g3_rate_diff];
+    RatedSample::of_sides(sample, [0.0; 3], [ka, kb], rates)
 }
 
 type EndpointPair = ((f64, bool), (f64, bool));
@@ -114,22 +136,31 @@ fn choose_endpoints(
     Ok((best.0, best.1))
 }
 
+fn eval_edge(
+    solid: &NamedSolid,
+    ev: &EvaluatedPart,
+    key: &str,
+    mode: &str,
+    params: &[f64],
+) -> Result<crate::kernel::BodyEdgeEvaluateOutput, DomainError> {
+    solid
+        .body_edge_evaluate(ev.scope(), ev.document_guid(), key, mode, params)
+        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))
+}
+
 fn edge_end_points(
     solid: &NamedSolid,
     ev: &EvaluatedPart,
     key: &str,
 ) -> Result<([f64; 2], [[f64; 3]; 2]), DomainError> {
-    let (scope, guid) = (ev.scope(), ev.document_guid());
-    let r0 = solid
-        .body_edge_evaluate(scope, guid, key, EDGE_EVAL_POINT, &[])
-        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
-    let out = solid
-        .body_edge_evaluate(scope, guid, key, EDGE_EVAL_POINT, &r0.param_range)
-        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
+    let r0 = eval_edge(solid, ev, key, EDGE_EVAL_POINT, &[])?;
+    let out = eval_edge(solid, ev, key, EDGE_EVAL_POINT, &r0.param_range)?;
     let pts = out.points.unwrap_or_default();
     if pts.len() < 6 {
-        let msg = format!("pts {pts:?}: expected 6 coords");
-        return Err(wire_err(METHOD_ANALYSIS_CONTINUITY, msg));
+        return Err(wire_err(
+            METHOD_ANALYSIS_CONTINUITY,
+            format!("pts {pts:?}: expected 6 coords"),
+        ));
     }
     Ok((
         r0.param_range,
@@ -155,26 +186,23 @@ fn eval_curve_jet(
     key: &str,
     t: f64,
     keep_sign: bool,
-) -> Result<([f64; 3], [f64; 3], f64), DomainError> {
-    let out = solid
-        .body_edge_evaluate(
-            ev.scope(),
-            ev.document_guid(),
-            key,
-            EDGE_EVAL_CURVATURE,
-            &[t],
-        )
-        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
+) -> Result<CurveEnd, DomainError> {
+    let out = eval_edge(solid, ev, key, EDGE_EVAL_CURVATURE, &[t])?;
     let pt = first_xyz(out.points.as_deref())?;
     let t0 = first_xyz(out.tangents.as_deref())?;
+    let rate = solid
+        .body_edge_curvature_rate(ev.scope(), ev.document_guid(), key, t)
+        .map_err(|e| wire_err(METHOD_ANALYSIS_CONTINUITY, e))?;
     Ok((
         pt,
         oriented_tangent(t0, keep_sign),
         first_curvature(out.curvatures.as_deref()),
+        oriented_tangent(rate.unwrap_or_default(), keep_sign),
     ))
 }
 
-/// Keep the edge tangent, or reverse it when the joint runs against the edge direction.
+/// Keep the edge tangent, or reverse it when the joint runs against the edge direction. The change
+/// of the curvature also gets the other sign, because it is for each centimeter in this direction.
 pub(super) fn oriented_tangent(tangent: [f64; 3], keep_sign: bool) -> [f64; 3] {
     if keep_sign {
         tangent
@@ -221,10 +249,7 @@ pub(super) fn unit_or_x(v: [f64; 3]) -> [f64; 3] {
 }
 
 pub(super) fn angle_between_deg(a: [f64; 3], b: [f64; 3]) -> f64 {
-    dot(unit_or_x(a), unit_or_x(b))
-        .clamp(-1.0, 1.0)
-        .acos()
-        .to_degrees()
+    crate::locators::angle_between([unit_or_x(a), unit_or_x(b)]).to_degrees()
 }
 
 pub(super) fn uniform_params(range: [f64; 2], count: usize) -> Vec<f64> {

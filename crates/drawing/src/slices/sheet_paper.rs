@@ -136,20 +136,23 @@ pub(super) fn set_paper(
     typed: [f64; 2],
 ) -> Result<(), DomainError> {
     let refusal = |cause: String| wire_err("sheet", cause);
-    let sides = paper_mm(size, orientation, typed);
-    let sides = sides.ok_or_else(|| refusal(format!("one of {PAPER_SIZES:?}, got {size:?}")))?;
-    let orientation = orientation.to_ascii_lowercase();
-    let paper = DrawingSheetRecipe::with_paper(&edit.name, &api_size(size), &orientation, sides);
-    let paper = paper.map_err(|cause| refusal(cause.to_string()))?;
-    let has_label = paper.size == SHEET_SIZE_CUSTOM && size != CUSTOM_MM;
-    edit.size_preset = if has_label {
-        size.to_owned()
-    } else {
-        String::new()
-    };
+    let sides = paper_mm(size, orientation, typed)
+        .ok_or_else(|| refusal(format!("one of {PAPER_SIZES:?}, got {size:?}")))?;
+    let orient = orientation.to_ascii_lowercase();
+    let paper = DrawingSheetRecipe::with_paper(&edit.name, &api_size(size), &orient, sides)
+        .map_err(|cause| refusal(cause.to_string()))?;
+    edit.size_preset = custom_size_preset(paper.size, size);
     (edit.size, edit.orientation) = (paper.size, paper.orientation);
     [edit.width_mm, edit.height_mm] = [paper.width_mm, paper.height_mm];
     Ok(())
+}
+
+fn custom_size_preset(paper_size: oblikovati_api::types::SheetSize, size: &str) -> String {
+    if paper_size == SHEET_SIZE_CUSTOM && size != CUSTOM_MM {
+        size.to_owned()
+    } else {
+        String::new()
+    }
 }
 
 pub(super) fn orientation_label(sheet: &DrawingSheetRecipe) -> &'static str {

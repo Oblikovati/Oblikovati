@@ -60,30 +60,13 @@ impl TransientBrepRegistry {
     pub fn surfacing_metrics(&self, handle: i64) -> Result<SurfacingBodyMetrics, String> {
         let shape = self.shape(handle)?;
         let surface_area = surface_area(shape)?;
-        let mut vprops = GProps::new();
-        let volume = if BRepGProp::volume_properties(shape, &mut vprops, true, false, false).is_ok()
-        {
-            let m = vprops.mass();
-            if m.is_finite() { m.abs() } else { 0.0 }
-        } else {
-            0.0
-        };
-        let mut bounds = BoundingBox3::default();
-        BRepBndLib::add_optimal(shape, &mut bounds, false, false)
-            .map_err(|cause| format!("transient body {handle} bounds: {cause}"))?;
-        let limits = bounds
-            .get()
-            .map_err(|cause| format!("transient body {handle} bounds extent: {cause}"))?;
-        if limits.iter().any(|v| !v.is_finite()) {
-            return Err(format!(
-                "transient body {handle} bounds {limits:?}: expected finite coordinates"
-            ));
-        }
+        let volume = shape_volume(shape);
+        let (bbox_min, bbox_max) = finite_bounds(shape, handle)?;
         Ok(SurfacingBodyMetrics {
             surface_area,
             volume,
-            bbox_min: [limits[0], limits[1], limits[2]],
-            bbox_max: [limits[3], limits[4], limits[5]],
+            bbox_min,
+            bbox_max,
         })
     }
 
@@ -125,4 +108,32 @@ impl TransientBrepRegistry {
         let mirrored = mirror_brep_body_across_plane(&source, plane)?;
         self.create_from_model_definition(&mirrored)
     }
+}
+
+fn shape_volume(shape: &Shape) -> f64 {
+    let mut vprops = GProps::new();
+    if BRepGProp::volume_properties(shape, &mut vprops, true, false, false).is_ok() {
+        let m = vprops.mass();
+        if m.is_finite() { m.abs() } else { 0.0 }
+    } else {
+        0.0
+    }
+}
+
+fn finite_bounds(shape: &Shape, handle: i64) -> Result<([f64; 3], [f64; 3]), String> {
+    let mut bounds = BoundingBox3::default();
+    BRepBndLib::add_optimal(shape, &mut bounds, false, false)
+        .map_err(|cause| format!("transient body {handle} bounds: {cause}"))?;
+    let limits = bounds
+        .get()
+        .map_err(|cause| format!("transient body {handle} bounds extent: {cause}"))?;
+    if limits.iter().any(|v| !v.is_finite()) {
+        return Err(format!(
+            "transient body {handle} bounds {limits:?}: expected finite coordinates"
+        ));
+    }
+    Ok((
+        [limits[0], limits[1], limits[2]],
+        [limits[3], limits[4], limits[5]],
+    ))
 }

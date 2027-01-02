@@ -153,6 +153,10 @@ impl<'a, Definition, Failure> FeatureReplayController<'a, Definition, Failure> {
     }
 
     fn unavailable_drivers(&self, feature: &AuthoredFeature<Definition>) -> Vec<FeatureId> {
+        // A grounded plane does not read its sources (#4432).
+        if feature.plane_display.holds_frame() {
+            return Vec::new();
+        }
         feature
             .reads
             .feature_drivers()

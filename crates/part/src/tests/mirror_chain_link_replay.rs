@@ -156,6 +156,7 @@ fn commit_extrude(
         1
     };
     let prism = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version,
         sketch,
         selection: primary,
@@ -170,6 +171,7 @@ fn commit_extrude(
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         extent: None,

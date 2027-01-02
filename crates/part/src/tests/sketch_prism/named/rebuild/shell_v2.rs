@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Verify v2 Shell directions (Inside, Outside, Both), per-face thickness overrides, and Rounded join type.
 use super::*;
+use crate::kernel::{FaceChain, FaceGraph};
 use crate::tests::harness::oblikovati_martensite::CertifiedNamedSolidEvaluator;
 use crate::tests::harness::oblikovati_model::feature::{
     FeatureEvaluationStatus,
@@ -187,17 +188,14 @@ fn shell_v2_directions_overrides_and_rounded_type() {
         })
         .expect("expected cylindrical fillet face")
         .clone();
-    let chain = filleted
-        .shell_tangent_face_chain(&h5, document(), &cyl_face)
-        .unwrap();
+    let graph = FaceGraph::of(filleted, &h5, document()).unwrap();
+    let chain = graph.chain(&cyl_face, FaceChain::ShellTangent).unwrap();
     assert_eq!(
         chain.len(),
         3,
         "expected cylindrical fillet + 2 tangent planes"
     );
-    let planar_only = filleted
-        .shell_tangent_face_chain(&h5, document(), &chain[1])
-        .unwrap();
+    let planar_only = graph.chain(&chain[1], FaceChain::ShellTangent).unwrap();
     assert_eq!(planar_only.len(), 1);
 
     let tok = h5.begin("Shell3Faces").unwrap();

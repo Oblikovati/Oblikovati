@@ -63,26 +63,30 @@ impl DimensionPropertiesUi {
             self.shown = None;
             return;
         };
-        let key = |shown: &GuiDimensionProperties| (shown.document, shown.parameter);
+        if self.shown.as_ref() == Some(new) {
+            return;
+        }
+        self.apply_host_update(new);
+        self.shown = Some(new.clone());
+    }
+
+    fn apply_host_update(&mut self, new: &GuiDimensionProperties) {
+        let key = |s: &GuiDimensionProperties| (s.document, s.parameter);
         match &self.shown {
-            Some(old) if old == new => return,
             Some(old) if new.differs_in_refusal(old) => {
-                // The document did not take the values, thus the user can apply them again.
                 self.dimension.dirty |= new.refusal.is_some();
                 self.focus_name = true;
             }
             Some(old) if key(old) == key(new) => {
                 self.dimension.applied(new);
-                self.document = DocumentDraft::of(&new.settings);
+                self.document = DocumentDraft::shown_in(new);
             }
             _ => {
                 self.dimension = DimensionDraft::of(new);
-                self.document = DocumentDraft::of(&new.settings);
-                self.focus_name = true;
-                self.show_dimension = true;
+                self.document = DocumentDraft::shown_in(new);
+                (self.focus_name, self.show_dimension) = (true, true);
             }
         }
-        self.shown = Some(new.clone());
     }
 
     pub(crate) fn draw(
@@ -96,22 +100,28 @@ impl DimensionPropertiesUi {
             return;
         };
         Self::fit_dockable(ui, WINDOW, POSITION, SIZE);
-        let mut open = true;
-        let mut asked = None;
-        Self::dockable_window(ui, WINDOW, &mut open).build(|| {
-            crate::accessibility::record_dialog(ui, WINDOW);
-            let body = [0., -FOOTER_HEIGHT];
-            ui.child_window("##dimension-pages")
-                .size(body)
-                .build(|| self.draw_pages(ui, &shown));
-            ui.separator();
-            asked = self.draw_footer(ui, &shown);
-            if self.draw_refusal(ui, &shown) {
-                asked = Some(GuiDimensionAction::DismissRefusal);
-            }
-        });
+        let (mut open, mut asked) = (true, None);
+        Self::dockable_window(ui, WINDOW, &mut open)
+            .build(|| asked = self.draw_window_body(ui, &shown));
         let closed = (!open).then_some(GuiDimensionAction::CloseProperties);
         actions.extend(asked.or(closed).map(GuiShellAction::Dimension));
+    }
+
+    fn draw_window_body(
+        &mut self,
+        ui: &Ui,
+        shown: &GuiDimensionProperties,
+    ) -> Option<GuiDimensionAction> {
+        crate::accessibility::record_dialog(ui, WINDOW);
+        ui.child_window("##dimension-pages")
+            .size([0., -FOOTER_HEIGHT])
+            .build(|| self.draw_pages(ui, shown));
+        ui.separator();
+        let mut asked = self.draw_footer(ui, shown);
+        if self.draw_refusal(ui, shown) {
+            asked = Some(GuiDimensionAction::DismissRefusal);
+        }
+        asked
     }
 
     fn draw_pages(&mut self, ui: &Ui, shown: &GuiDimensionProperties) {
@@ -133,22 +143,26 @@ impl DimensionPropertiesUi {
         ui: &Ui,
         shown: &GuiDimensionProperties,
     ) -> Option<GuiDimensionAction> {
-        let is_free = !self.refused;
         let mut asked = None;
         if button(ui, "OK", true) {
-            let change = self.change(shown, true);
-            asked = Some(change.unwrap_or(GuiDimensionAction::CloseProperties));
+            let close = GuiDimensionAction::CloseProperties;
+            asked = Some(self.change(shown, true).unwrap_or(close));
         }
         ui.same_line();
         if button(ui, "Apply", self.dimension.dirty || self.document.dirty) {
             asked = self.change(shown, false);
         }
         ui.same_line();
-        let escape = is_free && ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape);
-        if button(ui, "Cancel", true) || escape {
+        if self.cancel_requested(ui) {
             asked = Some(GuiDimensionAction::CloseProperties);
         }
         asked
+    }
+
+    fn cancel_requested(&self, ui: &Ui) -> bool {
+        let escape =
+            !self.refused && ui.is_window_focused() && ui.is_key_pressed_no_repeat(Key::Escape);
+        button(ui, "Cancel", true) || escape
     }
 
     /// The changes of both pages; `None` when the user changed nothing that can be applied.
@@ -158,14 +172,27 @@ impl DimensionPropertiesUi {
         close: bool,
     ) -> Option<GuiDimensionAction> {
         let settings = self.document.dirty.then(|| self.document.change());
-        let dimension = self.dimension.dirty.then(|| self.dimension.change(shown));
-        let dimension = dimension.flatten();
+        let dimension = self
+            .dimension
+            .dirty
+            .then(|| self.dimension.change(shown))
+            .flatten();
         if settings.is_none() && dimension.is_none() {
             return None;
         }
-        // A page with a field that has no number stays as the user typed it.
         self.dimension.dirty &= dimension.is_none();
         self.document.dirty = false;
+        Some(Self::apply_properties_action(
+            shown, settings, dimension, close,
+        ))
+    }
+
+    fn apply_properties_action(
+        shown: &GuiDimensionProperties,
+        settings: Option<oblikovati_api::wire::ParameterSettingsInfo>,
+        dimension: Option<GuiDimensionChange>,
+        close: bool,
+    ) -> GuiDimensionAction {
         let change = GuiDimensionPropertiesChange {
             document: shown.document,
             parameter: shown.parameter,
@@ -173,7 +200,7 @@ impl DimensionPropertiesUi {
             dimension,
             close,
         };
-        Some(GuiDimensionAction::ApplyProperties(Box::new(change)))
+        GuiDimensionAction::ApplyProperties(Box::new(change))
     }
 
     /// The window with the cause of a refusal; true when the user closed it.
@@ -189,18 +216,22 @@ impl DimensionPropertiesUi {
         let Some(_modal) = ui.modal_dialog(CHANGE) else {
             return false;
         };
-        ui.plain_text("Problems were found while this command ran.");
-        let details = ui.tree_node("Details");
-        crate::accessibility::record_tree_item(ui, "Details", true);
-        if details.is_some() {
-            ui.plain_text(cause);
-        }
-        let closed = ui.push_button("Cancel") || ui.is_key_pressed_no_repeat(Key::Escape);
-        if closed {
-            ui.close_current_popup();
-        }
-        closed
+        draw_refusal_body(ui, cause)
     }
+}
+
+fn draw_refusal_body(ui: &Ui, cause: &str) -> bool {
+    ui.plain_text("Problems were found while this command ran.");
+    let details = ui.tree_node("Details");
+    crate::accessibility::record_tree_item(ui, "Details", true);
+    if details.is_some() {
+        ui.plain_text(cause);
+    }
+    let closed = ui.push_button("Cancel") || ui.is_key_pressed_no_repeat(Key::Escape);
+    if closed {
+        ui.close_current_popup();
+    }
+    closed
 }
 
 /// A list with the numbers of decimals; true when the user chose a different number.

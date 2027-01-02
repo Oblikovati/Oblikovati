@@ -305,15 +305,13 @@ fn exercise_engine_accessors(engine: &mut GuiFrameEngine) {
         engine.command_window().is_open(),
         engine.command_search_declarative().query().len(),
         engine.command_search_declarative_mut().open(),
-        engine.quick_access_declarative().pinned_commands().len(),
-        engine
-            .quick_access_declarative_mut()
-            .pinned_commands()
-            .len(),
+        engine.pin_quick_access_command("Create.Revolve"),
+        engine.unpin_quick_access_command("Create.Revolve"),
         engine.model_browser_declarative().is_open(),
         engine.software_update().is_open(),
         engine.software_update_mut().is_open(),
-        engine.ribbon_declarative_mut().active_tab(),
+        engine.select_ribbon_tab_by_name("Tools"),
+        engine.active_ribbon_tab_label(),
     );
 }
 

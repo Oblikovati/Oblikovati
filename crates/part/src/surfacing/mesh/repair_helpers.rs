@@ -7,7 +7,7 @@ use super::{
     io::{TriangleMesh, triangle_normal},
 };
 use crate::surfacing::primary_surfaces::{
-    orthogonal_unit, vec_add, vec_cross, vec_dist, vec_dot, vec_normalize, vec_scale, vec_sub,
+    orthogonal_unit, vec_add, vec_cross, vec_dot, vec_normalize, vec_scale, vec_sub,
 };
 use oblikovati_foundation::PlanarRegion;
 use std::collections::{BTreeMap, BTreeSet};
@@ -52,54 +52,76 @@ pub(crate) fn trace_boundary_loop(
     start: usize,
     first_next: usize,
     next_map: &BTreeMap<usize, Vec<usize>>,
-    visited_edges: &mut BTreeSet<(usize, usize)>,
+    visited: &mut BTreeSet<(usize, usize)>,
 ) -> Option<Vec<usize>> {
-    let mut loop_verts = vec![start];
-    let mut curr = first_next;
-    visited_edges.insert((start, curr));
-
+    let (mut loop_verts, mut curr) = (vec![start], first_next);
+    visited.insert((start, curr));
     while curr != start {
         if loop_verts.contains(&curr) {
             return None;
         }
         loop_verts.push(curr);
-        let next = next_map
-            .get(&curr)?
-            .iter()
-            .copied()
-            .find(|&n| !visited_edges.contains(&(curr, n)))?;
-        visited_edges.insert((curr, next));
-        curr = next;
+        let cands = next_map.get(&curr)?;
+        curr = cands.iter().copied().find(|&n| visited.insert((curr, n)))?;
     }
     (loop_verts.len() >= 3).then_some(loop_verts)
 }
 
-/// The triangles that close a loop, on the plane that fits it best. A loop that crosses itself on
-/// that plane has no flat patch.
-pub(crate) fn triangulate_boundary_loop(
-    verts: &[[f64; 3]],
-    loop_verts: &[usize],
-) -> Result<Vec<[usize; 3]>, String> {
-    let (tx, ty) = loop_projection_frame(verts, loop_verts).ok_or_else(|| {
-        format!(
-            "hole with {} border edges: expected a loop with an area",
-            loop_verts.len()
-        )
-    })?;
-    let origin = verts[loop_verts[0]];
-    let flat = |vertex: &usize| {
-        let offset = vec_sub(verts[*vertex], origin);
-        [vec_dot(offset, tx), vec_dot(offset, ty)]
-    };
-    let patch = PlanarRegion::new(loop_verts.iter().map(flat).collect(), Vec::new());
-    let triangles = patch.triangles().map_err(|cause| cause.to_string())?;
-    Ok(triangles
-        .into_iter()
-        .map(|triangle| triangle.map(|at| loop_verts[at]))
-        .collect())
+/// The plane that fits a loop best, with its axes and its origin.
+pub(super) struct LoopFrame {
+    origin: [f64; 3],
+    axes: [[f64; 3]; 2],
+    pub(super) normal: [f64; 3],
 }
 
-fn loop_projection_frame(verts: &[[f64; 3]], loop_verts: &[usize]) -> Option<([f64; 3], [f64; 3])> {
+impl LoopFrame {
+    /// Example: `let frame = LoopFrame::new(&vertices, &border)?;`
+    pub(super) fn new(verts: &[[f64; 3]], loop_verts: &[usize]) -> Result<Self, String> {
+        let normal = vec_normalize(loop_area_vector(verts, loop_verts)).ok_or_else(|| {
+            let count = loop_verts.len();
+            format!("hole with {count} border edges: expected a loop with an area")
+        })?;
+        let across = orthogonal_unit(normal);
+        Ok(Self {
+            origin: verts[loop_verts[0]],
+            axes: [across, vec_cross(normal, across)],
+            normal,
+        })
+    }
+
+    /// The place on the plane that is nearest to `at`.
+    pub(super) fn flat(&self, at: [f64; 3]) -> [f64; 2] {
+        let off = vec_sub(at, self.origin);
+        self.axes.map(|axis| vec_dot(off, axis))
+    }
+
+    /// The distance of `at` from the plane, on the side of the normal.
+    pub(super) fn height(&self, at: [f64; 3]) -> f64 {
+        vec_dot(vec_sub(at, self.origin), self.normal)
+    }
+
+    /// The place at a height over a place on the plane.
+    pub(super) fn lift(&self, [x, y]: [f64; 2], height: f64) -> [f64; 3] {
+        let parts = [(self.axes[0], x), (self.axes[1], y), (self.normal, height)];
+        let step = |at, (axis, length)| vec_add(at, vec_scale(axis, length));
+        parts.into_iter().fold(self.origin, step)
+    }
+}
+
+/// The triangles that close a loop, as positions in the loop. A loop that crosses itself on the
+/// plane has no flat patch.
+pub(super) fn triangulate_loop(
+    verts: &[[f64; 3]],
+    loop_verts: &[usize],
+    frame: &LoopFrame,
+) -> Result<Vec<[usize; 3]>, String> {
+    let outline = loop_verts.iter().map(|&at| frame.flat(verts[at]));
+    let region = PlanarRegion::new(outline.collect(), Vec::new());
+    region.triangles().map_err(|e| e.to_string())
+}
+
+/// The vector with the direction of the loop and two times its area (M. E. Newell).
+fn loop_area_vector(verts: &[[f64; 3]], loop_verts: &[usize]) -> [f64; 3] {
     let mut n = [0.0; 3];
     for i in 0..loop_verts.len() {
         let a = verts[loop_verts[i]];
@@ -108,23 +130,34 @@ fn loop_projection_frame(verts: &[[f64; 3]], loop_verts: &[usize]) -> Option<([f
         n[1] += (a[2] - b[2]) * (a[0] + b[0]);
         n[2] += (a[0] - b[0]) * (a[1] + b[1]);
     }
-    let unit_n = vec_normalize(n)?;
-    let tx = orthogonal_unit(unit_n);
-    let ty = vec_cross(unit_n, tx);
-    Some((tx, ty))
+    n
 }
 
 pub(crate) fn find_best_collapsible_edge(
     verts: &[[f64; 3]],
     tris: &[Option<[usize; 3]>],
 ) -> Option<(usize, usize, [f64; 3])> {
-    let active_tris: Vec<[usize; 3]> = tris.iter().filter_map(|t| *t).collect();
-    let edge_counts = count_undirected_edges(&active_tris);
-    let boundary = boundary_vertex_flags(verts.len(), &active_tris);
-    let corners = boundary_corner_flags(verts, &edge_counts);
-    let neighbors = build_vertex_neighbors(verts.len(), &active_tris);
+    let active: Vec<[usize; 3]> = tris.iter().filter_map(|t| *t).collect();
+    let counts = count_undirected_edges(&active);
+    let bdy = boundary_vertex_flags(verts.len(), &active);
+    let corners = boundary_corner_flags(verts, &counts);
+    let nbs = build_vertex_neighbors(verts.len(), &active);
+    for (u, v) in sorted_edges_by_len_sq(verts, &counts) {
+        let inc = counts.get(&(u, v)).copied().unwrap_or(0);
+        if let Some(pos) =
+            try_collapse_position(verts, &active, (u, v, inc), (&bdy, &corners, &nbs))
+        {
+            return Some((u, v, pos));
+        }
+    }
+    None
+}
 
-    let mut edges: Vec<((usize, usize), f64)> = edge_counts
+fn sorted_edges_by_len_sq(
+    verts: &[[f64; 3]],
+    edge_counts: &BTreeMap<(usize, usize), usize>,
+) -> Vec<(usize, usize)> {
+    let mut edges: Vec<_> = edge_counts
         .keys()
         .map(|&(u, v)| {
             let d = vec_sub(verts[v], verts[u]);
@@ -132,34 +165,43 @@ pub(crate) fn find_best_collapsible_edge(
         })
         .collect();
     edges.sort_by(|a, b| a.1.total_cmp(&b.1));
+    edges.into_iter().map(|(e, _)| e).collect()
+}
 
-    for ((u, v), _) in edges {
-        let inc = edge_counts.get(&(u, v)).copied().unwrap_or(0);
-        if boundary[u] && boundary[v] && inc > 1 {
-            continue;
-        }
-        if corners[u] && corners[v] {
-            continue;
-        }
-        let shared = neighbors[u]
-            .iter()
-            .filter(|nb| neighbors[v].binary_search(nb).is_ok())
-            .count();
-        if shared != inc {
-            continue;
-        }
-        let new_pos = if corners[u] || (boundary[u] && !boundary[v]) {
-            verts[u]
-        } else if corners[v] || (boundary[v] && !boundary[u]) {
-            verts[v]
-        } else {
-            vec_scale(vec_add(verts[u], verts[v]), 0.5)
-        };
-        if collapse_preserves_normals(verts, &active_tris, u, v, new_pos) {
-            return Some((u, v, new_pos));
-        }
+fn try_collapse_position(
+    verts: &[[f64; 3]],
+    active: &[[usize; 3]],
+    (u, v, inc): (usize, usize, usize),
+    (bdy, corners, nbs): (&[bool], &[bool], &[Vec<usize>]),
+) -> Option<[f64; 3]> {
+    if (bdy[u] && bdy[v] && inc > 1) || (corners[u] && corners[v]) {
+        return None;
     }
-    None
+    if nbs[u]
+        .iter()
+        .filter(|nb| nbs[v].binary_search(nb).is_ok())
+        .count()
+        != inc
+    {
+        return None;
+    }
+    let pos = collapse_target_point(verts, (u, v), (bdy[u], bdy[v]), (corners[u], corners[v]));
+    collapse_preserves_normals(verts, active, u, v, pos).then_some(pos)
+}
+
+fn collapse_target_point(
+    verts: &[[f64; 3]],
+    (u, v): (usize, usize),
+    (bu, bv): (bool, bool),
+    (cu, cv): (bool, bool),
+) -> [f64; 3] {
+    if cu || (bu && !bv) {
+        verts[u]
+    } else if cv || (bv && !bu) {
+        verts[v]
+    } else {
+        vec_scale(vec_add(verts[u], verts[v]), 0.5)
+    }
 }
 
 fn boundary_corner_flags(
@@ -177,19 +219,21 @@ fn boundary_corner_flags(
     b_adj
         .into_iter()
         .enumerate()
-        .map(|(v, nbs)| {
-            if nbs.len() != 2 {
-                return !nbs.is_empty();
-            }
-            let Some(d0) = vec_normalize(vec_sub(verts[nbs[0]], verts[v])) else {
-                return true;
-            };
-            let Some(d1) = vec_normalize(vec_sub(verts[v], verts[nbs[1]])) else {
-                return true;
-            };
-            vec_dot(d0, d1) < cos_thresh
-        })
+        .map(|(v, nbs)| is_boundary_corner(verts, v, &nbs, cos_thresh))
         .collect()
+}
+
+fn is_boundary_corner(verts: &[[f64; 3]], v: usize, nbs: &[usize], cos_thresh: f64) -> bool {
+    if nbs.len() != 2 {
+        return !nbs.is_empty();
+    }
+    let Some(d0) = vec_normalize(vec_sub(verts[nbs[0]], verts[v])) else {
+        return true;
+    };
+    let Some(d1) = vec_normalize(vec_sub(verts[v], verts[nbs[1]])) else {
+        return true;
+    };
+    vec_dot(d0, d1) < cos_thresh
 }
 
 fn collapse_preserves_normals(
@@ -199,26 +243,28 @@ fn collapse_preserves_normals(
     v: usize,
     new_pos: [f64; 3],
 ) -> bool {
-    for &[a, b, c] in tris {
-        let has_u = a == u || b == u || c == u;
-        let has_v = a == v || b == v || c == v;
-        if (!has_u && !has_v) || (has_u && has_v) {
-            continue;
-        }
-        let Some(old_n) = triangle_normal(verts, a, b, c) else {
-            continue;
-        };
-        let pa = if a == u || a == v { new_pos } else { verts[a] };
-        let pb = if b == u || b == v { new_pos } else { verts[b] };
-        let pc = if c == u || c == v { new_pos } else { verts[c] };
-        let Some(new_n) = vec_normalize(vec_cross(vec_sub(pb, pa), vec_sub(pc, pa))) else {
-            return false;
-        };
-        if vec_dot(old_n, new_n) <= 0.0 {
-            return false;
-        }
+    tris.iter()
+        .all(|&tri| tri_preserves_normal(verts, tri, u, v, new_pos))
+}
+
+fn tri_preserves_normal(
+    verts: &[[f64; 3]],
+    [a, b, c]: [usize; 3],
+    u: usize,
+    v: usize,
+    new_pos: [f64; 3],
+) -> bool {
+    let (has_u, has_v) = (a == u || b == u || c == u, a == v || b == v || c == v);
+    if (!has_u && !has_v) || (has_u && has_v) {
+        return true;
     }
-    true
+    let Some(old_n) = triangle_normal(verts, a, b, c) else {
+        return true;
+    };
+    let pt = |k| if k == u || k == v { new_pos } else { verts[k] };
+    let (pa, pb, pc) = (pt(a), pt(b), pt(c));
+    vec_normalize(vec_cross(vec_sub(pb, pa), vec_sub(pc, pa)))
+        .is_some_and(|new_n| vec_dot(old_n, new_n) > 0.0)
 }
 
 pub(crate) fn compact_mesh(verts: &[[f64; 3]], tris: &[Option<[usize; 3]>]) -> TriangleMesh {
@@ -239,81 +285,4 @@ pub(crate) fn compact_mesh(verts: &[[f64; 3]], tris: &[Option<[usize; 3]>]) -> T
         vertices: out_verts,
         triangles: out_tris,
     }
-}
-
-pub(crate) fn intersect_triangle_plane(
-    pts: [[f64; 3]; 3],
-    origin: [f64; 3],
-    normal: [f64; 3],
-) -> Option<([f64; 3], [f64; 3])> {
-    let eps = crate::tolerances::SINGULARITY_TOL;
-    let d = [
-        vec_dot(vec_sub(pts[0], origin), normal),
-        vec_dot(vec_sub(pts[1], origin), normal),
-        vec_dot(vec_sub(pts[2], origin), normal),
-    ];
-    let mut hits: Vec<[f64; 3]> = Vec::new();
-    for (i, j) in [(0, 1), (1, 2), (2, 0)] {
-        if d[i].abs() <= eps {
-            push_unique_point(&mut hits, pts[i], crate::tolerances::DIRECTION_TOL);
-        } else if (d[i] > 0.0 && d[j] < 0.0) || (d[i] < 0.0 && d[j] > 0.0) {
-            let t = d[i] / (d[i] - d[j]);
-            let p = vec_add(pts[i], vec_scale(vec_sub(pts[j], pts[i]), t));
-            push_unique_point(&mut hits, p, crate::tolerances::DIRECTION_TOL);
-        }
-    }
-    if hits.len() >= 2 && vec_dist(hits[0], hits[1]) > crate::tolerances::SINGULARITY_TOL {
-        Some((hits[0], hits[1]))
-    } else {
-        None
-    }
-}
-
-fn push_unique_point(pts: &mut Vec<[f64; 3]>, p: [f64; 3], tol: f64) {
-    if !pts.iter().any(|&q| vec_dist(p, q) <= tol) {
-        pts.push(p);
-    }
-}
-
-pub(crate) fn chain_segments_into_polylines(
-    segments: &[([f64; 3], [f64; 3])],
-    tol: f64,
-) -> Vec<Vec<[f64; 3]>> {
-    let mut used = vec![false; segments.len()];
-    let mut polylines = Vec::new();
-    for start in 0..segments.len() {
-        if used[start] {
-            continue;
-        }
-        used[start] = true;
-        let mut chain = vec![segments[start].0, segments[start].1];
-        loop {
-            let mut extended = false;
-            for (i, &(a, b)) in segments.iter().enumerate() {
-                if used[i] {
-                    continue;
-                }
-                let head = chain[0];
-                let tail = *chain.last().unwrap_or(&head);
-                if vec_dist(tail, a) <= tol {
-                    chain.push(b);
-                } else if vec_dist(tail, b) <= tol {
-                    chain.push(a);
-                } else if vec_dist(head, b) <= tol {
-                    chain.insert(0, a);
-                } else if vec_dist(head, a) <= tol {
-                    chain.insert(0, b);
-                } else {
-                    continue;
-                }
-                used[i] = true;
-                extended = true;
-            }
-            if !extended {
-                break;
-            }
-        }
-        polylines.push(chain);
-    }
-    polylines
 }

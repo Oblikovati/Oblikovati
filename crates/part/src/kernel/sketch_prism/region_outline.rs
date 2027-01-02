@@ -17,23 +17,36 @@ pub(crate) fn sketch_region_outline(
     index: usize,
     deflection: f64,
 ) -> Result<Vec<[[f64; 3]; 2]>, EvaluationFailure> {
-    let failed = |cause: String| Phase::Profile.refused(Kind::InvalidInput, Entity::Body, cause);
     let plane = sketch.plane;
-    // The regions are certified in the XY plane (#3918); the outline goes back to the real plane.
     sketch.plane = SketchPlane::xy();
     let list = resolved_region_list(sketch, policy)?;
-    let regions = list.as_ref().map(|list| list.iter_regions());
-    let regions = regions.unwrap_or_default();
+    let regions = list.as_ref().map(|l| l.iter_regions()).unwrap_or_default();
     let region = regions.get(index).ok_or_else(|| {
-        failed(format!(
+        profile_err(format!(
             "profile {index}: expected one of {} profiles",
             regions.len()
         ))
     })?;
-    let flat = border_segments(region.face().as_ref(), deflection).map_err(failed)?;
-    let place = |[x, y, _]: [f64; 3]| plane.to_model([x, y]).map_err(|e| failed(e.to_string()));
-    let place_both = |[a, b]: [[f64; 3]; 2]| Ok([place(a)?, place(b)?]);
-    flat.into_iter().map(place_both).collect()
+    let flat = border_segments(region.face().as_ref(), deflection).map_err(profile_err)?;
+    place_outline_segments(flat, plane)
+}
+
+fn place_outline_segments(
+    flat: Vec<[[f64; 3]; 2]>,
+    plane: SketchPlane,
+) -> Result<Vec<[[f64; 3]; 2]>, EvaluationFailure> {
+    let place = |[x, y, _]: [f64; 3]| {
+        plane
+            .to_model([x, y])
+            .map_err(|e| profile_err(e.to_string()))
+    };
+    flat.into_iter()
+        .map(|[a, b]| Ok([place(a)?, place(b)?]))
+        .collect()
+}
+
+fn profile_err(cause: String) -> EvaluationFailure {
+    Phase::Profile.refused(Kind::InvalidInput, Entity::Body, cause)
 }
 
 /// The number of closed profiles that an extrusion of this sketch can use.

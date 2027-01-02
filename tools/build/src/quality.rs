@@ -25,65 +25,59 @@ pub(crate) fn gui(root: &Path, runner: &dyn Runner) -> BuildResult<()> {
     )
 }
 
+const WORKSPACE_BUILD_ARGS: &[&str] = &[
+    "cargo",
+    "build",
+    "--locked",
+    "--workspace",
+    "--all-targets",
+    "--all-features",
+];
+const WORKSPACE_TEST_ARGS: &[&str] = &[
+    "cargo",
+    "test",
+    "--locked",
+    "--workspace",
+    "--all-targets",
+    "--all-features",
+];
+const WORKSPACE_CLIPPY_ARGS: &[&str] = &[
+    "cargo",
+    "clippy",
+    "--locked",
+    "--workspace",
+    "--all-targets",
+    "--all-features",
+    "--",
+    "-D",
+    "warnings",
+];
+
 pub(crate) fn workspace_command(
     runner: &dyn Runner,
     workspace: &Path,
     task: &str,
 ) -> BuildResult<()> {
     match task {
-        "build" => execute(
-            runner,
-            workspace,
-            &[
-                "cargo",
-                "build",
-                "--locked",
-                "--workspace",
-                "--all-targets",
-                "--all-features",
-            ],
-        ),
+        "build" => execute(runner, workspace, WORKSPACE_BUILD_ARGS),
         "test" => {
-            execute_tests(
-                runner,
-                workspace,
-                &[
-                    "cargo",
-                    "test",
-                    "--locked",
-                    "--workspace",
-                    "--all-targets",
-                    "--all-features",
-                ],
-            )?;
+            execute_tests(runner, workspace, WORKSPACE_TEST_ARGS)?;
             doctests(runner, workspace)
         }
-        "lint" => {
-            execute(
-                runner,
-                workspace,
-                &["cargo", "fmt", "--all", "--", "--check"],
-            )?;
-            execute(
-                runner,
-                workspace,
-                &[
-                    "cargo",
-                    "clippy",
-                    "--locked",
-                    "--workspace",
-                    "--all-targets",
-                    "--all-features",
-                    "--",
-                    "-D",
-                    "warnings",
-                ],
-            )
-        }
+        "lint" => run_workspace_lint(runner, workspace),
         _ => Err(format!(
             "workspace task {task:?}: expected build, test, or lint"
         )),
     }
+}
+
+fn run_workspace_lint(runner: &dyn Runner, workspace: &Path) -> BuildResult<()> {
+    execute(
+        runner,
+        workspace,
+        &["cargo", "fmt", "--all", "--", "--check"],
+    )?;
+    execute(runner, workspace, WORKSPACE_CLIPPY_ARGS)
 }
 
 // Native capture tests share the foreground display (#3563). A concurrent window
@@ -186,21 +180,18 @@ fn run_cargo_workspace_tests(
     ci_mode: bool,
 ) -> BuildResult<()> {
     let root = &workspace.workspace_root;
-    let env: &[(&str, &str)] = if ci_mode {
-        &[("OBK_BDD_REQUIRE_PINNED", "1")]
-    } else {
-        &[]
+    let env: &[(&str, &str)] = match ci_mode {
+        true => &[("OBK_BDD_REQUIRE_PINNED", "1")],
+        false => &[],
     };
     let serial = serial_packages(workspace)?;
     if serial.is_empty() {
         stream_command(runner, root, &cargo_workspace_test_base(), env)?;
-        return doctests(runner, root);
-    }
-    if serial.len() < workspace.packages.len() {
+    } else if serial.len() < workspace.packages.len() {
         run_split_cargo_tests(runner, root, &serial, env)?;
-        return doctests(runner, root);
+    } else {
+        stream_tests(runner, root, &cargo_workspace_test_base(), env)?;
     }
-    stream_tests(runner, root, &cargo_workspace_test_base(), env)?;
     doctests(runner, root)
 }
 
@@ -211,9 +202,7 @@ fn run_split_cargo_tests(
     env: &[(&str, &str)],
 ) -> BuildResult<()> {
     let mut parallel = cargo_workspace_test_base();
-    for name in serial {
-        parallel.extend(["--exclude", name.as_str()]);
-    }
+    append_package_flag(&mut parallel, "--exclude", serial);
     stream_command(runner, root, &parallel, env)?;
     let mut display = vec![
         "cargo",
@@ -222,10 +211,14 @@ fn run_split_cargo_tests(
         "--all-targets",
         "--all-features",
     ];
-    for name in serial {
-        display.extend(["--package", name.as_str()]);
-    }
+    append_package_flag(&mut display, "--package", serial);
     stream_tests(runner, root, &display, env)
+}
+
+fn append_package_flag<'a>(args: &mut Vec<&'a str>, flag: &'a str, names: &'a [String]) {
+    for name in names {
+        args.extend([flag, name.as_str()]);
+    }
 }
 
 fn cargo_workspace_test_base() -> Vec<&'static str> {
@@ -335,19 +328,16 @@ fn verify_python_for_ledger(root: &Path, runner: &dyn Runner, python: &str) -> B
     // `tools/bdd` unit tests exercise Linux-only `O_NOATIME` and sealed-Linux capture runs;
     // skip them on Windows and macOS while still running `behavior_cli.py check` (#4320, #4343).
     if cfg!(target_os = "linux") {
-        execute(
-            runner,
-            root,
-            &[
-                python,
-                "-B",
-                "-m",
-                "unittest",
-                "discover",
-                "-s",
-                "tools/bdd",
-            ],
-        )?;
+        let args = [
+            python,
+            "-B",
+            "-m",
+            "unittest",
+            "discover",
+            "-s",
+            "tools/bdd",
+        ];
+        execute(runner, root, &args)?;
     }
     Ok(())
 }

@@ -1,10 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Panel visibility and the model browser's dock; the viewport fills whatever they leave free.
-use crate::accessible_controls::AccessibleControls;
 use crate::application::document_creation::workspaces::WorkspaceArea;
-use crate::dockable_window::TabbedDockableWindow;
 use crate::{GuiCommandState, GuiShellAction};
-use imgui::{Condition, Ui, WindowFlags};
+use imgui::{Ui, WindowFlags};
 
 pub(crate) mod body_properties;
 pub(crate) mod browser_feature;
@@ -12,6 +10,7 @@ pub(crate) mod browser_origin;
 #[path = "browser_view.rs"]
 pub(crate) mod browser_view;
 pub(crate) mod document_dock_tabs;
+mod menus;
 pub(crate) mod object_visibility;
 #[path = "panel_tabs.rs"]
 pub(crate) mod panel_tabs;
@@ -28,6 +27,19 @@ pub(crate) struct ToolVisibility {
     pub selection_filter: bool,
     pub history: bool,
     pub command_window: bool,
+    pub rule_automation: bool,
+}
+
+#[derive(Debug, Default)]
+pub(crate) struct WorkspaceDockMetrics {
+    outer_center: Option<WorkspaceArea>,
+    outer_bottom_docked: bool,
+    pub(crate) outer_bottom_span: Option<[f32; 2]>,
+    pub(crate) outer_dock_anchor: u32,
+    origin_selection_document: Option<u64>,
+    /// What a docked ribbon takes from each side of the window.
+    ribbon_left: f32,
+    ribbon_right: f32,
 }
 
 #[derive(Debug)]
@@ -42,21 +54,14 @@ pub(crate) struct WorkspaceLayout {
     pub status_bar_visible: bool,
     pub marking_menu_enabled: bool,
     pub selection_toolbar_visible: bool,
-    outer_center: Option<crate::application::document_creation::workspaces::WorkspaceArea>,
-    outer_bottom_docked: bool,
-    pub(crate) outer_bottom_span: Option<[f32; 2]>,
-    pub(crate) outer_dock_anchor: u32,
     /// GUI frames follow events, and a dropped panel takes its geometry in the next frame.
     pub pending_layout: bool,
     pub switcher: crate::application::document_tabs::WindowSwitcher,
     pub(crate) view: browser_view::BrowserView,
-    origin_selection_document: Option<u64>,
     /// A navigation command owns the next click on the view, not the browser's selection.
     pub view_clicks_taken: bool,
     pub part_context_open: bool,
-    /// What a docked ribbon takes from each side of the window.
-    ribbon_left: f32,
-    ribbon_right: f32,
+    pub(crate) dock: WorkspaceDockMetrics,
 }
 impl Default for WorkspaceLayout {
     fn default() -> Self {
@@ -71,18 +76,12 @@ impl Default for WorkspaceLayout {
             status_bar_visible: true,
             marking_menu_enabled: true,
             selection_toolbar_visible: true,
-            outer_center: None,
-            outer_bottom_docked: false,
-            outer_bottom_span: None,
-            outer_dock_anchor: 0,
             pending_layout: false,
             switcher: Default::default(),
             view: Default::default(),
-            origin_selection_document: None,
             view_clicks_taken: false,
             part_context_open: false,
-            ribbon_left: 0.,
-            ribbon_right: 0.,
+            dock: Default::default(),
         }
     }
 }
@@ -111,12 +110,17 @@ impl WorkspaceLayout {
     }
     /// Clear a browser origin selection when its document changes; example: `layout.sync_origin_document(Some(1))`.
     pub(crate) fn sync_origin_document(&mut self, document: Option<u64>) {
-        if self.origin_selection_document != document {
+        if self.dock.origin_selection_document != document {
             self.view.selected_origin_row = None;
             self.view.focused_origin_row = None;
             self.view.origin_folder_chosen = false;
-            self.origin_selection_document = document;
+            self.dock.origin_selection_document = document;
         }
+    }
+    /// Let go of the chosen row of the Origin branch; example: `layout.forget_origin_row()`.
+    pub(crate) fn forget_origin_row(&mut self) {
+        self.view.selected_origin_row = None;
+        self.view.focused_origin_row = None;
     }
     /// Consume a selected origin plane; example: `layout.take_selected_origin_plane()`.
     pub(crate) fn take_selected_origin_plane(&mut self) -> Option<crate::GuiOriginPlaneKind> {
@@ -134,6 +138,9 @@ impl WorkspaceLayout {
     /// True from the frame browser search is requested until the field loses focus (#4447).
     pub(crate) fn search_wants_text(&self) -> bool {
         self.view.search_wants_text()
+    }
+    pub(crate) fn browser_has_inline_rename(&self) -> bool {
+        self.view.has_inline_rename()
     }
     /// Open the tree options from the Model dock tab.
     pub(crate) fn request_browser_menu(&mut self) {
@@ -163,6 +170,9 @@ impl WorkspaceLayout {
         self.pending_layout |= self.view.needs_frame();
     }
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState, home_active: bool) {
+        if crate::browser::found_row::new_row(state).is_some() {
+            self.panels.open_panel(panel_tabs::DockPanel::Model);
+        }
         self.panels.sync_dock_states(home_active);
         self.view.sync_before_docking(state);
     }
@@ -202,101 +212,6 @@ impl WorkspaceLayout {
             browser_feature::selection_toolbar(ui, request, actions);
         }
     }
-    /// Draw the browser in its dock and route pointer input in the document area.
-    pub(crate) fn browser_panel(
-        &mut self,
-        ui: &Ui,
-        state: &GuiCommandState,
-        presentation: (
-            crate::application::document_creation::workspaces::WorkspaceArea,
-            &crate::icons::GuiRibbonIcons,
-        ),
-        selector_context_gesture: bool,
-        actions: &mut Vec<GuiShellAction>,
-    ) {
-        self.pending_layout |= self.panels.visibility_changed_since_layout();
-        self.view.arrow_consumed = false;
-        self.view.picked_plane_reference = None;
-        self.view.picked_axis_reference = None;
-        self.view.feature_keyboard_focus = false;
-        self.view.origin_keyboard_focus = false;
-        self.view.document_area = Some(presentation.0);
-        self.view.icons = Some(presentation.1.clone());
-        self.view.view_clicks_taken = self.view_clicks_taken;
-        browser_origin::follow_view_click(
-            ui,
-            state,
-            &mut self.view,
-            self.part_context_open,
-            selector_context_gesture,
-            actions,
-        );
-        let focus = self.panels.take_tab_focus();
-        if let Some(title) = focus.and_then(panel_tabs::DockPanel::follower) {
-            crate::widget_abi::follow_tab_group(title, "Model");
-        }
-        if self.panels.model_visible() {
-            let mut open = true;
-            panel_tabs::ModelBrowserWindow::tabbed_dockable_window(ui, "Model", "Model", &mut open)
-                .flags(WindowFlags::NO_FOCUS_ON_APPEARING)
-                .focused(
-                    focus == Some(panel_tabs::DockPanel::Model)
-                        || (state.browser.is_some() && self.view.focus_search),
-                )
-                .build(|| {
-                    crate::browser::browser_contents(ui, state, &mut self.view, actions);
-                    self.pending_layout |= self.view.needs_frame();
-                });
-            self.panels.set_open(panel_tabs::DockPanel::Model, open);
-        }
-        if self.panels.log_open {
-            let mut open = true;
-            panel_tabs::LogPanelWindow::tabbed_dockable_window(ui, "Log", "Model", &mut open)
-                .flags(WindowFlags::NO_FOCUS_ON_APPEARING)
-                .focused(focus == Some(panel_tabs::DockPanel::Log))
-                .build(|| self.panels.log_area(ui));
-            self.panels.set_open(panel_tabs::DockPanel::Log, open);
-        }
-        if self.panels.favorites_visible() {
-            let mut open = true;
-            panel_tabs::FavoritesPanelWindow::tabbed_dockable_window(
-                ui,
-                "Favorites",
-                "Model",
-                &mut open,
-            )
-            .flags(WindowFlags::NO_FOCUS_ON_APPEARING)
-            .focused(focus == Some(panel_tabs::DockPanel::Favorites))
-            .build(|| self.panels.favorites.panel(ui));
-            self.panels.set_open(panel_tabs::DockPanel::Favorites, open);
-        }
-        self.draw_find(ui, state, actions);
-        self.draw_browser_dialogs(ui, state, actions);
-    }
-    /// Keep the panel menu available after the last browser tab closes.
-    /// Example: `layout.empty_browser_menu(ui, document_area)` before rendering.
-    pub(crate) fn empty_browser_menu(
-        &self,
-        ui: &Ui,
-        area: WorkspaceArea,
-    ) -> Option<crate::widget_abi::DockTabAction> {
-        if self.panels.any_open() {
-            return None;
-        }
-        let _padding = crate::widget_abi::window_padding(ui, [3., 3.]);
-        let _minimum = crate::widget_abi::window_min_size(ui, [1., 1.]);
-        let side = ui.frame_height() + 6.;
-        crate::widget_abi::window_geometry(
-            ui,
-            [area.left + 8., area.top + 4.],
-            [side, side],
-            Condition::Always,
-        );
-        ui.window("##panel-plus")
-            .flags(panel_launcher_flags())
-            .build(|| crate::widget_abi::workspace_panel_menu(ui))
-            .flatten()
-    }
     /// Show the origin items in the view; example: each frame, under the panels.
     pub(crate) fn draw_origin_items(&mut self, ui: &Ui, request: &crate::GuiFrameRequest) {
         self.view.layout_scale = request.layout_scale();
@@ -309,8 +224,8 @@ impl WorkspaceLayout {
         browser_origin::draw_origin_items(ui, request, shown, &self.view);
     }
     pub(crate) fn reserve_for_ribbon(&mut self, left: f32, right: f32) {
-        self.ribbon_left = left;
-        self.ribbon_right = right;
+        self.dock.ribbon_left = left;
+        self.dock.ribbon_right = right;
     }
     /// The panel dock fills the region below the ribbon and above the status bar.
     /// Example: `layout.outer_area([1440., 900.], 120.)` after reserving ribbon margins.
@@ -320,12 +235,12 @@ impl WorkspaceLayout {
         band_height: f32,
     ) -> crate::application::document_creation::workspaces::WorkspaceArea {
         crate::application::document_creation::workspaces::WorkspaceArea {
-            left: self.ribbon_left,
+            left: self.dock.ribbon_left,
             top: band_height,
-            right: display[0] - self.ribbon_right,
+            right: display[0] - self.dock.ribbon_right,
             bottom: display[1]
                 - self.status_height()
-                - if self.outer_bottom_docked {
+                - if self.dock.outer_bottom_docked {
                     self.tab_height()
                 } else {
                     0.
@@ -340,17 +255,21 @@ impl WorkspaceLayout {
         root: crate::application::document_creation::workspaces::WorkspaceArea,
     ) {
         let bottom_docked = area.bottom < root.bottom - 1.;
-        self.pending_layout |= bottom_docked != self.outer_bottom_docked;
-        self.outer_bottom_docked = bottom_docked;
-        self.outer_center = Some(area);
+        self.pending_layout |= bottom_docked != self.dock.outer_bottom_docked;
+        self.dock.outer_bottom_docked = bottom_docked;
+        self.dock.outer_center = Some(area);
     }
     /// The horizontal span left by docked panels.
     /// Example: `layout.tab_span(1440.)` after the dockspace has been drawn.
     pub(crate) fn tab_span(&self, display_width: f32) -> (f32, f32) {
-        let left = self.outer_center.map_or(self.ribbon_left, |area| area.left);
-        let right = self
+        let left = self
+            .dock
             .outer_center
-            .map_or(display_width - self.ribbon_right, |area| area.right);
+            .map_or(self.dock.ribbon_left, |area| area.left);
+        let right = self
+            .dock
+            .outer_center
+            .map_or(display_width - self.dock.ribbon_right, |area| area.right);
         (left, (right - left).max(1.))
     }
     /// Align the tab row with the dock directly above it.
@@ -360,11 +279,11 @@ impl WorkspaceLayout {
         display_width: f32,
         viewport: crate::application::document_creation::workspaces::WorkspaceArea,
     ) -> (f32, f32) {
-        if self.outer_bottom_docked
-            && let Some([left, right]) = self.outer_bottom_span
+        if self.dock.outer_bottom_docked
+            && let Some([left, right]) = self.dock.outer_bottom_span
         {
-            let start = left.max(self.ribbon_left);
-            let end = right.min(display_width - self.ribbon_right);
+            let start = left.max(self.dock.ribbon_left);
+            let end = right.min(display_width - self.dock.ribbon_right);
             if start < end {
                 return (start, end - start);
             }
@@ -389,10 +308,11 @@ impl WorkspaceLayout {
     }
     /// Find the top of the bottom tab row; example: `layout.tab_top(900.)`.
     pub(crate) fn tab_top(&self, height: f32) -> f32 {
-        let bottom = if self.outer_bottom_docked {
+        let bottom = if self.dock.outer_bottom_docked {
             height - self.status_height()
         } else {
-            self.outer_center
+            self.dock
+                .outer_center
                 .map_or(height - self.status_height(), |area| area.bottom)
         };
         (bottom - self.tab_height()).max(0.)
@@ -407,67 +327,15 @@ impl WorkspaceLayout {
         let (left, width) = self.tab_span(display[0]);
         crate::application::document_creation::workspaces::WorkspaceArea {
             left,
-            top: self.outer_center.map_or(band_height, |area| area.top),
+            top: self.dock.outer_center.map_or(band_height, |area| area.top),
             right: left + width,
-            bottom: if self.outer_bottom_docked {
-                self.outer_center
+            bottom: if self.dock.outer_bottom_docked {
+                self.dock
+                    .outer_center
                     .map_or(self.tab_top(display[1]), |area| area.bottom)
             } else {
                 self.tab_top(display[1])
             },
-        }
-    }
-    /// Draw the View tab's panel checklist; example: `layout.user_interface_menu(ui, [108., 18.], None)`.
-    pub(crate) fn user_interface_menu(
-        &mut self,
-        ui: &Ui,
-        size: [f32; 2],
-        icons: Option<&crate::icons::GuiRibbonIcons>,
-    ) {
-        let clicked = match icons {
-            Some(i) => i.button(
-                ui,
-                "User Interface",
-                crate::icons::IconGlyph::UserInterface,
-                size,
-            ),
-            None => crate::widget_abi::button(ui, "User Interface", size),
-        };
-        if clicked {
-            ui.open_popup("##user-interface");
-        }
-        if let Some(_menu) = ui.popup_menu("##user-interface") {
-            ui.check_row("ViewCube", &mut self.view_cube_visible);
-            ui.check_row("Navigation Bar", &mut self.navigation_bar_visible);
-            ui.check_row("Mini-Toolbar", &mut self.selection_toolbar_visible);
-            ui.check_row("Status Bar", &mut self.status_bar_visible);
-            ui.check_row("Marking Menu", &mut self.marking_menu_enabled);
-            let mut model_open = self.panels.model_open;
-            if ui.check_row("Model Browser", &mut model_open) {
-                self.panels
-                    .set_open(panel_tabs::DockPanel::Model, model_open);
-            }
-            let mut log_open = self.panels.log_open;
-            if ui.check_row("Log Panel", &mut log_open) {
-                self.panels.set_open(panel_tabs::DockPanel::Log, log_open);
-            }
-            ui.check_row("Document Tabs", &mut self.tabs_visible);
-            let mut favorites = self.panels.favorites_visible();
-            if ui.check_row("Favorites", &mut favorites) {
-                self.panels.toggle_favorites();
-            }
-            ui.separator();
-            let tv = &mut self.tool_visibility;
-            for (label, flag) in [
-                ("Material Browser", &mut tv.material),
-                ("Appearance Browser", &mut tv.appearance),
-                ("Parameters", &mut tv.parameters),
-                ("Selection Filter", &mut tv.selection_filter),
-                ("History Browser", &mut tv.history),
-                ("Command Window", &mut tv.command_window),
-            ] {
-                ui.check_row(label, flag);
-            }
         }
     }
 }

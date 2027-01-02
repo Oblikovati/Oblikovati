@@ -53,6 +53,7 @@ fn the_right_button_chooses_what_the_active_tool_measures() {
         ("Aligned", true),
         ("Vertical", false),
         ("Horizontal", false),
+        ("Edit Dimension", true),
     ];
     assert_eq!(labels(&rt), offered.map(|(name, on)| (name.to_owned(), on)));
     choose(&mut rt, "Vertical");
@@ -62,6 +63,27 @@ fn the_right_button_chooses_what_the_active_tool_measures() {
     assert_eq!(rows.len(), 1, "{}", rt.status_message());
     assert_eq!(rows[0]["orientation"], "vertical");
     assert!((rows[0]["value"].as_f64().unwrap() - 4.0).abs() < 1e-6);
+}
+
+/// Dimension-aligned-16: the row is the document setting, and the tool keeps its line.
+#[test]
+fn edit_dimension_decides_if_the_value_editor_opens() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = dimension_of_a_sloping_line();
+    let prompt = rt.status_message().to_owned();
+    let free = pixel(&rt, [-2.0, -2.0]);
+    right_click(&mut rt, free);
+    choose(&mut rt, "Edit Dimension");
+    let settings = rt.active_sketch_settings().expect("part settings");
+    assert!(!settings.edit_dimensions_when_created);
+    assert_eq!(rt.status_message(), prompt);
+    close_menu(&mut rt);
+    right_click(&mut rt, free);
+    assert!(labels(&rt).contains(&("Edit Dimension".to_owned(), false)));
+    choose(&mut rt, "Edit Dimension");
+    close_menu(&mut rt);
+    press(&mut rt, &[ViewportPhysicalKey::Enter]);
+    assert_eq!(dimensions(&mut rt).len(), 1, "{}", rt.status_message());
 }
 
 #[test]
@@ -137,13 +159,35 @@ fn the_priority_decides_what_a_click_selects_first() {
 
     rt.start_command("Sketch.SelectionPriority").expect("menu");
     frame(&mut rt);
-    let offered = [("Sketch Priority", true), ("Annotation Priority", false)];
+    let offered = [
+        ("Sketch Priority", true),
+        ("Annotation Priority", false),
+        ("Select Face and Edges", false),
+    ];
     assert_eq!(labels(&rt), offered.map(|(name, on)| (name.to_owned(), on)));
     choose(&mut rt, "Annotation Priority");
     close_menu(&mut rt);
     press_and_release(&mut rt, place);
     assert_eq!(rt.workspace().selected_sketch_dimensions().len(), 1);
     assert!(rt.workspace().selected_sketch_entities().is_empty());
+}
+
+/// Geometry-format-01: the click at the end of a line then selects the line and not its point.
+#[test]
+fn select_face_and_edges_takes_the_curve_before_its_point() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = marked_line();
+    let place = pixel(&rt, [4.0, 1.0]);
+    press_and_release(&mut rt, place);
+    let point = rt.workspace().selected_sketch_entities();
+    rt.start_command("Sketch.SelectionPriority").expect("menu");
+    frame(&mut rt);
+    choose(&mut rt, "Select Face and Edges");
+    close_menu(&mut rt);
+    press_and_release(&mut rt, place);
+    let curve = rt.workspace().selected_sketch_entities();
+    assert_eq!((point.len(), curve.len()), (1, 1));
+    assert_ne!(point, curve);
 }
 
 #[test]

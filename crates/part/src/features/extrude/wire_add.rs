@@ -1,8 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! `features.add` for `extrude`: the contract arguments and the SolidWorks extents (#4228, #4308).
 use super::{
-    boolean_target,
+    boolean_target, end_faces,
     extent::{ExtentRequest, ExtrudedProfile},
+    face_profile,
 };
 use crate::{
     document::PartDocument,
@@ -13,6 +14,7 @@ use crate::{
             SketchPrismDefinition, SketchPrismDirection, SketchPrismOutput, SketchPrismSelection,
         },
         thin_feature::ThinFeatureSpec,
+        work_geometry::{DatumAngle, DatumLength},
     },
     features::{
         feature_args::{
@@ -20,13 +22,13 @@ use crate::{
         },
         wire_helpers::{
             dto::{parse_thin_feature_value, resolve_open_or_closed_profile},
-            json_name, sketch_at_index, wire_err,
+            json_bool, json_name, sketch_at_index, wire_err,
         },
     },
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_sketch::DocumentSketchId;
-use serde_json::Value;
+use serde_json::{Value, json};
 
 const SUBJECT: &str = "extrude";
 /// The host has no answer for these arguments, so it refuses them.
@@ -43,6 +45,8 @@ pub(crate) fn wire_add(
     args: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     require_unused(args, NOT_AVAILABLE, SUBJECT)?;
+    let of_face = face_profile::with_sketch_of_face(doc, eval, args)?;
+    let args = of_face.as_ref().unwrap_or(args);
     let sketch = sketch_at_index(doc, index_arg(args, "sketchIndex")?)?;
     let placed = doc.sketches().get(sketch);
     let wrapped = placed.is_ok_and(|placed| placed.is_wrapped_cylinder());
@@ -50,8 +54,86 @@ pub(crate) fn wire_add(
         true => wrapped_prism(doc, sketch, args)?,
         false => planar_prism(doc, eval, sketch, args)?,
     };
-    let prism = PartFeatureDefinition::SketchPrism(Box::new(prism));
-    Ok((json_name(args, "Extrusion"), prism))
+    let name = json_name(args, base_name(&prism));
+    Ok((name, PartFeatureDefinition::SketchPrism(Box::new(prism))))
+}
+
+fn base_name(prism: &SketchPrismDefinition) -> &'static str {
+    match prism.is_surface() {
+        true => "ExtrusionSrf",
+        false => "Extrusion",
+    }
+}
+
+/// The extents whose taper can change. The others end at a face, and their sides stay normal.
+const TAPERED_EXTENTS: &[&str] = &[
+    "",
+    "distance",
+    "blind",
+    "mid-plane",
+    "distance-from-face",
+    "through-all",
+    "through-all-both",
+];
+
+/// Give each side of a new extrusion a taper of zero, which becomes a parameter as in Inventor.
+pub(crate) fn default_tapers(doc: &PartDocument, args: &mut Value) {
+    if is_set(args, "taper") || !can_have_tapers(doc, args) {
+        return;
+    }
+    args["taper"] = json!("0 deg");
+    let has_second_side = is_set(args, "extent2") || is_set(args, "secondDistance");
+    if has_second_side && !is_set(args, "secondTaper") {
+        args["secondTaper"] = json!("0 deg");
+    }
+}
+
+fn is_set(args: &Value, key: &str) -> bool {
+    args.get(key).is_some_and(|value| !value.is_null())
+}
+
+/// A distance that is a plain number makes no parameter, thus its taper makes none (#4432).
+fn can_have_tapers(doc: &PartDocument, args: &Value) -> bool {
+    let is_number = |key: &&str| args.get(*key).is_some_and(Value::is_number);
+    let is_tapered = |key: &&str| {
+        let extent = args.get(*key).and_then(Value::as_str).unwrap_or_default();
+        TAPERED_EXTENTS.contains(&extent.trim().to_ascii_lowercase().as_str())
+    };
+    let sketch = index_arg(args, "sketchIndex").and_then(|index| sketch_at_index(doc, index));
+    let placed = sketch.ok().and_then(|id| doc.sketches().get(id).ok());
+    placed.is_some_and(|placed| !placed.is_wrapped_cylinder())
+        && !["distance", "distance2", "secondDistance"]
+            .iter()
+            .any(is_number)
+        && ["extent", "extent2"].iter().all(is_tapered)
+}
+
+/// Two literal tapers of zero are no taper; a parameter can get another value later.
+fn planar_tapers(doc: &PartDocument, args: &Value) -> Result<[Option<DatumAngle>; 2], DomainError> {
+    let tapers = [
+        datum_angle(doc, args, "taper")?,
+        datum_angle(doc, args, "secondTaper")?,
+    ];
+    let is_zero = |taper: &Option<DatumAngle>| {
+        taper.is_none_or(|taper| taper.source() == DatumLength::Constant(0.0))
+    };
+    Ok(match tapers.iter().all(is_zero) {
+        true => [None, None],
+        false => tapers,
+    })
+}
+
+fn planar_profile(
+    doc: &PartDocument,
+    sketch: DocumentSketchId,
+    selection: SketchPrismSelection,
+    args: &Value,
+) -> Result<ExtrudedProfile, DomainError> {
+    Ok(ExtrudedProfile {
+        sketch,
+        selection,
+        tapers: planar_tapers(doc, args)?,
+    })
 }
 
 fn planar_prism(
@@ -61,24 +143,31 @@ fn planar_prism(
     args: &Value,
 ) -> Result<SketchPrismDefinition, DomainError> {
     let thin = parse_thin_feature_value(doc, args)?;
-    let mut profiles = profile_selections(doc, sketch, args, thin.is_some())?.into_iter();
-    let first = profiles.next();
-    let selection = first.ok_or_else(|| wire_err("profileIndices", "at least one profile"))?;
-    let tapers = [
-        datum_angle(doc, args, "taper")?,
-        datum_angle(doc, args, "secondTaper")?,
-    ];
-    let profile = ExtrudedProfile {
-        sketch,
-        selection,
-        tapers,
-    };
+    let surface = json_bool(args, "surface").unwrap_or(false);
+    let is_open = surface || thin.is_some();
+    let mut profiles = profile_selections(doc, sketch, args, is_open)?.into_iter();
+    let selection = profiles
+        .next()
+        .ok_or_else(|| wire_err("profileIndices", "at least one profile"))?;
+    let profile = planar_profile(doc, sketch, selection, args)?;
     let prism = ExtentRequest { doc, eval, args }.prism(profile)?;
     let prism = with_other_profiles(prism, profiles, thin)?;
     let prism = boolean_target::apply_planar_boolean(doc, eval, prism, args)?;
-    let flip = !require_unused(args, &["flipSideToCut"], SUBJECT).is_ok();
-    let flipped = prism.with_flip_side_to_cut(flip);
-    flipped.map_err(|cause| wire_err("extrude flipSideToCut", cause))
+    with_output(prism, args, surface)
+}
+
+/// The side that a cut removes, or a surface and not a solid.
+fn with_output(
+    prism: SketchPrismDefinition,
+    args: &Value,
+    surface: bool,
+) -> Result<SketchPrismDefinition, DomainError> {
+    let flip = require_unused(args, &["flipSideToCut"], SUBJECT).is_err();
+    let prism = prism.with_flip_side_to_cut(flip);
+    let prism = prism.map_err(|cause| wire_err("extrude flipSideToCut", cause))?;
+    let output = prism.with_surface_output(surface);
+    let output = output.map_err(|cause| wire_err("extrude surface", cause))?;
+    end_faces::with_end_faces(output, args)
 }
 
 /// Read `profileIndices`, or the one `profileIndex`.
@@ -126,6 +215,32 @@ fn with_other_profiles(
         .map_err(|cause| wire_err(SUBJECT, cause))
 }
 
+const WRAPPED_PLANAR_ONLY: &[&str] = &[
+    "surface",
+    "extent2",
+    "secondDistance",
+    "taper",
+    "secondTaper",
+    "toFace",
+    "toFaceGeom",
+    "fromFace",
+    "fromFaceGeom",
+    "profileIndices",
+    "flipSideToCut",
+    "extendFace",
+    "alternateSolution",
+    "targetBodies",
+    "bodyKey",
+    "bodyFeature",
+];
+
+fn wrapped_direction(args: &Value) -> Result<SketchPrismDirection, DomainError> {
+    Ok(match wrapped_pocket(args)? {
+        true => SketchPrismDirection::Negative,
+        false => SketchPrismDirection::Positive,
+    })
+}
+
 /// A profile on a cylinder makes a boss or a pocket of the cylinder that has the sketch.
 fn wrapped_prism(
     doc: &PartDocument,
@@ -134,32 +249,14 @@ fn wrapped_prism(
 ) -> Result<SketchPrismDefinition, DomainError> {
     use crate::feature::work_geometry::DatumLength::Constant;
     let subject = "extrude on a cylinder";
-    let planar_only = [
-        "extent2",
-        "secondDistance",
-        "taper",
-        "secondTaper",
-        "toFace",
-        "toFaceGeom",
-        "fromFace",
-        "fromFaceGeom",
-        "profileIndices",
-        "flipSideToCut",
-        "targetBodies",
-        "bodyKey",
-        "bodyFeature",
-    ];
-    require_unused(args, &planar_only, subject)?;
+    require_unused(args, WRAPPED_PLANAR_ONLY, subject)?;
     let extent = args.get("extent").and_then(Value::as_str).unwrap_or("");
     if !matches!(extent.trim(), "" | "distance") {
         return Err(wire_err(format!("{subject} extent {extent:?}"), "distance"));
     }
     let selection = profile_selections(doc, sketch, args, false)?.remove(0);
     let depth = positive_length(doc, args, "distance", SUBJECT)?;
-    let direction = match wrapped_pocket(args)? {
-        true => SketchPrismDirection::Negative,
-        false => SketchPrismDirection::Positive,
-    };
+    let direction = wrapped_direction(args)?;
     SketchPrismDefinition::new(sketch, selection, [Constant(0.0), Constant(0.0), depth])
         .and_then(|prism| prism.with_direction(direction))
         .map_err(|cause| wire_err(subject, cause))

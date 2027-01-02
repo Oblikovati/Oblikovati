@@ -3,8 +3,14 @@
 
 #[path = "wire_surfacing_boundary_chain.rs"]
 mod chain;
+#[path = "wire_surfacing_boundary_kinds.rs"]
+mod kinds;
+#[path = "wire_surfacing_loop_close.rs"]
+mod loop_close;
 
 pub(super) use chain::loop_edges_to_square;
+pub(super) use kinds::implied;
+pub(super) use loop_close::close_loop_edges;
 
 use crate::{
     document::PartDocument,
@@ -18,14 +24,17 @@ use crate::{
     },
     features::{
         wire_helpers::wire_err,
-        wire_surfacing_fill::{close_loop_edges, reverse_nurbs_curve},
+        wire_surfacing_fill::reverse_nurbs_curve,
         wire_surfacing_refs::{
             AdjacentSurface, collect_refs, eval_length_expr_or, finalize_with_eval_options,
             finalize_with_refs, resolve_curve_input, resolve_edge_curve_and_surface,
+            resolve_sketch_item,
         },
     },
     surfacing::{
-        ContinuityOrder, NurbsCurve3D, align_rebuild::detach_curve_at,
+        ContinuityOrder, NurbsCurve3D,
+        advanced_ops::{closed_loops, is_closed_curve},
+        align_rebuild::detach_curve_at,
         fillets_blends::extract_edge_curve,
     },
     tolerances::{CONFUSION_TOL, DIRECTION_TOL, PLANARITY_SEW_TOL, SPATIAL_CLOSURE_TOL_CM},
@@ -55,14 +64,14 @@ pub(super) fn build_edge_loop_patch(
     edge_refs: &[String],
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let default_cont = parse_boundary_continuity(&args.condition, "boundaryPatch.condition")?;
-    let conts = resolve_per_edge_conts(
-        args.boundary_continuities.as_deref(),
-        edge_refs.len(),
-        default_cont,
-    )?;
+    let own = args.boundary_continuities.as_deref();
+    let conts = resolve_per_edge_conts(own, edge_refs.len(), default_cont)?;
     let crown = eval_length_expr_or(doc, &args.crown, 0.0, "boundaryPatch.crown")?;
     let weight = parse_tangent_weight(args.tangent_weight)?;
     let edges = resolve_loop_edges(doc, eval, edge_refs, &conts, weight)?;
+    if own.is_some() {
+        kinds::require_free_curves(&edges)?;
+    }
     let (rails, rail_refs) = resolve_guide_rails(doc, eval, args.guide_rail_refs.as_deref())?;
     finalize_edge_loop_patch(doc, edges, crown, rails, rail_refs)
 }
@@ -74,16 +83,18 @@ fn finalize_edge_loop_patch(
     guide_rails: Vec<NurbsCurve3D>,
     rail_refs: EdgeRefList,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    if is_single_planar_g0(&edges, crown, &guide_rails) {
-        return finalize_planar_edge_patch(doc, &edges[0]);
+    if let Some(loops) = planar_loops(&edges, crown, &guide_rails)? {
+        return finalize_planar_edge_patch(doc, &edges, loops);
     }
     let single = edges.len() == 1;
     let ordered = order_loop_for_patch(edges)?;
     let rrefs = collect_refs(rail_refs);
     let refs = build_square_input_refs(&ordered, &rrefs, single);
-    let (op, b) = loop_edges_to_square(ordered, crown, guide_rails, rrefs, KIND_BOUNDARY_PATCH)?;
-    let opts = boundary_eval_options(b);
-    finalize_with_eval_options(doc, KIND_BOUNDARY_PATCH, op, refs, opts)
+    let orders = edge_orders(&ordered, &refs);
+    let (op, mut b) =
+        loop_edges_to_square(ordered, crown, guide_rails, rrefs, KIND_BOUNDARY_PATCH)?;
+    b.edge_orders = orders;
+    finalize_with_eval_options(doc, KIND_BOUNDARY_PATCH, op, refs, boundary_eval_options(b))
 }
 
 fn boundary_eval_options(
@@ -97,14 +108,16 @@ fn boundary_eval_options(
 
 fn finalize_planar_edge_patch(
     doc: &PartDocument,
-    edge: &BoundaryLoopEdge,
+    edges: &[BoundaryLoopEdge],
+    (boundary, more_loops): (NurbsCurve3D, Vec<NurbsCurve3D>),
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
     let refs = SurfacingInputRefs {
-        sketch_curve_refs: collect_refs([edge.geom_ref.clone()]),
+        sketch_curve_refs: collect_refs(edges.iter().map(|edge| edge.geom_ref.clone())),
         ..Default::default()
     };
     let op = SurfacingOperation::SetPlanar {
-        boundary: edge.curve.clone(),
+        boundary,
+        more_loops,
         planarity_tol: PLANARITY_SEW_TOL,
     };
     finalize_with_refs(doc, KIND_BOUNDARY_PATCH, op, refs)
@@ -139,6 +152,17 @@ fn build_square_input_refs(
     }
 }
 
+/// The continuity of each edge in the order that the references of the feature have.
+fn edge_orders(ordered: &[BoundaryLoopEdge], refs: &SurfacingInputRefs) -> Vec<ContinuityOrder> {
+    let all = refs.sketch_curve_refs.iter().chain(&refs.body_refs);
+    let of = |reference: &SurfacingGeometryRef| {
+        let mut edges = ordered.iter();
+        let edge = edges.find(|edge| edge.geom_ref.as_ref() == Some(reference));
+        edge.map(|edge| edge.continuity)
+    };
+    all.map_while(of).collect()
+}
+
 fn quad_sketch_curve_refs(
     ordered: &[BoundaryLoopEdge],
     rail_refs: &[SurfacingGeometryRef],
@@ -160,17 +184,44 @@ fn quad_sketch_curve_refs(
     Some(curves)
 }
 
-fn is_single_planar_g0(
+/// The closed loops of the edges, or no loop for the sides of an open patch.
+fn loops_of_edges(edges: &[BoundaryLoopEdge]) -> Result<Vec<NurbsCurve3D>, DomainError> {
+    let curves: Vec<_> = edges.iter().map(|edge| edge.curve.clone()).collect();
+    let loops = closed_loops(&curves);
+    if loops.is_none() && curves.iter().any(is_closed_curve) {
+        let subject = format!("boundaryPatch with a closed curve in {} edges", edges.len());
+        return Err(wire_err(
+            subject,
+            "only closed loops, or the edges of one loop",
+        ));
+    }
+    Ok(loops.unwrap_or_default())
+}
+
+/// The first loop and the other loops of a planar surface. `None` when the edges are the sides of
+/// one patch. Several loops can only make a planar surface.
+fn planar_loops(
     edges: &[BoundaryLoopEdge],
     crown: f64,
     guide_rails: &[NurbsCurve3D],
-) -> bool {
-    edges.len() == 1
-        && crown.abs() <= CONFUSION_TOL
-        && guide_rails.is_empty()
-        && edges[0].continuity == ContinuityOrder::G0Position
-        && is_closed_planar_curve(&edges[0].curve)
+) -> Result<Option<(NurbsCurve3D, Vec<NurbsCurve3D>)>, DomainError> {
+    let mut loops = loops_of_edges(edges)?.into_iter();
+    let (Some(first), others) = (loops.next(), loops.collect::<Vec<_>>()) else {
+        return Ok(None);
+    };
+    let is_position = |edge: &BoundaryLoopEdge| edge.continuity == ContinuityOrder::G0Position;
+    let is_plain =
+        crown.abs() <= CONFUSION_TOL && guide_rails.is_empty() && edges.iter().all(is_position);
+    if !others.is_empty() && !is_plain {
+        let subject = format!("boundaryPatch with {} closed loops", others.len() + 1);
+        let expected = "G0, no crown, and no guide rail, or the edges of one loop";
+        return Err(wire_err(subject, expected));
+    }
+    let is_disc = is_plain && edges.len() == 1 && is_closed_planar_curve(&first);
+    Ok((is_disc || !others.is_empty()).then_some((first, others)))
 }
+
+const CONTINUITIES: &str = "free|g0|tangent|g1|curvature|g2|g3|impliedTangent|impliedCurvature";
 
 pub(super) fn parse_boundary_continuity(
     raw: &str,
@@ -183,10 +234,9 @@ pub(super) fn parse_boundary_continuity(
             Ok(ContinuityOrder::G2Curvature)
         }
         "g3" | "g3curvaturerate" => Ok(ContinuityOrder::G3CurvatureRate),
-        other => Err(wire_err(
-            label,
-            format!("free|g0|tangent|g1|curvature|g2|g3, got {other:?}"),
-        )),
+        "impliedtangent" => Ok(ContinuityOrder::ImpliedTangent),
+        "impliedcurvature" => Ok(ContinuityOrder::ImpliedCurvature),
+        other => Err(wire_err(label, format!("{CONTINUITIES}, got {other:?}"))),
     }
 }
 
@@ -225,6 +275,9 @@ fn resolve_key_curve(
     key: &str,
     label: &str,
 ) -> Result<crate::features::wire_surfacing_refs::ResolvedCurveInput, DomainError> {
+    if let Some(curve) = resolve_sketch_item(doc, key.trim(), label) {
+        return curve;
+    }
     let sel = SurfacingEntityRef {
         reference_key: key.trim().to_owned(),
         ..Default::default()
@@ -282,10 +335,10 @@ fn resolve_guide_rails(
 }
 
 fn is_closed_planar_curve(curve: &NurbsCurve3D) -> bool {
-    let norm = curve.normalized_domain();
-    if vec3::dist(norm.eval(0.0), norm.eval(1.0)) > SPATIAL_CLOSURE_TOL_CM {
+    if !is_closed_curve(curve) {
         return false;
     }
+    let norm = curve.normalized_domain();
     let pts: Vec<[f64; 3]> = (0..16).map(|i| norm.eval((i as f64) / 16.0)).collect();
     let Some(normal) = best_plane_normal(&pts) else {
         return false;

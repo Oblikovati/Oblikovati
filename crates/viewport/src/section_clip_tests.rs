@@ -41,6 +41,7 @@ pub(crate) fn unit_box_scene() -> ViewportScene {
     }
     ViewportScene {
         background: [0.1, 0.1, 0.1],
+        dotted_faces: Default::default(),
         triangles,
     }
 }
@@ -161,6 +162,7 @@ fn round(radius: f64) -> f64 {
 fn half_cut(triangles: Vec<ViewportTriangle>, normal: [f64; 3], offset: f64) -> ClippedScene {
     let scene = ViewportScene {
         background: [0.1; 3],
+        dotted_faces: Default::default(),
         triangles,
     };
     let plane = SectionClipPlane::new(normal.map(|n| n * offset), normal).unwrap();

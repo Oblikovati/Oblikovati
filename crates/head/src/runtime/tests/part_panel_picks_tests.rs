@@ -4,7 +4,7 @@
 use super::{author_extruded_part, call_wire};
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::{types::ORTHOGRAPHIC_PROJECTION, wire::*};
-use oblikovati_command_core::PanelValue;
+use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::json;
 
@@ -12,19 +12,35 @@ type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 /// The window is wide, thus an open panel at the left does not cover the model.
 const EXTENT: [u32; 2] = [1920, 800];
 
-pub(super) fn frame(rt: &mut Runtime) {
+pub(in crate::runtime) fn frame(rt: &mut Runtime) {
     rt.step_frame(EXTENT, [1.0, 1.0], 1.0 / 60.0).unwrap();
 }
 
 /// Look down on a box from (0, 0) to (2, 1) that is 0.5 cm high; (1, 0.5) is in the centre.
-pub(super) fn runtime_over_box() -> Runtime {
+pub(in crate::runtime) fn runtime_over_box() -> Runtime {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
     author_extruded_part(&mut rt, "Picks", "5 mm");
     look_down(&mut rt);
     rt
 }
 
-fn look_down(rt: &mut Runtime) {
+/// The same view of an open part that has only a sketch with the rectangle of the box.
+pub(in crate::runtime) fn runtime_over_rectangle() -> Runtime {
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+    call_wire(
+        &mut rt,
+        METHOD_DOCUMENTS_CREATE,
+        json!({"type": "part", "name": "Patch"}),
+    );
+    call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    let corners = json!({"sketchIndex": 0, "kind": "rectangle", "points": [[0, 0], [2, 1]]});
+    call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, corners);
+    call_wire(&mut rt, METHOD_SKETCH_EXIT_EDIT, json!({}));
+    look_down(&mut rt);
+    rt
+}
+
+pub(in crate::runtime) fn look_down(rt: &mut Runtime) {
     frame(rt);
     let view = json!({
         "eye": [1, 0.5, 20], "target": [1, 0.5, 0], "up": [0, 1, 0], "fov": 0.5,
@@ -35,20 +51,20 @@ fn look_down(rt: &mut Runtime) {
 }
 
 /// Click at a position of the XY plane, in centimeters.
-pub(super) fn click_at(rt: &mut Runtime, at: [f64; 2]) {
+pub(in crate::runtime) fn click_at(rt: &mut Runtime, at: [f64; 2]) {
     let [x, y] = pixel_at(rt, at);
     let click = json!({"x": x, "y": y, "button": "left"});
     call_wire(rt, METHOD_VIEWPORT_CLICK, click);
     frame(rt);
 }
 
-pub(super) fn pixel_at(rt: &Runtime, [x, y]: [f64; 2]) -> [i32; 2] {
+pub(in crate::runtime) fn pixel_at(rt: &Runtime, [x, y]: [f64; 2]) -> [i32; 2] {
     let pixels = f64::from(EXTENT[1]) / rt.current_camera().scale;
     let at = [960.0 + (x - 1.0) * pixels, 400.0 - (y - 0.5) * pixels];
     at.map(|value| value.round() as i32)
 }
 
-fn selection(rt: &Runtime, field: &str) -> Vec<String> {
+pub(in crate::runtime) fn selection(rt: &Runtime, field: &str) -> Vec<String> {
     let tool = rt.workspace().repl().active_tool().expect("tool");
     match tool.commit_values().get(field) {
         Some(PanelValue::Selection(items)) => items.clone(),
@@ -160,6 +176,49 @@ fn type_expression(rt: &mut Runtime, field: &str, text: &str) {
 }
 
 #[test]
+fn a_work_plane_is_in_the_view_before_ok_and_goes_away_with_the_panel() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.start_command("WorkPlane.Offset").unwrap();
+    frame(&mut rt);
+    let empty = rt.take_work_overlay().expect("first overlay");
+    assert!(empty.planes.is_empty(), "no base plane yet: {empty:?}");
+    click_at(&mut rt, [1.0, 0.5]);
+    type_expression(&mut rt, "distance", "20 mm");
+    let near = plane_height(&mut rt);
+    type_expression(&mut rt, "distance", "30 mm");
+    let far = plane_height(&mut rt);
+    assert!((far - near - 1.0).abs() < 1.0e-9, "{near} {far}");
+    rt.cancel_part_panel();
+    let closed = rt.take_work_overlay().expect("closed panel");
+    assert!(closed.planes.is_empty(), "{closed:?}");
+}
+
+#[test]
+fn an_empty_panel_of_a_work_feature_keeps_its_prompt() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    rt.start_command("WorkPoint.AtReference").unwrap();
+    frame(&mut rt);
+    let prompt = rt.status_message.clone();
+    assert!(prompt.contains("Select a point or a vertex"), "{prompt}");
+    rt.take_work_overlay().expect("first overlay");
+    assert_eq!(rt.status_message, prompt);
+}
+
+/// The height of the one plane of the overlay, in cm.
+fn plane_height(rt: &mut DesktopRuntime<MemoryDocumentFiles>) -> f64 {
+    let overlay = rt.take_work_overlay().expect("a new preview");
+    let [plane] = overlay.planes.as_slice() else {
+        panic!(
+            "one plane is in the panel: {overlay:?}, {}",
+            rt.status_message
+        )
+    };
+    plane.corners[0][2]
+}
+
+#[test]
 fn a_selected_edge_gets_an_outline_that_goes_away_with_the_panel() {
     let _lease = crate::test_context::acquire();
     let mut rt = runtime_over_box();
@@ -225,7 +284,7 @@ fn colors_in_the_picture(rt: &mut Runtime) -> std::collections::BTreeSet<[u32; 4
     triangles.map(|it| it.color.map(f32::to_bits)).collect()
 }
 
-pub(super) fn change(rt: &mut Runtime, field: &str, value: PanelValue) {
+pub(in crate::runtime) fn change(rt: &mut Runtime, field: &str, value: PanelValue) {
     rt.handle_property_panel_event(&oblikovati_gui::PropertyPanelEvent::FieldChanged {
         field_id: field.into(),
         value,
@@ -269,10 +328,38 @@ fn the_edges_that_continue_smoothly_come_and_go_with_the_toggle() {
     // The top face has four straight edges and four arcs now.
     click_at(&mut rt, [1.0, 0.0]);
     assert_eq!(selection(&rt, "edges").len(), 8);
+    let spec = rt.shell.property_panel().active_spec().unwrap();
+    assert!(!spec.disabled_fields.contains("chain"));
     change(&mut rt, "chain", PanelValue::Toggle(false));
     assert_eq!(selection(&rt, "edges").len(), 1);
     change(&mut rt, "chain", PanelValue::Toggle(true));
     assert_eq!(selection(&rt, "edges").len(), 8);
+    // Chamfer has a choice also, and it must agree with the edges that the panel shows (#4430).
+    start(&mut rt, "Modify.Chamfer");
+    click_at(&mut rt, [1.0, 0.0]);
+    assert_eq!(selection(&rt, "edges").len(), 8);
+    change(&mut rt, "edge_chain", PanelValue::Choice("Single".into()));
+    assert_eq!(selection(&rt, "edges").len(), 1);
+    change(&mut rt, "edge_chain", PanelValue::Choice("Tangent".into()));
+    assert_eq!(selection(&rt, "edges").len(), 8);
+}
+
+/// A block edge has no edge that continues it, thus the toggle has no effect (`fillet-02`, #4405).
+#[test]
+fn the_chain_toggle_is_grey_only_while_it_has_no_effect() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let is_grey = |rt: &Runtime| {
+        let spec = rt.shell.property_panel().active_spec().unwrap();
+        spec.disabled_fields.contains("chain")
+    };
+    start(&mut rt, "Modify.Fillet");
+    assert!(!is_grey(&rt), "no edge is selected");
+    click_at(&mut rt, [1.0, 0.0]);
+    assert_eq!(selection(&rt, "edges").len(), 1);
+    assert!(is_grey(&rt), "a block edge is a chain of one edge");
+    change(&mut rt, "edges", PanelValue::Selection(Vec::new()));
+    assert!(!is_grey(&rt), "the edge is not selected now");
 }
 
 #[test]
@@ -299,6 +386,59 @@ fn a_partial_chamfer_shows_the_dimension_that_the_edge_gives() {
     assert!(note(&rt).contains("Partial Length 16 mm"), "{}", note(&rt));
 }
 
+#[test]
+fn unwrap_auto_face_chain_toggles_between_single_and_connected_faces() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Create.Unwrap");
+    // Unwrap defaults auto_face_chain = true; clicking one face selects all 6 connected box faces.
+    click_at(&mut rt, [1.0, 0.5]);
+    assert_eq!(selection(&rt, "face").len(), 6);
+    // Turning auto_face_chain off restores the single clicked face.
+    change(&mut rt, "auto_face_chain", PanelValue::Toggle(false));
+    assert_eq!(selection(&rt, "face").len(), 1);
+    // Turning auto_face_chain back on re-expands to all 6 connected faces.
+    change(&mut rt, "auto_face_chain", PanelValue::Toggle(true));
+    assert_eq!(selection(&rt, "face").len(), 6);
+}
+
+#[test]
+fn shell_remove_faces_chains_curved_fillet_to_three_tangent_faces_and_keeps_planar_single() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let curved_item = round_one_upright_edge(&mut rt);
+
+    // Find the planar top face key.
+    let doc = rt.workspace().active_document_id().unwrap();
+    let evaluated = rt.workspace_mut().evaluate_part(doc).unwrap();
+    let slot = evaluated.live_body_slots()[0];
+    let keys = evaluated.body_face_keys(slot).unwrap();
+    let planar = keys
+        .iter()
+        .find(|k| evaluated.planar_face_frame(k).is_some())
+        .expect("filleted box must have a planar face");
+    let planar_item = format!(
+        "face:{}",
+        planar
+            .iter()
+            .map(|b| format!("{b:02x}"))
+            .collect::<String>()
+    );
+
+    start(&mut rt, "Modify.Shell");
+    let field = rt
+        .field_of_kind(SelectorKind::Face)
+        .expect("Shell must expose Remove Faces");
+    let planar_chain = rt.with_face_chain(&field, vec![planar_item]).unwrap();
+    assert_eq!(planar_chain.len(), 1, "planar pick in Shell stays 1 face");
+    let curved_chain = rt.with_face_chain(&field, vec![curved_item]).unwrap();
+    assert_eq!(
+        curved_chain.len(),
+        3,
+        "curved fillet pick in Shell must expand to fillet + 2 tangent planes"
+    );
+}
+
 /// The edges of the box that are parallel to Z.
 fn upright_edges(rt: &mut Runtime) -> Vec<String> {
     let all = selection(rt, "edges");
@@ -311,4 +451,46 @@ fn upright_edges(rt: &mut Runtime) -> Vec<String> {
         outline.iter().all(|[start, end]| start[2] != end[2])
     };
     all.into_iter().filter(is_upright).collect()
+}
+
+/// Round one upright edge of the box; returns the round face, which touches two flat sides.
+pub(super) fn round_one_upright_edge(rt: &mut Runtime) -> String {
+    start(rt, "Modify.Fillet");
+    change(rt, "select", PanelValue::Choice("Feature".into()));
+    click_at(rt, [1.0, 0.5]);
+    let one_upright = upright_edges(rt).into_iter().take(1).collect();
+    change(rt, "edges", PanelValue::Selection(one_upright));
+    type_expression(rt, "radius", "2 mm");
+    rt.commit_part_panel(false).unwrap();
+    frame(rt);
+    let doc = rt.workspace().active_document_id().unwrap();
+    let evaluated = rt.workspace_mut().evaluate_part(doc).unwrap();
+    let slot = evaluated.live_body_slots()[0];
+    let keys = evaluated.body_face_keys(slot).unwrap();
+    let mut keys = keys.iter();
+    let round = keys.find(|key| evaluated.planar_face_frame(key).is_none());
+    let bytes = round.expect("a round face").iter();
+    let key: String = bytes.map(|byte| format!("{byte:02x}")).collect();
+    format!("face:{key}")
+}
+
+/// The two sides of a curved face each can end an extrusion; a flat face has only one (#4432).
+#[test]
+fn extrude_shows_the_alternate_solution_only_for_a_curved_end() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    let round = round_one_upright_edge(&mut rt);
+    start(&mut rt, "Create.Extrude");
+    change(&mut rt, "extent", PanelValue::Choice("To Face".into()));
+    let shows = |rt: &Runtime| {
+        let spec = rt.workspace().repl().active_tool().unwrap().panel_spec();
+        let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
+        controls.any(|control| control.id() == "alternate_solution")
+    };
+    assert!(!shows(&rt), "without a face");
+    rt.store_items("to_face", vec![round]).unwrap();
+    assert!(shows(&rt), "at a round face");
+    rt.store_items("to_face", vec!["origin/plane/xy".into()])
+        .unwrap();
+    assert!(!shows(&rt), "at a plane");
 }

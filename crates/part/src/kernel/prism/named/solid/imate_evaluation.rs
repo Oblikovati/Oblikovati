@@ -11,27 +11,36 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         input: ResolvedIMate,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        if input.entity.is_empty() {
+        self.verify_imate_entity(feature, body, &input.entity)?;
+        let cand = body
+            .rigid_candidate(
+                self.history,
+                self.document,
+                &[RigidMotion::Translation([0.0; 3])],
+            )
+            .map_err(|m| imate_failure(feature, m))?;
+        let mut named = cand
+            .name_topology(self.history, self.document, feature)
+            .map_err(|m| imate_failure(feature, m))?;
+        inherit_display(&mut named, body);
+        self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
+    }
+
+    fn verify_imate_entity(
+        &self,
+        feature: FeatureId,
+        body: &NamedSolid,
+        entity: &[u8],
+    ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        if entity.is_empty() {
             return Err(imate_failure(
                 feature,
                 "iMate entity: expected a selected geometry reference".into(),
             ));
         }
-        // Verify that the authored iMate entity resolves to a real B-rep face on the current solid.
-        body.native_face(self.history, self.document, &input.entity)
-            .map_err(|cause| imate_failure(feature, format!("missing iMate face: {cause}")))?;
-        let candidate = body
-            .rigid_candidate(
-                self.history,
-                self.document,
-                &[RigidMotion::Translation([0.0, 0.0, 0.0])],
-            )
-            .map_err(|message| imate_failure(feature, message))?;
-        let mut named = candidate
-            .name_topology(self.history, self.document, feature)
-            .map_err(|message| imate_failure(feature, message))?;
-        inherit_display(&mut named, body);
-        self.verify_and_return(body, NamedSolid::Derived(Box::new(named)))
+        body.native_face(self.history, self.document, entity)
+            .map_err(|c| imate_failure(feature, format!("missing iMate face: {c}")))?;
+        Ok(())
     }
 }
 

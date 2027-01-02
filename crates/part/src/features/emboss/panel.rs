@@ -29,17 +29,18 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     ],
 )];
 
+const EMBOSS_MODES: &[(&str, &str)] = &[
+    ("EmbossFromFace", "fromFace"),
+    ("EngraveFromFace", "engraveFromFace"),
+    (FROM_PLANE, "fromPlane"),
+];
+
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let (sketch, source, number) = input.profile_or_text("profile")?;
-    let modes = [
-        ("EmbossFromFace", "fromFace"),
-        ("EngraveFromFace", "engraveFromFace"),
-        (FROM_PLANE, "fromPlane"),
-    ];
     let mut args = json!({
         "sketchIndex": sketch.index,
         "depth": input.expression("depth")?,
-        "type": input.choice_as("mode", &modes)?,
+        "type": input.choice_as("mode", EMBOSS_MODES)?,
         "flipDirection": input.toggle("flip")?,
         "taper": input.nonzero_expression("taper")?,
     });

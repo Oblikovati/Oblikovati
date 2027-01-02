@@ -1,25 +1,26 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for the work planes.
 
+pub(crate) mod direction;
 pub(crate) mod edges;
+pub(crate) mod general;
+mod hydrate;
+#[cfg(test)]
+mod life_tests;
 pub(crate) mod linked;
 pub(super) mod origin_frame;
 mod panel;
+#[cfg(test)]
+mod state_tests;
 pub(crate) mod wire;
 mod wire_add;
+mod wire_display;
+pub(crate) use wire_add::{has_number, with_number};
 pub(crate) mod wire_edit;
 
-use crate::document::PartDocument;
-use crate::{
-    feature::part::PartFeatureDefinition,
-    features::{
-        panel_values::{angle_value, length_value},
-        spec::{
-            FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
-            panel_map, sel_val,
-        },
-        wire_helpers::dto::{format_axis_ref, format_plane_ref, format_point_ref},
-    },
+use crate::features::{
+    field::picks,
+    spec::{FieldBlueprint, PartSliceMeta, PartSliceSpec, SectionBlueprint},
 };
 use oblikovati_api::{
     types::SMALL_ICON_BUTTON,
@@ -28,7 +29,7 @@ use oblikovati_api::{
         METHOD_WORK_PLANES_LIST, METHOD_WORK_PLANES_REDEFINE,
     },
 };
-use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
+use oblikovati_command_core::{SelectorKind, WireEndpoint};
 use oblikovati_foundation::Dimension;
 
 const WIRE: &[WireEndpoint] = &[
@@ -97,13 +98,8 @@ const THREE_POINTS_FIELDS: &[FieldBlueprint] = &[
 ];
 
 const LINE_POINT_FIELDS: &[FieldBlueprint] = &[
-    FieldBlueprint::Selector {
-        id: "axis",
-        label: "Line / Axis",
-        kind: SelectorKind::Axis,
-        min_count: 1,
-        max_count: Some(1),
-    },
+    picks("axis", "Line / Axis", SelectorKind::Axis, 0, Some(1)),
+    picks("edge", "Straight Edge", SelectorKind::Edge, 0, Some(1)),
     FieldBlueprint::Selector {
         id: "point",
         label: "Point",
@@ -114,13 +110,8 @@ const LINE_POINT_FIELDS: &[FieldBlueprint] = &[
 ];
 
 const ANGLE_AXIS_FIELDS: &[FieldBlueprint] = &[
-    FieldBlueprint::Selector {
-        id: "axis",
-        label: "Axis",
-        kind: SelectorKind::Axis,
-        min_count: 1,
-        max_count: Some(1),
-    },
+    picks("axis", "Axis", SelectorKind::Axis, 0, Some(1)),
+    picks("edge", "Straight Edge", SelectorKind::Edge, 0, Some(1)),
     FieldBlueprint::Selector {
         id: "base_plane",
         label: "Reference Plane",
@@ -132,7 +123,7 @@ const ANGLE_AXIS_FIELDS: &[FieldBlueprint] = &[
         id: "angle",
         label: "Angle",
         dimension: Dimension::Angle,
-        default_expr: "45 deg",
+        default_expr: "90 deg",
     },
     FieldBlueprint::Choice {
         id: "direction",
@@ -176,7 +167,8 @@ const PARALLEL_SEC: &[SectionBlueprint] = &[SectionBlueprint {
 
 const THREE_PT_SEC: &[SectionBlueprint] = &[SectionBlueprint {
     id: "work_plane_three_points",
-    title: "Three Points",
+    // The selector has the name "Three Points", and each name in a panel must be unique.
+    title: "Plane through Three Points",
     collapsed: false,
     fields: THREE_POINTS_FIELDS,
 }];
@@ -212,14 +204,14 @@ const TWO_AXES_SEC: &[SectionBlueprint] = &[SectionBlueprint {
 pub(crate) const OFFSET_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.Offset",
-        label: "Offset from Plane",
+        label: "Work Plane: Offset from Plane",
         tab: "3D Model",
         category: "Work Features",
         alias: "WP",
         primary_word: "WORKPLANE",
         aliases: &["PLANE", "WPOFFSET"],
         syntax: "WORKPLANE (plane) <distance> [Positive|Flip]",
-        prompt: "Select base plane and enter offset distance",
+        prompt: "Select a plane or a planar face, and enter the offset distance",
         options: &["Positive", "Flip"],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
@@ -230,16 +222,17 @@ pub(crate) const OFFSET_SPEC: PartSliceSpec = PartSliceSpec {
     sections: OFFSET_SEC,
     primary_quantity_id: Some("distance"),
     require_positive_primary: false,
-    hydrate_edit: hydrate_offset,
+    hydrate_edit: hydrate::hydrate_offset,
     scalars: wire::offset_scalars,
     apply_edit: wire::edit_offset,
     panel_request: panel::offset,
+    selects_result: false,
 };
 
 pub(crate) const PARALLEL_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.ParallelThroughPoint",
-        label: "Parallel to Plane through Point",
+        label: "Work Plane: Parallel to Plane through Point",
         tab: "3D Model",
         category: "Work Features",
         alias: "WPP",
@@ -257,16 +250,17 @@ pub(crate) const PARALLEL_SPEC: PartSliceSpec = PartSliceSpec {
     sections: PARALLEL_SEC,
     primary_quantity_id: None,
     require_positive_primary: false,
-    hydrate_edit: hydrate_parallel,
+    hydrate_edit: hydrate::hydrate_parallel,
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_parallel,
     panel_request: panel::parallel,
+    selects_result: false,
 };
 
 pub(crate) const THREE_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.ThroughThreePoints",
-        label: "Plane through Three Points",
+        label: "Work Plane: Plane through Three Points",
         tab: "3D Model",
         category: "Work Features",
         alias: "WP3",
@@ -284,23 +278,24 @@ pub(crate) const THREE_POINTS_SPEC: PartSliceSpec = PartSliceSpec {
     sections: THREE_PT_SEC,
     primary_quantity_id: None,
     require_positive_primary: false,
-    hydrate_edit: hydrate_three_points,
+    hydrate_edit: hydrate::hydrate_three_points,
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_three_points,
     panel_request: panel::three_points,
+    selects_result: false,
 };
 
 pub(crate) const LINE_POINT_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.LineThroughPoint",
-        label: "Plane through Line and Point",
+        label: "Work Plane: Plane through Line and Point",
         tab: "3D Model",
         category: "Work Features",
         alias: "WPL",
         primary_word: "PLANELINEPT",
         aliases: &["WPLINEPT"],
         syntax: "PLANELINEPT (axis) (point)",
-        prompt: "Select axis and off-axis point",
+        prompt: "Select an axis or a straight edge, and a point beside it",
         options: &[],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
@@ -311,23 +306,24 @@ pub(crate) const LINE_POINT_SPEC: PartSliceSpec = PartSliceSpec {
     sections: LINE_PT_SEC,
     primary_quantity_id: None,
     require_positive_primary: false,
-    hydrate_edit: hydrate_line_point,
+    hydrate_edit: hydrate::hydrate_line_point,
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_line_point,
     panel_request: panel::line_point,
+    selects_result: false,
 };
 
 pub(crate) const NORMAL_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.NormalToAxis",
-        label: "Normal to Axis through Point",
+        label: "Work Plane: Normal to Axis through Point",
         tab: "3D Model",
         category: "Work Features",
         alias: "WPN",
         primary_word: "NORMALPLANE",
         aliases: &["WPNORMAL"],
         syntax: "NORMALPLANE (axis) (point)",
-        prompt: "Select normal axis and through point",
+        prompt: "Select an axis or a straight edge, and a point",
         options: &[],
         default_chord: None,
         button_style: SMALL_ICON_BUTTON,
@@ -338,16 +334,17 @@ pub(crate) const NORMAL_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
     sections: NORMAL_SEC,
     primary_quantity_id: None,
     require_positive_primary: false,
-    hydrate_edit: hydrate_line_point,
+    hydrate_edit: hydrate::hydrate_line_point,
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_normal_axis,
     panel_request: panel::normal_axis,
+    selects_result: false,
 };
 
 pub(crate) const ANGLE_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.AtAngleAboutAxis",
-        label: "Angle to Plane around Edge",
+        label: "Work Plane: Angle to Plane around Edge",
         tab: "3D Model",
         category: "Work Features",
         alias: "WPA",
@@ -365,16 +362,17 @@ pub(crate) const ANGLE_AXIS_SPEC: PartSliceSpec = PartSliceSpec {
     sections: ANGLE_SEC,
     primary_quantity_id: Some("angle"),
     require_positive_primary: false,
-    hydrate_edit: hydrate_angle_axis,
+    hydrate_edit: hydrate::hydrate_angle_axis,
     scalars: wire::angle_scalars,
     apply_edit: wire::edit_angle_axis,
     panel_request: panel::angle,
+    selects_result: false,
 };
 
 pub(crate) const TWO_AXES_SPEC: PartSliceSpec = PartSliceSpec {
     meta: PartSliceMeta {
         command_id: "WorkPlane.ThroughTwoAxes",
-        label: "Plane through Two Coplanar Edges",
+        label: "Work Plane: Plane through Two Coplanar Edges",
         tab: "3D Model",
         category: "Work Features",
         alias: "WP2",
@@ -392,74 +390,9 @@ pub(crate) const TWO_AXES_SPEC: PartSliceSpec = PartSliceSpec {
     sections: TWO_AXES_SEC,
     primary_quantity_id: None,
     require_positive_primary: false,
-    hydrate_edit: hydrate_two_axes,
+    hydrate_edit: hydrate::hydrate_two_axes,
     scalars: wire::ref_plane_scalars,
     apply_edit: wire::edit_two_axes,
     panel_request: panel::two_axes,
+    selects_result: false,
 };
-
-fn hydrate_offset(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
-    let PartFeatureDefinition::Offset { base, distance } = def else {
-        return InitialPanelValues::new();
-    };
-    panel_map([
-        ("base_plane", sel_val(vec![format_plane_ref(base)])),
-        ("distance", length_value(distance, doc)),
-        ("direction", PanelValue::Choice("Positive".into())),
-    ])
-}
-
-fn hydrate_parallel(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
-    let PartFeatureDefinition::ParallelThroughPoint(d) = def else {
-        return InitialPanelValues::new();
-    };
-    panel_map([
-        ("base_plane", sel_val(vec![format_plane_ref(&d.base)])),
-        ("point", sel_val(vec![format_point_ref(d.point)])),
-    ])
-}
-
-fn hydrate_three_points(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
-    let PartFeatureDefinition::ThroughThreePoints(pts) = def else {
-        return InitialPanelValues::new();
-    };
-    let tokens = pts.iter().copied().map(format_point_ref).collect();
-    panel_map([
-        ("points", sel_val(tokens)),
-        ("normal", PanelValue::Choice("RightHanded".into())),
-    ])
-}
-
-fn hydrate_line_point(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
-    let (PartFeatureDefinition::LineThroughPoint(d) | PartFeatureDefinition::NormalToAxis(d)) = def
-    else {
-        return InitialPanelValues::new();
-    };
-    panel_map([
-        ("axis", sel_val(vec![format_axis_ref(d.line)])),
-        ("point", sel_val(vec![format_point_ref(d.point)])),
-    ])
-}
-
-fn hydrate_angle_axis(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
-    let PartFeatureDefinition::AtAngleAboutAxis(d) = def else {
-        return InitialPanelValues::new();
-    };
-    panel_map([
-        ("axis", sel_val(vec![format_axis_ref(d.line)])),
-        ("base_plane", sel_val(vec![format_plane_ref(&d.base)])),
-        ("angle", angle_value(&d.angle, doc)),
-        ("direction", PanelValue::Choice("CounterClockwise".into())),
-    ])
-}
-
-fn hydrate_two_axes(def: &PartFeatureDefinition, _doc: &PartDocument) -> InitialPanelValues {
-    let PartFeatureDefinition::ThroughTwoAxes(axes) = def else {
-        return InitialPanelValues::new();
-    };
-    let tokens = axes.iter().copied().map(format_axis_ref).collect();
-    panel_map([
-        ("axes", sel_val(tokens)),
-        ("normal", PanelValue::Choice("RightHanded".into())),
-    ])
-}

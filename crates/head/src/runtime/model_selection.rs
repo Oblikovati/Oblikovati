@@ -4,11 +4,19 @@
 //! An open panel takes each item for its active selection field. Without a panel, the window
 //! keeps the items here and draws their outlines.
 
+mod api_selection;
+mod document_items;
+mod related_features;
+pub(super) mod tool_clicks;
+mod wire_bodies;
+
 use super::DesktopRuntime;
 use oblikovati_command_core::{ModelItem, OriginItem};
 use oblikovati_foundation::{DatumFeatureId, DocumentId, DocumentKind, DocumentSketchId};
-use oblikovati_gui::{GuiCommandState, GuiModelBrowser, GuiShellAction};
+use oblikovati_gui::{GuiBrowserChoice, GuiCommandState, GuiModelBrowser, GuiShellAction};
 use oblikovati_workspace::DocumentFiles;
+use std::collections::BTreeSet;
+use tool_clicks::ToolPick;
 
 /// Selected items of one document, in the text that a panel selector takes.
 #[derive(Default)]
@@ -16,10 +24,18 @@ pub(super) struct ModelSelection {
     document: Option<DocumentId>,
     items: Vec<String>,
     whole_document: bool,
+    /// The visible bodies or components while the root row is the selection.
+    document_items: Vec<String>,
     /// Model position of the click that selected a face.
     face_point: Option<[f64; 3]>,
+    /// Viewport pixel of the click that selected a face, for the `"1. Face"` pick cue (#4429).
+    face_pixel: Option<[i32; 2]>,
     /// The row that stays marked after a click beside the model, as the place in the browser.
     last_component: Option<String>,
+    /// The selection of the workspace that the window knows already.
+    known: Vec<String>,
+    /// The places of the wires that have a selected edge.
+    wire_bodies: Vec<i64>,
 }
 
 /// How a click changes the items that are selected already.
@@ -32,7 +48,7 @@ pub(super) enum ClickMode {
 }
 
 impl ModelSelection {
-    fn click(&mut self, item: String, mode: ClickMode) {
+    pub(super) fn click(&mut self, item: String, mode: ClickMode) {
         let index = self.items.iter().position(|selected| *selected == item);
         match (mode, index) {
             (ClickMode::Toggle, Some(index)) => {
@@ -43,7 +59,9 @@ impl ModelSelection {
             _ => self.items = vec![item],
         }
         self.whole_document = false;
+        self.document_items.clear();
         self.face_point = None;
+        self.face_pixel = None;
         self.last_component = None;
     }
 
@@ -66,38 +84,71 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         action: &GuiShellAction,
     ) -> Option<Result<(), String>> {
+        if let Some(done) = self.browser_selection_action(action) {
+            return Some(done);
+        }
+        self.model_click_action(action)
+    }
+
+    fn browser_selection_action(&mut self, action: &GuiShellAction) -> Option<Result<(), String>> {
+        use GuiShellAction as A;
         Some(match action {
-            GuiShellAction::SelectBrowserFeature { document, feature } => self.click_row(
-                *document,
-                format!("feature:{}", feature.0),
-                ClickMode::Replace,
-            ),
-            GuiShellAction::SelectBrowserSketch {
+            A::SelectBrowserFeature { document, feature } => {
+                self.click_feature_row(*document, *feature)
+            }
+            A::SelectBrowserSketch {
                 document,
                 sketch,
                 toggle,
-            } => self.click_row(*document, format!("sketch:{}", sketch.0), mode_of(*toggle)),
-            GuiShellAction::ClickModel {
+            } => {
+                let row = format!("sketch:{}", sketch.0);
+                self.click_row(*document, row, mode_of(*toggle))
+            }
+            _ => return None,
+        })
+    }
+
+    fn click_feature_row(&mut self, document: u64, feature: DatumFeatureId) -> Result<(), String> {
+        let row = GuiBrowserChoice::ToggleFeatureSelection(feature);
+        let taken = self.take_pick_for_open_tool(ToolPick::Row(&row));
+        taken.unwrap_or_else(|| {
+            let row = format!("feature:{}", feature.0);
+            self.click_row(document, row, ClickMode::Replace)
+        })
+    }
+
+    fn model_click_action(&mut self, action: &GuiShellAction) -> Option<Result<(), String>> {
+        use GuiShellAction as A;
+        Some(match action {
+            A::ClickModel {
                 document,
                 pixel,
                 toggle,
                 ..
-            } => {
-                let done = self.click_view(*document, *pixel, mode_of(*toggle));
-                // A click that picks nothing must not leave the ribbon in wait.
-                self.shell.resolve_ribbon_model_pick(false);
-                done
-            }
-            GuiShellAction::ContextClickModel { document, pixel } => {
-                if self.is_active_kind(DocumentKind::Assembly) {
-                    return Some(self.context_click_assembly(*document, *pixel));
-                }
-                let done = self.click_view(*document, *pixel, ClickMode::Keep);
-                self.open_part_menu();
-                done
-            }
+            } => self.click_model_action(*document, *pixel, *toggle),
+            A::ContextClickModel { document, pixel } => self.context_click_model(*document, *pixel),
             _ => return None,
         })
+    }
+
+    fn click_model_action(
+        &mut self,
+        doc: u64,
+        pixel: [i32; 2],
+        toggle: bool,
+    ) -> Result<(), String> {
+        let done = self.click_view(doc, pixel, mode_of(toggle));
+        self.shell.resolve_ribbon_model_pick(false);
+        done
+    }
+
+    fn context_click_model(&mut self, doc: u64, pixel: [i32; 2]) -> Result<(), String> {
+        if self.is_active_kind(DocumentKind::Assembly) {
+            return self.context_click_assembly(doc, pixel);
+        }
+        let done = self.click_view(doc, pixel, ClickMode::Keep);
+        self.open_part_menu();
+        done
     }
 
     fn context_click_assembly(&mut self, document: u64, pixel: [i32; 2]) -> Result<(), String> {
@@ -115,27 +166,48 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ClickMode,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        if self.waits_for_base_plane() {
-            return self.place_waiting_component(&row);
-        }
-        if self.takes_relationship_items() {
-            return self.offer_relationship_item(&row);
-        }
-        if self.takes_pattern_items() {
-            return self.offer_pattern_item(&row);
-        }
-        if self.takes_copy_items() {
-            return self.offer_copy_item(&row);
-        }
-        if self.takes_simplify_items() {
-            return self.offer_simplify_item(&row);
-        }
-        if self.panel_takes_items() {
-            return self.offer_row_to_panel(&row);
+        if let Some(handled) = self.try_offer_row_to_active_tool(&row) {
+            return handled;
         }
         self.model_selection().click(row, mode);
         self.report_model_selection();
         Ok(())
+    }
+
+    fn try_offer_row_to_active_tool(&mut self, row: &str) -> Option<Result<(), String>> {
+        if let Some(handled) = self.offer_row_to_projection(row) {
+            return Some(handled);
+        }
+        if self.section_view_awaits_plane()
+            && let Some(handled) = self.try_pick_section_plane_row(row)
+        {
+            return Some(handled);
+        }
+        if let Some(handled) = self.try_offer_assembly_row(row) {
+            return Some(handled);
+        }
+        if let Some(handled) = self.offer_plane_row(row) {
+            return Some(handled);
+        }
+        self.panel_takes_items()
+            .then(|| self.offer_row_to_panel(row))
+    }
+
+    fn try_offer_assembly_row(&mut self, row: &str) -> Option<Result<(), String>> {
+        if self.waits_for_base_plane() {
+            return Some(self.place_waiting_component(row));
+        }
+        if self.takes_relationship_items() {
+            return Some(self.offer_relationship_item(row));
+        }
+        if self.takes_pattern_items() {
+            return Some(self.offer_pattern_item(row));
+        }
+        if self.takes_copy_items() {
+            return Some(self.offer_copy_item(row));
+        }
+        self.takes_simplify_items()
+            .then(|| self.offer_simplify_item(row))
     }
 
     /// The items of the open 3D sketch are in front of the model.
@@ -166,11 +238,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         mode: ClickMode,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        if self.places_component() {
-            return self.place_component_at(pixel);
-        }
-        if self.places_copies() {
-            return self.place_copies_at(pixel);
+        if let Some(placed) = self.take_pick_for_open_tool(ToolPick::Pixel(pixel, mode)) {
+            return placed;
         }
         self.close_select_other();
         let shows_items = self.is_active_part() || self.is_active_kind(DocumentKind::Assembly);
@@ -178,19 +247,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         let adds = mode == ClickMode::Replace && self.measure_takes_second_item();
-        let mode = if adds { ClickMode::Toggle } else { mode };
-        self.select_at(pixel, mode)?;
+        self.select_at(pixel, if adds { ClickMode::Toggle } else { mode })?;
         self.report_model_selection();
         Ok(())
     }
 
     fn select_at(&mut self, pixel: [i32; 2], mode: ClickMode) -> Result<(), String> {
-        let item = self.filtered_item_at(pixel)?;
-        let read = item.as_deref().map(ModelItem::of);
+        let item = match self.camera_at(pixel) {
+            Some(camera) => Some(camera),
+            None => self.filtered_item_at(pixel)?,
+        };
         // Commands that the keys opened stay open over a selected face (#4099).
+        let read = item.as_deref().map(ModelItem::of);
         let is_face = read.is_some_and(|it| it.is_own_face());
         self.shell.resolve_ribbon_model_pick(is_face);
         match item {
+            Some(item) if self.pick_group_of(&item, mode)? => {}
             Some(item) => self.select_model_item(item, pixel, mode)?,
             None if mode == ClickMode::Replace => self.leave_component_row(),
             None => {}
@@ -198,7 +270,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    fn select_model_item(
+    pub(super) fn select_model_item(
         &mut self,
         item: String,
         pixel: [i32; 2],
@@ -206,10 +278,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<(), String> {
         let is_face = ModelItem::of(&item).is_own_face();
         let pick = is_face.then(|| self.pick_surface_at(pixel)).transpose()?;
+        let point = pick.flatten().map(|pick| pick.point);
         let selection = self.model_selection();
-        selection.click(item, mode);
-        selection.face_point = pick.flatten().map(|pick| pick.point);
+        selection.click(item.clone(), mode);
+        selection.face_point = point;
+        selection.face_pixel = is_face.then_some(pixel);
+        if is_face && self.section_view_awaits_plane() {
+            self.pick_section_plane_from_face(&item, point);
+        }
         Ok(())
+    }
+
+    pub(super) fn has_selected_face(&self) -> bool {
+        self.selected_model_items()
+            .iter()
+            .any(|it| ModelItem::of(it).is_own_face())
+    }
+
+    pub(super) fn selected_face_pixel(&self) -> Option<[i32; 2]> {
+        let selection = &self.frame.selection;
+        let is_active = selection.document == self.workspace.active_document_id();
+        selection
+            .face_pixel
+            .filter(|_| is_active && self.has_selected_face())
     }
 
     pub(super) fn selected_face_point(&self) -> Option<[f64; 3]> {
@@ -219,12 +310,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The selection of the active document; another document starts with nothing selected.
-    fn model_selection(&mut self) -> &mut ModelSelection {
+    pub(super) fn model_selection(&mut self) -> &mut ModelSelection {
         let active = self.workspace.active_document_id();
         let selection = &mut self.frame.selection;
         if selection.document != active {
             *selection = ModelSelection {
                 document: active,
+                known: std::mem::take(&mut selection.known),
                 ..ModelSelection::default()
             };
         }
@@ -238,11 +330,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sketches.next().is_none().then_some(only)
     }
 
-    pub(super) fn select_whole_document(&mut self) {
-        self.clear_model_items();
-        self.model_selection().whole_document = true;
-    }
-
     /// Show one item in the view and in the browser as the selected one.
     pub(super) fn show_selected_item(&mut self, item: String) {
         self.model_selection().click(item, ClickMode::Replace);
@@ -253,12 +340,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn tell_model_selection(&mut self) {
         let items = self.selected_model_items().to_vec();
         self.workspace.show_window_selection(&items);
+        self.frame.selection.known = items;
+        self.note_wire_bodies();
+    }
+
+    /// The items stay in the model, but they are no longer picked.
+    pub(super) fn leave_model_items(&mut self, left: &BTreeSet<String>) {
+        self.model_selection()
+            .items
+            .retain(|item| !left.contains(item));
+        self.tell_model_selection();
     }
 
     pub(super) fn clear_model_items(&mut self) {
         let before = std::mem::take(&mut self.frame.selection);
         // The curves of an open sketch are also a selection; without a choice here they stay.
-        if !before.items.is_empty() {
+        if before.items.is_empty() {
+            self.frame.selection.known = before.known;
+        } else {
             self.workspace.show_window_selection(&[]);
         }
     }
@@ -286,15 +385,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn selected_model_items(&self) -> &[String] {
         let selection = &self.frame.selection;
         let is_active = selection.document == self.workspace.active_document_id();
-        if is_active { &selection.items } else { &[] }
+        match is_active {
+            true if selection.whole_document => &selection.document_items,
+            true => &selection.items,
+            false => &[],
+        }
     }
 
-    fn report_model_selection(&mut self) {
+    pub(super) fn report_model_selection(&mut self) {
         self.status_message = match self.selected_model_items().len() {
             0 => "Ready".into(),
             1 => "1 item selected".into(),
             count => format!("{count} items selected"),
         };
+        let has_tool = self.workspace.repl().active_tool().is_some();
+        if let Some(prompt) = self.feature_pick_prompt().filter(|_| has_tool) {
+            self.status_message = prompt.into();
+        }
         self.tell_model_selection();
         self.report_measured_items();
     }
@@ -307,20 +414,44 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         mark_rows(browser, selection);
-        let mut components = self.frame.projection.components().iter();
-        let chosen = components.find(|(item, _)| selection.marks_component(item));
-        browser.selected_occurrence = chosen.map(|(_, path)| path.clone());
+        browser.related_features = self.related_features(&browser.selected_features);
+        self.mark_spatial_rows(browser);
+        browser.selected_occurrence = self.selected_occurrence_path(selection);
         browser
             .focused_occurrence
             .clone_from(&browser.selected_occurrence);
-        let is_body = |index: i64| selection.items.contains(&format!("body/{index}"));
-        let bodies = browser.bodies.iter().chain(&browser.surface_bodies);
-        let bodies = bodies.chain(&browser.curve_bodies);
-        let chosen = bodies.filter(|body| is_body(body.index));
-        commands.selected_body_keys = chosen.map(|body| body.key.clone()).collect();
-        let mut items = selection.items.iter();
-        commands.model_face_chosen = items.any(|item| ModelItem::of(item).is_own_face());
+        commands.selected_body_keys = selected_body_keys(browser, selection);
+        commands.model_face_chosen = selection
+            .items
+            .iter()
+            .any(|it| ModelItem::of(it).is_own_face());
     }
+
+    fn selected_occurrence_path(
+        &self,
+        selection: &ModelSelection,
+    ) -> Option<oblikovati_gui::GuiOccurrencePath> {
+        self.frame
+            .projection
+            .components()
+            .iter()
+            .find(|(it, _)| selection.marks_component(it))
+            .map(|(_, path)| path.clone())
+    }
+}
+
+fn selected_body_keys(browser: &GuiModelBrowser, selection: &ModelSelection) -> Vec<String> {
+    let is_body = |index: i64| {
+        selection.wire_bodies.contains(&index) || selection.items.contains(&format!("body/{index}"))
+    };
+    browser
+        .bodies
+        .iter()
+        .chain(&browser.surface_bodies)
+        .chain(&browser.curve_bodies)
+        .filter(|body| is_body(body.index))
+        .map(|body| body.key.clone())
+        .collect()
 }
 
 const fn mode_of(toggle: bool) -> ClickMode {

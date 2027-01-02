@@ -49,19 +49,18 @@ pub(super) fn extract_points(
 ) -> Result<Vec<[f64; 2]>, DomainError> {
     let expressions = args.point_exprs.as_deref().unwrap_or_default();
     if !expressions.is_empty() {
-        let pairs = expressions.iter().enumerate();
-        return pairs
-            .map(|(index, pair)| expression_point(doc, index, pair.as_deref().unwrap_or_default()))
+        return expressions
+            .iter()
+            .enumerate()
+            .map(|(i, pair)| expression_point(doc, i, pair.as_deref().unwrap_or_default()))
             .collect();
     }
-    let pairs = args
-        .points
+    args.points
         .as_deref()
         .unwrap_or_default()
         .iter()
-        .enumerate();
-    pairs
-        .map(|(index, pair)| literal_point(index, pair.as_deref().unwrap_or_default()))
+        .enumerate()
+        .map(|(i, pair)| literal_point(i, pair.as_deref().unwrap_or_default()))
         .collect()
 }
 

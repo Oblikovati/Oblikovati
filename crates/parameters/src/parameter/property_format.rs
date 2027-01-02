@@ -66,21 +66,18 @@ fn selected_value<'a>(
 }
 
 fn validate_options(format: &CustomPropertyFormat, dimension: Dimension) -> Result<(), UnitError> {
-    let precision = format.precision.0;
+    let p = format.precision.0;
     let valid_type = matches!(
         format.property_type,
         CUSTOM_PROPERTY_TEXT | CUSTOM_PROPERTY_NUMBER
     );
-    let valid_precision = (PRECISION_ZERO_DECIMAL_PLACE.0..=PRECISION_SECONDS_FOUR_DECIMAL_ANGLE.0)
-        .contains(&precision);
-    let fractional = (PRECISION_ZERO_FRACTIONAL.0..=PRECISION_ONE_TWENTY_EIGHTHS_FRACTIONAL.0)
-        .contains(&precision);
-    let angular = precision >= PRECISION_DEGREES_ANGLE.0;
-    if !valid_type
-        || !valid_precision
-        || (fractional && dimension != Dimension::Length)
-        || (angular && dimension != Dimension::Angle)
-    {
+    let valid_prec =
+        (PRECISION_ZERO_DECIMAL_PLACE.0..=PRECISION_SECONDS_FOUR_DECIMAL_ANGLE.0).contains(&p);
+    let bad_frac = (PRECISION_ZERO_FRACTIONAL.0..=PRECISION_ONE_TWENTY_EIGHTHS_FRACTIONAL.0)
+        .contains(&p)
+        && dimension != Dimension::Length;
+    let bad_ang = p >= PRECISION_DEGREES_ANGLE.0 && dimension != Dimension::Angle;
+    if !valid_type || !valid_prec || bad_frac || bad_ang {
         return Err(UnitError::Display(format!(
             "custom property {format:?} for {dimension:?}: expected a defined type and precision compatible with the quantity"
         )));

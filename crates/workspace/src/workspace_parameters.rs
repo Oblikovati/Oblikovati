@@ -43,11 +43,13 @@ impl WorkspaceState {
         let id = self
             .active_document_id()
             .ok_or_else(|| Error(format!("{label}: no active document")))?;
+        let shown = self.part_before_deferral(id);
         let document = self
             .document_mut(id)
             .ok_or_else(|| Error("active document missing".into()))?;
         let kind = document.kind();
         let (reply, generation) = edit_sheet(document, label, edit)?;
+        self.defer_parameter_update(id, shown);
         self.after_document_mutated(id, kind, generation)
             .map_err(|cause| Error(cause.to_string()))?;
         Ok(reply)
@@ -66,23 +68,36 @@ pub(crate) fn edit_sheet<T>(
     let before = sheet.settings().clone();
     let reply = edit(&mut sheet, &mut last_id)?;
     let exported = (before != *sheet.settings()).then(|| exported_tolerances(sheet.settings()));
+    let generation = store_document_sheet(document, label, (last_id, exported), sheet)?;
+    Ok((reply, generation))
+}
+
+fn store_document_sheet(
+    document: &mut OpenDocument,
+    label: &str,
+    meta: (u64, Option<Vec<(String, String)>>),
+    sheet: ParameterSheet,
+) -> Result<Option<u64>, Error> {
     let generation = match document {
-        OpenDocument::Part(session) => store(session, label, (last_id, exported), |part| {
-            part.replace_parameters(sheet)
-        }),
-        OpenDocument::Assembly(session) => store(session, label, (last_id, exported), |assembly| {
-            *assembly.parameters_mut() = sheet;
+        OpenDocument::Part(s) => store(s, label, meta, |p| replace_part_params(p, sheet)),
+        OpenDocument::Assembly(s) => store(s, label, meta, |a| {
+            *a.parameters_mut() = sheet;
             Ok(())
         }),
-        OpenDocument::Presentation(session) => {
-            store(session, label, (last_id, exported), |presentation| {
-                *presentation.parameters_mut() = sheet;
-                Ok(())
-            })
-        }
+        OpenDocument::Presentation(s) => store(s, label, meta, |p| {
+            *p.parameters_mut() = sheet;
+            Ok(())
+        }),
         OpenDocument::Drawing(_) => Ok(None),
     };
-    Ok((reply, generation.map_err(|cause| Error(cause.to_string()))?))
+    generation.map_err(|cause| Error(cause.to_string()))
+}
+
+fn replace_part_params(
+    part: &mut oblikovati_part::PartDocument,
+    sheet: ParameterSheet,
+) -> Result<(), DomainError> {
+    part.replace_parameters(sheet)
 }
 
 fn last_identity(document: &OpenDocument) -> u64 {

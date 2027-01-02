@@ -89,46 +89,65 @@ pub(in crate::slices) fn unit_attributes_tool(
     doc: &DrawingDocument,
     name: &str,
 ) -> Result<Box<dyn InteractiveTool>, DomainError> {
-    let annotations = &doc.sheets()[doc.active_sheet()].annotations;
-    let index = annotations.iter().position(|own| own.name() == name);
-    let found = index.and_then(|index| Some((index, doc.unit_attributes_of(index)?)));
-    let missing = || {
-        wire_err(
-            "unitAttributes",
-            format!("a text of the sheet, got {name:?}"),
-        )
-    };
-    let (index, own) = found.ok_or_else(missing)?;
+    let (index, own) = find_unit_attributes(doc, name)?;
     let mut values = values_of(own);
     let is_ansi = doc.recipe().standard == DRAFTING_ANSI;
     values.insert("standard", choice(STANDARDS[usize::from(!is_ansi)]));
     let target_id = FeatureId::new(index as u64 + 1)?;
     let tool = DrawingInteractiveTool::new(&SPEC, ToolLaunchMode::Edit { target_id });
-    let values = values.into_iter().map(|(id, value)| (id.to_owned(), value));
-    Ok(Box::new(tool.with_values(values.collect())))
+    let mapped = values
+        .into_iter()
+        .map(|(id, v)| (id.to_owned(), v))
+        .collect();
+    Ok(Box::new(tool.with_values(mapped)))
+}
+
+fn find_unit_attributes<'a>(
+    doc: &'a DrawingDocument,
+    name: &str,
+) -> Result<(usize, &'a DrawingLeaderUnitAttributes), DomainError> {
+    let annotations = &doc.sheets()[doc.active_sheet()].annotations;
+    let index = annotations.iter().position(|own| own.name() == name);
+    index
+        .and_then(|i| Some((i, doc.unit_attributes_of(i)?)))
+        .ok_or_else(|| {
+            wire_err(
+                "unitAttributes",
+                format!("a text of the sheet, got {name:?}"),
+            )
+        })
 }
 
 fn values_of(own: &DrawingLeaderUnitAttributes) -> BTreeMap<&'static str, PanelValue> {
     let on = PanelValue::Toggle;
-    BTreeMap::from([
+    let mut map = BTreeMap::from([
         ("standards", on(own.use_standards_notation)),
         ("linear", choice(&own.primary_linear_units)),
         ("decimal", choice(&own.primary_decimal_marker)),
         ("unit_string", on(own.primary_unit_string)),
         ("leading", on(own.primary_leading_zeros)),
         ("trailing", on(own.primary_trailing_zeros)),
+    ]);
+    insert_alternate_values(&mut map, own);
+    map
+}
+
+fn insert_alternate_values(
+    map: &mut BTreeMap<&'static str, PanelValue>,
+    own: &DrawingLeaderUnitAttributes,
+) {
+    let on = PanelValue::Toggle;
+    let prec = own.alternate_precision.to_string();
+    map.extend([
         ("alternate", on(own.alternate_units_enabled)),
         ("alternate_linear", choice(&own.alternate_linear_units)),
-        (
-            "alternate_precision",
-            choice(&own.alternate_precision.to_string()),
-        ),
+        ("alternate_precision", choice(&prec)),
         ("alternate_decimal", choice(&own.alternate_decimal_marker)),
         ("alternate_unit_string", on(own.alternate_unit_string)),
         ("alternate_leading", on(own.alternate_leading_zeros)),
         ("alternate_trailing", on(own.alternate_trailing_zeros)),
         ("display_style", choice(&own.alternate_display_style)),
-    ])
+    ]);
 }
 
 /// The notation of the standard has no fields to change.
@@ -161,22 +180,34 @@ pub(super) fn commit(
 fn attributes_of(input: &PanelInput) -> Result<DrawingLeaderUnitAttributes, DomainError> {
     let on = |id: &str| input.picks.get(id) == Some(&PanelValue::Toggle(true));
     let own = |id: &str| input.shown(id).map(str::to_owned);
-    let precision = input.shown("alternate_precision")?;
-    let unknown = |cause| wire_err("alternatePrecision", format!("{precision:?}: {cause}"));
-    Ok(DrawingLeaderUnitAttributes {
+    let mut attrs = DrawingLeaderUnitAttributes {
         use_standards_notation: on("standards"),
         primary_linear_units: own("linear")?,
         primary_decimal_marker: own("decimal")?,
         primary_unit_string: on("unit_string"),
         primary_leading_zeros: on("leading"),
         primary_trailing_zeros: on("trailing"),
-        alternate_units_enabled: on("alternate"),
-        alternate_linear_units: own("alternate_linear")?,
-        alternate_decimal_marker: own("alternate_decimal")?,
-        alternate_unit_string: on("alternate_unit_string"),
-        alternate_leading_zeros: on("alternate_leading"),
-        alternate_trailing_zeros: on("alternate_trailing"),
-        alternate_display_style: own("display_style")?,
-        alternate_precision: precision.parse().map_err(unknown)?,
-    })
+        ..DrawingLeaderUnitAttributes::default()
+    };
+    fill_alternate_attributes(&mut attrs, input)?;
+    Ok(attrs)
+}
+
+fn fill_alternate_attributes(
+    attrs: &mut DrawingLeaderUnitAttributes,
+    input: &PanelInput,
+) -> Result<(), DomainError> {
+    let on = |id: &str| input.picks.get(id) == Some(&PanelValue::Toggle(true));
+    let own = |id: &str| input.shown(id).map(str::to_owned);
+    let prec = input.shown("alternate_precision")?;
+    let unknown = |cause| wire_err("alternatePrecision", format!("{prec:?}: {cause}"));
+    attrs.alternate_units_enabled = on("alternate");
+    attrs.alternate_linear_units = own("alternate_linear")?;
+    attrs.alternate_decimal_marker = own("alternate_decimal")?;
+    attrs.alternate_unit_string = on("alternate_unit_string");
+    attrs.alternate_leading_zeros = on("alternate_leading");
+    attrs.alternate_trailing_zeros = on("alternate_trailing");
+    attrs.alternate_display_style = own("display_style")?;
+    attrs.alternate_precision = prec.parse().map_err(unknown)?;
+    Ok(())
 }

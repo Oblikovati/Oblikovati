@@ -107,6 +107,10 @@ fn two_items_report_their_angle_and_their_distances() {
     has([Curve(STEEP), Curve(FAR)], &["Angle 45.00 deg"]);
     let circles = ["Center Distance 50.000 mm", "Minimum Distance 25.000 mm"];
     has([Curve(CIRCLE), Curve(SMALL)], &circles);
+    // The circle has its center at 100 mm and a radius of 20 mm (pattern-rectangular-11).
+    let center = ["Center Distance 100.000 mm", "Minimum Distance 80.000 mm"];
+    has([Curve(CIRCLE), Point(SketchEntityId(10))], &center);
+    has([Point(SketchEntityId(10)), Curve(CIRCLE)], &center);
     let above = [
         "Minimum Distance 30.000 mm",
         "Delta (0.000, 30.000, 0.000) mm",
@@ -115,6 +119,24 @@ fn two_items_report_their_angle_and_their_distances() {
     has([Curve(FAR), Point(SketchEntityId(10))], &above);
     let points = [Point(SketchEntityId(10)), Point(SketchEntityId(11))];
     has(points, &["Delta (40.000, 0.000, 0.000) mm"]);
+}
+
+/// The point 50 is 60 mm beyond the end of the flat line, in its direction (coincident-06).
+#[test]
+fn a_point_beyond_the_end_of_a_line_is_measured_to_the_full_straight_line() {
+    use SketchMeasurePick::{Curve, Point};
+    let center = Point(SketchEntityId(50));
+    for picks in [[center, Curve(FLAT)], [Curve(FLAT), center]] {
+        let rows = report(&picks);
+        for row in ["Minimum Distance 0.000 mm", "Maximum Distance 100.000 mm"] {
+            assert!(rows.iter().any(|found| found == row), "{row}: {rows:?}");
+        }
+    }
+    assert_eq!(foot_on_line([[1.0, 2.0]; 2], [5.0, 5.0]), [1.0, 2.0]);
+    assert_eq!(
+        foot_on_line([[0.0, 0.0], [0.0, 2.0]], [3.0, 7.0]),
+        [0.0, 7.0]
+    );
 }
 
 #[test]

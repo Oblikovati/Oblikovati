@@ -116,11 +116,42 @@ fn an_alias_starts_a_command_that_has_only_a_key() {
 }
 
 #[test]
-fn the_new_part_key_makes_a_part() {
+fn the_new_document_key_opens_the_template_chooser() {
     let _guard = lock_gui_runtime();
     let mut rt = part_with_a_parameter();
     let count = |rt: &Runtime| rt.workspace().documents().len();
     let before = count(&rt);
     press(&mut rt, ViewportPhysicalKey::N, ctrl());
-    assert_eq!(count(&rt), before + 1, "{}", rt.status_message());
+    assert_eq!(
+        count(&rt),
+        before,
+        "Ctrl+N should open the template chooser instead of creating a part immediately"
+    );
+    assert_eq!(rt.status_message(), "New document");
+}
+
+/// "1 5" became "15", and "1.5" too, when the hand was faster than the Command Window (#4405).
+#[test]
+fn a_fast_line_keeps_its_spaces_and_signs() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = part_with_a_parameter();
+    use ViewportPhysicalKey as Key;
+    let plain = ViewportModifiers::default();
+    assert!(!rt.route_physical_key(Key::Space, plain, true));
+    assert_eq!(
+        rt.shell().command_window().input(),
+        "",
+        "a space starts no line"
+    );
+    for key in [
+        Key::Alpha1,
+        Key::Space,
+        Key::Minus,
+        Key::Alpha5,
+        Key::Period,
+        Key::Alpha2,
+    ] {
+        rt.route_physical_key(key, plain, true);
+    }
+    assert_eq!(rt.shell().command_window().input(), "1 -5.2");
 }

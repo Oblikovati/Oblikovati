@@ -10,26 +10,13 @@ pub(super) struct CoincidentPoints {
 }
 impl CoincidentPoints {
     pub(super) fn new(sketch: &Sketch2D) -> Self {
-        let mut parents: BTreeMap<_, _> = sketch
-            .points()
-            .iter()
-            .map(|point| (point.id, point.id))
-            .collect();
-        for [a, b] in sketch.coincident_point_pairs() {
-            let first = root(&parents, a);
-            let second = root(&parents, b);
-            parents.insert(first.max(second), first.min(second));
-        }
-        let roots: BTreeMap<_, _> = parents
-            .keys()
-            .map(|id| (*id, root(&parents, *id)))
-            .collect();
+        let roots = build_coincidence_roots(sketch);
         let mut groups: BTreeMap<SketchEntityId, Vec<SketchPoint2D>> = BTreeMap::new();
         for point in sketch.points() {
             groups.entry(roots[&point.id]).or_default().push(*point);
         }
         for points in groups.values_mut() {
-            points.sort_by_key(|point| point.id);
+            points.sort_by_key(|p| p.id);
         }
         Self { roots, groups }
     }
@@ -62,6 +49,15 @@ fn root(
         id = parents[&id];
     }
     id
+}
+
+fn build_coincidence_roots(sketch: &Sketch2D) -> BTreeMap<SketchEntityId, SketchEntityId> {
+    let mut parents: BTreeMap<_, _> = sketch.points().iter().map(|p| (p.id, p.id)).collect();
+    for [a, b] in sketch.coincident_point_pairs() {
+        let (first, second) = (root(&parents, a), root(&parents, b));
+        parents.insert(first.max(second), first.min(second));
+    }
+    parents.keys().map(|&id| (id, root(&parents, id))).collect()
 }
 
 #[cfg(test)]

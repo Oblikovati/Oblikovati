@@ -8,7 +8,7 @@
 use oblikovati_api::client::Caller;
 use oblikovati_foundation::{DocumentGuid, GuidSource, IdentityTransitionError};
 use oblikovati_storage::MemoryDocumentFiles;
-use oblikovati_workspace::{DispatchWakeup, Workspace, WorkspaceHost, owner_dispatch};
+use oblikovati_workspace::{DispatchWakeup, OwnerDispatch, Workspace, WorkspaceHost};
 use serde_json::{Value, json};
 use std::{
     sync::mpsc::{self, Sender},
@@ -220,7 +220,7 @@ fn workspace_host_and_queued_addin_worker_execute_identical_complete_inventory()
 
     // 2. Worker-thread QueuedCaller over OwnerDispatch (C-ABI Add-in path)
     let (signal, awake) = mpsc::channel();
-    let (mut owner, queued) = owner_dispatch(16, Duration::from_secs(10), Wake(signal));
+    let (mut owner, queued) = OwnerDispatch::channel(16, Duration::from_secs(10), Wake(signal));
     let worker = thread::spawn(move || {
         run_shared_inventory_sequence(&queued);
     });

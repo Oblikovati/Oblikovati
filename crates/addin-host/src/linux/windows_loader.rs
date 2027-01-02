@@ -11,18 +11,7 @@ use windows_sys::Win32::{
 
 impl ResidentLibrary {
     pub(super) unsafe fn open(path: &Path) -> Result<Self, Error> {
-        let absolute = std::path::absolute(path).map_err(|cause| {
-            Error(format!(
-                "add-in path {path:?}: expected an absolute path; {cause}"
-            ))
-        })?;
-        let mut name: Vec<u16> = absolute.as_os_str().encode_wide().collect();
-        if name.contains(&0) {
-            return Err(Error(format!(
-                "add-in path {path:?}: expected no embedded NUL"
-            )));
-        }
-        name.push(0);
+        let name = wide_library_path(path)?;
         // The caller trusts the DLL and its constructors. Dependency lookup excludes the current directory.
         let pointer = unsafe {
             LoadLibraryExW(
@@ -45,14 +34,7 @@ impl ResidentLibrary {
         // Export names are C strings and this module remains resident for the process lifetime.
         let address = unsafe { GetProcAddress(self.handle.as_ptr(), name.as_ptr().cast()) };
         let Some(address) = address else {
-            return if unsafe { GetLastError() } == ERROR_PROC_NOT_FOUND {
-                Ok(None)
-            } else {
-                Err(Error(format!(
-                    "add-in symbol {name:?}: {}",
-                    std::io::Error::last_os_error()
-                )))
-            };
+            return missing_symbol_result(name);
         };
         if size_of::<T>() != size_of_val(&address) {
             return Err(Error(format!(
@@ -61,5 +43,32 @@ impl ResidentLibrary {
         }
         // Each caller supplies the published C prototype of the trusted export.
         Ok(Some(unsafe { std::mem::transmute_copy(&address) }))
+    }
+}
+
+fn wide_library_path(path: &Path) -> Result<Vec<u16>, Error> {
+    let absolute = std::path::absolute(path).map_err(|cause| {
+        Error(format!(
+            "add-in path {path:?}: expected an absolute path; {cause}"
+        ))
+    })?;
+    let mut name: Vec<u16> = absolute.as_os_str().encode_wide().collect();
+    if name.contains(&0) {
+        return Err(Error(format!(
+            "add-in path {path:?}: expected no embedded NUL"
+        )));
+    }
+    name.push(0);
+    Ok(name)
+}
+
+fn missing_symbol_result<T>(name: &CStr) -> Result<Option<T>, Error> {
+    if unsafe { GetLastError() } == ERROR_PROC_NOT_FOUND {
+        Ok(None)
+    } else {
+        Err(Error(format!(
+            "add-in symbol {name:?}: {}",
+            std::io::Error::last_os_error()
+        )))
     }
 }

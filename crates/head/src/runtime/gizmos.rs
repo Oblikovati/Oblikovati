@@ -57,6 +57,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             Some((pixels?, color, name))
         });
         commands.gizmo_lines = lines.collect();
+        if self.frame.cog_visible {
+            self.append_cog_triad_lines(commands, &scale, &pixel);
+        }
+    }
+
+    fn append_cog_triad_lines(
+        &self,
+        commands: &mut GuiCommandState,
+        scale: &PixelScale,
+        pixel: &impl Fn(&[f64; 3]) -> Option<[i32; 2]>,
+    ) {
+        let Some(center) = self.shown_center_of_gravity() else {
+            return;
+        };
+        let arm = (scale.at(center) * 36.0).max(1.0);
+        for (tip, color, label) in cog_axis_specs(center, arm) {
+            if let (Some(p0), Some(p1)) = (pixel(&center), pixel(&tip)) {
+                commands
+                    .gizmo_lines
+                    .push((vec![p0, p1], color, label.to_owned()));
+            }
+        }
     }
 
     pub(super) fn pixel_scale(&self) -> Result<PixelScale, String> {
@@ -93,22 +115,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn step_gizmo(&mut self, step: Step, pointer: DragContext, scale: &PixelScale) -> bool {
-        let size = |at| scale.at(at);
         let dragging = self.frame.gizmo_pointer.is_some();
         match step {
-            Step::Press => {
-                let taken = self.workspace.press_gizmo(&pointer, &size);
-                self.frame.gizmo_pointer = taken.then_some(pointer);
-                taken
-            }
-            Step::Move if dragging => {
-                let moved = self.workspace.drag_gizmo(&pointer, false);
-                // The add-in can remove its gizmo during the drag.
-                self.frame.gizmo_pointer = moved.then_some(pointer);
-                true
-            }
+            Step::Press => self.press_gizmo_at(pointer, scale),
+            Step::Move if dragging => self.drag_gizmo_to(pointer),
             Step::Move => {
-                self.workspace.hover_gizmo(&pointer, &size);
+                self.workspace.hover_gizmo(&pointer, &|at| scale.at(at));
                 false
             }
             Step::Release => {
@@ -117,6 +129,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 dragging
             }
         }
+    }
+
+    fn press_gizmo_at(&mut self, pointer: DragContext, scale: &PixelScale) -> bool {
+        let taken = self.workspace.press_gizmo(&pointer, &|at| scale.at(at));
+        self.frame.gizmo_pointer = taken.then_some(pointer);
+        taken
+    }
+
+    fn drag_gizmo_to(&mut self, pointer: DragContext) -> bool {
+        let moved = self.workspace.drag_gizmo(&pointer, false);
+        // The add-in can remove its gizmo during the drag.
+        self.frame.gizmo_pointer = moved.then_some(pointer);
+        true
     }
 
     /// The window can lose the release of the button, thus the drag ends at its last place.
@@ -133,23 +158,42 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<DragContext, String> {
         let extent = self.frame.pick.extent.unwrap_or_default();
         let ray = self.current_camera.pixel_ray(position, extent)?;
-        let ([ox, oy, oz], [dx, dy, dz]) = (ray.origin, ray.direction);
-        Ok(DragContext {
-            ray_origin: Point {
-                x: ox,
-                y: oy,
-                z: oz,
-            },
-            ray_dir: Vector {
-                x: dx,
-                y: dy,
-                z: dz,
-            },
-            shift: modifiers.shift,
-            ctrl: modifiers.control,
-            ..DragContext::default()
-        })
+        Ok(drag_context_from_ray(ray.origin, ray.direction, modifiers))
     }
+}
+
+fn drag_context_from_ray(
+    origin: [f64; 3],
+    direction: [f64; 3],
+    modifiers: ViewportModifiers,
+) -> DragContext {
+    DragContext {
+        ray_origin: point3(origin),
+        ray_dir: vector3(direction),
+        shift: modifiers.shift,
+        ctrl: modifiers.control,
+        ..DragContext::default()
+    }
+}
+
+fn cog_axis_specs(c: [f64; 3], arm: f64) -> [([f64; 3], [f32; 4], &'static str); 3] {
+    [
+        (
+            [c[0] + arm, c[1], c[2]],
+            [0.92, 0.25, 0.25, 1.0],
+            "Center of Gravity Triad",
+        ),
+        ([c[0], c[1] + arm, c[2]], [0.25, 0.85, 0.35, 1.0], ""),
+        ([c[0], c[1], c[2] + arm], [0.28, 0.56, 0.96, 1.0], ""),
+    ]
+}
+
+fn point3([x, y, z]: [f64; 3]) -> Point {
+    Point { x, y, z }
+}
+
+fn vector3([x, y, z]: [f64; 3]) -> Vector {
+    Vector { x, y, z }
 }
 
 fn pointer_step(event: &ViewportEvent) -> Option<(Step, [i32; 2], ViewportModifiers)> {

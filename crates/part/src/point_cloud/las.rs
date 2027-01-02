@@ -27,19 +27,7 @@ pub(super) struct Header {
 pub(super) fn read(bytes: &[u8]) -> Result<Samples, String> {
     let header = Header::parse(bytes)?;
     check_count(header.points)?;
-    let records = bytes.get(header.first_point..).unwrap_or_default();
-    let records = records
-        .chunks_exact(header.record_length)
-        .take(header.points);
-    if records.len() < header.points {
-        return Err(format!(
-            "LAS file of {} bytes: expected {} records of {} bytes from byte {}",
-            bytes.len(),
-            header.points,
-            header.record_length,
-            header.first_point
-        ));
-    }
+    let records = las_records(bytes, &header)?;
     let metres = declared_metres(bytes, &header).unwrap_or_else(|| header.usual_metres());
     let mut samples = Samples::in_unit(metres * CM_PER_METRE);
     for record in records {
@@ -48,6 +36,24 @@ pub(super) fn read(bytes: &[u8]) -> Result<Samples, String> {
             .map_or(Ok(()), |sample| samples.push(sample))?;
     }
     Ok(samples)
+}
+
+fn las_records<'a>(bytes: &'a [u8], header: &Header) -> Result<Vec<&'a [u8]>, String> {
+    let records = bytes.get(header.first_point..).unwrap_or_default();
+    let chunks: Vec<_> = records
+        .chunks_exact(header.record_length)
+        .take(header.points)
+        .collect();
+    if chunks.len() < header.points {
+        return Err(format!(
+            "LAS file of {} bytes: expected {} records of {} bytes from byte {}",
+            bytes.len(),
+            header.points,
+            header.record_length,
+            header.first_point
+        ));
+    }
+    Ok(chunks)
 }
 
 impl Header {

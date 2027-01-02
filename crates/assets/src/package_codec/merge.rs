@@ -27,20 +27,20 @@ pub(crate) fn merge_asset_entries(original: &Value, before: &Value, after: &Valu
     Value::Sequence(
         after
             .iter()
-            .map(|record| {
-                let identity = record.get("id");
-                match (
-                    find_record(original, identity),
-                    find_record(before, identity),
-                ) {
-                    (Some(original), Some(before)) => {
-                        merge_migrated_entry(original, before, record)
-                    }
-                    _ => record.clone(),
-                }
-            })
+            .map(|record| merge_one_entry(original, before, record))
             .collect(),
     )
+}
+
+fn merge_one_entry(original: &Value, before: &Value, record: &Value) -> Value {
+    let identity = record.get("id");
+    match (
+        find_record(original, identity),
+        find_record(before, identity),
+    ) {
+        (Some(original), Some(before)) => merge_migrated_entry(original, before, record),
+        _ => record.clone(),
+    }
 }
 fn find_record<'a>(records: &'a Value, identity: Option<&Value>) -> Option<&'a Value> {
     records

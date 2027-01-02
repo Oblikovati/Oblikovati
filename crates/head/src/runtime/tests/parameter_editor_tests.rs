@@ -9,19 +9,23 @@ use oblikovati_gui::{
     GuiParameterTextTarget, GuiParameterToggleField, GuiShellAction,
 };
 
-type Runtime = DesktopRuntime<MemoryDocumentFiles>;
+pub(super) type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 
-fn runtime_with_part() -> Runtime {
+pub(super) fn runtime_with_part() -> Runtime {
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
     rt.handle_shell_action(&GuiShellAction::NewPart);
     rt
 }
 
-fn document(rt: &Runtime) -> u64 {
+pub(super) fn document(rt: &Runtime) -> u64 {
     rt.workspace().active_document_id().unwrap().raw()
 }
 
-fn add(rt: &mut Runtime, name: &str, value: GuiParameterInitialValue) -> GuiParameterRow {
+pub(super) fn add(
+    rt: &mut Runtime,
+    name: &str,
+    value: GuiParameterInitialValue,
+) -> GuiParameterRow {
     let creation = GuiParameterCreation {
         document: document(rt),
         request: 1,
@@ -32,7 +36,7 @@ fn add(rt: &mut Runtime, name: &str, value: GuiParameterInitialValue) -> GuiPara
     row(rt, name)
 }
 
-fn add_width(rt: &mut Runtime) -> GuiParameterRow {
+pub(super) fn add_width(rt: &mut Runtime) -> GuiParameterRow {
     add(
         rt,
         "width",
@@ -40,17 +44,22 @@ fn add_width(rt: &mut Runtime) -> GuiParameterRow {
     )
 }
 
-fn rows(rt: &Runtime) -> Vec<GuiParameterRow> {
+pub(super) fn rows(rt: &Runtime) -> Vec<GuiParameterRow> {
     rt.parameter_snapshot().unwrap().unwrap().rows
 }
 
-fn row(rt: &Runtime, name: &str) -> GuiParameterRow {
+pub(super) fn row(rt: &Runtime, name: &str) -> GuiParameterRow {
     let named = |row: &GuiParameterRow| row.detail.parameter_info.name == name;
     let found = rows(rt).into_iter().find(named);
     found.unwrap_or_else(|| panic!("no parameter {name:?}: {}", rt.status_message()))
 }
 
-fn edit_text(rt: &mut Runtime, parameter: u64, field: GuiParameterTextField, value: &str) {
+pub(super) fn edit_text(
+    rt: &mut Runtime,
+    parameter: u64,
+    field: GuiParameterTextField,
+    value: &str,
+) {
     let target = GuiParameterTextTarget {
         document: document(rt),
         parameter,
@@ -64,7 +73,7 @@ fn edit_text(rt: &mut Runtime, parameter: u64, field: GuiParameterTextField, val
     rt.handle_parameter_action(&GuiParameterAction::Text(edit));
 }
 
-fn operate(rt: &mut Runtime, parameter: u64, operation: GuiParameterRowOperation) {
+pub(super) fn operate(rt: &mut Runtime, parameter: u64, operation: GuiParameterRowOperation) {
     let document = document(rt);
     rt.handle_parameter_action(&GuiParameterAction::Row {
         document,
@@ -100,17 +109,17 @@ fn name_equation_and_comment_edits_are_single_undo_steps() {
     let span = row(&rt, "span");
     assert_eq!(
         (span.model_value_text.as_str(), span.is_length),
-        ("30 mm", true)
+        ("30.000000 mm", true)
     );
     assert_eq!(span.detail.comment, "outer");
     rt.handle_shell_action(&GuiShellAction::Undo);
     assert_eq!(row(&rt, "span").detail.comment, "");
     rt.handle_shell_action(&GuiShellAction::Undo);
-    assert_eq!(row(&rt, "width").model_value_text, "30 mm");
+    assert_eq!(row(&rt, "width").model_value_text, "30.000000 mm");
 }
 
 #[test]
-fn a_wrong_equation_is_reported_and_an_unknown_name_makes_the_row_sick() {
+fn a_wrong_equation_and_an_unknown_name_are_refused() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
     let id = add_width(&mut rt).parameter;
@@ -125,9 +134,9 @@ fn a_wrong_equation_is_reported_and_an_unknown_name_makes_the_row_sick() {
         GuiParameterTextField::Equation,
         "missing + 1 mm",
     );
-    let sick = row(&rt, "width");
-    assert_ne!(sick.detail.parameter_info.health, healthy.health);
-    assert_eq!(sick.model_value_text, "20 mm");
+    let status = rt.status_message();
+    assert!(status.contains("width = missing + 1 mm"), "{status}");
+    assert_eq!(row(&rt, "width").detail.parameter_info, healthy);
 }
 
 #[test]

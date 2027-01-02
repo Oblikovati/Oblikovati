@@ -47,7 +47,7 @@ super::request_state::impl_parameter_modal_methods! {
 }
 
 impl ParameterGroupEditor {
-    pub(super) fn open(&mut self, document: u64, row: &GuiParameterRow) {
+    pub(super) fn open(&mut self, document: u64, row: &GuiParameterRow) -> Result<(), String> {
         self.target = Some(GuiParameterTextTarget {
             document,
             parameter: row.parameter,
@@ -56,6 +56,7 @@ impl ParameterGroupEditor {
         self.dock_state.set_open(true);
         self.name.clear();
         self.request.retire();
+        Ok(())
     }
     fn submit(&mut self) -> Result<Option<GuiParameterGroupEdit>, String> {
         if self.request.pending.is_some() {

@@ -38,25 +38,75 @@ pub(crate) fn wire_add(
 ) -> AddedFeature {
     let args: Emboss = contract_args(v, featureargs::KIND_EMBOSS)?;
     refuse_unavailable(v, NOT_AVAILABLE, SUBJECT)?;
-    let (sketch, selection, text) = profile_source(doc, v, args.text_entity)?;
-    let wrap_face = wrap_face(&args)?;
-    let recipe = SketchEmbossRecipe {
+    let recipe = build_emboss_recipe(doc, eval, v, &args)?;
+    let emboss =
+        SketchEmbossDefinition::from_recipe(&recipe).map_err(|cause| wire_err(SUBJECT, cause))?;
+    Ok((
+        json_name(v, "Emboss"),
+        PartFeatureDefinition::SketchEmboss(Box::new(emboss)),
+    ))
+}
+
+type EmbossProfileSource = (
+    DocumentSketchId,
+    SketchPrismSelection,
+    Option<SketchEntityId>,
+);
+
+fn build_emboss_recipe(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    v: &Value,
+    args: &Emboss,
+) -> Result<SketchEmbossRecipe, DomainError> {
+    let source = profile_source(doc, v, args.text_entity)?;
+    let wrap_face = wrap_face(args)?;
+    let target_body = sole_solid_key(doc, eval, SUBJECT)?;
+    let params = emboss_params(doc, v, args)?;
+    let mut recipe = assemble_emboss_recipe(source, params, target_body);
+    recipe.wrap_to_face = wrap_face.is_some();
+    recipe.wrap_face = wrap_face;
+    Ok(recipe)
+}
+
+fn assemble_emboss_recipe(
+    (sketch, selection, text): EmbossProfileSource,
+    (depth, emboss_type, direction_reversed, taper): EmbossParams,
+    target_body: Vec<u8>,
+) -> SketchEmbossRecipe {
+    SketchEmbossRecipe {
         version: 1,
         sketch,
         selection,
         text,
-        depth: positive_length(doc, v, "depth", SUBJECT)?,
-        emboss_type: emboss_type(v, args.engrave)?,
-        direction_reversed: flag_arg(v, "flipDirection", SUBJECT)?,
-        taper: tilt_angle(doc, v, "taper", SUBJECT)?,
-        wrap_to_face: wrap_face.is_some(),
-        wrap_face,
-        target_body: sole_solid_key(doc, eval, SUBJECT)?,
-    };
-    let emboss = SketchEmbossDefinition::from_recipe(&recipe);
-    let emboss = emboss.map_err(|cause| wire_err(SUBJECT, cause))?;
-    let emboss = PartFeatureDefinition::SketchEmboss(Box::new(emboss));
-    Ok((json_name(v, "Emboss"), emboss))
+        depth,
+        emboss_type,
+        direction_reversed,
+        taper,
+        wrap_to_face: false,
+        wrap_face: None,
+        target_body,
+    }
+}
+
+type EmbossParams = (
+    crate::feature::work_geometry::DatumLength,
+    EmbossType,
+    bool,
+    crate::feature::work_geometry::DatumAngle,
+);
+
+fn emboss_params(
+    doc: &PartDocument,
+    v: &Value,
+    args: &Emboss,
+) -> Result<EmbossParams, DomainError> {
+    Ok((
+        positive_length(doc, v, "depth", SUBJECT)?,
+        emboss_type(v, args.engrave)?,
+        flag_arg(v, "flipDirection", SUBJECT)?,
+        tilt_angle(doc, v, "taper", SUBJECT)?,
+    ))
 }
 
 /// The kernel finds out if the profile can follow the face; a curved face has no way to do it yet.
@@ -92,30 +142,37 @@ fn profile_source(
         return Ok((profile.sketch, profile.selection, None));
     }
     let sketch = sketch_at_index(doc, index_arg(args, "sketchIndex")?)?;
-    let refused = |cause: String| wire_err(format!("textEntity {text}"), cause);
-    let placed = doc.sketches().get(sketch);
-    let placed = placed.map_err(|cause| refused(cause.to_string()))?;
-    let text = SketchEntityId(text);
-    placed.text_profile(text).map_err(refused)?;
+    let text_id = SketchEntityId(text);
+    validate_text_profile(doc, sketch, text_id)?;
     let letters = SketchPrismSelection {
-        outer: Vec::new(),
-        holes: Vec::new(),
+        outer: vec![],
+        holes: vec![],
     };
-    Ok((sketch, letters, Some(text)))
+    Ok((sketch, letters, Some(text_id)))
+}
+
+fn validate_text_profile(
+    doc: &PartDocument,
+    sketch: DocumentSketchId,
+    text: SketchEntityId,
+) -> Result<(), DomainError> {
+    let refused = |cause: String| wire_err(format!("textEntity {}", text.0), cause);
+    let placed = doc
+        .sketches()
+        .get(sketch)
+        .map_err(|c| refused(c.to_string()))?;
+    placed.text_profile(text).map(|_| ()).map_err(refused)
 }
 
 /// The flag `engrave` is an older form of the type; the two must agree.
 fn emboss_type(args: &Value, engrave: bool) -> Result<EmbossType, DomainError> {
-    let names = [
+    const NAMES: &[(&str, EmbossType)] = &[
         ("fromFace", EmbossType::EmbossFromFace),
         ("engraveFromFace", EmbossType::EngraveFromFace),
         ("fromPlane", EmbossType::EmbossEngraveFromPlane),
     ];
-    let named = named_arg(args, "type", &names, SUBJECT)?;
-    let has_type = args
-        .get("type")
-        .and_then(Value::as_str)
-        .is_some_and(|text| !text.is_empty());
+    let named = named_arg(args, "type", NAMES, SUBJECT)?;
+    let has_type = args["type"].as_str().is_some_and(|t| !t.is_empty());
     match (engrave, has_type) {
         (false, _) => Ok(named),
         (true, false) => Ok(EmbossType::EngraveFromFace),

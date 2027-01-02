@@ -2,8 +2,12 @@
 //! The exact point, line, or surface behind a named face, edge, or vertex, for assembly
 //! relationships that hold on real geometry (#4380).
 
+use super::surface_pick::outward_sign;
 use super::*;
-use crate::identity::ReferenceEnvelope;
+use crate::{
+    identity::ReferenceEnvelope, kernel::body_queries::nurbs_extract::face_to_bspline_model,
+    surfacing::primary_surfaces::NurbsSurfacePatch,
+};
 use martensite_tkbrep::{
     brep_adaptor::{BRepAdaptorCurve, BRepAdaptorSurface},
     topexp::Explorer,
@@ -67,12 +71,11 @@ impl NamedSolid {
         document: DocumentGuid,
         key: &[u8],
     ) -> Result<ReferenceShape, String> {
-        let kind = ReferenceEnvelope::decode(key).map_err(|cause| cause.to_string())?;
-        match kind.kind {
-            FACE_KEY => face_shape(
-                self.native_face(history, document, key)?,
-                self.planar_face_frame(history, document, key)?,
-            ),
+        let kind = ReferenceEnvelope::decode(key)
+            .map_err(|c| c.to_string())?
+            .kind;
+        match kind {
+            FACE_KEY => self.face_reference_shape(history, document, key),
             EDGE_KEY => self.edge_shape(history, document, key),
             VERTEX_KEY => self
                 .subentity_point(history, document, key)
@@ -83,6 +86,16 @@ impl NamedSolid {
         }
     }
 
+    fn face_reference_shape(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        key: &[u8],
+    ) -> Result<ReferenceShape, String> {
+        let face = self.native_face(history, document, key)?;
+        face_shape(face, self.planar_face_frame(history, document, key)?)
+    }
+
     fn edge_shape(
         &self,
         history: &DocumentEditHistory,
@@ -90,24 +103,32 @@ impl NamedSolid {
         key: &[u8],
     ) -> Result<ReferenceShape, String> {
         let native = self.native_edge(history, document, key)?;
-        let edge = topods::edge(native).map_err(text)?;
-        let curve = BRepAdaptorCurve::with_edge(&edge).map_err(text)?;
+        let curve =
+            BRepAdaptorCurve::with_edge(&topods::edge(native).map_err(text)?).map_err(text)?;
         match curve.get_type().map_err(text)? {
             CurveType::Line => line_shape(&curve),
-            CurveType::Circle => {
-                let circle = curve.circle().map_err(text)?;
-                let axis = *circle.axis().direction().coordinates();
-                let normal = self.normal_beside(history, document, native, axis)?;
-                Ok(ReferenceShape::Circle {
-                    center: *circle.location().coordinates(),
-                    normal: normal.unwrap_or(axis),
-                    radius: circle.radius(),
-                })
-            }
+            CurveType::Circle => self.circle_edge_shape(history, document, native, &curve),
             other => Err(format!(
                 "edge curve {other:?}: expected a straight or a circular edge"
             )),
         }
+    }
+
+    fn circle_edge_shape(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        native: &Shape,
+        curve: &BRepAdaptorCurve,
+    ) -> Result<ReferenceShape, String> {
+        let circle = curve.circle().map_err(text)?;
+        let axis = *circle.axis().direction().coordinates();
+        let normal = self.normal_beside(history, document, native, axis)?;
+        Ok(ReferenceShape::Circle {
+            center: *circle.location().coordinates(),
+            normal: normal.unwrap_or(axis),
+            radius: circle.radius(),
+        })
     }
 
     /// The outward normal of the flat face that the circular edge bounds. The sense of the circle
@@ -164,10 +185,16 @@ fn face_shape(native: &Shape, plane: Option<[[f64; 3]; 4]>) -> Result<ReferenceS
     }
     let face = topods::face(native).map_err(text)?;
     let surface = BRepAdaptorSurface::with_face(&face, false).map_err(text)?;
+    curved_face_shape(native, &surface)
+}
+
+fn curved_face_shape(
+    native: &Shape,
+    surface: &BRepAdaptorSurface,
+) -> Result<ReferenceShape, String> {
     match surface.get_type().map_err(text)? {
         SurfaceType::Cylinder => {
-            let cylinder = surface.cylinder().map_err(text)?;
-            cylinder_shape(&cylinder, face_centroid(native)?)
+            cylinder_shape(&surface.cylinder().map_err(text)?, face_centroid(native)?)
         }
         SurfaceType::Sphere => {
             let sphere = surface.sphere().map_err(text)?;
@@ -176,10 +203,27 @@ fn face_shape(native: &Shape, plane: Option<[[f64; 3]; 4]>) -> Result<ReferenceS
                 radius: sphere.radius(),
             })
         }
-        other => Err(format!(
-            "face surface {other:?}: expected a plane, a cylinder, or a sphere"
-        )),
+        other => flat_face_shape(native)?.ok_or_else(|| {
+            format!("face surface {other:?}: expected a plane, a cylinder, or a sphere")
+        }),
     }
+}
+
+/// The surface tools make flat faces that are splines or offsets, and a solid keeps them (#4405).
+fn flat_face_shape(native: &Shape) -> Result<Option<ReferenceShape>, String> {
+    let face = topods::face(native).map_err(text)?;
+    let surface = BRepAdaptorSurface::with_face(&face, true).map_err(text)?;
+    let model = face_to_bspline_model(&face, &surface)?;
+    let patch = NurbsSurfacePatch::from_bspline_surface_model(&model).map_err(|c| c.to_string())?;
+    let Some(frame) = patch.flat_frame() else {
+        return Ok(None);
+    };
+    let sign = outward_sign(native);
+    Ok(Some(ReferenceShape::Plane {
+        at: face_centroid(native)?,
+        normal: frame.normal.map(|part| sign * part),
+        across: frame.along,
+    }))
 }
 
 /// The axis of the cylinder starts beside the middle of the face.

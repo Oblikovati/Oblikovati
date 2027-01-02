@@ -6,8 +6,8 @@ use oblikovati_api::wire::*;
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::DatumFeatureId;
 use oblikovati_gui::{
-    DeclarativeGuiEvent, GuiBrowserChoice, GuiModelBrowser, GuiShellAction, GuiSketchTool,
-    PartPanelKind, PropertyPanelEvent,
+    DeclarativeGuiEvent, GuiAnnotationScale, GuiBrowserChoice, GuiModelBrowser, GuiPartViewOption,
+    GuiShellAction, GuiSketchTool, PartPanelKind, PropertyPanelEvent,
 };
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
@@ -148,6 +148,89 @@ fn a_design_view_shows_the_model_from_its_side_or_from_its_saved_camera() {
     choose(&mut rt, GuiBrowserChoice::LockPartView { id: copy, locked });
     let views = browser(&mut rt).part_design_views.unwrap();
     assert!(views.get(copy).unwrap().locked && views.get(copy).unwrap().name == "Close");
+}
+
+#[test]
+fn the_options_of_a_design_view_are_stored_in_the_part() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_part();
+    choose(&mut rt, GuiBrowserChoice::CopyPartView(1));
+    let views = browser(&mut rt).part_design_views.unwrap();
+    let id = views.list().iter().find(|view| !view.built_in).unwrap().id;
+    choose(&mut rt, GuiBrowserChoice::ActivatePartView(id));
+    for option in [
+        GuiPartViewOption::Published(false),
+        GuiPartViewOption::AutosaveCamera(false),
+        GuiPartViewOption::AnnotationScale(GuiAnnotationScale::Custom([3, 2])),
+    ] {
+        choose(&mut rt, GuiBrowserChoice::SetPartViewOption { id, option });
+    }
+    let stored = call_wire(&mut rt, METHOD_PART_DESIGN_VIEWS_LIST, json!({}));
+    let views = stored["views"].as_array().unwrap();
+    let view = views.iter().find(|view| view["id"] == json!(id)).unwrap();
+    assert_eq!(view["published"], json!(false), "{}", rt.status_message());
+    assert_eq!(view["autosaveCamera"], json!(false));
+    let scale = &view["annotationScale"];
+    assert_eq!([&scale["numerator"], &scale["denominator"]], [3, 2]);
+}
+
+#[test]
+fn body_visibility_persists_per_unlocked_view_and_restores_on_locked_view() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_with_part();
+    let body_key = browser(&mut rt).bodies[0].key.clone();
+    choose(&mut rt, GuiBrowserChoice::CopyPartView(1));
+    let copy = browser(&mut rt)
+        .part_design_views
+        .unwrap()
+        .list()
+        .iter()
+        .find(|v| !v.built_in)
+        .unwrap()
+        .id;
+
+    // Unlocked view: hiding persists when switching away and back.
+    choose(&mut rt, GuiBrowserChoice::ActivatePartView(copy));
+    choose(
+        &mut rt,
+        GuiBrowserChoice::BodyVisible {
+            key: body_key.clone(),
+            visible: false,
+        },
+    );
+    assert!(!browser(&mut rt).bodies[0].visible);
+    choose(&mut rt, GuiBrowserChoice::ActivatePartView(1));
+    assert!(browser(&mut rt).bodies[0].visible);
+    choose(&mut rt, GuiBrowserChoice::ActivatePartView(copy));
+    assert!(!browser(&mut rt).bodies[0].visible);
+
+    // Show body again, lock the view, hide temporarily, then restore.
+    choose(
+        &mut rt,
+        GuiBrowserChoice::BodyVisible {
+            key: body_key.clone(),
+            visible: true,
+        },
+    );
+    choose(
+        &mut rt,
+        GuiBrowserChoice::LockPartView {
+            id: copy,
+            locked: true,
+        },
+    );
+    choose(
+        &mut rt,
+        GuiBrowserChoice::BodyVisible {
+            key: body_key,
+            visible: false,
+        },
+    );
+    assert!(!browser(&mut rt).bodies[0].visible);
+    choose(&mut rt, GuiBrowserChoice::ActivatePartView(1));
+    assert!(browser(&mut rt).bodies[0].visible);
+    choose(&mut rt, GuiBrowserChoice::ActivatePartView(copy));
+    assert!(browser(&mut rt).bodies[0].visible);
 }
 
 #[test]

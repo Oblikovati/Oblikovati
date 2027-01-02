@@ -23,6 +23,9 @@ where
     fn point(&self, id: FeatureId) -> Result<[f64; 3], WorkPlaneError> {
         self.datums.point(id)
     }
+    fn ucs(&self, id: FeatureId) -> Result<crate::feature::ucs::ResolvedUcs, WorkPlaneError> {
+        self.datums.ucs(id)
+    }
     fn face(
         &self,
         reference: &WorkPlaneFaceReference,
@@ -64,6 +67,9 @@ where
             resolve_face: self.resolve_face,
         }
         .point(id)
+    }
+    fn ucs(&self, id: FeatureId) -> Result<crate::feature::ucs::ResolvedUcs, WorkPlaneError> {
+        self.datums.ucs(id)
     }
     fn face(
         &self,

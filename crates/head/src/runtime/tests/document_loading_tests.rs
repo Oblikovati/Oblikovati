@@ -69,3 +69,28 @@ fn a_file_that_does_not_open_gives_the_reason_and_the_next_file_opens() {
     }
     assert_eq!(loading_name(&rt), None);
 }
+
+#[test]
+fn save_as_close_and_reopen_resets_stale_save_as_status_to_ready() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.handle_shell_action(&oblikovati_gui::GuiShellAction::FinishSketch);
+    rt.handle_shell_action(&oblikovati_gui::GuiShellAction::Save);
+    assert_eq!(rt.status_message(), "Save As required for unsaved document");
+
+    let path = "/work/saved-doc.opd";
+    call_wire(
+        &mut rt,
+        METHOD_DOCUMENTS_SAVE_AS,
+        json!({"newFullDocumentName": path}),
+    );
+    assert_eq!(rt.status_message(), "Saved document");
+    call_wire(&mut rt, METHOD_DOCUMENTS_CLOSE, json!({"force": true}));
+    assert_eq!(rt.status_message(), "Ready");
+    call_wire(
+        &mut rt,
+        METHOD_DOCUMENTS_OPEN,
+        json!({"fullDocumentName": path, "visible": true}),
+    );
+    assert_eq!(rt.status_message(), "Ready");
+}

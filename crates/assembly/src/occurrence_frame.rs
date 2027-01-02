@@ -1,9 +1,56 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Positions and view lines between the assembly and the frame of one placed component (#4308).
 
-use crate::eval::{EvaluatedOccurrence, transform_point};
+use crate::{document_ops::is_singular, eval::EvaluatedOccurrence};
+use martensite_tkmath::gp::Point3;
 use oblikovati_foundation::DomainError;
-use oblikovati_part::PrismMeshOptions;
+use oblikovati_part::DisplayDetail;
+
+pub(crate) const IDENTITY: [f64; 16] = [
+    1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.,
+];
+
+/// Compose two row-major placements: `parent` first, then `child` in the frame of `parent`.
+///
+/// # Example
+/// ```
+/// let id = [1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1., 0., 0., 0., 0., 1.];
+/// assert_eq!(oblikovati_assembly::compose_placements(&id, &id), id);
+/// ```
+pub fn compose_placements(parent: &[f64; 16], child: &[f64; 16]) -> [f64; 16] {
+    mul_mat4(parent, child)
+}
+
+pub(crate) fn mul_mat4(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
+    std::array::from_fn(|idx| {
+        let (r, c) = (idx / 4, idx % 4);
+        (0..4).map(|k| a[r * 4 + k] * b[k * 4 + c]).sum()
+    })
+}
+
+pub(crate) fn transform_point(m: &[f64; 16], p: [f64; 3]) -> [f64; 3] {
+    let q = Point3::new(
+        m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3],
+        m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7],
+        m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11],
+    );
+    [q.x(), q.y(), q.z()]
+}
+
+pub(crate) fn parse_transform(raw: &[f64]) -> Result<[f64; 16], DomainError> {
+    if raw.is_empty() {
+        return Ok(IDENTITY);
+    }
+    let err = |detail: &str| DomainError::Validation {
+        subject: "assembly.eval.transform".into(),
+        expected: detail.into(),
+    };
+    let m = <[f64; 16]>::try_from(raw).map_err(|_| err("16 finite row-major floats"))?;
+    if is_singular(&m) {
+        return Err(err("non-singular 3x3 rotation/scale submatrix"));
+    }
+    Ok(m)
+}
 
 /// The placement that takes the assembly into the frame of `placement`; the evaluation refuses a
 /// placement without an inverse.
@@ -56,13 +103,14 @@ impl EvaluatedOccurrence {
     pub fn triangles_placed_at(
         &self,
         placement: &[f64; 16],
-        options: PrismMeshOptions,
+        detail: impl Into<DisplayDetail>,
     ) -> Result<Vec<[[f64; 3]; 3]>, DomainError> {
+        let (reflected, detail) = (is_reflected(placement), detail.into());
         let mut shown = Vec::new();
         for body in self.part.live_body_slots() {
-            let faces = self.part.tessellate_body(body, options)?;
+            let faces = self.part.tessellate_body(body, detail)?;
             let triangles = faces.into_iter().flat_map(|face| face.triangles);
-            shown.extend(triangles.map(|it| it.map(|at| transform_point(placement, at))));
+            shown.extend(triangles.map(|tri| place_triangle(placement, tri, reflected)));
         }
         Ok(shown)
     }
@@ -110,6 +158,16 @@ pub(crate) fn solve(m: &[f64], right: [f64; 3]) -> [f64; 3] {
         replaced[i] = right;
         triple(replaced) / whole
     })
+}
+
+fn is_reflected(m: &[f64; 16]) -> bool {
+    let column = |i: usize| [m[i], m[4 + i], m[8 + i]];
+    triple([column(0), column(1), column(2)]) < 0.0
+}
+
+fn place_triangle(m: &[f64; 16], tri: [[f64; 3]; 3], reflected: bool) -> [[f64; 3]; 3] {
+    let [a, b, c] = tri.map(|at| transform_point(m, at));
+    if reflected { [a, c, b] } else { [a, b, c] }
 }
 
 fn triple([a, b, c]: [[f64; 3]; 3]) -> f64 {

@@ -4,11 +4,15 @@
 mod accessors;
 mod curvature_combs;
 mod derived_sources;
+mod feature_delete;
 mod feature_mutations;
 mod invariants;
+mod model_state_properties;
 mod model_states;
 mod mutations;
+pub(crate) mod object_pivots;
 mod sample;
+mod sketch_chain;
 mod sketch_delete;
 mod sketch_dimensions;
 mod sketch_marks;
@@ -16,13 +20,14 @@ mod sketch_queries;
 mod sketch_regions;
 mod sketch_relations;
 mod surfacing_state;
+mod ucs_inputs;
 
 pub(crate) use derived_sources::{DerivedSource, DerivedSources};
 
 use crate::{
     design_view::PartDesignViews,
     eval_source::{PartEvalSnapshot, SketchSolveLimits},
-    feature::{FeatureSequence, part::PartFeatureDefinition},
+    feature::{FeatureSequence, part::PartFeatureDefinition, work_geometry::EvaluatedSketchFrames},
     ipart_factory::IpartFactory,
     model_state::ModelStateMembers,
     origin_visibility::OriginVisibility,
@@ -31,8 +36,8 @@ use crate::{
 };
 use oblikovati_assets::DocumentAssets;
 use oblikovati_foundation::{
-    Document, DocumentBase, DocumentGuid, DocumentId, DocumentKind, DomainError, NamedViews,
-    ParameterId, UnitsOfMeasure,
+    Document, DocumentBase, DocumentGuid, DocumentId, DocumentKind, DomainError, ParameterId,
+    UnitsOfMeasure,
 };
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketches;
@@ -54,6 +59,12 @@ pub(crate) struct FreeformCageEdits {
     pub(crate) edge_creases: BTreeMap<[usize; 2], f64>,
 }
 
+impl FreeformCageEdits {
+    pub(crate) fn has_edits(&self) -> bool {
+        self.level > 0 || !self.vertex_offsets.is_empty() || !self.edge_creases.is_empty()
+    }
+}
+
 /// Secondary Part sections owned privately by [`PartDocument`] and restored by `PartCodec`.
 #[derive(Clone, Debug, Default)]
 pub(crate) struct PartExtras {
@@ -61,6 +72,8 @@ pub(crate) struct PartExtras {
     pub(crate) model_states: ModelStateMembers,
     pub(crate) design_views: PartDesignViews,
     pub(crate) origin_visibility: OriginVisibility,
+    /// The origin planes that do not follow the size of the model in the view.
+    pub(crate) origin_fixed_sizes: BTreeSet<crate::origin_visibility::OriginItem>,
     pub(crate) point_clouds: PointClouds,
     /// `None` means the canonical defaults; a file without the section stays without it.
     pub(crate) sketch_settings: Option<oblikovati_api::types::SketchSettings>,
@@ -68,7 +81,6 @@ pub(crate) struct PartExtras {
     pub(crate) ipart_factory: Option<IpartFactory>,
     pub(crate) export_objects: BTreeMap<String, bool>,
     pub(crate) shape_generator: Option<ShapeGeneratorStudy>,
-    pub(crate) named_views: NamedViews,
     pub(crate) body_names: BTreeMap<String, String>,
     pub(crate) body_visibility: BTreeMap<String, bool>,
     pub(crate) surface_visibility: BTreeMap<String, bool>,
@@ -80,6 +92,14 @@ pub(crate) struct PartExtras {
     pub(crate) curvature_comb_look: oblikovati_command_core::CurvatureCombLook,
     pub(crate) collections: Vec<oblikovati_api::wire::BodyCollectionInfo>,
     pub(crate) next_collection_id: u64,
+    /// The measurements that stay with the model.
+    pub(crate) locators: Vec<crate::locators::Locator>,
+    /// The curves that do not show their blend points.
+    pub(crate) hidden_blend_points: BTreeSet<u64>,
+    /// The pivots of an object for the feature that makes it.
+    pub(crate) object_pivots: BTreeMap<u64, object_pivots::ObjectPivots>,
+    /// The settings of the sections that the view shows.
+    pub(crate) dynamic_section: Option<oblikovati_api::wire::DynamicSectionConfig>,
     pub(crate) preview_picture: Option<Vec<u8>>,
     pub(crate) preview_picture_raw: Option<Value>,
     pub(crate) preserved_package: Option<RawDocumentPackage>,
@@ -106,6 +126,8 @@ pub struct PartDocument {
     pub(super) features: PartFeatureGraph,
     pub(super) extras: PartExtras,
     pub(super) derived_sources: Arc<DerivedSources>,
+    /// The places in the bodies that the sketches read, from the last evaluation.
+    pub(super) sketch_frames: EvaluatedSketchFrames,
     generation: u64,
     /// The identity of this content. A copy has the same one until one of the two changes.
     revision: Arc<()>,
@@ -159,6 +181,7 @@ impl PartDocument {
             features: fields.features,
             extras: fields.extras,
             derived_sources: Arc::default(),
+            sketch_frames: Default::default(),
             generation: 1,
             revision: Arc::default(),
         }
@@ -179,21 +202,17 @@ impl PartDocument {
         id: oblikovati_sketch::DocumentSketchId,
         rank_tolerance: f64,
     ) -> Result<oblikovati_api::wire::ConstraintStatusResult, oblikovati_sketch::SketchError> {
-        let snap = self.to_eval_snapshot();
-        let anchors = snap.resolve_sketch_projected_points(id)?;
-        let placed = self.sketches.get(id)?;
-        let structure = placed.geometry().analyze_with_grounded_points(
-            &self.parameters,
-            &anchors,
-            rank_tolerance,
-        )?;
-        let dof = structure.degrees_of_freedom as i64;
+        let anchors = self
+            .to_eval_snapshot()
+            .resolve_sketch_projected_points(id)?;
+        let geom = self.sketches.get(id)?.geometry();
+        let s = geom.analyze_with_grounded_points(&self.parameters, &anchors, rank_tolerance)?;
         Ok(oblikovati_api::wire::ConstraintStatusResult {
-            status: oblikovati_sketch::Sketch2D::constraint_status_name(structure.status),
-            dof,
-            variables: structure.variables as i64,
-            equations: structure.equations as i64,
-            redundant: structure.redundant_equations as i64,
+            status: oblikovati_sketch::Sketch2D::constraint_status_name(s.status),
+            dof: s.degrees_of_freedom as i64,
+            variables: s.variables as i64,
+            equations: s.equations as i64,
+            redundant: s.redundant_equations as i64,
         })
     }
 
@@ -214,7 +233,8 @@ impl PartDocument {
         let datums = self
             .features
             .evaluate_work_geometry(&self.parameters)
-            .map_err(|e| validation_err("evaluate datums", e))?;
+            .map_err(|e| validation_err("evaluate datums", e))?
+            .with_sketch_frames(&self.sketch_frames);
         let limits = SketchSolveLimits::default();
         let (candidate, _) = self.sketches.solve_pending_with_limits(
             &self.parameters,
@@ -235,6 +255,18 @@ impl PartDocument {
         }
     }
 
+    /// The document keeps the places that only the evaluation finds.
+    pub(crate) fn keep_evaluated_places(&mut self, evaluated: &crate::eval::EvaluatedPart) {
+        self.hold_grounded_planes(evaluated);
+        self.keep_sketch_frames(evaluated.evaluation().sketch_frames());
+    }
+
+    /// A plane that is grounded now keeps the place that the evaluation found (#4432).
+    fn hold_grounded_planes(&mut self, evaluated: &crate::eval::EvaluatedPart) {
+        self.features
+            .hold_grounded_planes(|id| evaluated.datum_plane(id).ok());
+    }
+
     pub(crate) fn to_eval_snapshot(&self) -> PartEvalSnapshot {
         PartEvalSnapshot {
             parameters: self.parameters.clone(),
@@ -242,6 +274,9 @@ impl PartDocument {
             work_geometry: self.features.clone(),
             model_states: Some(self.extras.model_states.clone()),
             ipart_factory: self.extras.ipart_factory.clone(),
+            freeform_cages: self.extras.freeform_cages.clone(),
+            live_inputs: Default::default(),
+            sketch_frames: self.sketch_frames.clone(),
         }
     }
 
@@ -263,6 +298,7 @@ impl PartDocument {
 
     pub(crate) fn project_active_model_state(&mut self) -> Result<(), DomainError> {
         model_states::project_active_parameters(&self.extras.model_states, &mut self.parameters)?;
+        self.project_active_properties()?;
         self.solve_dirty_sketches()?;
         self.bump_generation();
         Ok(())
@@ -344,6 +380,10 @@ impl Document for PartDocument {
         self.solve_dirty_sketches()?;
         self.bump_generation();
         Ok(())
+    }
+
+    fn keep_reservations_of(&mut self, live: &Self) {
+        self.keep_dimension_names_of(live);
     }
 }
 

@@ -1,0 +1,194 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Saved-document audit Then steps (part 2: locators, labels, curves, surfaces, #4405).
+
+use super::verify::assert_audit_locator_state;
+use crate::world::BddWorld;
+use cucumber::{gherkin::Step, then};
+#[then(regex = "^(?:\
+    its first point is attached to the same curve end at G2 and its last point is free|\
+    its geometry is displayed but is not stored inside the scene file|\
+    its origin and axes are unchanged by the scaling|\
+    its start and end keypoints coincide|\
+    its symmetry plane has origin 0 0 0 and normal 0 1 0|\
+    layer \"body\" has symmetry on and layer \"trim\" has symmetry off|\
+    layer \"body\" has symmetry plane normal 0 1 0 and layer \"wheel\" has symmetry plane normal 1 0 0|\
+    layer A is Pickable, layer B is Reference and layer C is Inactive|\
+    no corner blend surface is created at either end of the edge|\
+    no curve is created on the bridge surface\
+    )$")]
+fn then_audit_group_20(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
+}
+
+#[then(regex = "^(?:\
+    no surface is created or changed|\
+    one fillet surface is created|\
+    one fillet surface is created along the edge|\
+    one shell with two faces is created|\
+    only the first surface carries the intersection curve|\
+    section A shows the range 0\\.2 to 0\\.8 and section B shows the range 0 to 1|\
+    side 1 lists its edge, side 2 lists its edge and the profile list holds both profile curves|\
+    side A, side B and the bridge each list the surfaces that were picked for them|\
+    stitch geometry is placed along the seam|\
+    symmetry align is still on for the body with Welding Tolerance 1|\
+    that blend point reports interpolation Direction|\
+    that blend point reports interpolation Geometry|\
+    that blend point reports interpolation Location|\
+    that constraint reports parametric curvature|\
+    that edge has crease weight 0\
+    )$")]
+fn then_audit_group_21(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
+}
+
+#[then(regex = "^(?:\
+    that edge has crease weight 10|\
+    that edge of the cage has crease weight 10|\
+    the Alternatives pane lists \"Alt A\"|\
+    the U direction of the result surface is still reversed|\
+    the Variant Lister shows the group \"Review\" containing the variant \"Trim off\"|\
+    the alignment definition records Alignment Type Directional with the vector option View|\
+    the alignment definition records Modify Both with Intersection Fixed|\
+    the alignment definition records Modify Both with Intersection Free|\
+    the alignment definition records Modify Interior Allowed Both Start And End|\
+    the alignment definition records Modify Interior Allowed Only End|\
+    the alignment definition records Modify Interior Allowed Only Start|\
+    the alignment refers to the same end of the curve\
+    )$")]
+fn then_audit_group_22(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
+}
+
+#[then(regex = "^(?:\
+    the arc has keypoints at its centre, start, end and middle|\
+    the arc reports radius 15 mm, a sweep of 200 degrees and the same centre and plane|\
+    the array has 4 rows on the positive side and 4 rows on the negative side|\
+    the axis choice shows Local Pivot with Y|\
+    the axis line is drawn through the same pivot point as before the save|\
+    the badge geometry follows the mesh while keeping its relative height|\
+    the badge has the same conformed shape as before the save|\
+    the badge has the same position, rotation and scale on the panel as before the save|\
+    the bend path of the rig is the same chain of two curves|\
+    the bend rig exists with the same target, the same axis line and the same bend curve|\
+    the blend curve has degree 7|\
+    the blend curve has degree 7 and Uniform knot spacing\
+    )$")]
+fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
+}
+
+#[then(regex = "^(?:\
+    the body has a reform feature that refers to the mesh|\
+    the body has an align feature that refers to the curve and to those 5 CVs|\
+    the body has an align feature that refers to the patch and to those 4 CVs|\
+    the body has the same cage vertices at the same positions and the same faces|\
+    the body is divided into two parts along the curves|\
+    the body is split into two parts along the intersection|\
+    the boolean input is on|\
+    the bulge is built on side A only|\
+    the cage of the first body is hidden and the cage of the second body is visible|\
+    the canvas plane has Opacity 0\\.5|\
+    the circle has a keypoint at its centre and at its start point|\
+    the circle reports radius 10 mm, a sweep of 360 degrees and the same centre and plane|\
+    the collar still follows the same section of the border|\
+    the collar surface follows only the section of the border between the two points\
+    )$")]
+fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
+}
+
+#[then(regex = "^(?:\
+    the conform rig exists with the same badge, the same source rectangle and the same destination|\
+    the construction history of the surface lists both evaluations|\
+    the content of that file is not embedded in the working document|\
+    the control point positions and the U and V directions of all four surfaces are unchanged|\
+    the copies are listed in a group of the surface array|\
+    the copies are listed in one group of the path array|\
+    the curve along the bridge contact line no longer exists|\
+    the curve has degree 7 and three spans|\
+    the curve has four CVs|\
+    the curve has no construction history|\
+    the curve has the same shape as before the save|\
+    the curve has the symmetry plane alignment in its history|\
+    the curve is listed as the path and the surface is listed as an intersecting surface|\
+    the curve is periodic with 12 spans and 12 different CVs\
+    )$")]
+fn then_audit_group_25(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
+}
+
+#[then(regex = "^(?:\
+    the curve is still a keypoint line with the same start, end and middle keypoints|\
+    the curve is still closed with the same continuity at its seam|\
+    the curve-on-surface of the trim boundary is deleted|\
+    the destination of the rig is the same curve on the curved panel|\
+    the document contains the three surfaces and no group node|\
+    the document option for rational primitives is off|\
+    the document option for rational primitives is on|\
+    the edge remains 1 mm from the plane|\
+    the ellipse has keypoints at its centre, start and end\
+    )$")]
+fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
+}
+
+#[then(regex = "^(?:\
+    the feature owns a fillet surface and a separate flange surface|\
+    the feature owns a tube surface and a separate flange surface|\
+    the feature owns the swept surface only|\
+    the feature owns the swept surface, a start cap surface and an end cap surface|\
+    the feature owns two flanges on the first side and two flanges on the second side|\
+    the feature refers to the same mesh|\
+    the feature reports that it was built with a tangent tolerance of 0\\.1 degrees|\
+    the feature reports the same 4 CVs, the same patch and Projection direction Closest|\
+    the feature reports the same 5 CVs, the same curve, Projection Type Closest, Start 0 and End 1|\
+    the feature reports the same direction vector, source curve and mesh|\
+    the feature shows Ground Height 50, Impact Zone 600, Pedestrian Height 1000 and Impact Curve Samples 80|\
+    the feature still refers to the same surface and the same contact point on it|\
+    the fillet definition records Section Type Bias with side selection side 2 only|\
+    the fillet definition records the three choices independently\
+    )$")]
+fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
+}
+
+#[then(regex = "^(?:\
+    the fillet is still in the quadrant that was picked|\
+    the first curve is open and the second is periodic|\
+    the first curve is reshaped so that its end lies on the second curve|\
+    the first curve reports Chord and the second reports Uniform knot spacing|\
+    the first curve reports Relaxed and the second reports Tight|\
+    the first layer of the reference is hidden|\
+    the first profile shows Scale X 1, Scale Y 1 and Rotation 0 degrees|\
+    the fit feature lists those 18 triangles of the mesh as its region|\
+    the fit feature refers to the mesh as its scan data|\
+    the fitted surface has degree 3 in U and 1 in V with one span in each direction|\
+    the five options have the same states as before the save|\
+    the flange is 12 mm long at the middle of the curve|\
+    the flanges of the second side are listed in a second group\
+    )$")]
+fn then_audit_group_28(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
+}
+
+#[then(regex = "^(?:\
+    the folder is Reference and layer A is stored as Pickable|\
+    the groove is built on side A only|\
+    the largest deviation of the surface from its profiles is shown as a value with a marker at its location|\
+    the lattice has the same number of points and edges as before the save|\
+    the lattice rig exists with the same target and the same lattice points|\
+    the layer has symmetry on\
+    )$")]
+fn then_audit_group_29(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
+}
+
+#[then(regex = "^(?:\
+    the limit surface is smooth across the edge|\
+    the line has exactly three keypoints: its start, its end and its middle|\
+    the local-axis angles of the surface read \"0 0 0\"|\
+    the local-axis angles of the surface read \"0 0 45\" in degrees\
+    )$")]
+fn then_audit_group_30(world: &mut BddWorld, step: &Step) {
+    assert_audit_locator_state(world, &step.value);
+}

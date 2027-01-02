@@ -84,24 +84,28 @@ fn scalar_range(canvas: &PanelCanvas2DSpec) -> (f64, f64) {
 pub(super) fn scalar_cells(canvas: &PanelCanvas2DSpec, (low, high): (f64, f64)) -> Cells {
     let count = |value: i64| usize::try_from(value).unwrap_or(0).max(1);
     let (width, height) = (count(canvas.width), count(canvas.height));
-    let scalars = canvas.scalars.as_deref().unwrap_or_default();
-    let map = match canvas.mapper_name.is_empty() {
-        true => COLORMAP_VIRIDIS,
-        false => &canvas.mapper_name,
-    };
     let (columns, rows) = (width.min(MOST_CELLS), height.min(MOST_CELLS));
-    let color = |row: usize, column: usize| {
-        let source = (row * height / rows) * width + column * width / columns;
-        let value = f64::from(*scalars.get(source)?);
-        let span = if high > low { high - low } else { 1. };
-        sample_builtin_colormap(map, ((value - low) / span) as f32)
+    let scalars = canvas.scalars.as_deref().unwrap_or_default();
+    let map = if canvas.mapper_name.is_empty() {
+        COLORMAP_VIRIDIS
+    } else {
+        &canvas.mapper_name
     };
+    let span = if high > low { high - low } else { 1. };
     let places = (0..rows).flat_map(|row| (0..columns).map(move |column| (row, column)));
-    let colors = places.map(|(row, column)| color(row, column).unwrap_or_default());
-    Cells {
-        columns,
-        colors: colors.collect(),
-    }
+    let colors = places
+        .map(|(r, c)| {
+            let src = (r * height / rows) * width + c * width / columns;
+            sample_scalar(scalars.get(src), map, low, span)
+        })
+        .collect();
+    Cells { columns, colors }
+}
+
+fn sample_scalar(value: Option<&f32>, map: &str, low: f64, span: f64) -> [f32; 4] {
+    value
+        .and_then(|&v| sample_builtin_colormap(map, ((f64::from(v) - low) / span) as f32))
+        .unwrap_or_default()
 }
 
 fn fitted(space: [f32; 2], shape: [f32; 2]) -> [f32; 2] {
@@ -140,42 +144,42 @@ pub(super) fn draw_cells(ui: &Ui, cells: &Cells, [width, height]: [f32; 2]) {
 }
 
 fn draw_schematic(pen: &mut PanelPen, control: &PanelControlSpec, canvas: &PanelCanvas2DSpec) {
-    let ui = pen.ui;
     let at = pen.at(control);
-    let edge = MOST_CELLS as u32;
-    let drawn = pen
-        .drafts
-        .picture(&at, &canvas.svg, |svg| picture_of_svg(svg, edge));
+    let drawn = pen.drafts.picture(&at, &canvas.svg, |svg| {
+        picture_of_svg(svg, MOST_CELLS as u32)
+    });
     let picture = match drawn {
         Ok(picture) => picture,
         Err(cause) => {
-            let color = crate::theme::error_accent(ui);
-            return ui.colored_text(color, cause);
+            return pen
+                .ui
+                .colored_text(crate::theme::error_accent(pen.ui), cause);
         }
     };
-    let space = [pen.width, height_of(canvas)];
-    let origin = ui.cursor_screen_pos();
-    let size = fitted(space, picture.shape);
-    let cells = Cells::of(picture);
-    draw_cells(ui, &cells, size);
+    let origin = pen.ui.cursor_screen_pos();
+    let size = fitted([pen.width, height_of(canvas)], picture.shape);
+    draw_cells(pen.ui, &Cells::of(picture), size);
     draw_hotspot(pen, canvas, (origin, size));
     record(pen, control, canvas);
 }
 
-/// Mark the part of the diagram that belongs to the field that the person uses now.
-fn draw_hotspot(pen: &PanelPen, canvas: &PanelCanvas2DSpec, (origin, size): ([f32; 2], [f32; 2])) {
-    let Some(field) = pen
+fn hotspot_bounds(pen: &PanelPen, canvas: &PanelCanvas2DSpec) -> Option<[f32; 4]> {
+    let field = pen
         .drafts
         .focused
         .as_ref()
-        .filter(|at| at.panel == pen.panel)
-    else {
-        return;
-    };
-    let mut spots = canvas.hotspots.iter().flatten();
-    let spot = spots.find(|spot| spot.parameter_id == field.control);
-    let bounds = spot.and_then(|spot| SvgPicture::part(&canvas.svg, &spot.element_id));
-    let Some([left, top, right, bottom]) = bounds else {
+        .filter(|at| at.panel == pen.panel)?;
+    let spot = canvas
+        .hotspots
+        .iter()
+        .flatten()
+        .find(|s| s.parameter_id == field.control)?;
+    SvgPicture::part(&canvas.svg, &spot.element_id)
+}
+
+/// Mark the part of the diagram that belongs to the field that the person uses now.
+fn draw_hotspot(pen: &PanelPen, canvas: &PanelCanvas2DSpec, (origin, size): ([f32; 2], [f32; 2])) {
+    let Some([left, top, right, bottom]) = hotspot_bounds(pen, canvas) else {
         return;
     };
     let place = |x: f32, y: f32| [origin[0] + x * size[0], origin[1] + y * size[1]];

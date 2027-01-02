@@ -10,7 +10,10 @@ use super::{
     part_panels::{bounds_contain, point_hits_any_widget},
 };
 use oblikovati_command_core::SketchAnnotation;
-use oblikovati_gui::{GuiSketchMark, GuiSketchSelectionPriority};
+use oblikovati_gui::{
+    GuiAccessibleRole, GuiAccessibleWidget, GuiDimensionLabel, GuiDimensionLabelRole,
+    GuiSketchMark, GuiSketchSelectionPriority,
+};
 use oblikovati_workspace::DocumentFiles;
 
 /// A shorter movement during a click is not a drag.
@@ -20,11 +23,15 @@ pub(super) const DRAG_START_PIXELS: i32 = 4;
 pub(super) struct SketchMarkState {
     /// The marks of the last frame.
     pub(super) shown: Vec<GuiSketchMark>,
+    /// The texts of the last frame that are not in the document yet.
+    previews: Vec<String>,
     drag: Option<LabelDrag>,
     /// What a click selects first where an entity is under a dimension label.
     pub(super) priority: GuiSketchSelectionPriority,
     /// The entity under the cursor gets the click, not the label.
     pub(super) entity_first: bool,
+    /// The geometry that stays blue beside the selected relation.
+    pub(super) beside: Option<super::geometry_beside_mark::GeometryBesideMark>,
 }
 
 #[derive(Clone, Copy)]
@@ -35,16 +42,42 @@ struct LabelDrag {
     moves: bool,
 }
 
+impl LabelDrag {
+    const fn new(dimension: u64, start: [i32; 2]) -> Self {
+        Self {
+            dimension,
+            start,
+            offset: [0; 2],
+            moves: false,
+        }
+    }
+}
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    /// The marks at `position` that no panel covers, in the order that they are drawn.
+    /// Keep the texts that follow the pointer or a pattern while a tool runs.
+    pub(super) fn note_preview_labels(&mut self, labels: &[GuiDimensionLabel]) {
+        let previews = labels
+            .iter()
+            .filter(|label| label.role == GuiDimensionLabelRole::Preview);
+        self.frame.marks.previews = previews.map(|label| label.text.clone()).collect();
+    }
+
+    /// The text of a preview is at the pointer, thus it must not take the click of its own tool.
+    /// The label also disappeared in each second frame, because the pointer was above it (#4430).
+    pub(super) fn is_preview_label(&self, widget: &GuiAccessibleWidget) -> bool {
+        let mut texts = self.frame.marks.previews.iter();
+        widget.role == GuiAccessibleRole::StaticText && texts.any(|text| *text == widget.label)
+    }
+
+    /// The marks at `position` that no panel covers, the one above the others first.
     pub(super) fn marks_at(&self, position: [i32; 2]) -> Vec<GuiSketchMark> {
         if self.frame.popup_open {
             return Vec::new();
         }
-        let marks = self.frame.marks.shown.iter().copied();
-        let mut hits: Vec<_> = marks
-            .filter(|mark| bounds_contain(mark.bounds, position))
-            .collect();
+        // The view draws the last one above the others, and the user means the one that he sees.
+        let marks = self.frame.marks.shown.iter().rev().copied();
+        let under = marks.filter(|mark| bounds_contain(mark.bounds, position));
+        let mut hits: Vec<_> = under.collect();
         // A label is also a widget of the frame; each other widget there covers the marks.
         let widgets = self.frame.accessible_widgets.iter();
         let own = |bounds| {
@@ -88,23 +121,40 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Some(self.select_in_sketch(position, extend));
         }
         let mark = self.mark_to_select(position)?;
-        if self
+        self.select_clicked_mark(mark, position, extend);
+        self.frame.marks.drag = mark
+            .dimension
+            .then_some(LabelDrag::new(mark.constraint, position));
+        Some(!mark.dimension)
+    }
+
+    /// A click on a relation keeps the color of the selected geometry (ellipse-25). With `extend`
+    /// the geometry itself stays selected.
+    fn select_clicked_mark(&mut self, mark: GuiSketchMark, position: [i32; 2], extend: bool) {
+        let keeps = !mark.dimension && !extend;
+        let beside = if keeps {
+            self.geometry_to_keep()
+        } else {
+            Vec::new()
+        };
+        if !self
             .workspace
             .select_sketch_constraint(mark.constraint, extend)
         {
-            let place = self.sketch_position(position).ok();
-            let near =
-                place.map(|(point, radius)| self.workspace.sketch_entities_near(point, radius));
-            self.note_sketch_pick(position, &near.unwrap_or_default());
-            self.report_sketch_selection();
+            return;
         }
-        self.frame.marks.drag = mark.dimension.then_some(LabelDrag {
-            dimension: mark.constraint,
-            start: position,
-            offset: [0; 2],
-            moves: false,
-        });
-        Some(!mark.dimension)
+        self.keep_beside_mark(beside);
+        self.note_selected_mark_pick(position);
+    }
+
+    fn note_selected_mark_pick(&mut self, position: [i32; 2]) {
+        let near = self
+            .sketch_position(position)
+            .ok()
+            .map(|(point, radius)| self.workspace.sketch_entities_near(point, radius))
+            .unwrap_or_default();
+        self.note_sketch_pick(position, &near);
+        self.report_sketch_selection();
     }
 
     /// Move the held label to the cursor.
@@ -167,26 +217,50 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(mark.constraint)
     }
 
-    /// The entities of the relation under the cursor and of the selected relations.
+    /// The entities that the sketch shows as selected: those of the open notice about a refused
+    /// relation, or of the selected relations with the geometry that a click on a mark kept.
     pub(super) fn entities_of_marks(&self) -> Vec<u64> {
-        let mut marked = self.workspace.selected_sketch_constraints();
-        marked.extend(self.hovered_mark());
+        if self.frame.constraint_dialog.is_some() {
+            return self.frame.sketch_input.refused.clone();
+        }
+        let mut marked = self.entities_of_relations(&self.workspace.selected_sketch_constraints());
+        marked.extend(self.geometry_beside_mark());
+        marked
+    }
+
+    /// The entities of the relation below the pointer. They have their own color.
+    pub(super) fn entities_of_hovered_mark(&self) -> Vec<u64> {
+        let hovered = self.hovered_mark();
+        self.entities_of_relations(hovered.as_slice())
+    }
+
+    fn entities_of_relations(&self, marked: &[u64]) -> Vec<u64> {
         if marked.is_empty() {
             return Vec::new();
         }
         let open = self.active_sketch().map(|sketch| sketch.0);
-        let rows = self.frame.annotations.iter();
-        let related = rows.filter_map(|row| match row {
-            SketchAnnotation::Relation {
-                sketch,
-                constraint,
-                related,
-                ..
-            } if Some(*sketch) == open && marked.contains(constraint) => {
-                Some(related.iter().copied())
-            }
-            _ => None,
-        });
-        related.flatten().collect()
+        self.frame
+            .annotations
+            .iter()
+            .filter_map(|row| relation_entities_if_marked(row, open, marked))
+            .flatten()
+            .copied()
+            .collect()
+    }
+}
+
+fn relation_entities_if_marked<'a>(
+    row: &'a SketchAnnotation,
+    open: Option<u64>,
+    marked: &[u64],
+) -> Option<&'a [u64]> {
+    match row {
+        SketchAnnotation::Relation {
+            sketch,
+            constraint,
+            related,
+            ..
+        } if Some(*sketch) == open && marked.contains(constraint) => Some(related.as_slice()),
+        _ => None,
     }
 }

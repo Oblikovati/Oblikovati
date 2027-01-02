@@ -10,6 +10,7 @@ mod shown;
 mod wire_add;
 
 use crate::features::panel_values::{face_values, length_value};
+pub(crate) use clearance::clearance_bore;
 pub(crate) use fields::{SEAT, TERMINATION, bore_note, is_shown, refusal};
 pub(crate) use panel::{add_seat, add_termination, panel_request};
 pub(crate) use placement::{extent, placement_face, position, seat};
@@ -75,6 +76,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
     panel_request,
+    selects_result: false,
 };
 
 fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
@@ -217,10 +219,8 @@ fn resolve_validated_planar_face(
         .ordered_bodies()
         .any(|b| b.face_plane(scope, guid, &face_key).is_ok());
     if !planar {
-        return Err(wire_err(
-            format!("hole {field} {raw:?}"),
-            "planar B-Rep face belonging to an evaluated body",
-        ));
+        let exp = "planar B-Rep face belonging to an evaluated body";
+        return Err(wire_err(format!("hole {field} {raw:?}"), exp));
     }
     Ok((body_key, face_key))
 }
@@ -248,12 +248,10 @@ fn resolve_body_face_key(
     let keys = body
         .face_reference_keys(ev.scope(), ev.document_guid())
         .map_err(|e| wire_err("termination_surface", e))?;
-    keys.into_iter().nth(face_idx).ok_or_else(|| {
-        wire_err(
-            format!("body/{body_idx}/face/{face_idx}"),
-            "existing face index",
-        )
-    })
+    let label = format!("body/{body_idx}/face/{face_idx}");
+    keys.into_iter()
+        .nth(face_idx)
+        .ok_or_else(|| wire_err(label, "existing face index"))
 }
 
 #[cfg(test)]

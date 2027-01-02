@@ -95,6 +95,13 @@ fn each_relation_has_its_text_beside_its_entities() {
     }
 }
 
+/// Smooth-11: the user sees each point of the spline that cannot move.
+#[test]
+fn a_fixed_spline_has_a_mark_at_each_point() {
+    let (text, at, related, _) = mark(&document(related("ground", &[SPLINE])));
+    assert_eq!((text, at.len(), related.len()), ("Fix", 4, 4));
+}
+
 #[test]
 fn a_mark_stands_on_its_geometry() {
     let near = |actual: [f64; 3], [x, y]: [f64; 2]| {
@@ -103,7 +110,8 @@ fn a_mark_stands_on_its_geometry() {
     };
     let places = |kind: &str, entities: &[u64]| mark(&document(related(kind, entities))).1;
     near(places("horizontal", &[FLAT_LINE])[0], [2.0, 0.1]);
-    near(places("horizontalAlign", &[FREE_POINT, 5])[0], [2.9, 2.0]);
+    // The first point moved onto the anchor point's horizontal line.
+    near(places("horizontalAlign", &[FREE_POINT, 5])[0], [2.9, 2.5]);
     near(places("smooth", &[SPLINE, SPLINE_LINE])[0], [4.0, -5.0]);
     let equal = places("equalRadius", &[CIRCLE, ARC]);
     let half = 0.5_f64.sqrt();

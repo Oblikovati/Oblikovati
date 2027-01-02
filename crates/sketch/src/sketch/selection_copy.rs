@@ -27,12 +27,48 @@ impl Sketch2D {
         transform: super::SketchSelectionTransform,
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchCopyReport, SketchCopyError> {
-        let plan = PreparedSelectionCopy::transformed(source, entities, transform)
-            .map_err(SketchCopyError::Sketch)?;
+        let transforms = [transform];
+        let reports = self.copy_transformed_selections(source, entities, &transforms, reserve)?;
+        Ok(reports.into_iter().next().unwrap_or_default())
+    }
+    /// Copy another sketch's selection one time for each transform, and publish all copies together.
+    /// Example: `target.copy_transformed_selections(&source, &[line], &[turn, back], &mut reserve)?`.
+    pub fn copy_transformed_selections(
+        &mut self,
+        source: &Sketch2D,
+        entities: &[SketchEntityId],
+        transforms: &[super::SketchSelectionTransform],
+        reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
+    ) -> Result<Vec<SketchCopyReport>, SketchCopyError> {
         let mut candidate = self.clone();
-        let report = plan.append_reserved(&mut candidate, reserve)?;
+        let mut reports = Vec::with_capacity(transforms.len());
+        for &transform in transforms {
+            let plan = PreparedSelectionCopy::transformed(source, entities, transform)
+                .map_err(SketchCopyError::Sketch)?;
+            reports.push(plan.append_reserved(&mut candidate, reserve)?);
+        }
         *self = candidate;
-        Ok(report)
+        Ok(reports)
+    }
+    /// Paste another sketch's selection `shift` centimeters away with new identities.
+    /// Example: `target.paste_selection(&source, &[line], [1.0, 0.0], &mut ids)?;`.
+    pub fn paste_selection(
+        &mut self,
+        source: &Sketch2D,
+        entities: &[SketchEntityId],
+        shift: [f64; 2],
+        ids: &mut oblikovati_foundation::RecipeIdAllocator,
+    ) -> Result<Vec<SketchEntityId>, oblikovati_foundation::DomainError> {
+        let shift = super::SketchSelectionTransform::Move(shift);
+        let made = self.copy_transformed_selection(source, entities, shift, &mut || {
+            ids.allocate().map(SketchEntityId)
+        });
+        made.map(|report| report.copies).map_err(|cause| {
+            oblikovati_foundation::DomainError::Validation {
+                subject: format!("paste {entities:?}"),
+                expected: format!("geometry that the sketch can take: {cause}"),
+            }
+        })
     }
     /// Capture selected geometry in its own identity namespace without changing this sketch.
     /// Example: `let geometry = sketch.capture_selection(&[line])?;` for a block definition.
@@ -63,7 +99,8 @@ impl Sketch2D {
     ) -> Result<SketchCopyReport, SketchCopyError> {
         self.copy_selected_entities(entities, SketchCopyOperation::Translate(vector), reserve)
     }
-    /// Mirror selected geometry across `axis_line` with fresh identities and shared points.
+    /// Mirror selected geometry across `axis_line` with fresh identities and shared points. The
+    /// mirror line itself gets no copy.
     /// Example: `sketch.mirror_entities(&[arc], axis_line, &mut reserve)?;`.
     pub fn mirror_entities(
         &mut self,
@@ -71,7 +108,13 @@ impl Sketch2D {
         axis_line: SketchEntityId,
         reserve: &mut impl FnMut() -> Result<SketchEntityId, RecipeIdError>,
     ) -> Result<SketchCopyReport, SketchCopyError> {
-        self.copy_selected_entities(entities, SketchCopyOperation::Mirror(axis_line), reserve)
+        // The copy of the mirror line would be on the mirror line, and nobody could see it.
+        let sources = entities.iter().copied().filter(|id| *id != axis_line);
+        let sources: Vec<SketchEntityId> = sources.collect();
+        if sources.is_empty() && !entities.is_empty() {
+            return Ok(SketchCopyReport::default());
+        }
+        self.copy_selected_entities(&sources, SketchCopyOperation::Mirror(axis_line), reserve)
     }
     /// Copy through one checked transform and identity path; example: `sketch.copy_selected_entities(&[arc], SketchCopyOperation::Mirror(line), &mut reserve)?;`.
     pub fn copy_selected_entities(

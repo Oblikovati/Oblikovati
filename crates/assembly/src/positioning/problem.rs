@@ -43,9 +43,7 @@ impl Problem<'_> {
     ) -> Option<Placements> {
         let mut held = pins.to_vec();
         loop {
-            let relations = self.model.pinned(self.relations, &held);
-            let relations: Vec<&Relation> = relations.iter().collect();
-            let mut reached = self.solve(&relations, start, seeds)?;
+            let mut reached = self.solve_pinned(&held, start, seeds)?;
             self.model.track(&mut reached, &held);
             let Some(bound) = self.passed_limit(&reached, pins) else {
                 return self.keeps_protected(&reached).then_some(reached);
@@ -55,6 +53,12 @@ impl Problem<'_> {
             }
             held.push(bound);
         }
+    }
+
+    fn solve_pinned(&self, held: &[Pin], start: &Placements, seeds: usize) -> Option<Placements> {
+        let relations = self.model.pinned(self.relations, held);
+        let refs: Vec<&Relation> = relations.iter().collect();
+        self.solve(&refs, start, seeds)
     }
 
     fn solve(
@@ -85,28 +89,31 @@ impl Problem<'_> {
     /// Turn the components of `joints`, which have a new orientation. The solver makes the least
     /// motion, thus a joint that permits the turn would keep the old orientation (#4378).
     pub(crate) fn oriented(&self, start: Placements, joints: &[u64]) -> Placements {
-        let own = |relation: &Relation| match relation.id {
-            RelationId::Joint(id) if joints.contains(&id) => self.model.joints.get(&id),
-            _ => None,
-        };
         let mut relations = self.model.pinned(self.relations, &[]);
-        let turns = relations
-            .iter()
-            .map(|it| own(it).map(JointModel::orientation));
-        let turns: Vec<_> = turns.collect();
-        if turns.iter().all(Option::is_none) {
+        if !self.append_joint_orientations(&mut relations, joints) {
             return start;
         }
-        for (relation, turn) in relations.iter_mut().zip(turns) {
-            relation.rows.extend(turn.into_iter().flatten());
-        }
-        let relations: Vec<&Relation> = relations.iter().collect();
+        let refs: Vec<&Relation> = relations.iter().collect();
         // Another relationship can hold the component; the normal solve then tells the result.
-        let Some(mut reached) = self.solve(&relations, &start, SEEDS) else {
+        let Some(mut reached) = self.solve(&refs, &start, SEEDS) else {
             return start;
         };
         self.model.track(&mut reached, &[]);
         reached
+    }
+
+    fn append_joint_orientations(&self, relations: &mut [Relation], joints: &[u64]) -> bool {
+        let mut added = false;
+        for relation in relations {
+            if let RelationId::Joint(id) = relation.id
+                && joints.contains(&id)
+                && let Some(joint) = self.model.joints.get(&id)
+            {
+                relation.rows.extend(joint.orientation());
+                added = true;
+            }
+        }
+        added
     }
 
     fn passed_limit(&self, reached: &Placements, pins: &[Pin]) -> Option<Pin> {
@@ -140,20 +147,14 @@ impl Problem<'_> {
     /// another joint, stops the joint before the position.
     pub(crate) fn travel(&self, start: &Placements, held: &[Pin], pin: Pin) -> Option<Placements> {
         let joint = self.model.joints.get(&pin.joint)?;
-        let mut now = self.model.position(joint, pin.variable, start);
-        let mut reached = start.clone();
-        let mut step = match pin.variable {
-            JointVariable::Angular => LARGEST_TURN,
-            JointVariable::Linear => (pin.value - now).abs(),
-        };
+        let (mut now, mut reached) = (
+            self.model.position(joint, pin.variable, start),
+            start.clone(),
+        );
+        let mut step = initial_travel_step(pin, now);
         let smallest = step * 0.5_f64.powi(STEP_DIVISIONS);
         loop {
-            let left = pin.value - now;
-            let value = if left.abs() <= step {
-                pin.value
-            } else {
-                now + step.copysign(left)
-            };
+            let value = next_travel_value(now, pin.value, step);
             let mut pins = held.to_vec();
             pins.push(Pin { value, ..pin });
             match self.satisfy(&reached, &pins, 1) {
@@ -175,23 +176,46 @@ fn one_by_one(
     free: &[u64],
     seeds: usize,
 ) -> Option<Placements> {
-    if free.len() < 2 || relations.iter().any(|relation| relation.is_coupled()) {
+    if free.len() < 2 || relations.iter().any(|r| r.is_coupled()) {
         return None;
     }
-    let mut waiting = free.to_vec();
-    let mut reached = start.clone();
+    let (mut waiting, mut reached) = (free.to_vec(), start.clone());
     while !waiting.is_empty() {
         let body = waiting.remove(next_in_chain(relations, &waiting)?);
-        let is_ready = |relation: &&&Relation| {
-            let mut others = relation.bodies();
-            relation.touches(body) && !others.any(|other| waiting.contains(&other))
-        };
-        let ready: Vec<&Relation> = relations.iter().filter(is_ready).copied().collect();
+        let ready = ready_relations(relations, body, &waiting);
         reached = place_one(&ready, &reached, body, seeds)?;
     }
     System::new(relations, &reached, free)
         .holds()
         .then_some(reached)
+}
+
+fn ready_relations<'a>(
+    relations: &[&'a Relation],
+    body: u64,
+    waiting: &[u64],
+) -> Vec<&'a Relation> {
+    relations
+        .iter()
+        .filter(|r| r.touches(body) && !r.bodies().any(|o| waiting.contains(&o)))
+        .copied()
+        .collect()
+}
+
+fn initial_travel_step(pin: Pin, now: f64) -> f64 {
+    match pin.variable {
+        JointVariable::Angular => LARGEST_TURN,
+        JointVariable::Linear => (pin.value - now).abs(),
+    }
+}
+
+fn next_travel_value(now: f64, target: f64, step: f64) -> f64 {
+    let left = target - now;
+    if left.abs() <= step {
+        target
+    } else {
+        now + step.copysign(left)
+    }
 }
 
 /// The place in `waiting` of the first component with a relation to one that is placed.

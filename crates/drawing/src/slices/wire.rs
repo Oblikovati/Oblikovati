@@ -98,9 +98,16 @@ pub(crate) fn dispatch_query(
     {
         return reply;
     }
-    if method == METHOD_DRAWING_DIMENSIONS_LIST_RETRIEVABLE && !source_params.is_empty() {
-        return handle_list_retrievable(doc, source_params, request_json);
-    }
+    dispatch_core_query(doc, models, source_params, method, request_json)
+}
+
+fn dispatch_core_query(
+    doc: &DrawingDocument,
+    models: &DrawingModels<'_>,
+    source_params: &[(String, oblikovati_foundation::Quantity)],
+    method: &str,
+    request_json: &str,
+) -> Result<String, DomainError> {
     match method {
         METHOD_DRAWING_VIEWS_LIST => handle_list_views(doc, models),
         METHOD_DRAWING_VIEWS_CURVES => handle_view_curves(doc, models, request_json),
@@ -352,7 +359,17 @@ pub(super) fn to_view_info(
     view: &DrawingBaseViewDefinition,
     counts: [usize; 2],
 ) -> DrawingViewInfo {
-    let mut info = DrawingViewInfo {
+    let mut info = base_view_info(view, counts);
+    populate_view_display_and_alignment(&mut info, view);
+    populate_section(&mut info, view);
+    info.letter = letter(view).to_owned();
+    let breaks = view.breaks.iter().map(|own| own.name.clone());
+    info.break_names = (!view.breaks.is_empty()).then(|| breaks.collect());
+    info
+}
+
+fn base_view_info(view: &DrawingBaseViewDefinition, counts: [usize; 2]) -> DrawingViewInfo {
+    DrawingViewInfo {
         name: view.name.clone(),
         type_: view_type_name(view.kind).into(),
         projected: view.kind == DRAWING_VIEW_PROJECTED,
@@ -366,13 +383,7 @@ pub(super) fn to_view_info(
         visible_count: counts[0] as i64,
         hidden_count: counts[1] as i64,
         ..DrawingViewInfo::default()
-    };
-    populate_view_display_and_alignment(&mut info, view);
-    populate_section(&mut info, view);
-    info.letter = letter(view).to_owned();
-    let breaks = view.breaks.iter().map(|own| own.name.clone());
-    info.break_names = (!view.breaks.is_empty()).then(|| breaks.collect());
-    info
+    }
 }
 
 /// The letter of a section or a detail view on its parent and in its caption.
@@ -399,24 +410,28 @@ fn populate_view_display_and_alignment(
 ) {
     info.crop_count = i64::from(view.crop.is_some());
     info.display_tangent_edges = view.display_tangent_edges;
-    // A projected view is in line with its parent until the user breaks the line.
-    let is_projected = view.kind == DRAWING_VIEW_PROJECTED;
-    let parent = view.parent_view.as_ref();
-    let parent = parent.filter(|_| is_projected && !view.alignment_broken);
-    let anchor = view.aligned_to.as_ref().or(parent);
-    info.aligned = anchor.is_some();
-    info.aligned_to = anchor.cloned().unwrap_or_default();
-    info.alignment = view.alignment.clone().unwrap_or_default();
-    info.justification = view.justification.clone().unwrap_or_default();
+    populate_view_alignment(info, view);
     info.label = if view.show_label() {
         view.label()
     } else {
         String::new()
     };
     [info.label_xmm, info.label_ymm] = view.label_position_mm();
-    info.show_label = view.show_label();
-    info.show_name = view.show_name();
-    info.show_scale = view.show_scale();
+    (info.show_label, info.show_name, info.show_scale) =
+        (view.show_label(), view.show_name(), view.show_scale());
+}
+
+fn populate_view_alignment(info: &mut DrawingViewInfo, view: &DrawingBaseViewDefinition) {
+    // A projected view is in line with its parent until the user breaks the line.
+    let parent = view
+        .parent_view
+        .as_ref()
+        .filter(|_| view.kind == DRAWING_VIEW_PROJECTED && !view.alignment_broken);
+    let anchor = view.aligned_to.as_ref().or(parent);
+    info.aligned = anchor.is_some();
+    info.aligned_to = anchor.cloned().unwrap_or_default();
+    info.alignment = view.alignment.clone().unwrap_or_default();
+    info.justification = view.justification.clone().unwrap_or_default();
 }
 
 fn view_type_name(kind: DrawingViewType) -> &'static str {

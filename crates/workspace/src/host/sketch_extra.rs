@@ -5,7 +5,7 @@ use super::{
     sketch::{active_part, active_part_id},
     sketch_brep_projection::prepare_brep_projection_state,
 };
-use crate::workspace_state::WorkspaceState;
+use crate::{open_document::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::SketchDependent};
 use oblikovati_foundation::{Document, DocumentId, DomainError, FeatureReadKey};
 use oblikovati_part::PartDocument;
@@ -25,24 +25,51 @@ pub(super) fn try_dispatch(
 
 fn dispatch_extra(ws: &mut WorkspaceState, method: &str, request: &[u8]) -> Result<Vec<u8>, Error> {
     let doc_id = active_part_id(ws)?;
-    let mut session = ws
-        .session_scalars
-        .sketch_wire_sessions
-        .get(&doc_id)
-        .cloned()
-        .unwrap_or_default();
+    let mut session = clone_wire_session(ws, doc_id);
     prepare_brep_projection_state(ws, doc_id, &mut session, method, request);
     let mut staged = active_part(ws)?.clone();
     let reply = run_with_document_context(&mut staged, &mut session, method, request)
         .map_err(|e| Error(e.to_string()))?;
     let query = SketchToolSlice::DOCUMENT_QUERY_METHODS.contains(&method);
-    if !query && !same_document_state(active_part(ws)?, &staged) {
-        commit_staged(ws, doc_id, method, staged)?;
+    if !query {
+        keep_staged(ws, doc_id, method, staged)?;
     }
     ws.session_scalars
+        .sketch
         .sketch_wire_sessions
         .insert(doc_id, session);
     Ok(reply)
+}
+
+fn clone_wire_session(ws: &WorkspaceState, doc_id: DocumentId) -> SketchWireSession {
+    ws.session_scalars
+        .sketch
+        .sketch_wire_sessions
+        .get(&doc_id)
+        .cloned()
+        .unwrap_or_default()
+}
+
+/// The API changes the visibility of the formats without an undo step (#4426), but the document has
+/// it, thus the view and the command Show Format read the same state (#4430).
+fn keep_staged(
+    ws: &mut WorkspaceState,
+    doc_id: DocumentId,
+    label: &str,
+    staged: PartDocument,
+) -> Result<(), Error> {
+    let before = active_part(ws)?;
+    if !same_document_state(before, &staged) {
+        return commit_staged(ws, doc_id, label, staged);
+    }
+    let shown = staged.sketches().show_format();
+    if before.sketches().show_format() == shown {
+        return Ok(());
+    }
+    if let Some(OpenDocument::Part(part)) = ws.documents.get_mut(&doc_id) {
+        part.sync_derived_in_place(|part| *part = staged);
+    }
+    Ok(())
 }
 
 fn commit_staged(
@@ -61,7 +88,7 @@ fn commit_staged(
 
 /// A request that changes only the session must not add an undo step or delete the redo steps
 /// (#4426). A new reservation counts as a change, because the session can hold the new identity.
-fn same_document_state(before: &PartDocument, after: &PartDocument) -> bool {
+pub(super) fn same_document_state(before: &PartDocument, after: &PartDocument) -> bool {
     let mark = |doc: &PartDocument| doc.base().reservations().high_water();
     before.sketches().same_evaluated_state(after.sketches())
         && before.parameters().same_evaluated_state(after.parameters())
@@ -75,21 +102,32 @@ fn run_with_document_context(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, DomainError> {
-    let units = doc.parameters().units().clone();
-    let settings = doc.sketch_settings();
-    session.set_settings(settings.clone());
-    session.set_host_state(doc.parameters().clone(), collect_feature_dependents(doc));
-    let mut added_params = Vec::new();
+    let (units, settings) = prepare_session_context(doc, session);
+    let mut added = Vec::new();
     let reply = doc.edit_sketches_and_parameters(|sketches, params, alloc, guid| {
         let out = run_slice_dispatch(sketches, alloc, guid, units, session, method, request)?;
-        added_params = stage_added_parameters(params, session)?;
+        added = stage_added_parameters(params, session)?;
         Ok(out)
     })?;
-    apply_host_parameter_mutations(doc, session, &added_params)?;
+    apply_host_parameter_mutations(doc, session, &added)?;
     if *session.settings() != settings {
         doc.set_sketch_settings(session.settings().clone());
     }
     Ok(reply)
+}
+
+fn prepare_session_context(
+    doc: &PartDocument,
+    session: &mut SketchWireSession,
+) -> (
+    oblikovati_foundation::UnitsOfMeasure,
+    oblikovati_api::types::SketchSettings,
+) {
+    let units = doc.parameters().units().clone();
+    let settings = doc.sketch_settings();
+    session.set_settings(settings.clone());
+    session.set_host_state(doc.parameters().clone(), collect_feature_dependents(doc));
+    (units, settings)
 }
 
 fn stage_added_parameters(

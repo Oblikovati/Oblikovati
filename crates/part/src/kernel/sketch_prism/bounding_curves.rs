@@ -79,26 +79,35 @@ fn curve_ends(curve: &ProfileCurve) -> Vec<ProfileVertexId> {
 }
 
 fn split_pieces(profile: &SketchProfile) -> Result<Vec<Piece>, EvaluationFailure> {
-    let vertices = profile.vertices.iter();
-    let vertices = vertices.map(|vertex| (vertex.id, vertex.point)).collect();
+    let vertices = profile.vertices.iter().map(|v| (v.id, v.point)).collect();
     let edges = build_profile_edges(&profile.curves, &vertices)?;
     let fuse = fuse_edges(&edges)?;
-    let native = |cause: Failure| {
-        Phase::Profile.native(Entity::Body, "trace the split of a curve".into(), cause)
-    };
     let mut known = [IndexedMapOfShape::default(), IndexedMapOfShape::default()];
     let mut pieces = Vec::new();
     for (curve, source) in edges.into_iter().enumerate() {
-        let source = source.into_shape();
-        let mut parts = fuse.modified(&source).map_err(native)?;
-        if parts.is_empty() {
-            parts.push(source);
-        }
-        for part in &parts {
-            pieces.push(piece(curve, part, &mut known).map_err(native)?);
-        }
+        collect_curve_pieces(curve, source.into_shape(), &fuse, &mut known, &mut pieces)?;
     }
     Ok(pieces)
+}
+
+fn collect_curve_pieces(
+    curve: usize,
+    source: Shape,
+    fuse: &martensite_tkbo::brep_algo_api::BRepAlgoAPIBuilderAlgo,
+    known: &mut [IndexedMapOfShape; 2],
+    pieces: &mut Vec<Piece>,
+) -> Result<(), EvaluationFailure> {
+    let native = |cause: Failure| {
+        Phase::Profile.native(Entity::Body, "trace the split of a curve".into(), cause)
+    };
+    let mut parts = fuse.modified(&source).map_err(native)?;
+    if parts.is_empty() {
+        parts.push(source);
+    }
+    for part in &parts {
+        pieces.push(piece(curve, part, known).map_err(native)?);
+    }
+    Ok(())
 }
 
 fn piece(

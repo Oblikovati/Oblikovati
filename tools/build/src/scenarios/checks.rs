@@ -38,24 +38,32 @@ pub(super) fn check_report(
     source: &mut impl ScenarioSource,
     unchecked: &UncheckedSteps,
 ) -> BuildResult<CheckReport> {
-    let mut areas = BTreeMap::<String, AreaChecks>::new();
-    for path in source.feature_paths(root)? {
-        let feature = describe(root, &path, source)?;
-        let bytes = source.read(&path)?;
-        let area = areas.entry(feature.area).or_default();
-        area.add_feature(Path::new(&feature.path), &bytes, unchecked)?;
-    }
-    if areas.is_empty() {
-        return Err(format!(
-            "scenario root {root:?}: expected features/<area>/<feature>/*.feature files"
-        ));
-    }
-    let used: BTreeSet<&String> = areas.values().flat_map(|area| &area.used).collect();
+    let areas = collect_area_checks(root, source, unchecked)?;
+    let used: BTreeSet<&String> = areas.values().flat_map(|a| &a.used).collect();
     Ok(CheckReport {
         then_bindings_without_a_check: unchecked.len(),
         then_bindings_without_a_check_and_without_a_scenario: unchecked.len() - used.len(),
         areas,
     })
+}
+
+fn collect_area_checks(
+    root: &Path,
+    source: &mut impl ScenarioSource,
+    unchecked: &UncheckedSteps,
+) -> BuildResult<BTreeMap<String, AreaChecks>> {
+    let mut areas = BTreeMap::<String, AreaChecks>::new();
+    for path in source.feature_paths(root)? {
+        let f = describe(root, &path, source)?;
+        let bytes = source.read(&path)?;
+        let area = areas.entry(f.area).or_default();
+        area.add_feature(Path::new(&f.path), &bytes, unchecked)?;
+    }
+    if areas.is_empty() {
+        let msg = "expected features/<area>/<feature>/*.feature files";
+        return Err(format!("scenario root {root:?}: {msg}"));
+    }
+    Ok(areas)
 }
 
 impl AreaChecks {
@@ -72,17 +80,26 @@ impl AreaChecks {
             return Ok(());
         };
         for (scenario, backgrounds) in scenario_step_lists(&feature) {
-            let results = expanded_steps(scenario, &backgrounds, gherkin::StepType::Then);
-            let missing: BTreeSet<String> = results
-                .iter()
-                .filter_map(|step| unchecked.binding_of(step).map(str::to_owned))
-                .collect();
-            self.scenarios += 1;
-            self.scenarios_without_a_check += usize::from(!missing.is_empty());
-            self.used.extend(missing);
+            self.record_scenario(scenario, &backgrounds, unchecked);
         }
         self.then_bindings_without_a_check = self.used.len();
         Ok(())
+    }
+
+    fn record_scenario(
+        &mut self,
+        scenario: &gherkin::Scenario,
+        backgrounds: &[&gherkin::Background],
+        unchecked: &UncheckedSteps,
+    ) {
+        let results = expanded_steps(scenario, backgrounds, gherkin::StepType::Then);
+        let missing: BTreeSet<String> = results
+            .iter()
+            .filter_map(|step| unchecked.binding_of(step).map(str::to_owned))
+            .collect();
+        self.scenarios += 1;
+        self.scenarios_without_a_check += usize::from(!missing.is_empty());
+        self.used.extend(missing);
     }
 }
 

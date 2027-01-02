@@ -46,6 +46,41 @@ pub struct ResolvedStitch {
     pub show_near_tangent: bool,
 }
 
+fn check_one_stitch_surface<'a>(
+    surface: &'a [u8],
+    expected_doc: &mut Option<oblikovati_foundation::DocumentGuid>,
+    seen: &mut BTreeSet<&'a [u8]>,
+) -> Result<FeatureId, String> {
+    let (doc, source) = reference_identity(surface, 4, "stitch surface")?;
+    if let Some(first_doc) = expected_doc.replace(doc)
+        && doc != first_doc
+    {
+        return Err(format!(
+            "stitch surface document {doc:?}: expected document {first_doc:?}"
+        ));
+    }
+    if !seen.insert(surface) {
+        return Err(format!(
+            "stitch surface {surface:?}: expected distinct selected surfaces"
+        ));
+    }
+    Ok(source)
+}
+
+fn validate_stitch_surfaces(surfaces: &[Vec<u8>]) -> Result<Vec<FeatureId>, String> {
+    if surfaces.len() < 2 {
+        return Err(format!(
+            "stitch surfaces count {}: expected at least two selected surfaces",
+            surfaces.len()
+        ));
+    }
+    let (mut expected_doc, mut seen) = (None, BTreeSet::new());
+    surfaces
+        .iter()
+        .map(|s| check_one_stitch_surface(s, &mut expected_doc, &mut seen))
+        .collect()
+}
+
 impl StitchDefinition {
     /// Validate and construct a Stitch definition from its serialized recipe.
     /// Example: `StitchDefinition::from_recipe(recipe)?`.
@@ -56,37 +91,11 @@ impl StitchDefinition {
                 recipe.version
             ));
         }
-        if recipe.surfaces.len() < 2 {
-            return Err(format!(
-                "stitch surfaces count {}: expected at least two selected surfaces",
-                recipe.surfaces.len()
-            ));
-        }
-        let mut expected_doc = None;
-        let mut seen = BTreeSet::new();
-        let mut surface_sources = Vec::with_capacity(recipe.surfaces.len());
-        for surface in &recipe.surfaces {
-            let (doc, source) = reference_identity(surface, 4, "stitch surface")?;
-            if let Some(first_doc) = expected_doc {
-                if doc != first_doc {
-                    return Err(format!(
-                        "stitch surface document {doc:?}: expected document {first_doc:?}"
-                    ));
-                }
-            } else {
-                expected_doc = Some(doc);
-            }
-            if !seen.insert(surface.as_slice()) {
-                return Err(format!(
-                    "stitch surface {surface:?}: expected distinct selected surfaces"
-                ));
-            }
-            surface_sources.push(source);
-        }
+        let surface_sources = validate_stitch_surfaces(&recipe.surfaces)?;
         if !recipe.maximum_tolerance_mm.is_finite() || recipe.maximum_tolerance_mm <= 0.0 {
+            let tol = recipe.maximum_tolerance_mm;
             return Err(format!(
-                "stitch maximum_tolerance_mm {}: expected a finite positive tolerance in mm",
-                recipe.maximum_tolerance_mm
+                "stitch maximum_tolerance_mm {tol}: expected a finite positive tolerance in mm"
             ));
         }
         Ok(Self {

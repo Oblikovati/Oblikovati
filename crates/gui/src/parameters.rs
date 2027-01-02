@@ -64,6 +64,12 @@ impl GuiParameterEditor {
     pub(crate) fn is_open(&self) -> bool {
         self.panel.is_open()
     }
+    pub(crate) fn takes_escape(&self) -> bool {
+        self.panel.takes_escape()
+    }
+    pub(crate) fn closes_on_escape(&self) -> bool {
+        self.panel.closes_on_escape()
+    }
     pub(crate) fn status_prompt(&self) -> Option<&'static str> {
         self.panel.status_prompt()
     }
@@ -84,6 +90,10 @@ impl GuiParameterEditor {
         }
         self.panel.replace_snapshot(snapshot)
     }
+    pub(crate) fn edit_tolerance(&mut self, document: u64, parameter: u64) -> Result<(), String> {
+        let tolerance = crate::GuiParameterRowOperation::EditTolerance;
+        self.panel.open_row_editor(document, parameter, tolerance)
+    }
     pub(crate) fn report_issue(&mut self, issue: String) -> Result<bool, String> {
         self.panel.report_metadata_issue(issue)
     }
@@ -99,6 +109,7 @@ mod tests {
     fn snapshot(document: u64) -> GuiParameterSnapshot {
         GuiParameterSnapshot {
             document_name: "Part1".into(),
+            update: Default::default(),
             document,
             rows: Vec::new(),
             linked_tables: Vec::new(),

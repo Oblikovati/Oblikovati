@@ -46,6 +46,8 @@ fn export_writes_the_selected_bodies_of_an_inactive_part() {
         ("a.obj", "obj"),
         ("a.ply", "ply"),
         ("a.3mf", "3mf"),
+        ("a.gltf", "gltf"),
+        ("a.glb", "glb"),
     ];
     for (path, format) in others {
         let args = json!({"path": path, "format": format, "document": part});
@@ -63,6 +65,9 @@ fn export_writes_the_selected_bodies_of_an_inactive_part() {
             .starts_with(b"ISO-10303-21;")
     );
     assert!(size("a.igs") > 0);
+    let gltf: Value = serde_json::from_slice(&ws.files().get("a.gltf").unwrap()).unwrap();
+    assert_eq!(gltf["asset"]["version"], "2.0");
+    assert!(ws.files().get("a.glb").unwrap().starts_with(b"glTF"));
 }
 
 #[test]
@@ -79,7 +84,7 @@ fn export_refuses_a_wrong_target_and_writes_nothing() {
     let open = refuse(json!({"path": "open.obk", "format": "step"}));
     assert!(open.contains("not an open document"), "{open}");
     assert!(refuse(json!({"path": " ", "format": "step"})).contains("file path"));
-    assert!(refuse(json!({"path": "e.gltf", "format": "gltf"})).contains("gltf"));
+    assert!(refuse(json!({"path": "e.dxf", "format": "dxf"})).contains("dxf"));
     create(&host, "drawing", "Sheet");
     let drawing = refuse(json!({"path": "e.step", "format": "step"}));
     assert!(

@@ -10,7 +10,7 @@ impl Viewport {
         scene: Option<&ViewportScene>,
         shader: Option<ViewportDiagnosticShader>,
     ) -> Result<bool, String> {
-        if self.live()?.diagnostic_shader == shader {
+        if self.live()?.diagnosis.shader == shader {
             return Ok(false);
         }
         if let Some(scene) = scene {
@@ -31,7 +31,7 @@ impl Viewport {
     ) -> Result<bool, String> {
         let debug = MeshDebug {
             normals: on,
-            ..self.live()?.mesh_debug
+            ..self.live()?.diagnosis.mesh
         };
         self.set_mesh_debug(scene, debug)
     }
@@ -42,24 +42,17 @@ impl Viewport {
         scene: Option<&ViewportScene>,
         on: bool,
         per_triangle: bool,
-    ) -> Result<(), String> {
-        if on
-            && !per_triangle
-            && scene.is_some_and(|scene| {
-                scene
-                    .triangles
-                    .iter()
-                    .any(|triangle| triangle.face_index.is_none())
-            })
-        {
+    ) -> Result<bool, String> {
+        let missing_faces =
+            scene.is_some_and(|s| s.triangles.iter().any(|t| t.face_index.is_none()));
+        if on && !per_triangle && missing_faces {
             return Err("viewport face colors require a mesh with B-rep face indices; use triangle colors or load the live model".into());
         }
         let debug = MeshDebug {
             colors: on.then_some(per_triangle),
-            ..self.live()?.mesh_debug
+            ..self.live()?.diagnosis.mesh
         };
-        self.set_mesh_debug(scene, debug)?;
-        Ok(())
+        self.set_mesh_debug(scene, debug)
     }
 
     fn set_mesh_debug(
@@ -67,7 +60,7 @@ impl Viewport {
         scene: Option<&ViewportScene>,
         debug: MeshDebug,
     ) -> Result<bool, String> {
-        if self.live()?.mesh_debug == debug {
+        if self.live()?.diagnosis.mesh == debug {
             return Ok(false);
         }
         if let Some(scene) = scene {

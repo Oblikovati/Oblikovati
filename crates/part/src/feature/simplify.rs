@@ -179,7 +179,7 @@ impl Default for SimplifyFeatureRemoval {
 }
 
 /// Persisted Part Simplify recipe (Part program version 86, source version 76).
-#[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub struct SimplifyRecipe {
     pub version: u32,
@@ -203,54 +203,40 @@ pub struct SimplifyRecipe {
     pub remove_internal_bodies: bool,
 }
 
+fn preset_parameters(
+    preset: SimplifyPreset,
+) -> (bool, f64, SimplifyEnvelopeMode, SimplifyRemovalMode) {
+    use SimplifyEnvelopeMode as E;
+    use SimplifyRemovalMode as R;
+    match preset {
+        SimplifyPreset::LeastDetail => (true, 25.0, E::AllInOne, R::All),
+        SimplifyPreset::ModerateDetail => (true, 10.0, E::None, R::All),
+        SimplifyPreset::MostDetail => (true, 1.0, E::None, R::None),
+        SimplifyPreset::NoSimplification | SimplifyPreset::Custom => {
+            (false, 10.0, E::None, R::None)
+        }
+    }
+}
+
 impl SimplifyRecipe {
     /// Construct canonical defaults for a Simplify preset.
     /// Example: `SimplifyRecipe::for_preset(SimplifyPreset::NoSimplification)`.
     pub fn for_preset(preset: SimplifyPreset) -> Self {
-        let (exclude_by_size, max_diagonal_cm, envelope_mode, removal_mode) = match preset {
-            SimplifyPreset::LeastDetail => (
-                true,
-                25.0,
-                SimplifyEnvelopeMode::AllInOne,
-                SimplifyRemovalMode::All,
-            ),
-            SimplifyPreset::ModerateDetail => (
-                true,
-                10.0,
-                SimplifyEnvelopeMode::None,
-                SimplifyRemovalMode::All,
-            ),
-            SimplifyPreset::MostDetail => (
-                true,
-                1.0,
-                SimplifyEnvelopeMode::None,
-                SimplifyRemovalMode::None,
-            ),
-            SimplifyPreset::NoSimplification | SimplifyPreset::Custom => (
-                false,
-                10.0,
-                SimplifyEnvelopeMode::None,
-                SimplifyRemovalMode::None,
-            ),
-        };
+        let (exclude_by_size, max_diagonal_cm, envelope_mode, m) = preset_parameters(preset);
         Self {
             version: 1,
             preset,
             body_mode: SimplifyBodyMode::Exclude,
-            selected_bodies: Vec::new(),
             exclude_by_size,
             max_diagonal_cm,
             envelope_mode,
-            envelope_type: SimplifyEnvelopeType::OrthogonalBoundingBox,
-            envelope_bodies: Vec::new(),
-            remove_holes: SimplifyFeatureRemoval::new(removal_mode, 1.0),
-            remove_fillets: SimplifyFeatureRemoval::new(removal_mode, 0.5),
-            remove_chamfers: SimplifyFeatureRemoval::new(removal_mode, 0.5),
-            remove_pockets: SimplifyFeatureRemoval::new(removal_mode, 1.0),
-            remove_embosses: SimplifyFeatureRemoval::new(removal_mode, 1.0),
-            remove_tunnels: removal_mode,
-            fill_internal_voids: false,
-            remove_internal_bodies: false,
+            remove_holes: SimplifyFeatureRemoval::new(m, 1.0),
+            remove_fillets: SimplifyFeatureRemoval::new(m, 0.5),
+            remove_chamfers: SimplifyFeatureRemoval::new(m, 0.5),
+            remove_pockets: SimplifyFeatureRemoval::new(m, 1.0),
+            remove_embosses: SimplifyFeatureRemoval::new(m, 1.0),
+            remove_tunnels: m,
+            ..Self::default()
         }
     }
 }
@@ -272,8 +258,47 @@ pub struct ResolvedSimplify {
     pub envelope_mode: SimplifyEnvelopeMode,
     pub envelope_type: SimplifyEnvelopeType,
     pub envelope_bodies: Vec<Vec<u8>>,
+    /// Fill the closed spaces in the bodies.
+    pub fill_internal_voids: bool,
     /// Remove the bodies that are inside other bodies.
     pub remove_internal_bodies: bool,
+}
+
+fn validate_simplify_scalars(recipe: &SimplifyRecipe) -> Result<(), String> {
+    if !recipe.max_diagonal_cm.is_finite() || recipe.max_diagonal_cm < 0.0 {
+        let d = recipe.max_diagonal_cm;
+        return Err(format!(
+            "simplify max_diagonal_cm {d}: expected a finite non-negative length"
+        ));
+    }
+    if recipe.exclude_by_size && recipe.max_diagonal_cm <= 0.0 {
+        let d = recipe.max_diagonal_cm;
+        return Err(format!(
+            "simplify max_diagonal_cm {d}: expected a positive length when size exclusion is enabled"
+        ));
+    }
+    validate_removal("hole", recipe.remove_holes)?;
+    validate_removal("fillet", recipe.remove_fillets)?;
+    validate_removal("chamfer", recipe.remove_chamfers)?;
+    validate_removal("pocket", recipe.remove_pockets)?;
+    validate_removal("emboss", recipe.remove_embosses)
+}
+
+fn validate_simplify_bodies(recipe: &SimplifyRecipe) -> Result<Vec<FeatureId>, String> {
+    let (mut sources, mut doc) = (Vec::new(), None);
+    validate_body_keys(
+        &recipe.selected_bodies,
+        "simplify selected bodies",
+        &mut doc,
+        &mut sources,
+    )?;
+    validate_body_keys(
+        &recipe.envelope_bodies,
+        "simplify envelope bodies",
+        &mut doc,
+        &mut sources,
+    )?;
+    Ok(sources)
 }
 
 impl SimplifyDefinition {
@@ -286,37 +311,8 @@ impl SimplifyDefinition {
                 recipe.version
             ));
         }
-        if !recipe.max_diagonal_cm.is_finite() || recipe.max_diagonal_cm < 0.0 {
-            return Err(format!(
-                "simplify max_diagonal_cm {}: expected a finite non-negative length",
-                recipe.max_diagonal_cm
-            ));
-        }
-        if recipe.exclude_by_size && recipe.max_diagonal_cm <= 0.0 {
-            return Err(format!(
-                "simplify max_diagonal_cm {}: expected a positive length when size exclusion is enabled",
-                recipe.max_diagonal_cm
-            ));
-        }
-        validate_removal("hole", recipe.remove_holes)?;
-        validate_removal("fillet", recipe.remove_fillets)?;
-        validate_removal("chamfer", recipe.remove_chamfers)?;
-        validate_removal("pocket", recipe.remove_pockets)?;
-        validate_removal("emboss", recipe.remove_embosses)?;
-        let mut body_sources = Vec::new();
-        let mut document = None;
-        validate_body_keys(
-            &recipe.selected_bodies,
-            "simplify selected bodies",
-            &mut document,
-            &mut body_sources,
-        )?;
-        validate_body_keys(
-            &recipe.envelope_bodies,
-            "simplify envelope bodies",
-            &mut document,
-            &mut body_sources,
-        )?;
+        validate_simplify_scalars(&recipe)?;
+        let body_sources = validate_simplify_bodies(&recipe)?;
         Ok(Self {
             recipe,
             body_sources,
@@ -352,6 +348,7 @@ impl SimplifyDefinition {
             envelope_mode: self.recipe.envelope_mode,
             envelope_type: self.recipe.envelope_type,
             envelope_bodies: self.recipe.envelope_bodies.clone(),
+            fill_internal_voids: self.recipe.fill_internal_voids,
             remove_internal_bodies: self.recipe.remove_internal_bodies,
         }
     }
@@ -382,6 +379,27 @@ fn validate_removal(label: &str, removal: SimplifyFeatureRemoval) -> Result<(), 
     Ok(())
 }
 
+fn validate_one_body_key<'a>(
+    key: &'a Vec<u8>,
+    label: &str,
+    unique: &mut BTreeSet<&'a Vec<u8>>,
+    document: &mut Option<crate::identity::DocumentGuid>,
+) -> Result<FeatureId, String> {
+    if !unique.insert(key) {
+        return Err(format!("{label}: expected unique body references"));
+    }
+    let (doc, source) = reference_identity(key, 4, label)?;
+    if let Some(expected) = *document
+        && doc != expected
+    {
+        return Err(format!(
+            "{label} document {doc:?}: expected document {expected:?}"
+        ));
+    }
+    *document = Some(doc);
+    Ok(source)
+}
+
 fn validate_body_keys(
     keys: &[Vec<u8>],
     label: &str,
@@ -390,19 +408,7 @@ fn validate_body_keys(
 ) -> Result<(), String> {
     let mut unique = BTreeSet::new();
     for key in keys {
-        if !unique.insert(key) {
-            return Err(format!("{label}: expected unique body references"));
-        }
-        let (doc, source) = reference_identity(key, 4, label)?;
-        if let Some(expected) = *document {
-            if doc != expected {
-                return Err(format!(
-                    "{label} document {doc:?}: expected document {expected:?}"
-                ));
-            }
-        } else {
-            *document = Some(doc);
-        }
+        let source = validate_one_body_key(key, label, &mut unique, document)?;
         if !sources.contains(&source) {
             sources.push(source);
         }

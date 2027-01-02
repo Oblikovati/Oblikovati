@@ -57,3 +57,8 @@ while supporting full v2 Hole authoring and editing in Part program version `52`
 - `oblikovati-gui`: full library suite (850/850).
 - `oblikovati-head`: `hole_scene` (4/4) and all **14/14 Wayland BDD scenarios
   (119/119 steps)** in `features/solid-model/hole/hole.feature`.
+
+## M50 Bounded-Context Update (#4424)
+
+- Added Hole mirror support in `oblikovati-part` so mirrored Hole features
+  replay through the M50 evaluation pipeline and `WorkspaceHost`.

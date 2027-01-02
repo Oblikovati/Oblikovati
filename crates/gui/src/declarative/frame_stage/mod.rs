@@ -26,32 +26,17 @@ pub(crate) struct FrameStage<'a> {
     pub ui: &'a Ui,
     pub request: &'a GuiFrameRequest,
     pub actions: Vec<GuiShellAction>,
+    pub declarative_events: Vec<super::DeclarativeGuiEvent>,
     pub icons: &'a crate::icons::GuiRibbonIcons,
-    pub dock_lifecycle: &'a mut crate::dockable_lifecycle::DockRegistry,
     pub workspace: &'a mut WorkspaceLayout,
-    pub files: &'a mut crate::files::GuiDocumentFiles,
-    pub home: &'a mut crate::application::home_recent_documents::HomeWorkspace,
     pub ribbon: &'a mut crate::ribbon::DocumentRibbon,
     pub surfaces: &'a mut super::EngineDeclarativeDocks,
     pub parameters: &'a mut crate::parameters::GuiParameterEditor,
-    pub theme_editor: &'a mut crate::theme_editor::GuiThemeEditor,
-    pub preferences: &'a mut crate::ui_scale::GuiScalePreferences,
     pub quick_access: &'a mut crate::application::quick_access_toolbar::QuickAccessToolbar,
-    pub command_search: &'a mut crate::command_search::CommandSearch,
-    pub plane_selection:
-        &'a mut crate::application::quick_access_toolbar::plane_selection::PlaneSelection,
-    pub selection_filter: &'a mut crate::selection_filter::SelectionFilterPanel,
-    pub history: &'a mut crate::history_browser::HistoryBrowser,
-    pub metadata: &'a mut crate::application::document_metadata::MetadataEditor,
-    pub tabs: &'a mut crate::document_tabs::DocumentTabs,
-    pub workspaces: &'a mut crate::application::document_creation::workspaces::DocumentWorkspaces,
+    pub command_search: &'a mut crate::declarative::CatalogCommandSearch,
     pub orientation: &'a mut crate::application::viewport_orientation::OrientationControl,
-    pub dimension_editor: &'a mut crate::sketch::dimension_edit::GuiDimensionValueEditor,
-    pub window_frame: &'a mut crate::window_frame::FrameInteraction,
-    pub accessible_focus: &'a mut Option<crate::GuiAccessibleFocus>,
-    pub selector_gesture: &'a mut bool,
-    pub extrusion_shortcut: &'a mut bool,
-    pub popup_was_open: &'a mut bool,
+    pub panels: &'a mut crate::engine::EnginePanels,
+    pub state: &'a mut crate::engine::EngineFrameState,
 }
 
 /// The place of the document in this frame.
@@ -109,36 +94,39 @@ impl FrameStage<'_> {
         context: Option<&crate::DeclarativeFrameContext<'_>>,
     ) -> Result<DrawnFrame, String> {
         let earlier = self.open()?;
-        let shell = self.draw_shell(start, earlier)?;
+        let shell = self.draw_shell(start, earlier, context)?;
         let front = shell.areas.front;
         let view = self.draw_document_view(shell.areas, shell.band_height, earlier);
         self.draw_owner_panels(front, &view.dimension_positions, &start.keys)?;
+        let (events, flags) = self.finish_frame(front, context)?;
+        Ok(build_drawn_frame(
+            (earlier, shell, view),
+            (self.actions, events),
+            flags,
+        ))
+    }
+
+    fn finish_frame(
+        &mut self,
+        front: WorkspaceArea,
+        context: Option<&crate::DeclarativeFrameContext<'_>>,
+    ) -> Result<(Vec<crate::DeclarativeGuiEvent>, FinishFlags), String> {
         let cancelled_pick = self.settle_actions();
-        let (popup_open, sketch_double_click) = self.draw_dialogs();
-        let declarative_events = self.draw_surfaces(front, context);
-        let docks_changed = self.dock_lifecycle.reconcile_native_tabs(self.ui)?;
-        Ok(DrawnFrame {
-            window_action: shell.window_action,
-            window_controls: shell.window_controls,
-            actions: self.actions,
-            declarative_events,
-            parameter_actions: view.parameter_actions,
-            sketch_marks: view.sketch_marks,
-            sketch_double_click,
-            popup_open,
-            cancelled_pick,
-            docks_changed,
-            home_was_active: earlier.home_active,
-            area: front,
-        })
+        let dialogs = self.draw_dialogs();
+        let mut events = std::mem::take(&mut self.declarative_events);
+        events.extend(self.draw_surfaces(front, context));
+        let docks_changed = self.panels.dock_lifecycle.reconcile_native_tabs(self.ui)?;
+        Ok((events, (cancelled_pick, dialogs, docks_changed)))
     }
 
     fn draw_shell(
         &mut self,
         start: &FrameStart,
         earlier: EarlierState,
+        context: Option<&crate::DeclarativeFrameContext<'_>>,
     ) -> Result<DrawnShell, String> {
-        let band_height = self.draw_ribbon();
+        self.ribbon.panels.command_panel = self.surfaces.property_panel.bounds();
+        let band_height = self.draw_ribbon(context);
         self.follow_tool_windows(start.was_open);
         let (window_action, window_controls) = self.draw_window_frame();
         self.answer_quick_access();
@@ -152,3 +140,26 @@ impl FrameStage<'_> {
         })
     }
 }
+
+fn build_drawn_frame(
+    (earlier, shell, view): (EarlierState, DrawnShell, DrawnView),
+    (actions, declarative_events): (Vec<GuiShellAction>, Vec<crate::DeclarativeGuiEvent>),
+    (cancelled_pick, (popup_open, sketch_double_click), docks_changed): (bool, (bool, bool), bool),
+) -> DrawnFrame {
+    DrawnFrame {
+        window_action: shell.window_action,
+        window_controls: shell.window_controls,
+        actions,
+        declarative_events,
+        parameter_actions: view.parameter_actions,
+        sketch_marks: view.sketch_marks,
+        sketch_double_click,
+        popup_open,
+        cancelled_pick,
+        docks_changed,
+        home_was_active: earlier.home_active,
+        area: shell.areas.front,
+    }
+}
+
+type FinishFlags = (bool, (bool, bool), bool);

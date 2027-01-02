@@ -80,9 +80,82 @@ fn direct_edit_refuses_inputs_that_it_cannot_use() {
     let side = part.face([2.0, 0.5, 1.0], [1.0, 0.0, 0.0]);
     let on_body = |mode| [("target", selected([BOX])), ("mode", chosen(mode))];
     part.assert_panel_refused(Kind::DirectEdit, &on_body("Delete"), "face");
+    part.assert_panel_refused(Kind::DirectEdit, &on_body("Size"), "face");
     part.assert_panel_refused(Kind::DirectEdit, &on_body("Move"), "axis");
     part.assert_panel_refused(Kind::DirectEdit, &[("target", selected([&side]))], "faces");
     part.assert_panel_refused(Kind::DirectEdit, &[], "target");
+}
+
+/// Without a selected axis the body turns about Z: at its center in the local system, and at the
+/// origin of the part in the world system.
+#[test]
+fn a_direct_edit_turns_about_the_origin_of_its_coordinate_system() {
+    let turn = |system| {
+        [
+            ("target", selected([BOX])),
+            ("mode", chosen("Rotate")),
+            ("angle", typed("90 deg")),
+            ("coordinate", chosen(system)),
+        ]
+    };
+    let mut part = box_part();
+    part.panel(Kind::DirectEdit, &turn("Local"));
+    part.face([2.0, 0.5, 1.0], [1.0, 0.0, 0.0]);
+    let mut part = box_part();
+    part.panel(Kind::DirectEdit, &turn("World"));
+    part.face([-0.5, 2.0, 1.0], [0.0, 1.0, 0.0]);
+}
+
+/// `local` had no effect before, thus a recipe that has it keeps its axis in the part.
+#[test]
+fn an_older_local_rotation_keeps_its_place() {
+    let mut part = box_part();
+    let turn = [
+        ("target", selected([BOX])),
+        ("mode", chosen("Rotate")),
+        ("angle", typed("90 deg")),
+        ("coordinate", chosen("World")),
+    ];
+    part.panel(Kind::DirectEdit, &turn);
+    let Definition::DirectEdit(made) = part.last() else {
+        panic!("{:?}", part.last());
+    };
+    let text = serde_json::to_string(&made.recipe()).unwrap();
+    let text = text.replace("\"World\"", "\"Local\"");
+    assert!(text.contains("\"Local\""), "{text}");
+    let recipe = serde_json::from_str(&text).unwrap();
+    let old = crate::feature::direct_edit::DirectEditDefinition::from_recipe(recipe).unwrap();
+    let id = part.doc.features().features().last().unwrap().id();
+    part.doc
+        .replace_feature(id, Definition::DirectEdit(Box::new(old)))
+        .unwrap();
+    part.face([-0.5, 2.0, 1.0], [0.0, 1.0, 0.0]);
+}
+
+#[test]
+fn direct_edit_refuses_a_snap_reference_with_its_name() {
+    let mut part = box_part();
+    let side = part.face([2.0, 0.5, 1.0], [1.0, 0.0, 0.0]);
+    let turn = [
+        ("target", selected([BOX])),
+        ("mode", chosen("Rotate")),
+        ("snap_parallel", selected([&side])),
+    ];
+    part.assert_panel_refused(Kind::DirectEdit, &turn, "enter the angle");
+}
+
+#[test]
+fn direct_edit_size_offsets_selected_face() {
+    let mut part = box_part();
+    let side = part.face([2.0, 0.5, 1.0], [1.0, 0.0, 0.0]);
+    let grow = [
+        ("target", selected([&side])),
+        ("mode", chosen("Size")),
+        ("distance", typed("5 mm")),
+    ];
+    part.panel(Kind::DirectEdit, &grow);
+    part.assert_volume(3.0);
+    part.face([2.5, 0.5, 1.0], [1.0, 0.0, 0.0]);
 }
 
 #[test]
@@ -165,7 +238,7 @@ fn loft_joins_two_circles_and_follows_a_center_line() {
     let placed = [
         sections.clone(),
         along,
-        ("placed", ON),
+        ("path", chosen("With Placed Sections")),
         ("placed_position", typed("0.4")),
         ("placed_scale", typed("1.2")),
     ];
@@ -187,7 +260,48 @@ fn loft_joins_two_circles_and_follows_a_center_line() {
     part.panel(Kind::Loft, &angled);
     let solid = [sections.clone(), ("start", chosen("Angle"))];
     part.assert_panel_refused(Kind::Loft, &solid, "loft");
-    part.assert_panel_refused(Kind::Loft, &[sections, ("placed", ON)], "loft");
+    let without_line = [sections, ("path", chosen("With Center Line"))];
+    part.assert_panel_refused(Kind::Loft, &without_line, "centerline");
+}
+
+#[test]
+fn a_loft_keeps_its_path_mode_and_a_surface_has_its_own_name() {
+    let (mut part, [first, last, line]) = loft_part();
+    let sections = ("sections", selected([&first, &last]));
+    let values = [
+        sections.clone(),
+        ("path", chosen("With Center Line")),
+        ("centerline", selected([&line])),
+    ];
+    part.panel(Kind::Loft, &values);
+    assert_eq!(part.shown("path"), chosen("With Center Line"));
+    let (mut part, _) = loft_part();
+    part.panel(Kind::Loft, &[sections, ("output", chosen("Surface"))]);
+    let made = part.doc.features().features().last().unwrap();
+    assert!(made.name().starts_with("LoftSrf"), "{}", made.name());
+    assert_eq!(part.shown("path"), chosen("With Rails"));
+}
+
+/// A center line and its section were in the panel of a loft that has rails (#4432).
+#[test]
+fn the_loft_panel_shows_the_fields_of_its_path_mode() {
+    use super::loft::is_shown;
+    for (field, path, start, expected) in [
+        ("rails", "With Rails", "Free", true),
+        ("rails", "With Center Line", "Free", false),
+        ("centerline", "With Rails", "Free", false),
+        ("centerline", "With Placed Sections", "Free", true),
+        ("placed_scale", "With Center Line", "Free", false),
+        ("placed_scale", "With Placed Sections", "Free", true),
+        ("takeoff_weight", "With Rails", "Free", false),
+        ("takeoff_weight", "With Rails", "Angle", true),
+    ] {
+        assert_eq!(
+            is_shown(field, path, start),
+            expected,
+            "{field} {path} {start}"
+        );
+    }
 }
 
 #[test]

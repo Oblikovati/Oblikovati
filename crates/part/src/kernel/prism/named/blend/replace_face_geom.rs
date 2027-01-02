@@ -34,23 +34,18 @@ pub(super) fn build_large_plane_face(
     span: f64,
 ) -> Result<Shape, String> {
     let (u, v) = tangent_basis(normal);
-    let corners = [
-        add(add(origin, scale(u, -span)), scale(v, -span)),
-        add(add(origin, scale(u, span)), scale(v, -span)),
-        add(add(origin, scale(u, span)), scale(v, span)),
-        add(add(origin, scale(u, -span)), scale(v, span)),
-    ];
     let mut poly = BRepBuilderAPIMakePolygon::new();
-    for corner in corners {
-        poly.add_point(Point3::new(corner[0], corner[1], corner[2]))
-            .map_err(|cause| cause.to_string())?;
+    for (su, sv) in [(-span, -span), (span, -span), (span, span), (-span, span)] {
+        let c = add(add(origin, scale(u, su)), scale(v, sv));
+        poly.add_point(Point3::new(c[0], c[1], c[2]))
+            .map_err(|e| e.to_string())?;
     }
-    poly.close().map_err(|cause| cause.to_string())?;
-    let wire = poly.wire().map_err(|cause| cause.to_string())?;
+    poly.close().map_err(|e| e.to_string())?;
+    let wire = poly.wire().map_err(|e| e.to_string())?;
     let face = BRepBuilderAPIMakeFace::from_wire(&wire, true)
-        .map_err(|cause| cause.to_string())?
+        .map_err(|e| e.to_string())?
         .face()
-        .map_err(|cause| cause.to_string())?;
+        .map_err(|e| e.to_string())?;
     Ok(face.into_shape())
 }
 

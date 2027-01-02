@@ -2,10 +2,11 @@
 //! Read the `features.add` arguments of Edit Curve.
 use super::{
     super::{
-        curve_input::CurveInputs,
+        curve_input::followed_curves,
+        keep_source::{KEEP_ORIGINALS, with_kept_source},
         source_args::{SourceArgs, finalize_from_sources},
     },
-    CurveTool, KIND_EDIT_CURVE, TOOLS,
+    AXES, CurveTool, KEPT_PARTS, KIND_EDIT_CURVE, OTHER_CURVES, REBUILD, TOOLS, refit,
 };
 use crate::{
     feature::surfacing_feature::{
@@ -22,25 +23,62 @@ use crate::{
 use serde_json::Value;
 
 pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
-    integer: &["degree", "spans", "iterations"],
-    number: &["smoothing"],
-    text: &["surface", "plane", "distance", "radius"],
-    boolean: &["lockEnds"],
-    object: &["curve", "second"],
-    choice: &[(
-        "operation",
-        &[
-            TOOLS[0].name,
-            TOOLS[1].name,
-            TOOLS[2].name,
-            TOOLS[3].name,
-            TOOLS[4].name,
-            TOOLS[5].name,
-            TOOLS[6].name,
-        ],
-    )],
+    integer: &[
+        "degree",
+        "spans",
+        "iterations",
+        "solution",
+        "maxSpans",
+        "cvs",
+    ],
+    number: &["smoothing", "maxSpansFactor"],
+    text: &["surface", "plane", "distance", "tolerance"],
+    boolean: &[
+        "lockEnds",
+        "cutLoops",
+        KEEP_ORIGINALS,
+        "automaticDirection",
+        "smooth",
+    ],
+    object: &["curve", OTHER_CURVES[0], OTHER_CURVES[1]],
+    choice: &[
+        (
+            "operation",
+            &[
+                TOOLS[0].name,
+                TOOLS[1].name,
+                TOOLS[2].name,
+                TOOLS[3].name,
+                TOOLS[4].name,
+                TOOLS[5].name,
+                TOOLS[6].name,
+                TOOLS[7].name,
+                TOOLS[8].name,
+            ],
+        ),
+        (refit::TYPE, refit::TYPE_NAMES),
+        ("direction1", &[AXES[0].1, AXES[1].1, AXES[2].1]),
+        ("direction2", &[AXES[0].1, AXES[1].1, AXES[2].1]),
+        ("keep", &[KEPT_PARTS[0].1, KEPT_PARTS[1].1]),
+    ],
     ..NO_ARGS
 };
+
+fn resolve_curve_refs(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    source: SourceArgs<'_>,
+    tool: &CurveTool,
+) -> Result<(crate::surfacing::NurbsCurve3D, SurfacingInputRefs), DomainError> {
+    let mut refs = place_references(doc, eval, source, tool)?;
+    // A rebuild has a second curve only for the knots of it.
+    let is_given = |key: &str| tool.name != REBUILD || source.args.get(key).is_some();
+    let is_used = |key: &&str| tool.args.contains(key) && is_given(key);
+    let others: Vec<&str> = OTHER_CURVES.into_iter().filter(is_used).collect();
+    let (curve, followed) = followed_curves(doc, eval, source, ("curve", &others))?;
+    refs.sketch_curve_refs = followed.sketch_curve_refs;
+    Ok((curve, refs))
+}
 
 /// Make a curve from a selected curve; `operation` names how.
 pub(crate) fn add_edited_curve(
@@ -48,28 +86,33 @@ pub(crate) fn add_edited_curve(
     eval: &mut PartEvaluationService,
     args: &Value,
 ) -> AddedFeature {
-    let kind = KIND_EDIT_CURVE;
-    let source = SourceArgs { args, kind };
+    let source = SourceArgs {
+        args,
+        kind: KIND_EDIT_CURVE,
+    };
     let tool = named_tool(source)?;
     source.only(tool.args)?;
-    let mut refs = place_references(doc, eval, source, tool)?;
-    let mut curves = CurveInputs::new(doc, eval, args, kind);
-    let curve = curves.curve("curve")?;
-    if tool.args.contains(&"second") {
-        curves.curve("second")?;
+    let (curve, refs) = resolve_curve_refs(doc, eval, source, tool)?;
+    let (kind, recipe) = recipe(doc, source, tool)?;
+    let op = SurfacingOperation::Curve3D { kind, curve };
+    let opts = (recipe, SurfacingEvalOptions::default());
+    let made = finalize_from_sources((doc, eval), KIND_EDIT_CURVE, op, refs, opts)?;
+    keep_or_replace(doc, source, tool, made)
+}
+
+fn keep_or_replace(
+    doc: &PartDocument,
+    source: SourceArgs<'_>,
+    tool: &CurveTool,
+    made: (String, PartFeatureDefinition),
+) -> AddedFeature {
+    match tool.args.contains(&KEEP_ORIGINALS) {
+        // A rebuild without this argument replaces its curve, as before the argument existed.
+        true if tool.name != REBUILD || source.args.get(KEEP_ORIGINALS).is_some() => {
+            with_kept_source(doc, source, made)
+        }
+        _ => Ok(made),
     }
-    refs.sketch_curve_refs = curves.references()?.sketch_curve_refs;
-    if refs.sketch_curve_refs.is_empty() {
-        let expected = "a reference to a curve of the part";
-        return Err(wire_err(source.label("curve"), expected));
-    }
-    let (curve_kind, recipe) = recipe(doc, source, tool)?;
-    let operation = SurfacingOperation::Curve3D {
-        kind: curve_kind,
-        curve,
-    };
-    let options = SurfacingEvalOptions::default();
-    finalize_from_sources(doc, kind, operation, refs, (recipe, options))
 }
 
 /// The surface and the plane that the tool uses.
@@ -99,43 +142,79 @@ fn named_tool(source: SourceArgs<'_>) -> Result<&'static CurveTool, DomainError>
 
 type Recipe = (SurfacingCurveKind, Option<CurveEditRecipe>);
 
+fn offset_recipe(doc: &PartDocument, source: SourceArgs<'_>) -> Result<Recipe, DomainError> {
+    let recipe = CurveEditRecipe::Offset {
+        distance: source.length(doc, "distance")?,
+        cut_loops: source.switch("cutLoops", false)?,
+    };
+    Ok((SurfacingCurveKind::OffsetCurve, Some(recipe)))
+}
+
+fn trim(source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
+    let keep = source.choice("keep", &KEPT_PARTS)?;
+    Ok(CurveEditRecipe::Trim {
+        keep_end: keep == KEPT_PARTS[1].1,
+    })
+}
+
 fn recipe(
     doc: &PartDocument,
     source: SourceArgs<'_>,
     tool: &CurveTool,
 ) -> Result<Recipe, DomainError> {
     use SurfacingCurveKind as Kind;
+    let project = CurveEditRecipe::Project { direction: None };
     Ok(match tool.name {
         "reverse" => (Kind::ReverseCurve, None),
-        "rebuild" => (Kind::RebuildCurve, Some(rebuild(source)?)),
+        REBUILD => (Kind::RebuildCurve, Some(rebuild(doc, source)?)),
         "fair" => (Kind::FairCurve, Some(fair(source)?)),
-        "planarize" => (Kind::PlanarizeCurve, Some(BEST_FIT)),
         "offset" => {
             source.required("plane")?;
-            let distance = source.length(doc, "distance")?;
-            (
-                Kind::OffsetCurve,
-                Some(CurveEditRecipe::Offset { distance }),
-            )
+            return offset_recipe(doc, source);
         }
-        "fillet" => {
-            let radius = source.length(doc, "radius")?;
-            (Kind::CurveFillet, Some(CurveEditRecipe::Fillet { radius }))
-        }
-        _ => {
-            let project = CurveEditRecipe::Project { direction: None };
-            (Kind::ProjectedCurve, Some(project))
-        }
+        "offsetOnSurface" => return offset_recipe(doc, source),
+        "trim" | "combine" | "tangentLine" => return from_two_curves(source, tool),
+        _ => (Kind::ProjectedCurve, Some(project)),
     })
 }
 
-/// Without a work plane, a curve becomes flat in the plane that is nearest to it.
-const BEST_FIT: CurveEditRecipe = CurveEditRecipe::Planarize {
-    plane_origin: None,
-    plane_normal: None,
-};
+/// Each curve is seen along its direction. The usual direction is square to the plane of the curve.
+fn combine(source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
+    if source.switch("automaticDirection", true)? {
+        source.only(&["curve", "operation", "second", "automaticDirection"])?;
+        return Ok(CurveEditRecipe::Combine { directions: None });
+    }
+    let directions = [axis(source, "direction1")?, axis(source, "direction2")?];
+    Ok(CurveEditRecipe::Combine {
+        directions: Some(directions),
+    })
+}
 
-fn rebuild(source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
+fn axis(source: SourceArgs<'_>, key: &str) -> Result<[f64; 3], DomainError> {
+    let name = source.choice(key, &AXES)?;
+    Ok(AXES.map(|(_, axis)| f64::from(u8::from(axis == name))))
+}
+
+fn tangent_line(source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
+    Ok(CurveEditRecipe::TangentLine {
+        solution: source.count("solution", 1)?,
+    })
+}
+
+fn from_two_curves(source: SourceArgs<'_>, tool: &CurveTool) -> Result<Recipe, DomainError> {
+    use SurfacingCurveKind as Kind;
+    Ok(match tool.name {
+        "combine" => (Kind::CombinedCurve, Some(combine(source)?)),
+        "tangentLine" => (Kind::TangentLine, Some(tangent_line(source)?)),
+        _ => (Kind::TrimmedCurve, Some(trim(source)?)),
+    })
+}
+
+fn rebuild(doc: &PartDocument, source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
+    if source.args.get(refit::TYPE).is_some() {
+        return refit::recipe(doc, source);
+    }
+    source.only(&["curve", "operation", "degree", "spans", KEEP_ORIGINALS])?;
     Ok(CurveEditRecipe::Rebuild {
         degree: source.count("degree", 3)?,
         spans: source.count("spans", 4)?,

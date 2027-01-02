@@ -64,5 +64,7 @@ mod extend;
 pub use extend::{default_extend_options, plan_sketch_extend};
 mod split;
 pub use split::{default_split_options, plan_sketch_split};
+mod spline_insert;
+pub use spline_insert::plan_spline_insertion;
 mod trim;
 pub use trim::{default_trim_options, plan_sketch_trim};

@@ -1,6 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! One or more examples of each variant of `GuiShellAction`. The documents and rows with the number
-//! 1 are those that `states` opens.
+//! Examples of each `GuiShellAction`. `states` opens the documents and the rows with the number 1.
 
 use crate::*;
 use oblikovati_api::{types, wire};
@@ -151,6 +150,11 @@ fn files() -> Vec<GuiShellAction> {
         GuiShellAction::NewPart,
         GuiShellAction::CreateDocument(Default::default()),
         GuiShellAction::CreateProjectTemplate(project_template()),
+        GuiShellAction::ChooseLayoutComponent(project_template()),
+        GuiShellAction::LayoutComponent(GuiLayoutAnswer::Accept),
+        GuiShellAction::OpenProject("/work/shop.opj".into()),
+        GuiShellAction::CreateProject(Default::default()),
+        GuiShellAction::SaveProject(Default::default()),
         GuiShellAction::ReadProjectTemplates,
         GuiShellAction::InspectFile("/work/a.opd".into()),
         GuiShellAction::KeepDocumentPicture {
@@ -274,6 +278,10 @@ fn bodies() -> Vec<GuiShellAction> {
                 kind: GuiPartAssetKind::Material,
                 id: "steel".into(),
             },
+            GuiShellAction::ModelStateTable {
+                document,
+                request: crate::GuiModelStateTableRequest::Open,
+            },
             GuiShellAction::OpenClearBodyAppearance { document },
             GuiShellAction::SetBodyAppearance {
                 document,
@@ -285,6 +293,8 @@ fn bodies() -> Vec<GuiShellAction> {
     all.extend([
         GuiShellAction::Appearance(GuiAppearanceAction::OpenBrowser),
         GuiShellAction::Appearance(GuiAppearanceAction::CloseBrowser),
+        GuiShellAction::Material(crate::GuiMaterialAction::Open("steel".into())),
+        GuiShellAction::Material(crate::GuiMaterialAction::Close),
     ]);
     all
 }
@@ -313,6 +323,28 @@ fn part_features() -> Vec<GuiShellAction> {
     ]
 }
 
+fn block_style(document: u64) -> GuiShellAction {
+    GuiShellAction::SetBlockStyle {
+        document,
+        block: crate::GuiBlockTarget::Definition("Block1".into()),
+        style: Default::default(),
+    }
+}
+
+fn curves_7() -> crate::GuiSpatialCurveStyle {
+    crate::GuiSpatialCurveStyle {
+        curves: vec![oblikovati_foundation::SketchLocalEntityId(7)],
+        ..Default::default()
+    }
+}
+
+fn curve_style(document: u64) -> GuiShellAction {
+    GuiShellAction::SetSpatialCurveStyle {
+        document,
+        change: curves_7(),
+    }
+}
+
 fn sketch_start() -> Vec<GuiShellAction> {
     let style = |document| GuiShellAction::SetSketchLineStyle {
         document,
@@ -322,9 +354,16 @@ fn sketch_start() -> Vec<GuiShellAction> {
     vec![
         style(1),
         style(2),
+        block_style(1),
+        block_style(2),
+        curve_style(1),
+        curve_style(2),
+        GuiShellAction::OpenSpatialCurveStyle(curves_7()),
+        GuiShellAction::OpenSpatialCurveStyle(Default::default()),
         GuiShellAction::ChooseSketchPlane,
         GuiShellAction::ChooseSketchPlaneForExtrude,
         GuiShellAction::StartSketchOn(GuiOriginPlaneKind::Xy),
+        GuiShellAction::StartSketchOnDatum("plane/4".into()),
         GuiShellAction::StartSketchAt {
             document: 1,
             pixel: [1, 1],
@@ -339,12 +378,20 @@ fn sketch_edit() -> Vec<GuiShellAction> {
         GuiShellAction::OpenInferenceScope,
         GuiShellAction::SetInferenceScope(Default::default()),
         GuiShellAction::OpenPreciseInput,
+        GuiShellAction::ClosePreciseInput,
         GuiShellAction::EnterPrecisePoint(GuiPrecisePoint {
             at: [0.; 2],
             from_triad: false,
         }),
+        GuiShellAction::PreviewPrecisePoint(None),
         GuiShellAction::PreciseTriad(GuiTriadStep::Reset),
         GuiShellAction::Line(GuiLineChoice::Finish),
+        GuiShellAction::SketchPattern(crate::GuiPatternMenuChoice::Continue),
+        GuiShellAction::Offset(crate::GuiOffsetChoice::Continue),
+        GuiShellAction::SketchImage(crate::GuiSketchImageAction::CancelFile),
+        GuiShellAction::SketchImport(crate::GuiSketchImportAction::Cancel),
+        GuiShellAction::CurveFormat(crate::GuiCurveFormatAction::Close),
+        GuiShellAction::PathText(crate::GuiPathTextAction::Update),
         GuiShellAction::ToggleCenterPointFormat,
         GuiShellAction::ToggleSketchFormat(view_models::sketch::GuiSketchCurveFormat::Construction),
         GuiShellAction::PlaceSketchTool(GuiSketchTool::Line),
@@ -352,6 +399,7 @@ fn sketch_edit() -> Vec<GuiShellAction> {
         GuiShellAction::ConstrainSketch(GuiSketchConstraint::Fix),
         GuiShellAction::DeleteSketchSelection,
         GuiShellAction::Measure(GuiMeasureChoice::Done),
+        GuiShellAction::SubdivCheck(crate::PropertyPanelEvent::Ok),
         GuiShellAction::SketchMove(GuiSketchMoveAction::Start),
         GuiShellAction::SketchMove(GuiSketchMoveAction::Done),
     ]
@@ -367,6 +415,10 @@ fn sketch_marks() -> Vec<GuiShellAction> {
         GuiShellAction::SetConstraintFilters(Default::default()),
         GuiShellAction::CloseConstraintFilters,
         GuiShellAction::CurvatureSettings(GuiCurvatureChange::Open),
+        GuiShellAction::SplineTension(crate::GuiTensionChange::Cancel),
+        GuiShellAction::AnswerCloseLoop(true),
+        GuiShellAction::SketchDoctor(GuiDoctorStep::Next),
+        GuiShellAction::ShowOnlySketch(true),
         GuiShellAction::DismissConstraintDialog,
         GuiShellAction::MakeRefusedDimensionDriven,
     ]

@@ -5,6 +5,7 @@
 //! edges in a single parse pass before resolving merges into a `Mapping`.
 
 mod block;
+mod block_plain;
 mod block_scalar;
 mod flow;
 mod parser;
@@ -82,6 +83,15 @@ pub(crate) fn parse_package_root_with_limits(
     encoded: &[u8],
     limits: YamlLimits,
 ) -> Result<Mapping, PackageCodecError> {
+    let normalized = decode_utf8_yaml(encoded, limits)?;
+    let graph = parser::parse_document(&normalized, limits)?;
+    resolve::resolve_root(&graph, limits)
+}
+
+fn decode_utf8_yaml(
+    encoded: &[u8],
+    limits: YamlLimits,
+) -> Result<std::borrow::Cow<'_, str>, PackageCodecError> {
     if encoded.len() > limits.max_input_bytes {
         return Err(PackageCodecError(format!(
             "YAML input: size {} bytes exceeds limit of {} bytes",
@@ -90,15 +100,13 @@ pub(crate) fn parse_package_root_with_limits(
         )));
     }
     let text = std::str::from_utf8(encoded)
-        .map_err(|error| PackageCodecError(format!("YAML input: invalid UTF-8: {error}")))?;
+        .map_err(|err| PackageCodecError(format!("YAML input: invalid UTF-8: {err}")))?;
     let stripped = text.strip_prefix('\u{feff}').unwrap_or(text);
-    let normalized = if stripped.contains('\r') {
+    Ok(if stripped.contains('\r') {
         std::borrow::Cow::Owned(stripped.replace("\r\n", "\n").replace('\r', "\n"))
     } else {
         std::borrow::Cow::Borrowed(stripped)
-    };
-    let graph = parser::parse_document(&normalized, limits)?;
-    resolve::resolve_root(&graph, limits)
+    })
 }
 
 #[cfg(test)]

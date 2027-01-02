@@ -19,18 +19,8 @@ impl ViewControlPlacement {
         visibility: ViewControlVisibility,
     ) -> Self {
         let area = inset(area);
-        let width = (area.right - area.left).max(1.);
-        let height = (area.bottom - area.top).max(1.);
-        let mut side = preferred_side.min(width).min(height);
         let both = visibility.cube && visibility.navigation;
-        let [bar_width, bar_height] = NAVIGATION_SIZE;
-        let adjacent =
-            both && side + MARGIN + bar_height > height && width >= bar_width + MARGIN + 1.;
-        if adjacent {
-            side = side.min(width - bar_width - MARGIN);
-        } else if both {
-            side = side.min((height - MARGIN - 1.).max(1.));
-        }
+        let (side, adjacent) = fit_cube_side(area, preferred_side, both);
         let left = corner.is_left();
         let top = matches!(corner, ScreenCorner::TopLeft | ScreenCorner::TopRight);
         let cube = [
@@ -40,6 +30,22 @@ impl ViewControlPlacement {
         let bar = place_bar(area, cube, side, both, adjacent, [left, top]);
         Self { cube, side, bar }
     }
+}
+
+fn fit_cube_side(area: WorkspaceArea, preferred: f32, both: bool) -> (f32, bool) {
+    let (w, h) = (
+        (area.right - area.left).max(1.),
+        (area.bottom - area.top).max(1.),
+    );
+    let mut side = preferred.min(w).min(h);
+    let [bar_w, bar_h] = NAVIGATION_SIZE;
+    let adjacent = both && side + MARGIN + bar_h > h && w >= bar_w + MARGIN + 1.;
+    if adjacent {
+        side = side.min(w - bar_w - MARGIN);
+    } else if both {
+        side = side.min((h - MARGIN - 1.).max(1.));
+    }
+    (side, adjacent)
 }
 
 fn inset(area: WorkspaceArea) -> WorkspaceArea {
@@ -62,31 +68,46 @@ fn place_bar(
     [left, top]: [bool; 2],
 ) -> [[f32; 2]; 2] {
     let width = NAVIGATION_SIZE[0].min((area.right - area.left).max(1.));
-    let height = area.bottom - area.top - if both && !adjacent { side + MARGIN } else { 0. };
-    let height = NAVIGATION_SIZE[1].min(height.max(1.));
-    let centered =
-        (cube[0] + (side - width) / 2.).clamp(area.left, (area.right - width).max(area.left));
-    if adjacent {
-        let x = if left {
-            cube[0] + side + MARGIN
-        } else {
-            cube[0] - width - MARGIN
-        };
-        let y = if top { area.top } else { area.bottom - height };
-        return [[x, y], [width, height]];
-    }
+    let reserve = if both && !adjacent { side + MARGIN } else { 0. };
+    let height = NAVIGATION_SIZE[1].min((area.bottom - area.top - reserve).max(1.));
+    let origin = if adjacent {
+        adjacent_bar_origin(area, cube, side, [width, height], [left, top])
+    } else {
+        stacked_bar_origin(area, cube, side, [width, height], top)
+    };
+    [origin, [width, height]]
+}
+
+fn adjacent_bar_origin(
+    area: WorkspaceArea,
+    cube: [f32; 2],
+    side: f32,
+    [width, height]: [f32; 2],
+    [left, top]: [bool; 2],
+) -> [f32; 2] {
+    let x = if left {
+        cube[0] + side + MARGIN
+    } else {
+        cube[0] - width - MARGIN
+    };
+    let y = if top { area.top } else { area.bottom - height };
+    [x, y]
+}
+
+fn stacked_bar_origin(
+    area: WorkspaceArea,
+    cube: [f32; 2],
+    side: f32,
+    [width, height]: [f32; 2],
+    top: bool,
+) -> [f32; 2] {
+    let x = (cube[0] + (side - width) / 2.).clamp(area.left, (area.right - width).max(area.left));
     let y = if top {
         cube[1] + side + MARGIN
     } else {
         cube[1] - height - MARGIN
     };
-    [
-        [
-            centered,
-            y.clamp(area.top, (area.bottom - height).max(area.top)),
-        ],
-        [width, height],
-    ]
+    [x, y.clamp(area.top, (area.bottom - height).max(area.top))]
 }
 
 impl OrientationControl {
@@ -99,21 +120,58 @@ impl OrientationControl {
         [position, size]: [[f32; 2]; 2],
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let mut glass = ui.style_color(StyleColor::PopupBg);
-        glass[3] = 0.88;
-        let _surface = ui.push_style_color(StyleColor::WindowBg, glass);
-        let _border = ui.push_style_color(StyleColor::Border, crate::theme::border_subtle(ui));
-        let _padding = ui.push_style_var(imgui::StyleVar::WindowPadding([5., 6.]));
-        let _minimum = ui.push_style_var(imgui::StyleVar::WindowMinSize([1., 1.]));
-        let _rounding = ui.push_style_var(imgui::StyleVar::WindowRounding(6.));
+        let _style = push_navigation_capsule_style(ui);
         crate::widget_abi::window_geometry(ui, position, size, imgui::Condition::Always);
-        ui.window(NAVIGATION_WINDOW)
-            .flags(control_flags() - WindowFlags::NO_BACKGROUND)
-            .build(|| {
-                self.navigation
-                    .buttons(ui, icons, &request.commands, request.extent, actions)
-            });
+        let flags = control_flags() - WindowFlags::NO_BACKGROUND;
+        ui.window(NAVIGATION_WINDOW).flags(flags).build(|| {
+            record_nav_bar_annotation(position, size);
+            self.navigation
+                .buttons(ui, icons, &request.commands, request.extent, actions)
+        });
     }
+}
+
+const CAPSULE_ALPHA: f32 = 0.88;
+const CAPSULE_ROUNDING: f32 = 6.;
+
+fn capsule_accessibility_value() -> String {
+    format!("capsule alpha={CAPSULE_ALPHA:.2} border=1 rounding={CAPSULE_ROUNDING:.0}")
+}
+
+fn record_nav_bar_annotation(position: [f32; 2], size: [f32; 2]) {
+    let bounds = [
+        position[0],
+        position[1],
+        position[0] + size[0],
+        position[1] + size[1],
+    ];
+    let value = capsule_accessibility_value();
+    crate::declarative::accessible_values::record_annotation(
+        "Navigation Bar",
+        &value,
+        bounds,
+        None,
+    );
+}
+
+fn push_navigation_capsule_style(
+    ui: &Ui,
+) -> (
+    [imgui::ColorStackToken<'_>; 2],
+    [imgui::StyleStackToken<'_>; 3],
+) {
+    let mut glass = ui.style_color(StyleColor::PopupBg);
+    glass[3] = CAPSULE_ALPHA;
+    let colors = [
+        ui.push_style_color(StyleColor::WindowBg, glass),
+        ui.push_style_color(StyleColor::Border, crate::theme::border_subtle(ui)),
+    ];
+    let vars = [
+        ui.push_style_var(imgui::StyleVar::WindowPadding([5., 6.])),
+        ui.push_style_var(imgui::StyleVar::WindowMinSize([1., 1.])),
+        ui.push_style_var(imgui::StyleVar::WindowRounding(CAPSULE_ROUNDING)),
+    ];
+    (colors, vars)
 }
 
 #[cfg(test)]
@@ -149,5 +207,13 @@ mod tests {
         let layout = ViewControlPlacement::new(area, ScreenCorner::TopRight, 120., BOTH);
         assert_eq!(layout.cube, [370., 157.]);
         assert_eq!(layout.bar, [[415., 285.], [30., 138.]]);
+    }
+
+    #[test]
+    fn capsule_accessibility_value_reports_semi_opaque_bordered_style() {
+        assert_eq!(
+            capsule_accessibility_value(),
+            "capsule alpha=0.88 border=1 rounding=6"
+        );
     }
 }

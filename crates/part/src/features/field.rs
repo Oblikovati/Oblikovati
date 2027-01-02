@@ -194,6 +194,17 @@ impl FieldBlueprint {
         }
     }
 
+    /// The dimension of a field for a length or an angle.
+    pub(crate) fn size_dimension(self) -> Option<Dimension> {
+        match self {
+            Self::Quantity { dimension, .. } | Self::PositiveQuantity { dimension, .. } => {
+                let is_size = matches!(dimension, Dimension::Length | Dimension::Angle);
+                is_size.then_some(dimension)
+            }
+            _ => None,
+        }
+    }
+
     pub(crate) fn selector_bounds(self) -> Option<(&'static str, usize, Option<usize>)> {
         match self {
             Self::Selector {

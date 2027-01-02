@@ -39,12 +39,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         document: u64,
         pixel: [i32; 2],
     ) -> Result<(), String> {
-        if self.places_component() {
-            if self.is_in_middle_of_view(pixel) {
-                self.frame.viewport_menu.show(OpenMenu::Placement, None);
-                return Ok(());
-            }
-            self.escape_placement();
+        if self.try_open_placement_menu(pixel) {
+            return Ok(());
         }
         if self.shell.property_panel().is_open() || self.frame.free_move.is_some() {
             return Ok(());
@@ -56,6 +52,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.frame.viewport_menu.show(OpenMenu::Assembly, None);
         Ok(())
+    }
+
+    fn try_open_placement_menu(&mut self, pixel: [i32; 2]) -> bool {
+        if !self.places_component() {
+            return false;
+        }
+        if self.is_in_middle_of_view(pixel) {
+            self.frame.viewport_menu.show(OpenMenu::Placement, None);
+            return true;
+        }
+        self.escape_placement();
+        false
     }
 
     fn is_in_middle_of_view(&self, pixel: [i32; 2]) -> bool {
@@ -145,7 +153,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         ])
     }
 
-    pub(in crate::runtime) fn placement_rows(&self) -> Vec<GuiViewportMenuRow> {
+    pub(in crate::runtime) fn view_and_help_rows(&self) -> Vec<GuiViewportMenuRow> {
         let mut rows = self.view_rows().to_vec();
         rows.push(help_row("How To"));
         rows

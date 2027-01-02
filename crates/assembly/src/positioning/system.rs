@@ -140,26 +140,33 @@ impl<'a> System<'a> {
         placements: &Placements,
         free: &[u64],
     ) -> Option<Placements> {
-        let mut reached = placements.clone();
-        let mut last = f64::INFINITY;
+        let (mut reached, mut last) = (placements.clone(), f64::INFINITY);
         for _ in 0..ROUNDS {
             let system = Self::new(relations, &reached, free);
             if system.holds() {
                 return Some(reached);
             }
-            let round = system.round().ok()?;
-            let is_stuck = round.is_stuck(last);
-            last = round.residual;
-            for (body, motion) in round.motions {
-                let pose = motion.applied_to(reached.pose(body));
-                reached.set(body, pose);
-            }
-            if is_stuck {
+            if !advance_round(&system, &mut reached, &mut last)? {
                 break;
             }
         }
-        let end = Self::new(relations, &reached, free);
-        end.holds().then_some(reached)
+        Self::new(relations, &reached, free)
+            .holds()
+            .then_some(reached)
+    }
+}
+
+fn advance_round(system: &System<'_>, reached: &mut Placements, last: &mut f64) -> Option<bool> {
+    let round = system.round().ok()?;
+    let stuck = round.is_stuck(*last);
+    *last = round.residual;
+    apply_round_motions(reached, round.motions);
+    Some(!stuck)
+}
+
+fn apply_round_motions(reached: &mut Placements, motions: BTreeMap<u64, RigidMotion>) {
+    for (body, motion) in motions {
+        reached.set(body, motion.applied_to(reached.pose(body)));
     }
 }
 
@@ -180,25 +187,31 @@ fn handles(
     placements: &Placements,
     free: &[u64],
 ) -> BTreeMap<u64, Handle> {
-    let place = |(index, body): (usize, &u64)| {
-        let points = anchor_points(relations, placements, *body);
-        let count = points.len().max(1) as f64;
-        let sum = points.iter().fold([0.0; 3], |sum, at| plus(sum, *at));
-        let pivot = scaled(sum, 1.0 / count);
-        let far = points.iter().map(|at| length(minus(*at, pivot)));
-        let reach = far.fold(0.0_f64, f64::max);
-        let reach = if reach > ZERO_NORM_TOL { reach } else { 1.0 };
-        let first = index * VARIABLES;
-        (
-            *body,
-            Handle {
-                first,
-                pivot,
-                reach,
-            },
-        )
-    };
-    free.iter().enumerate().map(place).collect()
+    free.iter()
+        .enumerate()
+        .map(|(index, &body)| (body, body_handle(relations, placements, index, body)))
+        .collect()
+}
+
+fn body_handle(
+    relations: &[&Relation],
+    placements: &Placements,
+    index: usize,
+    body: u64,
+) -> Handle {
+    let points = anchor_points(relations, placements, body);
+    let sum = points.iter().fold([0.0; 3], |s, &at| plus(s, at));
+    let pivot = scaled(sum, 1.0 / points.len().max(1) as f64);
+    let far = points
+        .iter()
+        .map(|&at| length(minus(at, pivot)))
+        .fold(0.0_f64, f64::max);
+    let reach = if far > ZERO_NORM_TOL { far } else { 1.0 };
+    Handle {
+        first: index * VARIABLES,
+        pivot,
+        reach,
+    }
 }
 
 fn anchor_points(relations: &[&Relation], placements: &Placements, body: u64) -> Vec<Vec3> {
@@ -241,29 +254,43 @@ impl<'a> Placed<'a> {
         placements: &Placements,
         handles: &BTreeMap<u64, Handle>,
     ) -> Self {
-        let side = |anchor: &super::resolve::Anchor| {
-            let primitive = anchor.primitive.placed(placements.pose(anchor.body));
-            (primitive, handles.get(&anchor.body).copied())
-        };
+        let side = |a: &super::resolve::Anchor| place_side(a, placements, handles);
         let sides = [
             Some(side(&relation.a)),
             Some(side(&relation.b)),
             relation.third.as_ref().map(side),
         ];
-        let mut variables: Vec<usize> = sides
-            .iter()
-            .filter_map(|side| side.as_ref()?.1)
-            .flat_map(|handle| handle.variables())
-            .collect();
-        variables.sort_unstable();
-        variables.dedup();
         Self {
             relation,
+            variables: collect_side_variables(&sides),
             sides,
-            variables,
         }
     }
+}
 
+fn place_side(
+    a: &super::resolve::Anchor,
+    placements: &Placements,
+    handles: &BTreeMap<u64, Handle>,
+) -> (Primitive, Option<Handle>) {
+    (
+        a.primitive.placed(placements.pose(a.body)),
+        handles.get(&a.body).copied(),
+    )
+}
+
+fn collect_side_variables(sides: &[Option<(Primitive, Option<Handle>)>; 3]) -> Vec<usize> {
+    let mut vars: Vec<usize> = sides
+        .iter()
+        .filter_map(|s| s.as_ref()?.1)
+        .flat_map(|h| h.variables())
+        .collect();
+    vars.sort_unstable();
+    vars.dedup();
+    vars
+}
+
+impl<'a> Placed<'a> {
     fn frame(
         &self,
         index: usize,
@@ -343,22 +370,24 @@ fn moved_frame(
     own: &[DualNumber],
 ) -> Result<MovedFrame, ResidualError> {
     let [x, y, z, u, v, w] = own else {
-        let count = own.len();
-        return Err(ResidualError::Domain(format!(
-            "{count} variables of a component: expected {VARIABLES}"
-        )));
+        return Err(wrong_variable_count(own.len()));
     };
     let shift = DualVector::new([x.clone(), y.clone(), z.clone()])?;
-    let half_turn = DualVector::new([u.clone(), v.clone(), w.clone()])?;
-    let half_turn = half_turn.scaled(0.5 / handle.reach)?;
-    let arm = turned(&constant(minus(base.at, handle.pivot))?, &half_turn)?;
+    let turn = DualVector::new([u.clone(), v.clone(), w.clone()])?.scaled(0.5 / handle.reach)?;
+    let arm = turned(&constant(minus(base.at, handle.pivot))?, &turn)?;
     Ok(MovedFrame {
         base,
         at: arm.plus(&shift)?.plus(&constant(handle.pivot)?)?,
-        along: turned(&constant(base.along)?, &half_turn)?,
-        across: turned(&constant(base.across)?, &half_turn)?,
-        half_turn,
+        along: turned(&constant(base.along)?, &turn)?,
+        across: turned(&constant(base.across)?, &turn)?,
+        half_turn: turn,
     })
+}
+
+fn wrong_variable_count(count: usize) -> ResidualError {
+    ResidualError::Domain(format!(
+        "{count} variables of a component: expected {VARIABLES}"
+    ))
 }
 
 /// The rotation of Cayley: exact for each value of the variables, without a unit condition.

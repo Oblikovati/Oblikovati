@@ -8,7 +8,7 @@ use crate::{
     feature::{part::PartFeatureDefinition, work_geometry::DatumAngle},
     features::{
         body_name,
-        field::{NEW_SOLID, note, quantity},
+        field::{NEW_SOLID, choice, note, quantity},
         spec::{
             FieldBlueprint, InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint,
             expr_val, panel_map, sel_val,
@@ -68,6 +68,21 @@ const INPUT_FIELDS: &[FieldBlueprint] = &[
 
 const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
+        id: "extent",
+        label: "Extent",
+        options: &["Angle", "To"],
+        default_selected: "Angle",
+        radio: true,
+    },
+    choice("from", "From", &["Sketch Plane"], "Sketch Plane"),
+    FieldBlueprint::Selector {
+        id: "to_face",
+        label: "To Face",
+        kind: SelectorKind::Face,
+        min_count: 1,
+        max_count: Some(1),
+    },
+    FieldBlueprint::Choice {
         id: "direction",
         label: "Direction",
         options: &["Default", "Flipped", "Symmetric", ASYMMETRIC],
@@ -81,6 +96,9 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         press: set_full_turn,
     },
     quantity("angle2", "Angle B", Dimension::Angle, "45 deg"),
+];
+
+const OUTPUT_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Choice {
         id: "boolean",
         label: "Boolean",
@@ -88,13 +106,14 @@ const BEHAVIOR_FIELDS: &[FieldBlueprint] = &[
         default_selected: NEW_SOLID,
         radio: true,
     },
-    FieldBlueprint::Toggle {
-        id: "surface",
-        label: "Surface Output",
-        default_checked: false,
-    },
     note(body_name::FIELD, "Body Name"),
 ];
+
+const ADVANCED_FIELDS: &[FieldBlueprint] = &[FieldBlueprint::Toggle {
+    id: "surface",
+    label: "Surface Output",
+    default_checked: false,
+}];
 
 const SECTIONS: &[SectionBlueprint] = &[
     SectionBlueprint {
@@ -108,6 +127,18 @@ const SECTIONS: &[SectionBlueprint] = &[
         title: "Behavior",
         collapsed: false,
         fields: BEHAVIOR_FIELDS,
+    },
+    SectionBlueprint {
+        id: "output",
+        title: "Output",
+        collapsed: false,
+        fields: OUTPUT_FIELDS,
+    },
+    SectionBlueprint {
+        id: "advanced",
+        title: "Advanced Properties",
+        collapsed: false,
+        fields: ADVANCED_FIELDS,
     },
 ];
 
@@ -136,33 +167,71 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
     panel_request,
+    selects_result: false,
 };
+
+fn revolve_angles(
+    r: &crate::feature::sketch_revolve::SketchRevolveRecipe,
+    doc: &PartDocument,
+) -> (PanelValue, PanelValue) {
+    let angle = if r.full {
+        expr_val(360.0, "deg")
+    } else {
+        angle_value(&r.angle, doc)
+    };
+    let second = r
+        .second_angle
+        .as_ref()
+        .map_or_else(|| expr_val(45.0, "deg"), |a| angle_value(a, doc));
+    (angle, second)
+}
 
 fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::SketchRevolve(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let profile = profile_tag(doc, r.sketch, &r.selection);
-    let axis = r
-        .axis
-        .map(|line| format!("sketch:{}/entity/{}", r.sketch.0, line.0));
-    let angle = match r.full {
-        true => expr_val(360.0, "deg"),
-        false => angle_value(&r.angle, doc),
-    };
-    let second = r.second_angle.as_ref();
-    let second = second.map_or_else(|| expr_val(45.0, "deg"), |angle| angle_value(angle, doc));
-    let operation = r.boolean_target.as_ref().map(|target| target.operation);
+    let (profile, axis) = revolve_selection_tags(&r, doc);
+    let (angle, second) = revolve_angles(&r, doc);
+    let op = r.boolean_target.as_ref().map(|target| target.operation);
     panel_map([
-        ("profile", sel_val(profile.into_iter().collect())),
-        ("axis", sel_val(axis.into_iter().collect())),
+        ("profile", sel_val(profile)),
+        ("axis", sel_val(axis)),
+        ("extent", choice_value("Angle")),
         ("direction", choice_value(panel::shown_direction(&r))),
         ("angle", angle),
         ("angle2", second),
-        ("boolean", boolean_value(operation)),
+        ("boolean", boolean_value(op)),
         ("surface", PanelValue::Toggle(r.surface)),
     ])
+}
+
+fn revolve_selection_tags(
+    r: &crate::feature::sketch_revolve::SketchRevolveRecipe,
+    doc: &PartDocument,
+) -> (Vec<String>, Vec<String>) {
+    let profile = profile_tag(doc, r.sketch, &r.selection)
+        .into_iter()
+        .collect();
+    let axis = r
+        .axis
+        .or_else(|| sketch_centerline_id(doc, r.sketch))
+        .map(|l| format!("sketch:{}/entity/{}", r.sketch.0, l.0))
+        .into_iter()
+        .collect();
+    (profile, axis)
+}
+
+fn sketch_centerline_id(
+    doc: &PartDocument,
+    sketch: oblikovati_sketch::DocumentSketchId,
+) -> Option<crate::sketch::SketchEntityId> {
+    let item = doc.sketches().get(sketch).ok()?;
+    item.geometry()
+        .centerline_axis()
+        .ok()
+        .flatten()
+        .map(|l| l.id)
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {

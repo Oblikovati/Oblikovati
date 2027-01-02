@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `CommandSlice` registration and interactive REPL tool for 3D Sketch commands (#4303).
 
-use super::sketch3d_meta::{SKETCH3D_META, Sketch3DMeta};
+use super::sketch3d_meta::{SKETCH3D_META, build_minimal_spec};
 use oblikovati_api::types::{LARGE_ICON_BUTTON, PART_RIBBON, SKETCH3_D_ENVIRONMENT};
 use oblikovati_command_core::{
     BindableOperation, BindingError, BindingScope, CommandAvailability, CommandBarGrammar,
     CommandCatalog, CommandCoord, CommandDescriptor, CommandError, CommandRepl, CommandSlice,
-    CommandToken, InteractiveTool, KeyboardRouter, PanelControlSpec, PanelSection, PanelValue,
-    PropertyPanelSpec, Surface, ToolLaunchMode, ToolPick, ToolStepOutcome, TriggerMode,
-    WireEndpoint,
+    CommandToken, InteractiveTool, KeyboardRouter, PanelValue, PropertyPanelSpec, Surface,
+    ToolLaunchMode, ToolPick, ToolStepOutcome, TriggerMode, WireEndpoint,
 };
 use std::collections::BTreeMap;
 
@@ -35,10 +34,11 @@ pub(super) enum Sketch3DCommandKind {
     IncludeGeometry,
     Dimension,
     Transform,
+    Mirror,
 }
 
 impl Sketch3DCommandKind {
-    /// Complete ordered list of all 17 3D Sketch commands.
+    /// Complete ordered list of the 3D Sketch commands with a slice.
     pub const ALL: &'static [Self] = &[
         Self::Line,
         Self::Arc,
@@ -57,6 +57,7 @@ impl Sketch3DCommandKind {
         Self::IncludeGeometry,
         Self::Dimension,
         Self::Transform,
+        Self::Mirror,
     ];
 
     pub(super) fn accepts_repl_commit(self) -> bool {
@@ -70,6 +71,15 @@ impl Sketch3DCommandKind {
                 | Self::ControlPointSpline
         )
     }
+
+    pub(super) fn panel_category(self) -> &'static str {
+        match self {
+            Self::Dimension | Self::SmoothG2 => "Constrain",
+            Self::Transform => "Modify",
+            Self::Mirror => "Pattern",
+            _ => "Draw",
+        }
+    }
 }
 
 /// Vertical [`CommandSlice`] wrapper for one [`Sketch3DCommandKind`].
@@ -79,6 +89,11 @@ pub(super) struct Sketch3DCommandSlice {
 }
 
 impl Sketch3DCommandSlice {
+    #[cfg(test)]
+    pub(super) const fn of(kind: Sketch3DCommandKind) -> Self {
+        Self { kind }
+    }
+
     pub(super) fn register_slices(catalog: &mut CommandCatalog) -> Result<(), CommandError> {
         for &kind in Sketch3DCommandKind::ALL {
             let slice = Self { kind };
@@ -101,7 +116,10 @@ impl Sketch3DCommandSlice {
             let slice = Self { kind };
             router.register_slice(&slice)?;
         }
-        Ok(())
+        for operation in super::sketch3d_meta::line_guide_bindings() {
+            router.register_operation(operation)?;
+        }
+        router.register_operation(super::sketch3d_meta::trim_binding())
     }
 
     pub(super) fn new_tool(
@@ -118,7 +136,7 @@ impl CommandSlice for Sketch3DCommandSlice {
         let mut desc = CommandDescriptor::builtin(meta.id, meta.label);
         desc.ribbon = PART_RIBBON;
         desc.tab = "3D Sketch".into();
-        desc.category = "3D Sketch".into();
+        desc.category = self.kind.panel_category().into();
         desc.alias = meta.alias.into();
         desc.button_style = LARGE_ICON_BUTTON;
         desc.availability = CommandAvailability::RequiresPartDocument;
@@ -168,23 +186,6 @@ impl CommandSlice for Sketch3DCommandSlice {
         let endpoints = vec![endpoint];
         Surface::Provided(endpoints)
     }
-}
-
-fn build_minimal_spec(meta: Sketch3DMeta) -> PropertyPanelSpec {
-    let mut spec = PropertyPanelSpec::new(meta.id, meta.label);
-    let ctrl = PanelControlSpec::TextInput {
-        id: "points".into(),
-        label: "Points".into(),
-        value: String::new(),
-        required: false,
-    };
-    spec.sections.push(PanelSection {
-        id: "sketch3d_inputs".into(),
-        title: meta.label.into(),
-        collapsed: false,
-        controls: vec![ctrl],
-    });
-    spec
 }
 
 struct Sketch3DInteractiveTool {
@@ -247,12 +248,11 @@ impl Sketch3DInteractiveTool {
     fn push_scalar(&mut self, value: f64) -> ToolStepOutcome {
         let meta = SKETCH3D_META[self.kind as usize];
         if !value.is_finite() || value <= REPL_SCALAR_MIN_TOL {
-            return ToolStepOutcome::Rejected {
-                reason: format!(
-                    "{}: invalid value {value} (expected finite positive number)",
-                    meta.id
-                ),
-            };
+            let reason = format!(
+                "{}: invalid value {value} (expected finite positive number)",
+                meta.id
+            );
+            return ToolStepOutcome::Rejected { reason };
         }
         self.radius_expr = Some(format!("{value} cm"));
         if self.kind == Sketch3DCommandKind::Circle && !self.points.is_empty() {
@@ -260,10 +260,7 @@ impl Sketch3DInteractiveTool {
                 message: meta.label.into(),
             };
         }
-        ToolStepOutcome::Continue {
-            prompt: meta.prompt.into(),
-            message: Some(format!("Recorded value {value}")),
-        }
+        self.continue_with(format!("Recorded value {value}"))
     }
 
     fn validate_enter(&self) -> Result<(), String> {
@@ -283,28 +280,37 @@ impl Sketch3DInteractiveTool {
     }
 
     fn apply_keyword(&mut self, kw: &str) -> ToolStepOutcome {
-        let meta = SKETCH3D_META[self.kind as usize];
-        if kw.eq_ignore_ascii_case("Done") {
-            return self.on_enter();
+        let upper = kw.to_ascii_uppercase();
+        match upper.as_str() {
+            "DONE" => self.on_enter(),
+            "CONSTRUCTION" => self.set_construction(!self.construction),
+            "CLOSED" => self.set_closed(!self.closed),
+            "XY" | "YZ" | "XZ" => self.set_plane(upper),
+            _ => self.reject_token(kw),
         }
-        if kw.eq_ignore_ascii_case("Construction") {
-            self.construction = !self.construction;
-            return self.continue_with(format!("Construction = {}", self.construction));
-        }
-        if kw.eq_ignore_ascii_case("Closed") {
-            self.closed = !self.closed;
-            return self.continue_with(format!("Closed = {}", self.closed));
-        }
-        if matches!(kw.to_ascii_uppercase().as_str(), "XY" | "YZ" | "XZ") {
-            self.plane = Some(kw.to_ascii_uppercase());
-            return self.continue_with(format!("Plane = {}", kw.to_ascii_uppercase()));
-        }
-        ToolStepOutcome::Rejected {
-            reason: format!(
-                "{}: unexpected token {kw:?} (expected 3D coordinate x,y,z or Done)",
-                meta.id
-            ),
-        }
+    }
+
+    fn set_construction(&mut self, value: bool) -> ToolStepOutcome {
+        self.construction = value;
+        self.continue_with(format!("Construction = {value}"))
+    }
+
+    fn set_closed(&mut self, value: bool) -> ToolStepOutcome {
+        self.closed = value;
+        self.continue_with(format!("Closed = {value}"))
+    }
+
+    fn set_plane(&mut self, plane: String) -> ToolStepOutcome {
+        let msg = format!("Plane = {plane}");
+        self.plane = Some(plane);
+        self.continue_with(msg)
+    }
+
+    fn reject_token(&self, kw: &str) -> ToolStepOutcome {
+        let id = SKETCH3D_META[self.kind as usize].id;
+        let reason =
+            format!("{id}: unexpected token {kw:?} (expected 3D coordinate x,y,z or Done)");
+        ToolStepOutcome::Rejected { reason }
     }
 
     fn continue_with(&self, msg: String) -> ToolStepOutcome {
@@ -419,21 +425,12 @@ impl InteractiveTool for Sketch3DInteractiveTool {
 
     fn on_panel_edit(&mut self, field_id: &str, value: PanelValue) -> ToolStepOutcome {
         match (field_id, &value) {
-            ("construction", PanelValue::Toggle(b)) => {
-                self.construction = *b;
-                self.continue_with(format!("Construction = {b}"))
-            }
-            ("closed", PanelValue::Toggle(b)) => {
-                self.closed = *b;
-                self.continue_with(format!("Closed = {b}"))
-            }
+            ("construction", PanelValue::Toggle(b)) => self.set_construction(*b),
+            ("closed", PanelValue::Toggle(b)) => self.set_closed(*b),
             ("radius", PanelValue::Expression(s) | PanelValue::Text(s)) => {
                 self.apply_radius_edit(s)
             }
-            ("plane", PanelValue::Choice(s) | PanelValue::Text(s)) => {
-                self.plane = Some(s.clone());
-                self.continue_with(format!("Plane = {s}"))
-            }
+            ("plane", PanelValue::Choice(s) | PanelValue::Text(s)) => self.set_plane(s.clone()),
             ("triad_delta", PanelValue::Text(s)) => self.apply_triad_edit(s),
             ("points", _) => self.apply_points_edit(&value),
             _ => self.continue_with(String::new()),
@@ -458,26 +455,28 @@ impl InteractiveTool for Sketch3DInteractiveTool {
     }
 
     fn commit_values(&self) -> BTreeMap<String, PanelValue> {
-        let mut out = BTreeMap::new();
-        let encoded = encode_semicolon_points(&self.points);
-        out.insert("points".into(), PanelValue::Text(encoded));
-        out.insert("construction".into(), PanelValue::Toggle(self.construction));
-        out.insert("closed".into(), PanelValue::Toggle(self.closed));
-        if let Some(expr) = self.radius_expr.as_ref() {
+        let pts = PanelValue::Text(encode_semicolon_points(&self.points));
+        let mut out = BTreeMap::from([
+            ("points".into(), pts),
+            ("construction".into(), PanelValue::Toggle(self.construction)),
+            ("closed".into(), PanelValue::Toggle(self.closed)),
+        ]);
+        if let Some(expr) = &self.radius_expr {
             out.insert("radius".into(), PanelValue::Expression(expr.clone()));
         }
-        if let Some(plane) = self.plane.as_ref() {
+        if let Some(plane) = &self.plane {
             out.insert("plane".into(), PanelValue::Choice(plane.clone()));
         }
-        if self.triad_delta != [0.0; 3] {
-            let d = self.triad_delta;
-            out.insert(
-                "triad_delta".into(),
-                PanelValue::Text(format!("{},{},{}", d[0], d[1], d[2])),
-            );
+        if let Some(delta) = triad_delta_value(self.triad_delta) {
+            out.insert("triad_delta".into(), delta);
         }
         out
     }
+}
+
+fn triad_delta_value(delta: [f64; 3]) -> Option<PanelValue> {
+    let [x, y, z] = delta;
+    (delta != [0.0; 3]).then(|| PanelValue::Text(format!("{x},{y},{z}")))
 }
 
 fn encode_semicolon_points(points: &[[f64; 3]]) -> String {

@@ -16,6 +16,7 @@ use crate::{
         },
     },
     features::{
+        arg_edit::edit_with_args,
         spec::prelude::*,
         wire_ext::{edit_base_output, edit_non_parametric},
     },
@@ -35,12 +36,16 @@ pub(super) fn curve_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> 
     vec![scalar(0, "Control Z", "cm", z)]
 }
 
+/// The arguments of `features.add`, for example `points`, or the number of the second vertex.
 pub(super) fn curve_edit(
     doc: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    if !req.args.is_empty() {
+        return edit_with_args(doc, eval, req, &[]);
+    }
     let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("curve.edit", "Curve3D definition"));
@@ -188,12 +193,16 @@ pub(super) fn blend_curve_scalars(
     vec![scalar(0, "Scale A", "ul", scale)]
 }
 
+/// The arguments of `features.add`, for example `tA`, or the number of the first scale.
 pub(super) fn blend_curve_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    if !req.args.is_empty() {
+        return edit_with_args(doc, eval, req, &[]);
+    }
     let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("blendCurve.edit", "BlendCurve definition"));
@@ -354,12 +363,18 @@ pub(super) fn convert_base_edit(
     if let (PartFeatureDefinition::NonParametricBase(npb), Some(patch)) = (current, patch) {
         return edit_non_parametric(doc, eval, npb, patch);
     }
-    let raw = first_scalar_f64(req)?;
+    convert_base_scalar_edit(current, first_scalar_f64(req)?)
+}
+
+fn convert_base_scalar_edit(
+    current: &PartFeatureDefinition,
+    raw: f64,
+) -> Result<PartFeatureDefinition, DomainError> {
     match current {
-        PartFeatureDefinition::NonParametricBase(npb) => edit_base_output(
-            npb,
-            parse_bounded_int(raw, 0, 2, "convertToBaseFeature.outputType")?,
-        ),
+        PartFeatureDefinition::NonParametricBase(npb) => {
+            let output = parse_bounded_int(raw, 0, 2, "convertToBaseFeature.outputType")?;
+            edit_base_output(npb, output)
+        }
         PartFeatureDefinition::Surfacing(s) => edit_subd_levels(s, raw),
         _ => Err(wire_err(
             "convertToBaseFeature.edit",

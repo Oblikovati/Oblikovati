@@ -36,21 +36,27 @@ pub(crate) fn parse_aur_args(root: &Path, args: &[&str]) -> BuildResult<AurOptio
         return Err("aur: expected <stable|nightly> --version <ver> --out <dir> ...".into());
     };
     let channel = Channel::parse(ch)?;
-    let (mut draft, mut idx) = (AurDraft::default(), 0);
-    while idx < rest.len() {
-        let val = rest.get(idx + 1).ok_or("aur: missing flag value")?;
-        match rest[idx] {
-            "--version" => draft.version = Some((*val).to_owned()),
-            "--out" => draft.out_dir = Some(resolve(root, val)),
-            "--x86-url" => draft.x86_url = Some((*val).to_owned()),
-            "--x86-sha256" => draft.x86_sha = Some((*val).to_owned()),
-            "--arm-url" => draft.arm_url = Some((*val).to_owned()),
-            "--arm-sha256" => draft.arm_sha = Some((*val).to_owned()),
-            flag => return Err(format!("aur {flag:?}: unexpected flag")),
-        }
-        idx += 2;
+    let mut draft = AurDraft::default();
+    for pair in rest.chunks(2) {
+        apply_aur_flag(root, pair, &mut draft)?;
     }
     finalize_aur(channel, draft)
+}
+
+fn apply_aur_flag(root: &Path, pair: &[&str], draft: &mut AurDraft) -> BuildResult<()> {
+    let [flag, val] = pair else {
+        return Err("aur: missing flag value".into());
+    };
+    match *flag {
+        "--version" => draft.version = Some((*val).to_owned()),
+        "--out" => draft.out_dir = Some(resolve(root, val)),
+        "--x86-url" => draft.x86_url = Some((*val).to_owned()),
+        "--x86-sha256" => draft.x86_sha = Some((*val).to_owned()),
+        "--arm-url" => draft.arm_url = Some((*val).to_owned()),
+        "--arm-sha256" => draft.arm_sha = Some((*val).to_owned()),
+        _ => return Err(format!("aur {flag:?}: unexpected flag")),
+    }
+    Ok(())
 }
 
 fn finalize_aur(channel: Channel, draft: AurDraft) -> BuildResult<AurOptions> {

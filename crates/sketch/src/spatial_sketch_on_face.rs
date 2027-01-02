@@ -27,35 +27,20 @@ pub fn project_point_onto_plane(
     plane_origin: [f64; 3],
     plane_normal: [f64; 3],
 ) -> Result<[f64; 3], String> {
-    if !point.iter().all(|v| v.is_finite())
-        || !plane_origin.iter().all(|v| v.is_finite())
-        || !plane_normal.iter().all(|v| v.is_finite())
+    if ![point, plane_origin, plane_normal]
+        .iter()
+        .flatten()
+        .all(|v| v.is_finite())
     {
         return Err("3D on-face: non-finite point or plane coordinates".into());
     }
-    let norm = (plane_normal[0] * plane_normal[0]
-        + plane_normal[1] * plane_normal[1]
-        + plane_normal[2] * plane_normal[2])
-        .sqrt();
-    if !norm.is_finite() || norm < crate::tolerances::DIRECTION_TOL {
+    let len = crate::vec3::norm(plane_normal);
+    if !len.is_finite() || len < crate::tolerances::DIRECTION_TOL {
         return Err("3D on-face: target plane has degenerate normal".into());
     }
-    let n = [
-        plane_normal[0] / norm,
-        plane_normal[1] / norm,
-        plane_normal[2] / norm,
-    ];
-    let diff = [
-        point[0] - plane_origin[0],
-        point[1] - plane_origin[1],
-        point[2] - plane_origin[2],
-    ];
-    let signed_dist = diff[0] * n[0] + diff[1] * n[1] + diff[2] * n[2];
-    Ok([
-        point[0] - signed_dist * n[0],
-        point[1] - signed_dist * n[1],
-        point[2] - signed_dist * n[2],
-    ])
+    let n = crate::vec3::scale(plane_normal, 1.0 / len);
+    let signed_dist = crate::vec3::dot(crate::vec3::sub(point, plane_origin), n);
+    Ok(crate::vec3::sub(point, crate::vec3::scale(n, signed_dist)))
 }
 
 impl SpatialSketch {

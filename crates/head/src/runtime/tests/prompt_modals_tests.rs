@@ -47,6 +47,15 @@ fn seed_constrained_line_sketch(rt: &mut DesktopRuntime<MemoryDocumentFiles>) ->
     line_id
 }
 
+/// Fix the free end of the line. The origin of the sketch holds its start already, thus the host
+/// refuses a Fix there.
+fn fix_free_line_end(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
+    let near = rt.workspace.sketch_entities_near([0.1, 0.0], 1.0e-3);
+    let (end, _) = near.first().expect("the free end of the line");
+    let fix = json!({"sketchIndex": 0, "kind": "fix", "entities": [end]});
+    let _ = call_wire(rt, METHOD_SKETCH_ADD_CONSTRAINT, fix);
+}
+
 #[test]
 fn load_from_path_rejects_stored_suppress_for_session_with_expected_shape() {
     let dir = tempfile::tempdir().expect("tempdir");
@@ -58,11 +67,28 @@ fn load_from_path_rejects_stored_suppress_for_session_with_expected_shape() {
     assert!(err.contains("expected a durable frequency"), "{err}");
 }
 
+/// A file of an earlier version does not have the later prompts.
+#[test]
+fn a_file_without_the_later_prompts_opens_with_their_defaults() {
+    let dir = tempfile::tempdir().expect("tempdir");
+    let path = dir.path().join("options.yaml");
+    std::fs::write(
+        &path,
+        "prompts:\n  exit_environment: suppress_permanently\n",
+    )
+    .unwrap();
+    let read = load_from_path(&path).expect("an old file");
+    assert_eq!(read.exit_environment, DF::SuppressPermanently);
+    assert_eq!(read.frequency(DK::UpdateCenterOfGravity), DF::AlwaysShow);
+}
+
 #[test]
 fn sketch_move_hit_tests_transitions_base_and_preserves_once_on_cancel() {
     let _guard = lock_gui_runtime();
     let mut rt = make_runtime();
     let _ = seed_constrained_line_sketch(&mut rt);
+    // A horizontal line can move in all directions; only the fixed end needs the question.
+    fix_free_line_end(&mut rt);
     set_freq(
         &mut rt,
         DK::RemoveSketchConstraintsOnMove,
@@ -82,7 +108,11 @@ fn sketch_move_hit_tests_transitions_base_and_preserves_once_on_cancel() {
     rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::RespondConstraintRemoval(
         false,
     )));
-    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Geometry));
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Target));
+    rt.give_sketch_point([0.05, 0.2], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::ConstrainedRejection));
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::CancelRejection));
+    rt.give_sketch_point([0.05, 0.0], 0.02);
     rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::ChooseBase));
     rt.give_sketch_point([0.05, 0.0], 0.02);
     assert_eq!(
@@ -93,6 +123,48 @@ fn sketch_move_hit_tests_transitions_base_and_preserves_once_on_cancel() {
         true,
     )));
     assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Target));
+}
+
+#[test]
+fn sketch_move_single_select_status_zero_displacement_and_constrained_rejection() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = seed_constrained_line_sketch(&mut rt);
+    fix_free_line_end(&mut rt);
+    let stage = |r: &DesktopRuntime<_>| r.build_frame_commands().sketch_move.map(|m| m.stage);
+
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::Start));
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Geometry));
+
+    // Optimize for Single Selection is on by default: picking one entity advances to Base.
+    rt.give_sketch_point([0.05, 0.0], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Base));
+    assert_eq!(rt.status_message, "Select base point");
+
+    // Zero displacement transitions to ZeroDisplacement and CancelRejection returns to Geometry.
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::SetCopy(true)));
+    rt.give_sketch_point([0.05, 0.0], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Target));
+    assert_eq!(rt.status_message, "Select endpoint for Move");
+    rt.give_sketch_point([0.05, 0.0], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::ZeroDisplacement));
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::CancelRejection));
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Geometry));
+    assert_eq!(rt.status_message, "Select sketch geometry to move");
+
+    // Never geometric policy on a constrained line transitions to ConstrainedRejection.
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::SetCopy(false)));
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::SetGeomPolicy(
+        oblikovati_gui::GuiSketchMoveGeomPolicy::Never,
+    )));
+    rt.give_sketch_point([0.05, 0.0], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Base));
+    rt.give_sketch_point([0.05, 0.0], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Target));
+    rt.give_sketch_point([0.05, 0.5], 0.02);
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::ConstrainedRejection));
+    rt.handle_shell_action(&GuiShellAction::SketchMove(Sma::CancelRejection));
+    assert_eq!(stage(&rt), Some(GuiSketchMoveStage::Geometry));
 }
 
 #[test]
@@ -276,6 +348,7 @@ fn a_section_cut_without_a_cap_tells_the_user_one_time() {
     };
     let scene = ViewportScene {
         background: [0.0; 3],
+        dotted_faces: Default::default(),
         triangles: vec![facet],
     };
     let kept = rt.clip_display_scene(scene.clone());
@@ -285,4 +358,138 @@ fn a_section_cut_without_a_cap_tells_the_user_one_time() {
     rt.status_message = "Ready".into();
     rt.clip_display_scene(scene);
     assert_eq!(rt.status_message(), "Ready");
+}
+
+#[test]
+fn smooth_constraint_failure_opens_failed_to_create_modal() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = seed_constrained_line_sketch(&mut rt);
+    set_freq(
+        &mut rt,
+        DK::DuplicateSketchConstraint,
+        DF::SuppressForSession,
+    );
+    rt.maybe_open_constraint_dialog_for_error(
+        "sketch constraint \"smooth\" of [1, 2]: expected a new constraint; this one already exists",
+    );
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::FailedToCreate)
+    );
+    rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    assert!(rt.build_frame_commands().constraint_dialog.is_none());
+    rt.maybe_open_constraint_dialog_for_error(
+        "smooth curves [1, 2]: expected two distinct adjacent curves including an open spline",
+    );
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::FailedToCreate)
+    );
+}
+
+#[test]
+fn slot_overall_failure_opens_modal_and_dismiss_restores_tool_prompt() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = seed_constrained_line_sketch(&mut rt);
+    rt.start_command("Sketch.Slot.Overall")
+        .expect("start overall slot");
+    rt.maybe_open_constraint_dialog_for_error(
+        "slot overall length 1, width 2: expected length greater than width",
+    );
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::FailedToCreate)
+    );
+    rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    assert!(rt.build_frame_commands().constraint_dialog.is_none());
+    assert_eq!(rt.status_message(), "Select start point");
+}
+
+#[test]
+fn failed_constraint_closes_panel_until_cancel_then_escape_returns_ready() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = seed_constrained_line_sketch(&mut rt);
+    rt.start_command("Sketch.Tangent").expect("start tangent");
+    assert!(rt.shell.property_panel().is_open());
+
+    rt.on_panel_commit_err(
+        "sketch constraint \"tangent\" of [1, 2]: expected a new constraint; this one already exists"
+            .into(),
+    );
+    assert_eq!(
+        rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+        Some(GuiConstraintDialogKind::AlreadyExists)
+    );
+    assert!(
+        !rt.shell.property_panel().is_open(),
+        "tool panel must yield to the modal Create Constraint dialog so Cancel targets the modal"
+    );
+
+    rt.frame.popup_open = true;
+    rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    assert!(rt.build_frame_commands().constraint_dialog.is_none());
+    assert!(!rt.frame.popup_open);
+    assert!(rt.shell.property_panel().is_open());
+
+    let handled = rt.route_physical_key(
+        oblikovati_viewport::ViewportPhysicalKey::Escape,
+        oblikovati_viewport::ViewportModifiers::default(),
+        true,
+    );
+    assert!(handled);
+    assert_eq!(rt.status_message(), "Ready");
+    assert!(rt.workspace().repl().active_tool().is_none());
+}
+
+/// Vertical-02 and horizontal-02: other geometry solves the problem, thus the notice names it.
+#[test]
+fn a_constraint_on_a_fixed_line_names_fixed_geometry() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    let _ = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    let line = json!({"sketchIndex": 0, "kind": "line", "points": [[0.0, 0.0], [2.0, 1.0]]});
+    let line = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line)["entityId"].clone();
+    let ground = json!({"sketchIndex": 0, "kind": "ground", "entities": [line]});
+    let _ = call_wire(&mut rt, METHOD_SKETCH_ADD_CONSTRAINT, ground);
+    for constraint in [
+        GuiSketchConstraint::Horizontal,
+        GuiSketchConstraint::Vertical,
+    ] {
+        rt.handle_shell_action(&GuiShellAction::ConstrainSketch(constraint));
+        rt.give_sketch_point([0.5, 0.25], 0.02);
+        assert_eq!(
+            rt.build_frame_commands().constraint_dialog.map(|d| d.kind),
+            Some(GuiConstraintDialogKind::FixedOrReference)
+        );
+        rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    }
+}
+
+/// Parallel-08: the notice is about the two picked lines, thus both keep the selection color.
+#[test]
+fn the_lines_of_a_refused_relation_stay_marked_while_its_notice_is_open() {
+    let _guard = lock_gui_runtime();
+    let mut rt = make_runtime();
+    let _ = call_wire(&mut rt, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    let _ = call_wire(&mut rt, METHOD_SKETCH_CREATE, json!({"plane": "xy"}));
+    let lines = [[[0.0, 0.0], [2.0, 1.0]], [[0.0, 3.0], [2.0, 3.5]]].map(|points| {
+        let line = json!({"sketchIndex": 0, "kind": "line", "points": points});
+        let line = call_wire(&mut rt, METHOD_SKETCH_ADD_ENTITY, line)["entityId"].clone();
+        let ground = json!({"sketchIndex": 0, "kind": "ground", "entities": [line]});
+        let _ = call_wire(&mut rt, METHOD_SKETCH_ADD_CONSTRAINT, ground);
+        line.as_u64().expect("entity id")
+    });
+    rt.handle_shell_action(&GuiShellAction::ConstrainSketch(
+        GuiSketchConstraint::Parallel,
+    ));
+    rt.give_sketch_point([0.5, 0.25], 0.02);
+    rt.give_sketch_point([0.5, 3.125], 0.02);
+    assert!(rt.frame.constraint_dialog.is_some());
+    assert_eq!(rt.entities_of_marks(), lines);
+    rt.handle_shell_action(&GuiShellAction::DismissConstraintDialog);
+    assert!(rt.entities_of_marks().is_empty());
 }

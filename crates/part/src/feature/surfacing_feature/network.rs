@@ -4,6 +4,7 @@ use super::{
     SurfacingEvalOptions, SurfacingOperation, eval_ops::unexpected_variant_err, resolve::ResolveCtx,
 };
 use crate::surfacing::{
+    advanced_ops::closed_loops,
     curve_tools::keypoint_join_curves,
     curves::NurbsCurve3D,
     network::network_sections,
@@ -13,6 +14,42 @@ use crate::surfacing::{
     },
 };
 use crate::{tolerances::SPATIAL_CLOSURE_TOL_CM, vec3};
+
+fn eval_four_sided_network(
+    c0: &NurbsCurve3D,
+    c1: &NurbsCurve3D,
+    d0: &NurbsCurve3D,
+    d1: &NurbsCurve3D,
+    crown: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let square = SurfacingOperation::Square {
+        c0: c0.clone(),
+        c1: c1.clone(),
+        d0: d0.clone(),
+        d1: d1.clone(),
+        crown,
+        boundary_continuity: None,
+        fill: Default::default(),
+    };
+    square.build_patch_with_options(&SurfacingEvalOptions::default())
+}
+
+fn eval_skinned_network(
+    u_curves: &[NurbsCurve3D],
+    v_curves: &[NurbsCurve3D],
+    crown: f64,
+) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
+    let sections =
+        network_sections(u_curves, v_curves).map_err(PrimarySurfaceError::InvalidInput)?;
+    if crown == 0.0 {
+        return skin_surface(&sections);
+    }
+    let options = SkinOptions {
+        crown: SkinCrownMode::Absolute(crown),
+        ..Default::default()
+    };
+    skin_surface_with_options(&sections, &options)
+}
 
 pub(super) fn eval_network(
     op: &SurfacingOperation,
@@ -25,28 +62,10 @@ pub(super) fn eval_network(
     else {
         return unexpected_variant_err("network");
     };
-    // Four boundary curves have an exact Coons patch; a sampled grid is only near to it.
     if let ([c0, c1], [d0, d1]) = (u_curves.as_slice(), v_curves.as_slice()) {
-        let square = SurfacingOperation::Square {
-            c0: c0.clone(),
-            c1: c1.clone(),
-            d0: d0.clone(),
-            d1: d1.clone(),
-            crown: *crown,
-            boundary_continuity: None,
-        };
-        return square.build_patch_with_options(&SurfacingEvalOptions::default());
+        return eval_four_sided_network(c0, c1, d0, d1, *crown);
     }
-    let sections =
-        network_sections(u_curves, v_curves).map_err(PrimarySurfaceError::InvalidInput)?;
-    if *crown == 0.0 {
-        return skin_surface(&sections);
-    }
-    let options = SkinOptions {
-        crown: SkinCrownMode::Absolute(*crown),
-        ..Default::default()
-    };
-    skin_surface_with_options(&sections, &options)
+    eval_skinned_network(u_curves, v_curves, *crown)
 }
 
 /// The references are the U curves, and then the V curves.
@@ -114,21 +133,60 @@ pub(super) fn refresh_skin_sections(
     Ok(())
 }
 
-pub(super) fn refresh_rail_curves(
-    profile: &mut NurbsCurve3D,
-    rail_1: &mut NurbsCurve3D,
-    rail_2: &mut Option<NurbsCurve3D>,
+/// The sides of the loops can move, thus they make their loops again.
+pub(super) fn refresh_planar_loops(
+    op: &mut SurfacingOperation,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
+    let curves = ctx.resolve_curves()?;
+    let count = curves.len();
+    let loops = closed_loops(&curves)
+        .ok_or_else(|| format!("set planar with {count} curves: expected only closed loops"))?;
+    op.set_planar_loops(loops);
+    Ok(())
+}
+
+impl SurfacingOperation {
+    fn set_planar_loops(&mut self, loops: Vec<NurbsCurve3D>) {
+        let Self::SetPlanar {
+            boundary,
+            more_loops,
+            ..
+        } = self
+        else {
+            return;
+        };
+        let mut loops = loops.into_iter();
+        if let Some(first) = loops.next() {
+            *boundary = first;
+            *more_loops = loops.collect();
+        }
+    }
+
+    /// All closed curves of a planar surface, in the picked order.
+    pub(crate) fn planar_loops(&self) -> Option<Vec<NurbsCurve3D>> {
+        let Self::SetPlanar {
+            boundary,
+            more_loops,
+            ..
+        } = self
+        else {
+            return None;
+        };
+        Some([std::slice::from_ref(boundary), more_loops].concat())
+    }
+}
+
+/// The references have the first generation curve, the rails, and then the other generation curves.
+pub(super) fn refresh_rail_curves(
+    (profile, more_profiles): (&mut NurbsCurve3D, &mut [NurbsCurve3D]),
+    (rail_1, rail_2): (&mut NurbsCurve3D, &mut Option<NurbsCurve3D>),
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    let targets = [profile, rail_1].into_iter().chain(rail_2.as_mut());
     let resolved = ctx.resolve_curves()?;
-    if let Some(c) = resolved.first() {
-        *profile = c.clone();
-    }
-    if let Some(c) = resolved.get(1) {
-        *rail_1 = c.clone();
-    }
-    if let Some(c) = resolved.get(2) {
-        *rail_2 = Some(c.clone());
+    for (target, live) in targets.chain(more_profiles).zip(resolved.iter()) {
+        *target = live.clone();
     }
     Ok(())
 }

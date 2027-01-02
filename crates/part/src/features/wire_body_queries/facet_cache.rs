@@ -62,13 +62,9 @@ fn handle_calc_facets(
     if let Some(hit) = eval.cached_facets(idx, args.tolerance) {
         return encode_json(&project_facets(hit, args.include_texture_map));
     }
+    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let computed = solid
-        .body_calculate_facets(
-            evaluated.scope(),
-            evaluated.document_guid(),
-            args.tolerance,
-            true,
-        )
+        .body_calculate_facets(scope, guid, args.tolerance, true)
         .map_err(|e| wire_err(METHOD_BODY_CALCULATE_FACETS, e))?;
     let reply = project_facets(&computed, args.include_texture_map);
     eval.store_facets(idx, args.tolerance, computed);

@@ -140,6 +140,7 @@ fn u_channel_part() -> (DocumentEditHistory, Vec<u8>) {
         holes: Vec::new(),
     };
     let base_prism = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(1),
         selection: sel(10),
@@ -152,6 +153,7 @@ fn u_channel_part() -> (DocumentEditHistory, Vec<u8>) {
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         taper: None,
@@ -177,6 +179,7 @@ fn u_channel_part() -> (DocumentEditHistory, Vec<u8>) {
         .encode()
         .unwrap();
     let cut_prism = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(2),
         selection: sel(30),
@@ -189,6 +192,7 @@ fn u_channel_part() -> (DocumentEditHistory, Vec<u8>) {
         reversed_normal: true,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         taper: None,

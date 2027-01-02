@@ -39,20 +39,25 @@ impl EvaluatedPart {
         aperture: [f64; 2],
     ) -> Result<Option<SpatialItem>, DomainError> {
         let sight = Sight::new(part, line, spans, aperture);
-        let sketches = part.sketches();
-        let own = match kind {
-            SelectorKind::SketchEntity => {
-                let curve = sketches.spatial_curve_at(line, |at| sight.near(at));
-                return Ok(curve.map(|(id, at)| (format!("entity:{id}"), at)));
-            }
-            SelectorKind::Vertex => sketches.spatial_point_at(|at| sight.near(at)),
-            _ => None,
-        };
-        if let Some((id, at)) = own {
-            return Ok(Some((format!("point:{id}"), at)));
+        if let Some(own) = pick_own_spatial(part, kind, line, &sight) {
+            return Ok(Some(own));
         }
-        for kind in model_kinds(kind) {
-            if let Some(item) = self.pick_item(part, *kind, line, spans, aperture)? {
+        self.pick_model_spatial_item(part, kind, line, spans, aperture)
+    }
+
+    fn pick_model_spatial_item(
+        &self,
+        part: &PartDocument,
+        kind: SelectorKind,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Option<SpatialItem>, DomainError> {
+        if kind == SelectorKind::SketchEntity {
+            return Ok(None);
+        }
+        for model_kind in model_kinds(kind) {
+            if let Some(item) = self.pick_item(part, *model_kind, line, spans, aperture)? {
                 return self.with_position(part, item).map(Some);
             }
         }
@@ -68,6 +73,24 @@ impl EvaluatedPart {
         let first = outline.first();
         let at = first.ok_or_else(|| eval_err(format!("item {item:?}"), "a border"))?[0];
         Ok((item, at))
+    }
+}
+
+fn pick_own_spatial(
+    part: &PartDocument,
+    kind: SelectorKind,
+    line: [[f64; 3]; 2],
+    sight: &Sight<'_>,
+) -> Option<SpatialItem> {
+    let sketches = part.sketches();
+    match kind {
+        SelectorKind::SketchEntity => sketches
+            .spatial_curve_at(line, |at| sight.near(at))
+            .map(|(id, at)| (format!("entity:{id}"), at)),
+        SelectorKind::Vertex => sketches
+            .spatial_point_at(|at| sight.near(at))
+            .map(|(id, at)| (format!("point:{id}"), at)),
+        _ => None,
     }
 }
 

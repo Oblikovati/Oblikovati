@@ -67,3 +67,24 @@ fn the_inverse_of_a_placement_takes_the_component_back_to_its_own_frame() {
         assert_near(cube.point_in_assembly(own[0]), world[0]);
     }
 }
+
+#[test]
+fn a_reflected_placement_keeps_outward_triangle_winding() {
+    let cube = placed_cube();
+    let mirror_x: [f64; 16] = [
+        -1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
+    ];
+    let mesh = oblikovati_part::PrismMeshOptions {
+        chord_error: 0.01,
+        angular_error: 0.1,
+    };
+    let tris = cube.triangles_placed_at(&mirror_x, mesh).unwrap();
+    let signed_vol6: f64 = tris
+        .iter()
+        .map(|[a, b, c]| Vec3::dot(*a, Vec3::cross(*b, *c)))
+        .sum();
+    assert!(
+        signed_vol6 > 0.0,
+        "reflected mesh must stay outward-wound, got 6*vol={signed_vol6}"
+    );
+}

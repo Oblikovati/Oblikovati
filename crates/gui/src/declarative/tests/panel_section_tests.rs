@@ -90,3 +90,39 @@ fn a_missing_selection_takes_no_room_from_the_fields_but_a_fault_does() {
     let too_many = visible_boxes(spec_with_selections(2));
     assert!(too_many < complete, "{too_many} of {complete} boxes");
 }
+
+/// Two selections, and boxes that each have a name of their own.
+fn spec_with_named_boxes(selected_count: usize) -> PropertyPanelSpec {
+    let mut spec = spec_with_selections(selected_count);
+    let boxes = spec_with_closed_section().sections.remove(1).controls;
+    spec.sections[0].controls.truncate(2);
+    spec.sections[0].controls.extend(boxes);
+    spec
+}
+
+fn last_visible_box(widgets: &[GuiAccessibleWidget]) -> String {
+    let is_box = |it: &&GuiAccessibleWidget| it.label.starts_with("Advanced ");
+    let mut boxes = widgets.iter().filter(is_box);
+    let last = boxes.rfind(|it| !it.is_scrolled_away());
+    last.expect("a visible box").label.clone()
+}
+
+/// A change that gives the panel a fault or more rows hid the field of the change (#4405).
+#[test]
+fn the_field_of_the_last_change_stays_in_the_view() {
+    let mut ctx = small_context();
+    let mut panel = GenericPropertyPanel::default();
+    panel.open(spec_with_named_boxes(1));
+    draw_once(&mut panel, &mut ctx);
+    let last = last_visible_box(&draw_once(&mut panel, &mut ctx));
+    click(&mut panel, &mut ctx, &last);
+    // Two names come above the box, and two faults come below the fields.
+    let names = |id: &str| (id.to_owned(), vec!["Edge ".repeat(40)]);
+    panel.show_pick_names(["Start", "End"].map(names).into());
+    panel.update_spec(spec_with_named_boxes(2));
+    for _ in 0..3 {
+        draw_once(&mut panel, &mut ctx);
+    }
+    let after = draw_once(&mut panel, &mut ctx);
+    assert!(is_visible(&after, &last), "{last}");
+}

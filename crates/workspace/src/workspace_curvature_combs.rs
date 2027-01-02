@@ -16,30 +16,51 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.toggle_curvature_combs().is_err());
     /// ```
     pub fn toggle_curvature_combs(&mut self) -> Result<String, WorkspaceError> {
-        let refuse = |text: &str| WorkspaceError::Invalid(format!("curvature comb: {text}"));
-        let no_part = || refuse("expected an active part");
+        let no_part = || comb_refuse("expected an active part");
         let document = self.state.active_document_id().ok_or_else(no_part)?;
         let curves = self.selected_curves(document);
-        let part = self.state.documents.get_mut(&document);
-        let part = part.and_then(|open| open.as_part_mut());
-        let part = part.ok_or_else(no_part)?;
+        let part = self
+            .state
+            .documents
+            .get_mut(&document)
+            .and_then(|open| open.as_part_mut())
+            .ok_or_else(no_part)?;
         if curves.is_empty() {
-            if part.document().curvature_combs().is_empty() {
-                return Err(refuse("expected a selected sketch curve"));
-            }
-            part.sync_derived_in_place(|part| part.clear_curvature_combs());
-            return Ok("Curvature combs: off".into());
+            return clear_part_combs(part);
         }
-        let mut shown = Ok(false);
-        part.sync_derived_in_place(|part| shown = part.toggle_curvature_combs(&curves));
-        let shown = shown.map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
-        let state = if shown { "on" } else { "off" };
-        Ok(format!(
-            "Curvature comb on {} curve(s): {state}",
-            curves.len()
-        ))
+        toggle_selected_combs(part, &curves)
     }
+}
 
+fn toggle_selected_combs(
+    part: &mut crate::session::DocumentSession<oblikovati_part::PartDocument>,
+    curves: &[oblikovati_sketch::SketchEntityId],
+) -> Result<String, WorkspaceError> {
+    let mut shown = Ok(false);
+    part.sync_derived_in_place(|part| shown = part.toggle_curvature_combs(curves));
+    let shown = shown.map_err(|c| WorkspaceError::Invalid(c.to_string()))?;
+    let state = if shown { "on" } else { "off" };
+    Ok(format!(
+        "Curvature comb on {} curve(s): {state}",
+        curves.len()
+    ))
+}
+
+fn comb_refuse(text: &str) -> WorkspaceError {
+    WorkspaceError::Invalid(format!("curvature comb: {text}"))
+}
+
+fn clear_part_combs(
+    part: &mut crate::session::DocumentSession<oblikovati_part::PartDocument>,
+) -> Result<String, WorkspaceError> {
+    if part.document().curvature_combs().is_empty() {
+        return Err(comb_refuse("expected a selected sketch curve"));
+    }
+    part.sync_derived_in_place(|part| part.clear_curvature_combs());
+    Ok("Curvature combs: off".into())
+}
+
+impl<F: DocumentFiles> Workspace<F> {
     /// The density and the height of the combs of the active part; `None` without a part.
     ///
     /// # Example
@@ -96,6 +117,40 @@ impl<F: DocumentFiles> Workspace<F> {
         let part = self.state.documents.get(&document)?.as_part()?;
         let combs = part.document().curvature_combs();
         Some(curves.iter().all(|id| combs.contains(id)))
+    }
+
+    /// True when the active sketch selection contains only open curves (e.g. arcs or lines) (#4430).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(!ws.selected_curves_can_close_loop());
+    /// ```
+    pub fn selected_curves_can_close_loop(&self) -> bool {
+        let Some(document) = self.state.active_document_id() else {
+            return false;
+        };
+        let Some(geometry) = self.edited_geometry() else {
+            return false;
+        };
+        let curves = self.selected_curves(document);
+        !curves.is_empty() && curves.iter().all(|id| geometry.is_open_curve(*id))
+    }
+
+    /// Saved `(start_angle, font, stretch)` fields of the selected or most recent sketch text (#4430).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert_eq!(ws.sketch_text_saved_fields(), None);
+    /// ```
+    pub fn sketch_text_saved_fields(&self) -> Option<(String, String, String)> {
+        let document = self.state.active_document_id()?;
+        let geometry = self.edited_geometry()?;
+        let selected = self.selected_curves(document);
+        geometry.saved_text_fields(&selected)
     }
 
     fn selected_curves(&self, document: oblikovati_foundation::DocumentId) -> Vec<SketchEntityId> {

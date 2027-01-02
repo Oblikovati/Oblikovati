@@ -47,6 +47,13 @@ fn sketch_scenarios_use_the_native_window() {
     run_area_scenarios(BddArea::Sketch).expect("sketch black-box BDD scenarios");
 }
 
+/// `cargo xtask bdd run --jobs` starts this test in each of its jobs.
+#[test]
+#[ignore = "needs the queue of `cargo xtask bdd run --jobs`"]
+fn queued_scenarios_use_the_native_window() {
+    oblikovati_bdd::run_queued_scenarios().expect("scenarios of the queue");
+}
+
 #[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
 mod solid_model_features;
 

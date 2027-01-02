@@ -15,23 +15,23 @@ pub(super) fn show(ui: &Ui, command: Command) {
     if !crate::widget_abi::item_mouse_hovered(ui) {
         return;
     }
-    if matches!(
-        command,
-        Command::Drawing2D | Command::Pdf3D | Command::ExportPdf3D | Command::ZParallel
-    ) {
-        show_unavailable(ui, command);
-        return;
+    if is_unavailable(command) {
+        return show_unavailable(ui, command);
     }
     let locations = ribbon_locations(command);
-    if locations.is_empty() {
-        return;
+    if !locations.is_empty() {
+        ui.tooltip(|| {
+            ui.plain_text(command.label());
+            locations.iter().for_each(|loc| ui.plain_text(loc));
+        });
     }
-    ui.tooltip(|| {
-        ui.plain_text(command.label());
-        for location in locations {
-            ui.plain_text(location);
-        }
-    });
+}
+
+fn is_unavailable(command: Command) -> bool {
+    matches!(
+        command,
+        Command::Drawing2D | Command::Pdf3D | Command::ExportPdf3D | Command::ZParallel
+    )
 }
 
 pub(super) fn show_unavailable(ui: &Ui, command: Command) {

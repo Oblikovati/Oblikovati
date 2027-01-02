@@ -58,24 +58,14 @@ pub(crate) fn begin_table_with_sizing<'ui>(
     id: &str,
     columns: usize,
     flags: TableFlags,
-    outer_size: [f32; 2],
+    [w, h]: [f32; 2],
     inner_width: f32,
 ) -> Option<TableToken<'ui>> {
     let columns = c_int::try_from(columns).ok()?;
-    let id = ImString::new(id);
+    let (id, bits) = (ImString::new(id), flags.bits() as c_int);
     // SAFETY: the Ui frame owns the current ImGui context and C++ consumes the NUL-terminated ID synchronously.
-    let opened = unsafe {
-        oblikovati_gui_begin_table(
-            id.as_ptr(),
-            columns,
-            flags.bits() as c_int,
-            outer_size[0],
-            outer_size[1],
-            inner_width,
-        )
-    };
-    // `then_some` would make the token for a table that is not open too, and its end stops the
-    // application: each table outside of the visible part of a panel did this (#4432).
+    let opened =
+        unsafe { oblikovati_gui_begin_table(id.as_ptr(), columns, bits, w, h, inner_width) };
     opened.then(|| TableToken { _ui: ui })
 }
 
@@ -175,54 +165,72 @@ fn run_multiline<F: FnMut(&mut MultilineCallbackData)>(
     on_always: F,
 ) -> bool {
     buf.push('\0');
-    let (ptr, capacity) = (buf.as_mut_ptr(), buf.capacity());
-    let mut user_data = MultilineUserData {
+    let (ptr, cap) = (buf.as_mut_ptr().cast(), buf.capacity());
+    let mut ud = MultilineUserData {
         buffer: buf as *mut String,
         on_always,
     };
     let label = ImString::new(label);
-    // SAFETY: `buf` is NUL-terminated, `user_data` outlives the synchronous call, and no `ImVec2` crosses FFI.
-    let changed = unsafe {
-        oblikovati_gui_input_text_multiline(
-            label.as_ptr(),
-            ptr.cast::<c_char>(),
-            capacity,
-            size[0],
-            size[1],
-            flags,
-            Some(multiline_callback::<F>),
-            (&raw mut user_data).cast::<c_void>(),
-        )
-    };
+    let changed = call_multiline_ffi(&label, (ptr, cap), (size, flags), &raw mut ud);
+    trim_nul_terminator(buf);
+    changed
+}
+
+fn call_multiline_ffi<F: FnMut(&mut MultilineCallbackData)>(
+    label: &ImString,
+    (ptr, cap): (*mut c_char, usize),
+    ([w, h], flags): ([f32; 2], c_int),
+    ud: *mut MultilineUserData<F>,
+) -> bool {
+    let cb = Some(multiline_callback::<F> as unsafe extern "C" fn(_) -> c_int);
+    // SAFETY: `ptr` is NUL-terminated, `ud` outlives the synchronous call, and no `ImVec2` crosses FFI.
+    unsafe {
+        oblikovati_gui_input_text_multiline(label.as_ptr(), ptr, cap, w, h, flags, cb, ud.cast())
+    }
+}
+
+fn trim_nul_terminator(buf: &mut String) {
     let cap = buf.capacity();
     // SAFETY: ImGui maintains a NUL terminator inside the string's allocation and writes valid UTF-8 before it.
     let bytes = unsafe { std::slice::from_raw_parts(buf.as_ptr(), cap) };
     if let Some(len) = bytes.iter().position(|byte| *byte == b'\0') {
+        // SAFETY: `len < cap` and every byte before the NUL terminator was written as valid UTF-8 by ImGui.
         unsafe { buf.as_mut_vec().set_len(len) };
     }
-    changed
 }
 
+/// # Safety
+/// `data` must be the live callback record of an input whose `UserData` is a
+/// `MultilineUserData<F>`.
 unsafe extern "C" fn multiline_callback<F: FnMut(&mut MultilineCallbackData)>(
     data: *mut sys::ImGuiInputTextCallbackData,
 ) -> c_int {
     // SAFETY: ImGui passes our `MultilineUserData<F>` pointer and a live callback record.
     let event = unsafe { (*data).EventFlag as u32 };
+    // SAFETY: `UserData` was set to `ud.cast()` in `input_text_multiline` and outlives this callback.
     let user_data = unsafe { &mut *((*data).UserData.cast::<MultilineUserData<F>>()) };
     if event == sys::ImGuiInputTextFlags_CallbackResize {
-        let requested_size = unsafe { (*data).BufSize as usize };
-        let buffer = unsafe { &mut *user_data.buffer };
-        if requested_size > buffer.capacity() {
-            let additional = requested_size - buffer.len();
-            buffer.reserve(additional);
-            unsafe {
-                (*data).Buf = buffer.as_mut_ptr().cast::<c_char>();
-                (*data).BufDirty = true;
-            }
-        }
+        // SAFETY: `data` is a live resize callback record and `user_data.buffer` is uniquely owned here.
+        unsafe { resize_multiline_buffer(data, &mut *user_data.buffer) };
     } else if event == sys::ImGuiInputTextFlags_CallbackAlways {
         let mut view = MultilineCallbackData(data);
         (user_data.on_always)(&mut view);
     }
     0
+}
+
+/// # Safety
+/// `data` must be a valid, non-null `ImGuiInputTextCallbackData` pointer from Dear ImGui's
+/// `CallbackResize` invocation for `buffer`.
+unsafe fn resize_multiline_buffer(data: *mut sys::ImGuiInputTextCallbackData, buffer: &mut String) {
+    // SAFETY: caller guarantees `data` is a live `ImGuiInputTextCallbackData` record.
+    let requested_size = unsafe { (*data).BufSize as usize };
+    if requested_size > buffer.capacity() {
+        buffer.reserve(requested_size - buffer.len());
+        // SAFETY: `buffer` now owns at least `requested_size` bytes and `data` is exclusively borrowed.
+        unsafe {
+            (*data).Buf = buffer.as_mut_ptr().cast::<c_char>();
+            (*data).BufDirty = true;
+        }
+    }
 }

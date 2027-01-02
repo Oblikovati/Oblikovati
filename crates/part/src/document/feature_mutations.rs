@@ -1,11 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Feature-graph, model-state, visibility, and metadata mutations on [`PartDocument`].
 
-use super::{PartDocument, PartFeatureGraph, invariants, model_states, validation_err};
+use super::{PartDocument, PartFeatureGraph, invariants, validation_err};
 use crate::{
-    feature::{AuthoredFeature, FeatureId, part::PartFeatureDefinition},
+    feature::{
+        AuthoredFeature, FeatureId, part::PartFeatureDefinition,
+        work_geometry::WorkPlaneDisplaySettings,
+    },
     ipart_factory::IpartFactory,
     origin_visibility::OriginItem,
+    shape_generator::ShapeGeneratorStudy,
 };
 use oblikovati_foundation::{DomainError, NamedViewCamera};
 
@@ -92,51 +96,12 @@ impl PartDocument {
         self.validate_reads(&definition)?;
         let reads = definition.reads();
         self.features
-            .replace(id, definition, reads)
+            .release_grounded_plane(id)
+            .and_then(|()| self.features.replace(id, definition, reads))
             .map_err(|e| validation_err("replace feature", e))?;
         self.refresh_feature_reads()?;
         self.bump_generation();
         Ok(())
-    }
-
-    /// Delete a feature if unreferenced by downstream features or sketches, cleaning owned scalars.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_foundation::DatumFeatureId as FeatureId;
-    /// use oblikovati_part::PartDocument;
-    /// fn remove(doc: &mut PartDocument, id: FeatureId) {
-    ///     let _ = doc.delete_feature(id);
-    /// }
-    /// ```
-    pub fn delete_feature(&mut self, id: FeatureId) -> Result<(), DomainError> {
-        invariants::require_feature_unreferenced_by_sketches(id, &self.sketches)?;
-        let scalars = self.feature_owned_scalar_ids(id)?;
-        invariants::require_owned_scalars_unreferenced(
-            id,
-            &scalars,
-            &self.features,
-            &self.sketches,
-        )?;
-        self.features
-            .remove(id)
-            .map_err(|e| validation_err("delete feature", e))?;
-        self.extras.model_states.forget_feature(id.0);
-        self.remove_owned_scalars(&scalars)?;
-        self.bump_generation();
-        Ok(())
-    }
-
-    fn feature_owned_scalar_ids(&self, id: FeatureId) -> Result<Vec<u64>, DomainError> {
-        let feature = self
-            .features
-            .get(id)
-            .map_err(|e| validation_err("delete feature", e))?;
-        Ok(feature
-            .owned_scalars()
-            .iter()
-            .map(|b| b.parameter)
-            .collect())
     }
 
     /// Query effective suppression of `id` in the active model-state and iPart member.
@@ -210,9 +175,12 @@ impl PartDocument {
             ));
         }
         self.require_unique_feature_name(id, trimmed)?;
-        self.features
-            .rename(id, trimmed)
-            .map_err(|e| validation_err(format!("rename feature id {}", id.0), e))?;
+        let members = self.members_to_rename(id, trimmed);
+        for (id, name) in [(id, trimmed.to_owned())].into_iter().chain(members) {
+            self.features
+                .rename(id, &name)
+                .map_err(|e| validation_err(format!("rename feature id {}", id.0), e))?;
+        }
         self.bump_generation();
         Ok(())
     }
@@ -277,6 +245,7 @@ impl PartDocument {
     /// }
     /// ```
     pub fn add_model_state(&mut self, name: &str) -> Result<u64, DomainError> {
+        self.keep_live_properties()?;
         let id = self.allocate_id()?;
         self.extras
             .model_states
@@ -296,14 +265,12 @@ impl PartDocument {
     /// }
     /// ```
     pub fn set_active_model_state(&mut self, member_id: u64) -> Result<(), DomainError> {
+        self.keep_live_properties()?;
         self.extras
             .model_states
             .activate(member_id)
             .map_err(|e| validation_err("activate model state", e))?;
-        model_states::project_active_parameters(&self.extras.model_states, &mut self.parameters)?;
-        self.solve_dirty_sketches()?;
-        self.bump_generation();
-        Ok(())
+        self.project_active_model_state()
     }
 
     /// Toggle visibility of an Origin plane, axis, or center point.
@@ -320,6 +287,28 @@ impl PartDocument {
         self.bump_generation();
     }
 
+    /// Let an origin plane or an origin axis follow the size of the model in the view, or keep a
+    /// constant size.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{OriginItem, PartDocument};
+    /// let mut doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// doc.set_origin_auto_resize(OriginItem::XAxis, false);
+    /// assert!(doc.origin_fixed_sizes().contains(&OriginItem::XAxis));
+    /// ```
+    pub fn set_origin_auto_resize(&mut self, item: OriginItem, automatic: bool) {
+        let fixed = &mut self.extras.origin_fixed_sizes;
+        let changed = match automatic {
+            true => fixed.remove(&item),
+            false => fixed.insert(item),
+        };
+        if changed {
+            self.bump_generation();
+        }
+    }
+
     /// Toggle visibility of a user-authored work plane, work axis, or work point.
     ///
     /// # Example
@@ -334,6 +323,19 @@ impl PartDocument {
         self.features
             .set_datum_visible(id, visible)
             .map_err(|e| validation_err("datum visibility", e))?;
+        self.bump_generation();
+        Ok(())
+    }
+
+    /// Change the size that the view shows for the work plane `id` (#1851).
+    pub(crate) fn set_plane_display(
+        &mut self,
+        id: FeatureId,
+        settings: WorkPlaneDisplaySettings,
+    ) -> Result<(), DomainError> {
+        self.features
+            .set_plane_display(id, settings)
+            .map_err(|e| validation_err("plane display", e))?;
         self.bump_generation();
         Ok(())
     }
@@ -414,7 +416,8 @@ impl PartDocument {
         name: &str,
         camera: NamedViewCamera,
     ) -> Result<(), DomainError> {
-        self.extras
+        self.base
+            .metadata_mut()
             .named_views
             .capture(name, camera)
             .map_err(|e| validation_err("named view", e))?;
@@ -441,9 +444,9 @@ impl PartDocument {
     ///
     /// # Example
     /// ```no_run
-    /// use oblikovati_part::{IpartFactory, PartDocument};
-    /// fn attach(doc: &mut PartDocument, factory: Option<IpartFactory>) {
-    ///     doc.set_ipart_factory(factory);
+    /// use oblikovati_part::PartDocument;
+    /// fn copy_factory(source: &PartDocument, copy: &mut PartDocument) {
+    ///     copy.set_ipart_factory(source.ipart_factory().cloned());
     /// }
     /// ```
     pub fn set_ipart_factory(&mut self, factory: Option<IpartFactory>) {
@@ -459,17 +462,23 @@ impl PartDocument {
         self.bump_generation();
     }
 
-    fn validate_reads(&self, def: &PartFeatureDefinition) -> Result<(), DomainError> {
-        invariants::validate_feature_reads(def, &self.features, &self.sketches, &self.parameters)
+    /// Store or clear the persisted Shape Generator study attached to this part (#4424).
+    ///
+    /// # Examples
+    ///
+    /// ```no_run
+    /// use oblikovati_part::PartDocument;
+    /// fn clear_study(doc: &mut PartDocument) {
+    ///     doc.set_shape_generator_study(None);
+    /// }
+    /// ```
+    pub fn set_shape_generator_study(&mut self, study: Option<ShapeGeneratorStudy>) {
+        self.extras.shape_generator = study;
+        self.bump_generation();
     }
 
-    fn remove_owned_scalars(&mut self, scalars: &[u64]) -> Result<(), DomainError> {
-        for &param_id in scalars {
-            self.parameters
-                .remove_for_owner(param_id)
-                .map_err(|e| validation_err("remove owned scalar", e))?;
-        }
-        Ok(())
+    fn validate_reads(&self, def: &PartFeatureDefinition) -> Result<(), DomainError> {
+        invariants::validate_feature_reads(def, &self.features, &self.sketches, &self.parameters)
     }
 
     pub(super) fn refresh_feature_reads(&mut self) -> Result<(), DomainError> {

@@ -30,21 +30,25 @@ impl<F: DocumentFiles> Workspace<F> {
             return step;
         }
         let (mut chain, placed) = self.place_segments(&values);
-        let error = match placed {
+        let error = self.record_line_placement(placed);
+        if chain.is_empty() {
+            chain = picks(&values, POINTS)[..1].to_vec();
+        }
+        self.continue_line(chain, CommandLineResult { error, ..step })
+    }
+
+    fn record_line_placement(&mut self, placed: Result<(), WorkspaceError>) -> String {
+        match placed {
             Ok(()) => {
                 self.state.repl.record_commit_message("Line");
                 String::new()
             }
-            Err(cause) => cause.to_string(),
-        };
-        if !error.is_empty() {
-            self.state.repl.record_rejection(&error);
+            Err(cause) => {
+                let error = cause.to_string();
+                self.state.repl.record_rejection(&error);
+                error
+            }
         }
-        if chain.is_empty() {
-            // Without a segment in the sketch, the command keeps the pick that started it.
-            chain = picks(&values, POINTS)[..1].to_vec();
-        }
-        self.continue_line(chain, CommandLineResult { error, ..step })
     }
 
     /// The word Undo in the active Line command removes the last segment from the sketch. `None`
@@ -52,27 +56,29 @@ impl<F: DocumentFiles> Workspace<F> {
     pub(crate) fn undo_line_segment(&mut self, line: &str) -> Option<CommandLineResult> {
         let values = self.line_values()?;
         let mut chain = picks(&values, CHAIN).to_vec();
-        let is_undo = line.trim().eq_ignore_ascii_case("undo");
-        if !is_undo || chain.len() < 2 || picks(&values, POINTS).len() > 1 {
+        if !can_undo_line_chain(line, &chain, &values) {
             return None;
         }
         let start = self.start_as_pick(&chain[0]);
-        let undone = self.state.undo_step();
-        let error = undone
-            .err()
-            .map_or_else(String::new, |cause| cause.to_string());
-        if error.is_empty() {
-            chain.pop();
-            // The first corner can go with the first segment, but the pick there stays.
-            if chain.len() == 1 && !self.has_corner(&chain[0]) {
-                chain = start.into_iter().collect();
+        let error = match self.state.undo_step() {
+            Ok(_) => {
+                self.pop_undone_corner(&mut chain, start);
+                String::new()
             }
-        }
+            Err(cause) => cause.to_string(),
+        };
         let step = CommandLineResult {
             error,
             ..Default::default()
         };
         Some(self.continue_line(chain, step))
+    }
+
+    fn pop_undone_corner(&self, chain: &mut Vec<String>, start: Option<String>) {
+        chain.pop();
+        if chain.len() == 1 && !self.has_corner(&chain[0]) {
+            *chain = start.into_iter().collect();
+        }
     }
 
     fn has_corner(&self, corner: &str) -> bool {
@@ -130,23 +136,41 @@ impl<F: DocumentFiles> Workspace<F> {
         values: &PanelValues,
         chain: &mut Vec<String>,
     ) -> Result<(), WorkspaceError> {
-        let refuse = |text: &str| WorkspaceError::Invalid(format!("line: expected {text}"));
-        let document = self.state.active_document_id();
-        let document = document.ok_or_else(|| refuse("an active document, got none"))?;
-        let tool = tool_of(LINE).ok_or_else(|| refuse("the command Sketch.Line"))?;
+        let document = self
+            .state
+            .active_document_id()
+            .ok_or_else(|| line_refuse("an active document, got none"))?;
+        let tool = tool_of(LINE).ok_or_else(|| line_refuse("the command Sketch.Line"))?;
         let made = self.state.on_sketch_owner(document, |state| {
             let sketch = edited_sketch(state, document)?;
             let usual = state.sketch_settings_of(document).over_constrained_behavior;
             place(state, (document, sketch), (tool, values), usual)
         })??;
-        let sketch = self.edited_geometry();
-        let sketch = sketch.ok_or_else(|| refuse("an open sketch, got none"))?;
+        self.append_made_corners(chain, made)
+    }
+
+    fn append_made_corners(
+        &self,
+        chain: &mut Vec<String>,
+        made: Vec<u64>,
+    ) -> Result<(), WorkspaceError> {
+        let sketch = self
+            .edited_geometry()
+            .ok_or_else(|| line_refuse("an open sketch, got none"))?;
         for segment in made.into_iter().map(SketchEntityId) {
             add_corner(chain, sketch, segment)
-                .ok_or_else(|| refuse(&format!("a line or an arc, got entity {segment:?}")))?;
+                .ok_or_else(|| line_refuse(&format!("a line or an arc, got entity {segment:?}")))?;
         }
         Ok(())
     }
+}
+
+fn can_undo_line_chain(line: &str, chain: &[String], values: &PanelValues) -> bool {
+    line.trim().eq_ignore_ascii_case("undo") && chain.len() >= 2 && picks(values, POINTS).len() <= 1
+}
+
+fn line_refuse(text: &str) -> WorkspaceError {
+    WorkspaceError::Invalid(format!("line: expected {text}"))
 }
 
 /// Add the end of `segment` to the chain, and also its start when the chain is new.

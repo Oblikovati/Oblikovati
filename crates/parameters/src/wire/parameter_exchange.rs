@@ -2,13 +2,18 @@
 
 //! Parameter-set XML exchange kept behind the automation boundary.
 
-use crate::parameter::{ParameterCollection, ParameterState, ParameterValue};
+use crate::parameter::{ParameterCollection, ParameterState, ParameterValue, kind_name};
 use oblikovati_api::{
     Error,
     types::USER_PARAM,
     wire::{ParameterExportResult, ParameterImportArgs, ParameterImportResult},
 };
-use quick_xml::{Reader, de::from_str, events::Event, se::to_string};
+use quick_xml::{
+    Reader,
+    de::from_str,
+    events::Event,
+    se::{Serializer, to_string},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeSet;
 
@@ -23,6 +28,9 @@ struct ExchangeSet {
 struct ExchangeParameter {
     #[serde(rename = "@name")]
     name: String,
+    /// Only the file of the Parameters window has the kind; the API writes user parameters.
+    #[serde(rename = "@kind", default, skip_serializing_if = "String::is_empty")]
+    kind: String,
     #[serde(
         rename = "@valueType",
         default,
@@ -67,6 +75,32 @@ pub(super) fn export(
     Ok(ParameterExportResult { xml })
 }
 
+/// Render the parameters of each kind in a file; example: `export_file(&parameters, true)?`.
+pub(super) fn export_file(
+    parameters: &ParameterCollection<u64>,
+    key_only: bool,
+) -> Result<String, Error> {
+    let states = parameters.ids().iter().filter_map(|id| parameters.get(*id));
+    let states = states.filter(|state| state.annotations.is_key || !key_only);
+    let parameters = states
+        .map(|state| ExchangeParameter {
+            kind: kind_name(state.kind).unwrap_or_default().into(),
+            ..export_parameter(state)
+        })
+        .collect();
+    write_file(&ExchangeSet { parameters })
+}
+
+fn write_file(set: &ExchangeSet) -> Result<String, Error> {
+    let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n");
+    let mut writer = Serializer::new(&mut xml);
+    writer.indent(' ', 2);
+    set.serialize(writer)
+        .map_err(|error| Error(format!("parameter file: XML encoding failed: {error}")))?;
+    xml.push('\n');
+    Ok(xml)
+}
+
 /// Apply an XML document; example: `import(parameters, &mut alloc, request)?`.
 pub(super) fn import(
     parameters: &mut ParameterCollection<u64>,
@@ -75,15 +109,21 @@ pub(super) fn import(
 ) -> Result<ParameterImportResult, Error> {
     let set = parse(&request.xml)?;
     let mut result = ParameterImportResult::default();
-    for entry in set.parameters {
+    for entry in set.parameters.into_iter().filter(is_authored) {
         apply_entry(parameters, allocate, entry, &mut result)?;
     }
     Ok(result)
 }
 
+/// The geometry or a different document owns the other values, thus no file can set them.
+fn is_authored(entry: &ExchangeParameter) -> bool {
+    !matches!(entry.kind.as_str(), "reference" | "derived")
+}
+
 fn export_parameter(state: &ParameterState<u64>) -> ExchangeParameter {
     let mut entry = ExchangeParameter {
         name: state.name.clone(),
+        kind: String::new(),
         value_type: String::new(),
         expression: state.source.clone(),
         text: String::new(),
@@ -127,16 +167,8 @@ fn validate_root(xml: &str) -> Result<(), Error> {
     let mut reader = Reader::from_str(xml);
     loop {
         match reader.read_event() {
-            Ok(Event::Start(tag)) | Ok(Event::Empty(tag))
-                if tag.name().as_ref() == "parameters" =>
-            {
-                return Ok(());
-            }
-            Ok(Event::Start(tag)) | Ok(Event::Empty(tag)) => {
-                return Err(Error(format!(
-                    "parameters.import root {:?}: expected <parameters>",
-                    tag.name().as_ref()
-                )));
+            Ok(Event::Start(tag) | Event::Empty(tag)) => {
+                return check_root_tag(tag.name().as_ref());
             }
             Ok(Event::Eof) => {
                 return Err(Error(
@@ -144,13 +176,24 @@ fn validate_root(xml: &str) -> Result<(), Error> {
                 ));
             }
             Ok(_) => {}
-            Err(error) => {
-                return Err(Error(format!(
-                    "parameters.import XML {xml:?}: expected a parameter-set document: {error}"
-                )));
-            }
+            Err(err) => return Err(xml_parse_error(xml, err)),
         }
     }
+}
+
+fn xml_parse_error(xml: &str, error: impl std::fmt::Display) -> Error {
+    Error(format!(
+        "parameters.import XML {xml:?}: expected a parameter-set document: {error}"
+    ))
+}
+
+fn check_root_tag(name: &str) -> Result<(), Error> {
+    if name == "parameters" {
+        return Ok(());
+    }
+    Err(Error(format!(
+        "parameters.import root {name:?}: expected <parameters>"
+    )))
 }
 
 fn validate(set: &ExchangeSet) -> Result<(), Error> {

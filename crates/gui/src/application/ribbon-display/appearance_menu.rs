@@ -16,26 +16,31 @@ impl RibbonDisplayState {
         if submenu_row_pressed(ui, "Ribbon Appearance", submenu_open) {
             ui.open_popup(APPEARANCE_MENU);
         }
-        let at = [ui.item_rect_max()[0], ui.item_rect_min()[1]];
-        crate::widget_abi::next_window_position(ui, at);
+        crate::widget_abi::next_window_position(ui, [ui.item_rect_max()[0], ui.item_rect_min()[1]]);
         let Some(_list) = ui.popup_menu(APPEARANCE_MENU) else {
             return;
         };
-        self.retain_appearance_on_escape = self.context_title == Some(super::RibbonPanel::Create);
+        self.draw_appearance_choices(ui, customization);
+    }
+
+    fn draw_appearance_choices(
+        &mut self,
+        ui: &Ui,
+        customization: &mut crate::application::ribbon_customization::RibbonCustomization,
+    ) {
+        self.internal.retain_appearance_on_escape =
+            self.internal.context_title == Some(super::RibbonPanel::Create);
         self.capture_submenu_bounds(ui);
-        for appearance in RibbonAppearance::ALL {
-            if ui
-                .menu_row_config(appearance.label())
-                .selected(customization.appearance() == appearance)
-                .build()
-            {
-                customization.select_appearance(appearance);
+        for app in RibbonAppearance::ALL {
+            let selected = customization.appearance() == app;
+            if ui.menu_row_config(app.label()).selected(selected).build() {
+                customization.select_appearance(app);
                 self.finish_title_context_selection();
             }
         }
         if ui.menu_row("Reset Ribbon") {
             self.request_reset();
-            self.close_context_menu = true;
+            self.internal.close_context_menu = true;
         }
     }
 }

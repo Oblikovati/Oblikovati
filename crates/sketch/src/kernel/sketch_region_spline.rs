@@ -15,51 +15,69 @@ pub(super) fn closed_spline_region_pick_at(
 ) -> Result<Option<SketchRegionPick>, SketchRegionFailure> {
     let mut found: Option<SketchRegionPick> = None;
     for spline in sketch.splines() {
-        if excluded.contains(&spline.id())
-            || sketch
-                .is_explicit_construction(spline.id())
-                .unwrap_or(false)
-            || !is_closed_spline_loop(sketch, spline)
+        if let Some(pick) =
+            try_pick_closed_spline(sketch, spline, point, boundary_tolerance, excluded)?
         {
-            continue;
-        }
-        let ring = sample_closed_spline(sketch, spline.id())?;
-        if ring.len() < 3 {
-            continue;
-        }
-        let inside = point_in_ring(point, &ring);
-        let on_boundary =
-            boundary_tolerance > 0.0 && distance_to_ring(point, &ring) <= boundary_tolerance;
-        if !inside && !on_boundary {
-            continue;
-        }
-        let Some(pick) = measure_ring_pick(&ring) else {
-            continue;
-        };
-        if found
-            .as_ref()
-            .is_none_or(|best| pick.measure.area < best.measure.area)
-        {
-            found = Some(pick);
+            keep_smaller_pick(&mut found, pick);
         }
     }
     Ok(found)
 }
 
-fn is_closed_spline_loop(sketch: &Sketch2D, spline: &SketchSpline2D) -> bool {
-    if spline.closed() {
-        return spline.points().len() >= 3;
+fn keep_smaller_pick(best: &mut Option<SketchRegionPick>, pick: SketchRegionPick) {
+    if best
+        .as_ref()
+        .is_none_or(|b| pick.measure.area < b.measure.area)
+    {
+        *best = Some(pick);
     }
+}
+
+fn try_pick_closed_spline(
+    sketch: &Sketch2D,
+    spline: &SketchSpline2D,
+    point: [f64; 2],
+    boundary_tolerance: f64,
+    excluded: &[SketchEntityId],
+) -> Result<Option<SketchRegionPick>, SketchRegionFailure> {
+    if !is_eligible_closed_spline(sketch, spline, excluded) {
+        return Ok(None);
+    }
+    let ring = sample_closed_spline(sketch, spline.id())?;
+    let on_bdy = boundary_tolerance > 0.0 && distance_to_ring(point, &ring) <= boundary_tolerance;
+    if ring.len() < 3 || (!point_in_ring(point, &ring) && !on_bdy) {
+        return Ok(None);
+    }
+    Ok(measure_ring_pick(&ring))
+}
+
+fn is_eligible_closed_spline(
+    sketch: &Sketch2D,
+    spline: &SketchSpline2D,
+    excluded: &[SketchEntityId],
+) -> bool {
+    !excluded.contains(&spline.id())
+        && !sketch
+            .is_explicit_construction(spline.id())
+            .unwrap_or(false)
+        && is_closed_spline_loop(sketch, spline)
+}
+
+fn is_closed_spline_loop(sketch: &Sketch2D, spline: &SketchSpline2D) -> bool {
     let points = spline.points();
     if points.len() < 3 {
         return false;
     }
+    if spline.closed() {
+        return true;
+    }
     let (Some(&first), Some(&last)) = (points.first(), points.last()) else {
         return false;
     };
-    if first == last {
-        return true;
-    }
+    first == last || endpoints_coincident(sketch, first, last)
+}
+
+fn endpoints_coincident(sketch: &Sketch2D, first: SketchEntityId, last: SketchEntityId) -> bool {
     if !points_coincident_constrained(sketch, first, last) {
         return false;
     }
@@ -70,20 +88,9 @@ fn is_closed_spline_loop(sketch: &Sketch2D, spline: &SketchSpline2D) -> bool {
 }
 
 fn points_coincident_constrained(sketch: &Sketch2D, a: SketchEntityId, b: SketchEntityId) -> bool {
-    let mut visited = vec![a];
-    let mut stack = vec![a];
+    let (mut visited, mut stack) = (vec![a], vec![a]);
     while let Some(current) = stack.pop() {
-        for constraint in sketch.constraints() {
-            let PlanarConstraint::Coincident { points: [p, q] } = constraint.relation else {
-                continue;
-            };
-            let next = if p == current {
-                q
-            } else if q == current {
-                p
-            } else {
-                continue;
-            };
+        for next in coincident_neighbors(sketch, current) {
             if next == b {
                 return true;
             }
@@ -94,6 +101,18 @@ fn points_coincident_constrained(sketch: &Sketch2D, a: SketchEntityId, b: Sketch
         }
     }
     false
+}
+
+fn coincident_neighbors(sketch: &Sketch2D, current: SketchEntityId) -> Vec<SketchEntityId> {
+    sketch
+        .constraints()
+        .iter()
+        .filter_map(|c| match c.relation {
+            PlanarConstraint::Coincident { points: [p, q] } if p == current => Some(q),
+            PlanarConstraint::Coincident { points: [p, q] } if q == current => Some(p),
+            _ => None,
+        })
+        .collect()
 }
 
 fn sample_closed_spline(
@@ -153,43 +172,57 @@ fn point_segment_distance(p: [f64; 2], a: [f64; 2], b: [f64; 2]) -> f64 {
 }
 
 fn measure_ring_pick(ring: &[[f64; 2]]) -> Option<SketchRegionPick> {
-    let n = ring.len();
-    let mut twice_area = 0.0_f64;
-    let mut cx_sum = 0.0_f64;
-    let mut cy_sum = 0.0_f64;
-    let mut ixx0 = 0.0_f64;
-    let mut iyy0 = 0.0_f64;
-    let mut ixy0 = 0.0_f64;
-    let mut perimeter = 0.0_f64;
-    for i in 0..n {
-        let [x0, y0] = ring[i];
-        let [x1, y1] = ring[(i + 1) % n];
-        let cross = x0 * y1 - x1 * y0;
-        twice_area += cross;
-        cx_sum += (x0 + x1) * cross;
-        cy_sum += (y0 + y1) * cross;
-        ixx0 += (y0 * y0 + y0 * y1 + y1 * y1) * cross;
-        iyy0 += (x0 * x0 + x0 * x1 + x1 * x1) * cross;
-        ixy0 += (x0 * y1 + 2.0 * x0 * y0 + 2.0 * x1 * y1 + x1 * y0) * cross;
-        perimeter += (x1 - x0).hypot(y1 - y0);
-    }
+    let (twice_area, perimeter, cx_sum, cy_sum, ixx0, iyy0, ixy0) = ring_moments(ring);
     let area = 0.5 * twice_area.abs();
     if area <= crate::tolerances::SINGULARITY_TOL {
         return None;
     }
     let sign = if twice_area >= 0.0 { 1.0 } else { -1.0 };
-    let denom = 3.0 * twice_area;
-    let cx = cx_sum / denom;
-    let cy = cy_sum / denom;
-    let ixx = (sign * ixx0 / 12.0) - area * cy * cy;
-    let iyy = (sign * iyy0 / 12.0) - area * cx * cx;
-    let ixy = (sign * ixy0 / 24.0) - area * cx * cy;
-    Some(SketchRegionPick {
-        measure: SketchRegionMeasure {
-            area,
-            perimeter,
-            centroid: [cx, cy],
-        },
-        inertia: [ixx, iyy, ixy],
-    })
+    let [cx, cy] = [cx_sum, cy_sum].map(|sum| sum / (3.0 * twice_area));
+    let inertia = [
+        (sign * ixx0 / 12.0) - area * cy * cy,
+        (sign * iyy0 / 12.0) - area * cx * cx,
+        (sign * ixy0 / 24.0) - area * cx * cy,
+    ];
+    Some(ring_pick(ring, [area, perimeter, cx, cy], inertia))
+}
+
+fn ring_pick(
+    ring: &[[f64; 2]],
+    [area, perimeter, x, y]: [f64; 4],
+    inertia: [f64; 3],
+) -> SketchRegionPick {
+    let measure = SketchRegionMeasure {
+        area,
+        perimeter,
+        centroid: [x, y],
+    };
+    SketchRegionPick {
+        measure,
+        inertia,
+        outline: lines_of(ring),
+    }
+}
+
+/// The lines between the corners of a closed ring.
+fn lines_of(ring: &[[f64; 2]]) -> Vec<[[f64; 2]; 2]> {
+    let next = ring.iter().cycle().skip(1);
+    ring.iter().zip(next).map(|(a, b)| [*a, *b]).collect()
+}
+
+fn ring_moments(ring: &[[f64; 2]]) -> (f64, f64, f64, f64, f64, f64, f64) {
+    let (mut sa2, mut perim, mut cxs, mut cys, mut ixx, mut iyy, mut ixy) =
+        (0.0, 0.0, 0.0, 0.0, 0.0, 0.0, 0.0);
+    for i in 0..ring.len() {
+        let ([x0, y0], [x1, y1]) = (ring[i], ring[(i + 1) % ring.len()]);
+        let cross = x0 * y1 - x1 * y0;
+        sa2 += cross;
+        cxs += (x0 + x1) * cross;
+        cys += (y0 + y1) * cross;
+        ixx += (y0 * y0 + y0 * y1 + y1 * y1) * cross;
+        iyy += (x0 * x0 + x0 * x1 + x1 * x1) * cross;
+        ixy += (x0 * y1 + 2.0 * x0 * y0 + 2.0 * x1 * y1 + x1 * y0) * cross;
+        perim += (x1 - x0).hypot(y1 - y0);
+    }
+    (sa2, perim, cxs, cys, ixx, iyy, ixy)
 }

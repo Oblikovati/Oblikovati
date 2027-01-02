@@ -9,9 +9,41 @@ impl WebSession {
     /// Build a serializable UI state snapshot for the browser shell.
     /// Example: `let state = session.snapshot();`.
     pub fn snapshot(&self) -> WebStateSnapshot {
+        WebStateSnapshot {
+            active_document: self.workspace.active_document_id().map(|id| id.raw()),
+            documents: self.document_summaries(),
+            features: self.cached_features.clone(),
+            parameters: self.parameter_summaries(),
+            visible_bodies: self.visible_bodies,
+            triangle_count: self.current_scene.as_ref().map_or(0, |s| s.triangles.len()),
+            can_undo: self.can_undo(),
+            can_redo: self.can_redo(),
+            theme: self.theme,
+            perspective: self.viewport.camera_state().unwrap_or_default().perspective,
+            normal_debug: self.normal_debug,
+            camera: WebCameraSnapshot::from(self.viewport.camera_state().unwrap_or_default()),
+            device_name: self.runtime.device_name(),
+            active_workers: web_worker_pool_size(),
+            validation_errors: self.runtime.validation_errors().map_or(0, |v| v.len()),
+            status_message: self.status_message.clone(),
+        }
+    }
+
+    fn can_undo(&self) -> bool {
+        self.workspace
+            .active_document()
+            .is_some_and(|doc| doc.can_undo())
+    }
+
+    fn can_redo(&self) -> bool {
+        self.workspace
+            .active_document()
+            .is_some_and(|doc| doc.can_redo())
+    }
+
+    fn document_summaries(&self) -> Vec<WebDocumentSummary> {
         let active = self.workspace.active_document_id();
-        let documents = self
-            .workspace
+        self.workspace
             .documents()
             .iter()
             .map(|(&id, doc)| WebDocumentSummary {
@@ -20,9 +52,11 @@ impl WebSession {
                 active: active == Some(id),
                 dirty: doc.is_dirty(),
             })
-            .collect();
-        let parameters = self
-            .workspace
+            .collect()
+    }
+
+    fn parameter_summaries(&self) -> Vec<WebParameterSummary> {
+        self.workspace
             .active_parameter_rows()
             .into_iter()
             .map(|row| WebParameterSummary {
@@ -32,34 +66,7 @@ impl WebSession {
                 value: row.value,
                 unit: row.unit,
             })
-            .collect();
-        let (can_undo, can_redo) = self
-            .workspace
-            .active_document()
-            .map_or((false, false), |doc| (doc.can_undo(), doc.can_redo()));
-        let camera = self.viewport.camera_state().unwrap_or_default();
-        let validation_errors = self.runtime.validation_errors().map_or(0, |v| v.len());
-        WebStateSnapshot {
-            active_document: active.map(|id| id.raw()),
-            documents,
-            features: self.cached_features.clone(),
-            parameters,
-            visible_bodies: self.visible_bodies,
-            triangle_count: self
-                .current_scene
-                .as_ref()
-                .map_or(0, |scene| scene.triangles.len()),
-            can_undo,
-            can_redo,
-            theme: self.theme,
-            perspective: camera.perspective,
-            normal_debug: self.normal_debug,
-            camera: WebCameraSnapshot::from(camera),
-            device_name: self.runtime.device_name(),
-            active_workers: web_worker_pool_size(),
-            validation_errors,
-            status_message: self.status_message.clone(),
-        }
+            .collect()
     }
 
     /// Serialize the current UI state snapshot as JSON.

@@ -24,11 +24,7 @@ pub(super) fn scale_evaluation(
     model_scale: f64,
     blocks: &[ResidualBlock<'_>],
 ) -> Result<ScaledEvaluation, SolveError> {
-    let weights: Vec<RowScale> = evaluation
-        .sparse_jacobian()
-        .iter()
-        .map(|row| RowScale::new_sparse(row))
-        .collect();
+    let weights = row_weights(evaluation);
     let domains = equation_domains(evaluation, blocks);
     let residuals = scaled_residuals(evaluation, &weights, model_scale, &domains)?;
     let jacobian = working_jacobian(evaluation, &weights, model_scale, &domains)?;
@@ -39,6 +35,14 @@ pub(super) fn scale_evaluation(
         model_scale,
         domains,
     })
+}
+
+fn row_weights(evaluation: &ResidualEvaluation) -> Vec<RowScale> {
+    evaluation
+        .sparse_jacobian()
+        .iter()
+        .map(|row| RowScale::new_sparse(row))
+        .collect()
 }
 
 pub(super) fn scaled_residuals(
@@ -52,17 +56,22 @@ pub(super) fn scaled_residuals(
         .iter()
         .zip(weights)
         .zip(domains)
-        .map(|((&value, weight), domain)| {
-            checked(
-                match domain {
-                    ResidualTolerance::ModelRelative => weight.displacement(value, model_scale),
-                    ResidualTolerance::ModelLength => value / model_scale,
-                    ResidualTolerance::Unitless => value,
-                },
-                "normalized residual",
-            )
-        })
+        .map(|((&value, weight), &domain)| scale_residual(value, weight, model_scale, domain))
         .collect()
+}
+
+fn scale_residual(
+    value: f64,
+    weight: &RowScale,
+    model_scale: f64,
+    domain: ResidualTolerance,
+) -> Result<f64, SolveError> {
+    let raw = match domain {
+        ResidualTolerance::ModelRelative => weight.displacement(value, model_scale),
+        ResidualTolerance::ModelLength => value / model_scale,
+        ResidualTolerance::Unitless => value,
+    };
+    checked(raw, "normalized residual")
 }
 
 pub(super) fn norm(values: &[f64]) -> Result<f64, SolveError> {

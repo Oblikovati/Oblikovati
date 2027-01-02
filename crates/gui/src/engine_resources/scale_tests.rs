@@ -102,9 +102,10 @@ fn preferences_choose_text_scale_without_changing_the_stored_icon_factor() {
     let mut owner = GuiFrameEngine::new().unwrap();
     let mut request = scale_request(1., 1.);
     settle(&mut owner, &mut request);
-    owner.preferences.request();
+    owner.panels.preferences.request();
     settle(&mut owner, &mut request);
     let [minimum, maximum] = owner
+        .panels
         .preferences
         .scale_200_bounds
         .expect("200% control must be drawn");

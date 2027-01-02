@@ -12,9 +12,19 @@ use super::{
 use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_gui::{Sketch3DPanelKind, Sketch3DTriadAxis};
 use oblikovati_viewport::{
-    ViewRay, ViewportButton, ViewportEvent, ViewportInput, ViewportModifiers,
+    VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewRay, ViewportButton, ViewportEvent, ViewportInput,
+    ViewportModifiers,
 };
 use oblikovati_workspace::DocumentFiles;
+
+#[path = "sketch3d_face_curve.rs"]
+pub(super) mod face_curve;
+#[path = "sketch3d_face_curve_preview.rs"]
+mod face_curve_preview;
+#[path = "sketch3d_helix_preview.rs"]
+mod helix_preview;
+#[path = "sketch3d_pick_strokes.rs"]
+mod pick_strokes;
 
 /// The text that a selector shows for an item, and the position of the item.
 type SpatialPick = (String, [f64; 3]);
@@ -25,22 +35,60 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(kind) = self.sketch3d_panels.active_panel() else {
             return false;
         };
-        match event {
-            ViewportEvent::Input(ViewportInput::Motion { position, .. }) => {
-                self.drag_sketch3d_triad(*position)
-            }
-            ViewportEvent::Input(ViewportInput::Button {
-                button: ViewportButton::Left,
-                pressed: true,
+        let ViewportEvent::Input(input) = event else {
+            return false;
+        };
+        self.route_sketch3d_input(kind, input)
+    }
+
+    fn route_sketch3d_input(&mut self, kind: Sketch3DPanelKind, input: &ViewportInput) -> bool {
+        if kind == Sketch3DPanelKind::Transform {
+            return self.route_spatial_transform(input);
+        }
+        match input {
+            ViewportInput::Motion { position, .. } => self.drag_sketch3d_triad(*position),
+            ViewportInput::Button {
+                button,
+                pressed,
                 position,
                 modifiers,
-            }) => self.press_sketch3d(kind, *position, *modifiers),
-            ViewportEvent::Input(ViewportInput::Button {
-                button: ViewportButton::Left,
-                ..
-            }) => self.end_sketch3d_triad_drag().is_some(),
+            } => self.route_sketch3d_button(kind, *button, *pressed, *position, *modifiers),
             _ => false,
         }
+    }
+
+    fn route_sketch3d_button(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        button: ViewportButton,
+        pressed: bool,
+        position: [i32; 2],
+        modifiers: ViewportModifiers,
+    ) -> bool {
+        match (button, pressed) {
+            (ViewportButton::Left, true) => self.press_sketch3d(kind, position, modifiers),
+            (ViewportButton::Left, false) => self.end_sketch3d_triad_drag().is_some(),
+            (ViewportButton::Right, true) => self.right_press_sketch3d(kind, position),
+            _ => false,
+        }
+    }
+
+    fn right_press_sketch3d(&mut self, kind: Sketch3DPanelKind, position: [i32; 2]) -> bool {
+        if !matches!(
+            kind,
+            Sketch3DPanelKind::Spline | Sketch3DPanelKind::ControlPointSpline
+        ) {
+            return false;
+        }
+        if self.frame.popup_open || point_hits_any_widget(&self.frame.accessible_widgets, position)
+        {
+            return false;
+        }
+        if self.sketch3d_panels.selector_picks("points").len() >= 2 {
+            self.commit_sketch3d_panel(false);
+            return true;
+        }
+        false
     }
 
     fn drag_sketch3d_triad(&mut self, position: [i32; 2]) -> bool {
@@ -71,17 +119,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         {
             return false;
         }
-        let done = if modifiers.shift {
-            self.free_sketch3d_point(position).map(|(_, at)| {
-                self.begin_sketch3d_triad_drag(triad_axis_for_modifiers(modifiers), at);
-            })
-        } else {
-            self.click_sketch3d(kind, position)
-        };
-        if let Err(reason) = done {
+        if kind == Sketch3DPanelKind::CurveOnFace && self.end_face_curve_at(position) {
+            return true;
+        }
+        if let Err(reason) = self.apply_sketch3d_press(kind, position, modifiers) {
             self.status_message = reason;
         }
         true
+    }
+
+    fn apply_sketch3d_press(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        position: [i32; 2],
+        modifiers: ViewportModifiers,
+    ) -> Result<(), String> {
+        if modifiers.shift {
+            let (_, at) = self.free_sketch3d_point(position)?;
+            self.begin_sketch3d_triad_drag(triad_axis_for_modifiers(modifiers), at);
+            return Ok(());
+        }
+        self.click_sketch3d(kind, position)
     }
 
     fn click_sketch3d(
@@ -93,22 +151,58 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .active_sketch3d_selector()
             .ok_or_else(|| format!("{} has no selection field", kind.title()))?;
         let (item, at) = self.sketch3d_item(kind, &field, position)?;
-        let selected = self.sketch3d_panels.selector_picks(&field.id);
-        let mut rest: Vec<String> = selected.iter().map(|(_, item)| item.clone()).collect();
-        if field.id != "points" && rest.contains(&item) {
-            rest.retain(|selected| *selected != item);
-            self.apply_sketch3d_field_edit(&field.id, PanelValue::Selection(rest));
+        if field.id != "points" && self.deselect_sketch3d_pick(&field.id, &item) {
             return Ok(());
         }
         if kind == Sketch3DPanelKind::Circle {
-            // The second point of the command line is a direction, but a second click is a new center.
             self.apply_sketch3d_field_edit(&field.id, PanelValue::Selection(Vec::new()));
         }
         self.handle_sketch3d_viewport_pick(&item, at);
-        Ok(())
+        self.include_clicked_item(kind);
+        self.note_clicked_item(kind, &field.id, position, (&item, at));
+        self.start_face_curve_at(kind, &field.id, position)
     }
 
-    fn sketch3d_item(
+    fn note_clicked_item(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        field: &str,
+        position: [i32; 2],
+        (item, at): (&str, [f64; 3]),
+    ) {
+        self.note_mirrored_pick(field, position, item);
+        self.maybe_note_line_overlap_cue(kind, position, at);
+    }
+
+    fn maybe_note_line_overlap_cue(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        position: [i32; 2],
+        at: [f64; 3],
+    ) {
+        if kind == Sketch3DPanelKind::Line
+            && self.sketch3d_panels.selector_picks("points").len() == 1
+        {
+            self.note_overlapping_line_point_candidates(position, at);
+        }
+    }
+
+    fn deselect_sketch3d_pick(&mut self, field_id: &str, item: &str) -> bool {
+        let mut rest: Vec<String> = self
+            .sketch3d_panels
+            .selector_picks(field_id)
+            .iter()
+            .map(|(_, picked)| picked.clone())
+            .collect();
+        if !rest.iter().any(|picked| picked == item) {
+            return false;
+        }
+        rest.retain(|picked| picked != item);
+        self.apply_sketch3d_field_edit(field_id, PanelValue::Selection(rest));
+        true
+    }
+
+    pub(super) fn sketch3d_item(
         &mut self,
         kind: Sketch3DPanelKind,
         field: &SelectorSlot,
@@ -118,21 +212,101 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return self.point_on_selected_face(position);
         }
         let wanted = pick_kind(field);
-        let ((ray, spans), aperture) = self.pick_sight(position)?;
-        let line = [ray.origin, ray.direction];
-        let found = self
-            .workspace
-            .pick_spatial_item(wanted, line, &spans, aperture);
-        if let Some(item) = found.map_err(|cause| cause.to_string())? {
+        if let Some(item) = self.spatial_item_for(kind, field, position)? {
             return Ok(item);
         }
         if field.id == "points" {
-            return self.free_sketch3d_point(position);
+            return self.snap_or_free_sketch3d_point(kind, position);
         }
-        let (label, wanted) = (&field.label, kind_name(wanted));
-        Err(format!(
-            "{label}: no {wanted} at this point. Select a {wanted}."
-        ))
+        Err(missing_spatial_item(&field.label, wanted))
+    }
+
+    /// Mirror copies the points and the curves of the sketch, but not the edges of a body.
+    fn spatial_item_for(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        field: &SelectorSlot,
+        position: [i32; 2],
+    ) -> Result<Option<SpatialPick>, String> {
+        match (kind, field.id.as_str()) {
+            (Sketch3DPanelKind::Mirror, "entities") => self.pick_spatial_geometry(position),
+            _ => self.pick_spatial_at(pick_kind(field), position),
+        }
+    }
+
+    fn snap_or_free_sketch3d_point(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        position: [i32; 2],
+    ) -> Result<SpatialPick, String> {
+        if self.spatial_snap_object()
+            && let Some(snapped) = self.snap_sketch3d_point(kind, position)?
+        {
+            return Ok(snapped);
+        }
+        self.free_sketch3d_point(position)
+    }
+
+    fn snap_sketch3d_point(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        position: [i32; 2],
+    ) -> Result<Option<SpatialPick>, String> {
+        if matches!(
+            kind,
+            Sketch3DPanelKind::Line
+                | Sketch3DPanelKind::Spline
+                | Sketch3DPanelKind::ControlPointSpline
+        ) && let Some(planar) = self.snap_planar_point_at(position)?
+        {
+            return Ok(Some(planar));
+        }
+        if kind == Sketch3DPanelKind::Line {
+            return self.pick_spatial_at(SelectorKind::SketchEntity, position);
+        }
+        Ok(None)
+    }
+
+    fn snap_planar_point_at(&mut self, position: [i32; 2]) -> Result<Option<SpatialPick>, String> {
+        let ((ray, _), aperture) = self.pick_sight(position)?;
+        let visible_ids = self.visible_planar_sketch_ids();
+        if visible_ids.is_empty() {
+            return Ok(None);
+        }
+        let line = [ray.origin, ray.direction];
+        Ok(self
+            .frame
+            .sketches
+            .nearest_planar_point_on_ray(line, aperture, &visible_ids)
+            .map(|(sid, eid, at)| (format!("planar_point:{sid}:{eid}"), at)))
+    }
+
+    fn visible_planar_sketch_ids(&self) -> Vec<u64> {
+        self.workspace
+            .active_document()
+            .and_then(|d| d.as_part())
+            .map(|p| {
+                p.document()
+                    .sketches()
+                    .sketches()
+                    .iter()
+                    .filter(|s| s.visible())
+                    .map(|s| s.id().0)
+                    .collect()
+            })
+            .unwrap_or_default()
+    }
+
+    pub(super) fn pick_spatial_at(
+        &mut self,
+        wanted: SelectorKind,
+        position: [i32; 2],
+    ) -> Result<Option<SpatialPick>, String> {
+        let ((ray, spans), aperture) = self.pick_sight(position)?;
+        let line = [ray.origin, ray.direction];
+        self.workspace
+            .pick_spatial_item(wanted, line, &spans, aperture)
+            .map_err(|cause| cause.to_string())
     }
 
     /// The parameters of a position on the selected face, which is the input of the command.
@@ -151,6 +325,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok((format!("uv:{u},{v}"), hit.point))
     }
 
+    /// The panel refuses a field that it does not have.
+    pub(super) fn set_shown_sketch3d_field(&mut self, field_id: &str, value: &PanelValue) -> bool {
+        let panel = self.shell.property_panel_mut();
+        let is_known = panel.edit_field(field_id, value.clone()).is_some();
+        if is_known {
+            panel.clear_diagnostics();
+        }
+        is_known
+    }
+
+    pub(super) fn sync_sketch3d_selection_field(&mut self, field_id: &str, value: &PanelValue) {
+        let PanelValue::Selection(refs) = value else {
+            return;
+        };
+        let max_count = self
+            .shell
+            .property_panel()
+            .active_spec()
+            .and_then(|s| {
+                super::sketch3d_panels_commit::selector_slots(s)
+                    .into_iter()
+                    .find(|c| c.id == field_id)
+            })
+            .and_then(|c| c.max_count);
+        self.sketch3d_panels
+            .set_selector_picks(field_id, refs, max_count);
+    }
+
     /// The selected items in the text of a panel item; a point is its position.
     pub(super) fn sketch3d_outlined_items(&self) -> Vec<String> {
         let fields = self.sketch3d_panels.all_selector_picks().iter();
@@ -166,8 +368,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn free_sketch3d_point(&self, position: [i32; 2]) -> Result<SpatialPick, String> {
         let (ray, _) = self.view_line_at(position)?;
         let last = self.sketch3d_panels.selector_picks("points").last();
-        let at = point_facing_view(&ray, last.map_or([0.0; 3], |(at, _)| *at))
-            .ok_or("Points: the work plane is behind the camera at this point")?;
+        let base = last.map_or([0.0; 3], |(at, _)| *at);
+        let at = match self.selected_guide_plane() {
+            Some(normal) => point_on_selected_plane(&ray, normal, base)?,
+            None => point_facing_view(&ray, base)
+                .ok_or("Points: the work plane is behind the camera at this point")?,
+        };
         Ok((position_text(at), at))
     }
 }
@@ -177,12 +383,32 @@ fn position_text([x, y, z]: [f64; 3]) -> String {
 }
 
 /// The 3D sketch commands name their own curves by number, thus an edge of a body is no input.
+fn missing_spatial_item(label: &str, wanted: SelectorKind) -> String {
+    let wanted = kind_name(wanted);
+    format!("{label}: no {wanted} at this point. Select a {wanted}.")
+}
+
 fn pick_kind(field: &SelectorSlot) -> SelectorKind {
     match field.id.as_str() {
         "spline" | "curve" | "curves" | "lines" | "entities" => SelectorKind::SketchEntity,
         "secondSet" => SelectorKind::WorkPlane,
         _ => field.kind,
     }
+}
+
+/// The position on the plane that the user selected with Shift+Space. A small move of the pointer
+/// would be a very large distance on a plane that the view shows as a line.
+fn point_on_selected_plane(
+    ray: &ViewRay,
+    normal: usize,
+    base: [f64; 3],
+) -> Result<[f64; 3], String> {
+    let is_line = ray.direction[normal].abs() < VIEWPORT_PROJECTION_MIN_NORMAL_COSINE;
+    let at = point_on_level(ray, normal, base).filter(|_| !is_line);
+    at.ok_or_else(|| {
+        let plane = ["YZ", "XZ", "XY"][normal];
+        format!("Points: the view shows the {plane} plane as a line. Press Shift+Space for a different plane")
+    })
 }
 
 /// The position on the principal plane through `base` that is nearest to a right angle to the view.

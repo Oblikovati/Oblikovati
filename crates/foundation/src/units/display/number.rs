@@ -34,6 +34,7 @@ pub(super) fn converted(value: f64) -> String {
     shortest(near.next().unwrap_or(value))
 }
 
+/// Format `value` with `precision` fixed fractional digits, rejecting excessive precisions.
 pub fn fixed(value: f64, precision: i64) -> Result<String, UnitError> {
     // Keep output work bounded independently of the persisted preference (#3654).
     const MAX_FORMAT_DIGITS: i64 = 1_000_000;
@@ -61,6 +62,7 @@ fn above_tie(value: f64, precision: usize) -> Option<f64> {
     format!("{start}6").parse().ok()
 }
 
+/// Append a non-empty `unit` suffix to a formatted numeric string.
 pub fn with_unit(value: String, unit: &str) -> String {
     if unit.is_empty() {
         return value;
@@ -84,6 +86,7 @@ pub(super) fn round_scaled(value: f64, scale: f64) -> Result<f64, UnitError> {
     finite(value * scale).map(|scaled| scaled.round() / scale)
 }
 
+/// Quantize `value.abs()` to integer ticks at `scale`, failing if it exceeds exact `f64` integer range.
 pub fn ticks(value: f64, scale: u64) -> Result<u64, UnitError> {
     let rounded = finite(value.abs() * scale as f64)?.round();
     // Exact integer range of binary64; refuse lossy/saturating integer display casts.

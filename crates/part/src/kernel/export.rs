@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Files of certified shapes. STEP and IGES carry the exact B-rep; STL, OBJ, PLY, and 3MF are
-//! tessellated.
+//! Files of certified shapes. STEP and IGES carry the exact B-rep; STL, OBJ, PLY, 3MF, and glTF
+//! are tessellated.
 use super::{checked_shape::kernel_parallel_enabled, kernel_messages::report_only_warnings};
-use exchange_document::exchange_document;
+use exchange_document::{ExchangeDocument, exchange_document};
 use martensite_tkbrep::{
     brep::BRepTool,
     topexp::Explorer,
@@ -67,6 +67,11 @@ pub enum ExportFormat {
     ThreeMf {
         limits: FacetLimits,
     },
+    /// `binary` writes a `.glb` container; without it, `.gltf` JSON with an embedded data URI.
+    Gltf {
+        binary: bool,
+        limits: FacetLimits,
+    },
 }
 
 /// The complete contents of one exported file; the triangle count of an exact format is zero.
@@ -101,24 +106,31 @@ pub(crate) fn encode_model(
     format: ExportFormat,
 ) -> Result<EncodedShapes, String> {
     let exchange = exchange_document(model)?;
-    let document = &exchange.document;
     let Some(limits) = format.facet_limits() else {
-        return encode_exact(document, format).map(exact);
+        return encode_exact(&exchange.document, format).map(exact);
     };
     tessellate(&exchange.shape, limits)?;
-    let bytes = match format {
-        ExportFormat::Obj { .. } => mesh_files::encode_obj(document),
-        ExportFormat::Ply { .. } => mesh_files::encode_ply(document),
-        ExportFormat::ThreeMf { .. } => mesh_files::encode_3mf(document),
+    let bytes = encode_mesh_format(&exchange, format)?;
+    Ok(EncodedShapes {
+        bytes,
+        triangle_count: triangle_count(&exchange.shape)?,
+    })
+}
+
+fn encode_mesh_format(
+    exchange: &ExchangeDocument,
+    format: ExportFormat,
+) -> Result<Vec<u8>, String> {
+    match format {
+        ExportFormat::Obj { .. } => mesh_files::encode_obj(&exchange.document),
+        ExportFormat::Ply { .. } => mesh_files::encode_ply(&exchange.document),
+        ExportFormat::ThreeMf { .. } => mesh_files::encode_3mf(&exchange.document),
+        ExportFormat::Gltf { binary, .. } => mesh_files::encode_gltf(&exchange.document, binary),
         _ => encode_stl(
             &exchange.shape,
             matches!(format, ExportFormat::Stl { ascii: true, .. }),
         ),
-    };
-    Ok(EncodedShapes {
-        bytes: bytes?,
-        triangle_count: triangle_count(&exchange.shape)?,
-    })
+    }
 }
 
 impl ExportFormat {
@@ -128,7 +140,8 @@ impl ExportFormat {
             Self::Stl { limits, .. }
             | Self::Obj { limits }
             | Self::Ply { limits }
-            | Self::ThreeMf { limits } => Some(limits),
+            | Self::ThreeMf { limits }
+            | Self::Gltf { limits, .. } => Some(limits),
         }
     }
 }
@@ -149,23 +162,39 @@ fn encode_exact(
 fn encode_step(document: &Handle<TDocStdDocument>, schema: StepSchema) -> Result<Vec<u8>, String> {
     report_only_warnings();
     let text = |cause: Failure| format!("STEP export: {cause}");
-    let parameters = DeStepParameters {
+    let parameters = step_parameters(schema);
+    let mut writer = STEPCAFControlWriter::new().map_err(text)?;
+    let as_is = StepControlStepModelType::AS_IS;
+    let moved = writer.transfer_document_with(
+        document,
+        &parameters,
+        as_is,
+        None,
+        &ProgressRange::default(),
+    );
+    if !moved.map_err(text)? {
+        return Err("STEP transfer: expected a product for each part".into());
+    }
+    write_step_bytes(&mut writer)
+}
+
+fn step_parameters(schema: StepSchema) -> DeStepParameters {
+    DeStepParameters {
         write_schema: match schema {
             StepSchema::Ap203 => DeStepWriteModeStepSchema::AP203,
             StepSchema::Ap214 => DeStepWriteModeStepSchema::AP214_IS,
             StepSchema::Ap242 => DeStepWriteModeStepSchema::AP242_DIS,
         },
         ..DeStepParameters::default()
-    };
-    let mut writer = STEPCAFControlWriter::new().map_err(text)?;
-    let as_is = StepControlStepModelType::AS_IS;
-    let progress = ProgressRange::default();
-    let moved = writer.transfer_document_with(document, &parameters, as_is, None, &progress);
-    if !moved.map_err(text)? {
-        return Err("STEP transfer: expected a product for each part".into());
     }
+}
+
+fn write_step_bytes(writer: &mut STEPCAFControlWriter) -> Result<Vec<u8>, String> {
     let mut bytes = Vec::new();
-    match writer.write_stream(&mut bytes).map_err(text)? {
+    match writer
+        .write_stream(&mut bytes)
+        .map_err(|cause| format!("STEP export: {cause}"))?
+    {
         IFSelectReturnStatus::RetDone => Ok(bytes),
         status => Err(format!("STEP write returned {status:?}: expected RetDone")),
     }

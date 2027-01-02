@@ -50,22 +50,30 @@ impl ViewportWake {
         timeout: Option<Duration>,
     ) -> Result<ViewportReady, String> {
         let timeout = wait_timeout(timeout)?;
-        let mut descriptors: Vec<_> = sources
-            .iter()
-            .map(|source| PollFd::new(source, PollFlags::IN))
-            .collect();
-        descriptors.push(PollFd::new(&*self.descriptor, PollFlags::IN));
+        let mut descriptors = build_poll_fds(sources, &self.descriptor);
         if !poll_once(&mut descriptors, timeout.as_ref())? {
             return Ok(ViewportReady::default());
         }
         check_descriptors(&descriptors)?;
+        let native_events = descriptors[..sources.len()]
+            .iter()
+            .any(|d| d.revents().contains(PollFlags::IN));
         Ok(ViewportReady {
-            native_events: descriptors[..sources.len()]
-                .iter()
-                .any(|descriptor| descriptor.revents().contains(PollFlags::IN)),
+            native_events,
             worker_wake: self.consume()?,
         })
     }
+}
+
+fn build_poll_fds<'a>(
+    sources: &'a [BorrowedFd<'a>],
+    wake_fd: &'a rustix::fd::OwnedFd,
+) -> Vec<PollFd<'a>> {
+    sources
+        .iter()
+        .map(|s| PollFd::new(s, PollFlags::IN))
+        .chain(std::iter::once(PollFd::new(wake_fd, PollFlags::IN)))
+        .collect()
 }
 fn wait_timeout(timeout: Option<Duration>) -> Result<Option<Timespec>, String> {
     timeout

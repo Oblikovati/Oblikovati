@@ -32,6 +32,9 @@ pub(crate) struct StepSpec {
     pub(crate) summary: fn(&InitialPanelValues) -> [String; 2],
     /// The list can have no steps, thus its fields are not in the panel at the start.
     pub(crate) is_optional: bool,
+    /// Show a list that has one step. That step is also in the fields, thus a panel in which most
+    /// features have one step can omit it.
+    pub(crate) lists_one: bool,
 }
 
 impl RowSpec {
@@ -75,25 +78,29 @@ impl RowSpec {
         place: &str,
         value: &PanelValue,
     ) -> Result<(), String> {
-        let refuse =
-            || format!("table edit {place:?} {value:?}: expected a cell or an existing row");
         if place == "add" {
             rows.push((self.new_row)(rows));
             return Ok(());
         }
-        let (row, column) = place.split_once('/').unwrap_or((place, ""));
-        let row: usize = row.parse().map_err(|_| refuse())?;
-        match value {
-            PanelValue::Choice(action) if action == REMOVE && row < rows.len() => {
-                remove_row(rows, row)
-            }
-            PanelValue::Text(text) => {
-                let cell = cell_at(rows, row, column).ok_or_else(refuse)?;
-                text.clone_into(cell);
-                Ok(())
-            }
-            _ => Err(refuse()),
+        edit_row_cell(rows, place, value)
+    }
+}
+
+fn edit_row_cell(
+    rows: &mut Vec<Vec<String>>,
+    place: &str,
+    value: &PanelValue,
+) -> Result<(), String> {
+    let refuse = || format!("table edit {place:?} {value:?}: expected a cell or an existing row");
+    let (row, column) = place.split_once('/').unwrap_or((place, ""));
+    let row: usize = row.parse().map_err(|_| refuse())?;
+    match value {
+        PanelValue::Choice(action) if action == REMOVE && row < rows.len() => remove_row(rows, row),
+        PanelValue::Text(text) => {
+            text.clone_into(cell_at(rows, row, column).ok_or_else(refuse)?);
+            Ok(())
         }
+        _ => Err(refuse()),
     }
 }
 
@@ -142,30 +149,49 @@ impl StepSpec {
 
     pub(crate) fn controls(&self, id: &str, values: &InitialPanelValues) -> Vec<PanelControlSpec> {
         let list = self.steps(id, values);
-        let rows = list.steps.iter().enumerate().map(|(at, step)| {
-            let row = format!("{id}/{at}");
-            let mark = if at == list.active { "> " } else { "" };
-            let [kind, size] = (self.summary)(step);
-            let texts = [format!("{mark}{kind}"), size].into_iter().enumerate();
-            let cells = texts.map(|(column, text)| PanelControlSpec::Note {
-                id: format!("{row}/{column}"),
-                text,
-            });
-            let cells = cells.collect();
-            (row, cells)
-        });
-        let titles = self.titles.map(str::to_owned).to_vec();
-        let actions: &[&str] = match self.can_remove(&list) {
-            false => &[EDIT],
-            true => &[EDIT, REMOVE],
-        };
-        if list.steps.is_empty() {
+        if list.steps.is_empty() || (list.steps.len() == 1 && !self.lists_one) {
             return vec![add_button(id, self.add_label)];
         }
+        let rows = self.step_rows(id, &list);
+        let titles = self.titles.map(str::to_owned).to_vec();
+        let actions: &[&str] = if self.can_remove(&list) {
+            &[EDIT, REMOVE]
+        } else {
+            &[EDIT]
+        };
         vec![
-            table(id, titles, rows.collect(), actions),
+            table(id, titles, rows, actions),
             add_button(id, self.add_label),
         ]
+    }
+
+    fn step_rows(&self, id: &str, list: &Steps) -> Vec<(String, Vec<PanelControlSpec>)> {
+        list.steps
+            .iter()
+            .enumerate()
+            .map(|(at, step)| self.step_row(id, at, at == list.active, step))
+            .collect()
+    }
+
+    fn step_row(
+        &self,
+        id: &str,
+        at: usize,
+        is_active: bool,
+        step: &InitialPanelValues,
+    ) -> (String, Vec<PanelControlSpec>) {
+        let row = format!("{id}/{at}");
+        let mark = if is_active { "> " } else { "" };
+        let [kind, size] = (self.summary)(step);
+        let cells = [format!("{mark}{kind}"), size]
+            .into_iter()
+            .enumerate()
+            .map(|(column, text)| PanelControlSpec::Note {
+                id: format!("{row}/{column}"),
+                text,
+            })
+            .collect();
+        (row, cells)
     }
 
     fn can_remove(&self, list: &Steps) -> bool {
@@ -181,26 +207,59 @@ impl StepSpec {
         value: &PanelValue,
     ) -> Result<(), String> {
         let mut list = self.steps(id, values);
-        let row = place.parse().ok().filter(|row| *row < list.steps.len());
-        match (place, row, value) {
-            ("add", ..) => {
-                list.steps.push(InitialPanelValues::new());
-                list.active = list.steps.len() - 1;
-            }
-            (_, Some(row), PanelValue::Choice(action)) if action == EDIT => list.active = row,
-            (_, Some(row), PanelValue::Choice(action))
-                if action == REMOVE && self.can_remove(&list) =>
-            {
-                list.remove(row);
-            }
-            _ => {
-                return Err(format!(
-                    "list edit {place:?} {value:?}: expected an existing row, and one row must stay"
-                ));
-            }
-        }
+        self.apply_step_edit(&mut list, place, value)?;
         self.show(id, values, &list);
         Ok(())
+    }
+
+    fn apply_step_edit(
+        &self,
+        list: &mut Steps,
+        place: &str,
+        value: &PanelValue,
+    ) -> Result<(), String> {
+        if place == "add" {
+            list.steps.push(InitialPanelValues::new());
+            list.active = list.steps.len() - 1;
+            return Ok(());
+        }
+        self.apply_row_action(list, place, value)
+    }
+
+    fn apply_row_action(
+        &self,
+        list: &mut Steps,
+        place: &str,
+        value: &PanelValue,
+    ) -> Result<(), String> {
+        let row = place.parse().ok().filter(|row| *row < list.steps.len());
+        match (row, value) {
+            (Some(r), PanelValue::Choice(a)) if a == EDIT => list.active = r,
+            (Some(r), PanelValue::Choice(a)) if a == REMOVE && self.can_remove(list) => {
+                list.remove(r)
+            }
+            _ => {
+                let msg = "expected an existing row, and one row must stay";
+                return Err(format!("list edit {place:?} {value:?}: {msg}"));
+            }
+        }
+        Ok(())
+    }
+
+    /// Put the fields of the panel into the active step of the list.
+    pub(crate) fn store_active(&self, id: &str, values: &mut InitialPanelValues) {
+        let list = self.steps(id, values);
+        self.show(id, values, &list);
+    }
+
+    /// Put the active step of the list into the fields of the panel.
+    pub(crate) fn show_stored(&self, id: &str, values: &mut InitialPanelValues) {
+        let Some(PanelValue::Text(text)) = values.get(id) else {
+            return;
+        };
+        if let Some(list) = read_steps(text) {
+            self.show(id, values, &list);
+        }
     }
 
     /// Put the active step into the fields, and all steps into the value of the list.

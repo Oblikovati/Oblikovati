@@ -26,13 +26,16 @@ pub(crate) const RULED_SURFACE: ArgTable = ArgTable {
         "flangeMode",
         "filletRadius",
     ],
-    boolean: &["flip"],
+    boolean: &["flip", "automaticEdgeChain"],
     list: &["edgeRefs", "direction", "pullDirection"],
     object: &["curve"],
     ..NO_ARGS
 };
 
 pub(crate) const NETWORK_SURFACE: ArgTable = ArgTable {
+    integer: &["degreeU", "rebuildSpans"],
+    text: &["topology", "crownMode", "crownValue", "crownShape"],
+    boolean: &["crownFlip", "explicitControl", "bezier"],
     list: &["uCurves", "vCurves", "uCurveRefs", "vCurveRefs"],
     ..NO_ARGS
 };
@@ -40,7 +43,7 @@ pub(crate) const NETWORK_SURFACE: ArgTable = ArgTable {
 pub(crate) const FILL_SURFACE: ArgTable = ArgTable {
     integer: &["sides"],
     text: &["continuity"],
-    list: &["surfaceKeys"],
+    list: &["surfaceKeys", "boundaryContinuities"],
     ..NO_ARGS
 };
 
@@ -70,9 +73,26 @@ pub(crate) const SURFACE_FILLET: ArgTable = ArgTable {
         "continuity",
         "formFactor",
         "trimType",
+        "constructionType",
+        "contactWidth",
+        "chordMode",
+        "curvatureSide",
+        "crownMode",
+        "crownValue",
+        "minimumRadius",
+        "spanRule",
     ],
+    integer: &["maxSpans"],
+    number: &["rangeStart", "rangeEnd"],
     boolean: &["flipNormalA", "flipNormalB"],
-    list: &["setA", "setB"],
+    list: &["setA", "setB", "radiusStations"],
+    object: &["flowControl"],
+    limited: &[
+        ("flowControl", &["free"]),
+        ("rangeStart", &["0"]),
+        ("rangeEnd", &["1"]),
+        ("minimumRadius", &[]),
+    ],
     ..NO_ARGS
 };
 
@@ -89,6 +109,7 @@ pub(crate) const EXTEND: ArgTable = ArgTable {
     text: &[
         "edgeRef",
         "distance",
+        "percent",
         "extentType",
         "targetRef",
         "extensionType",
@@ -100,8 +121,26 @@ pub(crate) const EXTEND: ArgTable = ArgTable {
 };
 
 pub(crate) const ALIGN_SURFACE: ArgTable = ArgTable {
-    integer: &["masterFeatureId", "slaveFeatureId"],
+    integer: &[
+        "masterFeatureId",
+        "slaveFeatureId",
+        "blendRows",
+        "explicitDegree",
+        "explicitSpans",
+    ],
+    number: &["partialStart", "partialEnd"],
+    boolean: &["lockPositionRow", "lockTangentRow"],
+    list: &["alignmentVector"],
     text: &[
+        "modify",
+        "alignmentType",
+        "positionInfluence",
+        "partialMode",
+        "interiorAllowed",
+        "startSkew",
+        "endSkew",
+        "tangentScaleStart",
+        "tangentScaleEnd",
         "masterFaceKey",
         "masterEdgeKey",
         "slaveFaceKey",
@@ -110,7 +149,18 @@ pub(crate) const ALIGN_SURFACE: ArgTable = ArgTable {
         "tangentScale",
         "curvatureScale",
     ],
-    choice: &[("modifyMode", &["edge", "project"])],
+    choice: &[
+        ("modifyMode", &["edge", "project"]),
+        ("intersection", &["fixed", "free"]),
+    ],
+    limited: &[
+        ("modify", &["slave", "master", "both"]),
+        ("alignmentType", &["default", "colinear", "directional"]),
+        ("partialMode", &["off", "general"]),
+        ("interiorAllowed", &["both"]),
+        ("startSkew", &["0"]),
+        ("endSkew", &["0"]),
+    ],
     ..NO_ARGS
 };
 
@@ -186,19 +236,22 @@ pub(crate) const DEFORM: ArgTable = ArgTable {
 
 pub(crate) const FREEFORM_BOX: ArgTable = ArgTable {
     integer: &["level"],
-    text: &["sizeX", "sizeY", "sizeZ"],
+    text: &["sizeX", "sizeY", "sizeZ", "plane"],
+    boolean: &["symLength", "symWidth", "symHeight"],
     ..NO_ARGS
 };
 
 pub(crate) const FREEFORM_PLANE: ArgTable = ArgTable {
     integer: &["level"],
-    text: &["sizeX", "sizeY"],
+    text: &["sizeX", "sizeY", "plane"],
+    boolean: &["symLength", "symWidth"],
     ..NO_ARGS
 };
 
 pub(crate) const FREEFORM_QUAD_BALL: ArgTable = ArgTable {
     integer: &["level"],
-    text: &["radius"],
+    text: &["radius", "plane"],
+    boolean: &["symX", "symY", "symZ"],
     ..NO_ARGS
 };
 

@@ -138,6 +138,8 @@ fn vocabulary_invariants_hold_with_zero_duplicates_and_complete_coverage() {
         ("VIEWBASE", "Drawing.BaseView"),
         ("LINE3D", "Sketch3D.Line"),
         ("ZE", "View.ZoomAll"),
+        ("View.Front", "View.Orient.Front"),
+        ("View.Right", "View.Orient.Right"),
         ("UNDO", "edit.undo"),
         ("QSAVE", "file.save"),
     ] {

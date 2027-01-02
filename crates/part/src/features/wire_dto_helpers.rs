@@ -146,15 +146,24 @@ pub(crate) fn resolve_body_selector(
         return resolve_feature_body_key(evaluated, rest, trimmed, field);
     }
     if let Some(rest) = trimmed.strip_prefix("body/") {
-        let idx = rest
-            .parse::<i64>()
-            .map_err(|_| wire_err(field, format!("body/<index>, got {trimmed:?}")))?;
-        return body_key_in_evaluated(evaluated, idx, field);
+        return resolve_indexed_body_key(evaluated, rest, trimmed, field);
     }
     if let Ok(idx) = trimmed.parse::<i64>() {
         return body_key_in_evaluated(evaluated, idx, field);
     }
     decode_wire_ref(trimmed, field)
+}
+
+fn resolve_indexed_body_key(
+    evaluated: &EvaluatedPart,
+    rest: &str,
+    raw: &str,
+    field: &str,
+) -> Result<Vec<u8>, DomainError> {
+    let idx = rest
+        .parse::<i64>()
+        .map_err(|_| wire_err(field, format!("body/<index>, got {raw:?}")))?;
+    body_key_in_evaluated(evaluated, idx, field)
 }
 
 fn resolve_feature_body_key(
@@ -274,21 +283,28 @@ pub(crate) fn last_solid_body_key(
         .map_err(|e| wire_err(field, e))
 }
 
+fn body_owns_face(
+    body: &crate::kernel::NamedSolid,
+    evaluated: &EvaluatedPart,
+    face_key: &[u8],
+    field: &str,
+) -> Result<bool, DomainError> {
+    let keys = body
+        .face_reference_keys(evaluated.scope(), evaluated.document_guid())
+        .map_err(|e| wire_err(field, e))?;
+    Ok(keys.iter().any(|k| k.as_slice() == face_key))
+}
+
 /// Resolve the body reference key that owns `face_key` in `evaluated`.
 pub(crate) fn owner_body_for_face(
     evaluated: &EvaluatedPart,
     face_key: &[u8],
     field: &str,
 ) -> Result<Vec<u8>, DomainError> {
-    let scope = evaluated.scope();
-    let guid = evaluated.document_guid();
     for body in evaluated.evaluation().ordered_bodies() {
-        let keys = body
-            .face_reference_keys(scope, guid)
-            .map_err(|e| wire_err(field, e))?;
-        if keys.iter().any(|k| k.as_slice() == face_key) {
+        if body_owns_face(body, evaluated, face_key, field)? {
             return body
-                .body_reference_key(scope, guid)
+                .body_reference_key(evaluated.scope(), evaluated.document_guid())
                 .map(<[u8]>::to_vec)
                 .map_err(|e| wire_err(field, e));
         }
@@ -351,15 +367,17 @@ pub(crate) fn parse_thin_feature_value(
 }
 
 fn parse_positive_thin_cm(doc: &PartDocument, raw: &str, key: &str) -> Result<f64, DomainError> {
-    let cm = parse_length_str_cm(doc, key, raw)?
-        .ok_or_else(|| wire_err(format!("{key} {raw:?}"), "finite positive length"))?;
-    if !cm.is_finite() || cm <= 0.0 {
-        return Err(wire_err(format!("{key} {raw:?}"), "finite positive length"));
-    }
-    Ok(cm)
+    // A new feature keeps its size in a parameter, and the user must see the given value.
+    let sizes = doc.parameters();
+    let size = sizes.find(raw).and_then(|id| sizes.get(id));
+    let given = size.map_or(raw, |size| size.source.as_str());
+    parse_length_str_cm(doc, key, raw)?
+        .filter(|cm| cm.is_finite() && *cm > 0.0)
+        .ok_or_else(|| wire_err(format!("{key} {given:?}"), "finite positive length"))
 }
 
-/// Resolve a closed profile or, when `allow_open` is true, an open sketch chain (#4361).
+/// Resolve a closed profile or, when `allow_open` is true, an open sketch chain (#4361). The chains
+/// have the numbers after the last closed profile, thus each of them has one (#4432).
 pub(crate) fn resolve_open_or_closed_profile(
     doc: &PartDocument,
     sk: oblikovati_sketch::DocumentSketchId,
@@ -372,11 +390,18 @@ pub(crate) fn resolve_open_or_closed_profile(
         return Ok(region.selection());
     }
     if !allow_open {
-        let found = regions.map(|regions| regions.len());
-        let found = found.map_err(|cause| wire_err("sketch profiles", cause))?;
-        let expected = format!("valid discovered sketch profile below {found}");
-        return Err(wire_err(format!("profileIndex {idx}"), expected));
+        return Err(missing_closed_profile_err(regions, idx));
     }
+    let closed = regions.as_ref().map_or(0, Vec::len);
+    resolve_open_sketch_chain(doc, sk, idx - closed, exclude)
+}
+
+fn resolve_open_sketch_chain(
+    doc: &PartDocument,
+    sk: oblikovati_sketch::DocumentSketchId,
+    idx: usize,
+    exclude: Option<crate::sketch::SketchEntityId>,
+) -> Result<crate::feature::sketch_prism::SketchPrismSelection, DomainError> {
     let placed = doc
         .sketches()
         .get(sk)
@@ -385,6 +410,19 @@ pub(crate) fn resolve_open_or_closed_profile(
         .into_iter()
         .nth(idx)
         .ok_or_else(|| wire_err("profileIndex", "closed region or open sketch chain"))
+}
+
+fn missing_closed_profile_err<T, E: std::fmt::Display>(
+    regions: Result<Vec<T>, E>,
+    idx: usize,
+) -> DomainError {
+    match regions {
+        Ok(list) => wire_err(
+            format!("profileIndex {idx}"),
+            format!("valid discovered sketch profile below {}", list.len()),
+        ),
+        Err(cause) => wire_err("sketch profiles", cause),
+    }
 }
 
 pub(crate) fn vec3_from(raw: Option<&[f64]>, default: [f64; 3]) -> Result<[f64; 3], DomainError> {

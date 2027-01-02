@@ -12,19 +12,10 @@ pub(crate) fn highlight_new(
     ribbon_bottom: f32,
 ) -> bool {
     const MENU: &str = "##highlight-new-menu";
-    let clicked = if icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal {
-        let (position, size) = icons.appearance.cell(3);
-        icons.cursor(ui, origin, [156., position[1]]);
-        crate::widget_abi::button(ui, "Highlight New ▼", icons.cell(size))
-    } else {
-        let (position, size) = icons.appearance.cell(3);
-        icons.cursor(ui, origin, position);
-        icons.button(ui, "Highlight New", IconGlyph::Preferences, size)
-    };
+    let clicked = draw_highlight_new_trigger(ui, origin, icons);
     let trigger_hovered = ui.is_item_hovered();
     if clicked {
         ui.open_popup(MENU);
-        // Keep the menu clear of the main ribbon and above its expansion.
         let top = ui.item_rect_max()[1].max(ribbon_bottom);
         crate::widget_abi::next_window_position(ui, [ui.item_rect_min()[0], top]);
     }
@@ -35,6 +26,21 @@ pub(crate) fn highlight_new(
     trigger_hovered || ui.is_window_hovered()
 }
 
+fn draw_highlight_new_trigger(
+    ui: &Ui,
+    origin: [f32; 2],
+    icons: &crate::icons::GuiRibbonIcons,
+) -> bool {
+    let (position, size) = icons.appearance.cell(3);
+    if icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal {
+        icons.cursor(ui, origin, [156., position[1]]);
+        crate::widget_abi::button(ui, "Highlight New ▼", icons.cell(size))
+    } else {
+        icons.cursor(ui, origin, position);
+        icons.button(ui, "Highlight New", IconGlyph::Preferences, size)
+    }
+}
+
 pub(super) fn options(
     ui: &Ui,
     origin: [f32; 2],
@@ -42,57 +48,73 @@ pub(super) fn options(
     owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
     actions: &mut Vec<GuiShellAction>,
 ) -> bool {
-    let icons = owners.icons;
-    let normal = icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal;
-    let (position, size) = icons.appearance.cell(0);
+    let normal = owners.icons.appearance == crate::ribbon_command_layout::RibbonAppearance::Normal;
+    let (_, size) = owners.icons.appearance.cell(0);
     let options_size = if normal { [150., size[1]] } else { size };
-    icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(state.ui_scale.is_none());
-    let application = icons.button(
-        ui,
-        "Application Options",
-        IconGlyph::Preferences,
-        options_size,
-    );
-    if owners.tools_application_tip {
+    let application = draw_app_options_button(ui, origin, state, owners, options_size);
+    let document = draw_doc_settings_button(ui, (origin, options_size), state, owners, actions);
+    draw_customize_button(ui, origin, state, owners, normal);
+    application || document
+}
+
+fn draw_app_options_button(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    size: [f32; 2],
+) -> bool {
+    let icons = owners.icons;
+    icons.cursor(ui, origin, icons.appearance.cell(0).0);
+    let _dis = ui.begin_disabled(state.ui_scale.is_none());
+    let clicked = icons.button(ui, "Application Options", IconGlyph::Preferences, size);
+    if owners.tips.tools_application {
         crate::ribbon_key_tips::badge(ui, "OA");
     }
-    drop(disabled);
-    if application {
+    if clicked {
         owners.preferences.request();
     }
-    let (position, _) = icons.appearance.cell(1);
-    icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(
-        state.document_units.is_none() || state.transaction_open || owners.home_active,
-    );
-    let document = icons.button(
-        ui,
-        "Document Settings",
-        IconGlyph::Preferences,
-        options_size,
-    );
-    if owners.tools_document_tip {
+    clicked
+}
+
+fn draw_doc_settings_button(
+    ui: &Ui,
+    (origin, size): ([f32; 2], [f32; 2]),
+    state: &GuiCommandState,
+    owners: &crate::ribbon_panels::RibbonPanelOwners<'_>,
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
+    let icons = owners.icons;
+    icons.cursor(ui, origin, icons.appearance.cell(1).0);
+    let dis = state.document_units.is_none() || state.transaction_open || owners.home_active;
+    let _dis = ui.begin_disabled(dis);
+    let clicked = icons.button(ui, "Document Settings", IconGlyph::Preferences, size);
+    if owners.tips.tools_document {
         crate::ribbon_key_tips::badge(ui, "OD");
     }
-    drop(disabled);
-    if document {
+    if clicked {
         actions.push(crate::ShellPanelKind::DocumentSettings.open_action());
     }
-    let (mut position, size) = icons.appearance.cell(2);
-    if normal {
-        position[0] = 156.;
-    }
-    icons.cursor(ui, origin, position);
-    let disabled = ui.begin_disabled(
-        state.document_type != Some(oblikovati_api::types::DOCUMENT_PART) || owners.home_active,
-    );
-    let customize = icons.button(ui, "Customize", IconGlyph::Customize, size);
+    clicked
+}
+
+fn draw_customize_button(
+    ui: &Ui,
+    origin: [f32; 2],
+    state: &GuiCommandState,
+    owners: &mut crate::ribbon_panels::RibbonPanelOwners<'_>,
+    normal: bool,
+) {
+    let icons = owners.icons;
+    let (mut pos, size) = icons.appearance.cell(2);
+    pos[0] = if normal { 156. } else { pos[0] };
+    icons.cursor(ui, origin, pos);
+    let part = Some(oblikovati_api::types::DOCUMENT_PART);
+    let _dis = ui.begin_disabled(state.document_type != part || owners.home_active);
+    let clicked = icons.button(ui, "Customize", IconGlyph::Customize, size);
     owners
         .customization
-        .ribbon_button(ui, owners.active_tab, customize);
-    drop(disabled);
-    application || document
+        .ribbon_button(ui, owners.active_tab, clicked);
 }
 pub(super) fn find(
     ui: &Ui,

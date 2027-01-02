@@ -337,20 +337,19 @@ fn wrap_committed_solid(
     document: DocumentGuid,
     feature: FeatureId,
     primary_body: Vec<u8>,
-    committed_body: Shape,
+    shape: Shape,
 ) -> Result<NamedSolid, EvaluationFailure> {
-    let topology = BlendNamedTopology::from_wrapped_cylinder_preserving_body(
-        crate::kernel::PreservedDerivedBody {
-            history,
-            document,
-            feature,
-            primary_body,
-            deleted: Vec::new(),
-            shape: committed_body,
-            resolution: None,
-        },
-    )
-    .map_err(|cause| naming_err(feature, cause))?;
+    let body = crate::kernel::PreservedDerivedBody {
+        history,
+        document,
+        feature,
+        primary_body,
+        deleted: Vec::new(),
+        shape,
+        resolution: None,
+    };
+    let topology = BlendNamedTopology::from_wrapped_cylinder_preserving_body(body)
+        .map_err(|cause| naming_err(feature, cause))?;
     Ok(NamedSolid::Derived(Box::new(topology)))
 }
 

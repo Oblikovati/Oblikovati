@@ -16,33 +16,44 @@ pub(super) fn dispatch(
     lparam: LPARAM,
 ) -> Option<LRESULT> {
     let position = [lparam as i16 as i32, (lparam >> 16) as i16 as i32];
-    let event = match msg {
+    match msg {
+        WM_LBUTTONDOWN | WM_LBUTTONUP | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_RBUTTONDOWN
+        | WM_RBUTTONUP => return Some(button(events, hwnd, msg, wparam, position)),
+        WM_CAPTURECHANGED | WM_CANCELMODE => return handle_capture_lost(events),
+        _ => {}
+    }
+    if let Some(ev) = translate_input_message(events, hwnd, msg, wparam, lparam, position)? {
+        events.push(ViewportEvent::Input(ev));
+    }
+    // Preserve native system shortcuts such as Alt+F4 and Alt+Space.
+    (!matches!(msg, WM_SYSKEYDOWN | WM_SYSKEYUP)).then_some(0)
+}
+
+fn handle_capture_lost(events: &WindowEvents) -> Option<LRESULT> {
+    if !events.releasing_capture.get() {
+        events.push(ViewportEvent::Focus(false));
+    }
+    None
+}
+
+fn translate_input_message(
+    events: &WindowEvents,
+    hwnd: HWND,
+    msg: u32,
+    wparam: WPARAM,
+    lparam: LPARAM,
+    position: [i32; 2],
+) -> Option<Option<ViewportInput>> {
+    Some(match msg {
         WM_MOUSEMOVE => Some(ViewportInput::Motion {
             position,
             modifiers: modifiers(),
         }),
-        WM_LBUTTONDOWN | WM_LBUTTONUP | WM_MBUTTONDOWN | WM_MBUTTONUP | WM_RBUTTONDOWN
-        | WM_RBUTTONUP => return Some(button(events, hwnd, msg, wparam, position)),
         WM_MOUSEWHEEL => wheel(events, hwnd, wparam, position),
-        WM_CAPTURECHANGED | WM_CANCELMODE => {
-            if !events.releasing_capture.get() {
-                events.push(ViewportEvent::Focus(false));
-            }
-            return None;
-        }
         WM_KEYDOWN | WM_KEYUP | WM_SYSKEYDOWN | WM_SYSKEYUP => keyboard(msg, wparam as u16, lparam),
         WM_CHAR | WM_SYSCHAR => text(events, wparam as u16),
         _ => return None,
-    };
-    if let Some(event) = event {
-        events.push(ViewportEvent::Input(event));
-    }
-    // Preserve native system shortcuts such as Alt+F4 and Alt+Space.
-    if matches!(msg, WM_SYSKEYDOWN | WM_SYSKEYUP) {
-        None
-    } else {
-        Some(0)
-    }
+    })
 }
 
 fn button(
@@ -52,33 +63,52 @@ fn button(
     wparam: WPARAM,
     position: [i32; 2],
 ) -> LRESULT {
-    let button = match msg {
-        WM_LBUTTONDOWN | WM_LBUTTONUP => ViewportButton::Left,
-        WM_MBUTTONDOWN | WM_MBUTTONUP => ViewportButton::Middle,
-        _ => ViewportButton::Right,
-    };
-    let pressed = matches!(msg, WM_LBUTTONDOWN | WM_MBUTTONDOWN | WM_RBUTTONDOWN);
+    let (button, pressed) = decode_mouse_button(msg);
+    push_press_time(events, button, pressed);
     events.push(ViewportEvent::Input(ViewportInput::Button {
         button,
         pressed,
         position,
         modifiers: modifiers(),
     }));
-    if pressed {
-        unsafe {
-            SetCapture(hwnd);
-        }
-    } else if wparam & MOUSE_BUTTONS == 0 && unsafe { GetCapture() } == hwnd {
-        // ReleaseCapture synchronously dispatches WM_CAPTURECHANGED to this window.
-        events.releasing_capture.set(true);
-        unsafe {
-            ReleaseCapture();
-        }
-        events.releasing_capture.set(false);
-    }
+    update_mouse_capture(events, hwnd, pressed, wparam);
     0
 }
 
+fn push_press_time(events: &WindowEvents, button: ViewportButton, pressed: bool) {
+    // SAFETY: the call has no parameters. It reads the time of the message that this thread got.
+    let time_ms = unsafe { GetMessageTime() } as u32;
+    if let Some(repeated) = events.press_clock.before_button(button, pressed, time_ms) {
+        events.push(ViewportEvent::Input(repeated));
+    }
+}
+
+fn decode_mouse_button(msg: u32) -> (ViewportButton, bool) {
+    let button = match msg {
+        WM_LBUTTONDOWN | WM_LBUTTONUP => ViewportButton::Left,
+        WM_MBUTTONDOWN | WM_MBUTTONUP => ViewportButton::Middle,
+        _ => ViewportButton::Right,
+    };
+    let pressed = matches!(msg, WM_LBUTTONDOWN | WM_MBUTTONDOWN | WM_RBUTTONDOWN);
+    (button, pressed)
+}
+
+fn update_mouse_capture(events: &WindowEvents, hwnd: HWND, pressed: bool, wparam: WPARAM) {
+    if pressed {
+        // SAFETY: `hwnd` is the window that gets this message, on its own thread.
+        unsafe { SetCapture(hwnd) };
+    // SAFETY: the call has no parameters, and the result is only compared.
+    } else if wparam & MOUSE_BUTTONS == 0 && unsafe { GetCapture() } == hwnd {
+        // ReleaseCapture synchronously dispatches WM_CAPTURECHANGED to this window.
+        events.releasing_capture.set(true);
+        // SAFETY: the call has no parameters. The message that it sends finds only shared borrows
+        // of the events.
+        unsafe { ReleaseCapture() };
+        events.releasing_capture.set(false);
+    }
+}
+
+// SAFETY of `ScreenToClient`: `hwnd` gets this message, and `point` is a live, writable `POINT`.
 fn wheel(
     events: &WindowEvents,
     hwnd: HWND,
@@ -102,6 +132,8 @@ fn wheel(
 
 fn modifiers() -> ViewportModifiers {
     fn down(key: u16) -> bool {
+        // SAFETY: the parameter is a number, and the call only reads the keyboard state of this
+        // thread.
         unsafe { GetKeyState(i32::from(key)) < 0 }
     }
     ViewportModifiers {
@@ -115,14 +147,14 @@ fn modifiers() -> ViewportModifiers {
 fn keyboard(msg: u32, vk: u16, flags: LPARAM) -> Option<ViewportInput> {
     let scan = ((flags >> 16) & 0xff) as u32 | if flags & (1 << 24) != 0 { 0xe000 } else { 0 };
     let vk = match vk {
+        // SAFETY: both parameters are numbers, and the call only reads the keyboard layout.
         VK_CONTROL | VK_MENU | VK_SHIFT => unsafe {
             MapVirtualKeyW(scan, MAPVK_VSC_TO_VK_EX) as u16
         },
         vk => vk,
     };
     let layout_key = virtual_key(vk, scan)?;
-    // Translate physical positions using the standard US scan-code table.
-    let physical = physical_key(scan).unwrap_or(layout_key);
+    let physical = physical_key(scan).unwrap_or(layout_key); // The standard US scan-code table.
     let modifiers = modifiers();
     Some(ViewportInput::PhysicalKey {
         key: physical,
@@ -149,21 +181,21 @@ fn text(events: &WindowEvents, unit: u16) -> Option<ViewportInput> {
         .map(ViewportInput::Text)
 }
 
-fn physical_key(scan: u32) -> Option<ViewportPhysicalKey> {
+const SCAN_ROWS: &[(u32, &[ViewportPhysicalKey])] = {
     use ViewportPhysicalKey::*;
-    let (start, row): (u32, &[ViewportPhysicalKey]) = match scan {
-        0x02..=0x0d => (
+    &[
+        (
             0x02,
             &[
                 Alpha1, Alpha2, Alpha3, Alpha4, Alpha5, Alpha6, Alpha7, Alpha8, Alpha9, Alpha0,
                 Minus, Equal,
             ],
         ),
-        0x10..=0x1b => (
+        (
             0x10,
             &[Q, W, E, R, T, Y, U, I, O, P, LeftBracket, RightBracket],
         ),
-        0x1e..=0x29 => (
+        (
             0x1e,
             &[
                 A,
@@ -180,122 +212,108 @@ fn physical_key(scan: u32) -> Option<ViewportPhysicalKey> {
                 GraveAccent,
             ],
         ),
-        0x2b..=0x35 => (
+        (
             0x2b,
             &[Backslash, Z, X, C, V, B, N, M, Comma, Period, Slash],
         ),
-        _ => return None,
-    };
-    Some(row[(scan - start) as usize])
+    ]
+};
+
+const VK_DIGITS: [ViewportPhysicalKey; 10] = {
+    use ViewportPhysicalKey::*;
+    [
+        Alpha0, Alpha1, Alpha2, Alpha3, Alpha4, Alpha5, Alpha6, Alpha7, Alpha8, Alpha9,
+    ]
+};
+
+const VK_LETTERS: [ViewportPhysicalKey; 26] = {
+    use ViewportPhysicalKey::*;
+    [
+        A, B, C, D, E, F, G, H, I, J, K, L, M, N, O, P, Q, R, S, T, U, V, W, X, Y, Z,
+    ]
+};
+
+const VK_FN: [ViewportPhysicalKey; 12] = {
+    use ViewportPhysicalKey::*;
+    [F1, F2, F3, F4, F5, F6, F7, F8, F9, F10, F11, F12]
+};
+
+const VK_NUMPAD: [ViewportPhysicalKey; 10] = {
+    use ViewportPhysicalKey::*;
+    [
+        Keypad0, Keypad1, Keypad2, Keypad3, Keypad4, Keypad5, Keypad6, Keypad7, Keypad8, Keypad9,
+    ]
+};
+
+const VK_SPECIAL: &[(u16, ViewportPhysicalKey)] = {
+    use ViewportPhysicalKey::*;
+    &[
+        (VK_ESCAPE, Escape),
+        (VK_TAB, Tab),
+        (VK_BACK, Backspace),
+        (VK_RETURN, Enter),
+        (VK_SPACE, Space),
+        (VK_LEFT, LeftArrow),
+        (VK_RIGHT, RightArrow),
+        (VK_UP, UpArrow),
+        (VK_DOWN, DownArrow),
+        (VK_PRIOR, PageUp),
+        (VK_NEXT, PageDown),
+        (VK_HOME, Home),
+        (VK_END, End),
+        (VK_INSERT, Insert),
+        (VK_DELETE, Delete),
+        (VK_LCONTROL, LeftCtrl),
+        (VK_RCONTROL, RightCtrl),
+        (VK_LSHIFT, LeftShift),
+        (VK_RSHIFT, RightShift),
+        (VK_LMENU, LeftAlt),
+        (VK_RMENU, RightAlt),
+        (VK_LWIN, LeftSuper),
+        (VK_RWIN, RightSuper),
+        (VK_APPS, Menu),
+        (VK_CAPITAL, CapsLock),
+        (VK_SCROLL, ScrollLock),
+        (VK_NUMLOCK, NumLock),
+        (VK_SNAPSHOT, PrintScreen),
+        (VK_PAUSE, Pause),
+        (VK_DECIMAL, KeypadDecimal),
+        (VK_DIVIDE, KeypadDivide),
+        (VK_MULTIPLY, KeypadMultiply),
+        (VK_SUBTRACT, KeypadSubtract),
+        (VK_ADD, KeypadAdd),
+        (VK_OEM_1, Semicolon),
+        (VK_OEM_PLUS, Equal),
+        (VK_OEM_COMMA, Comma),
+        (VK_OEM_MINUS, Minus),
+        (VK_OEM_PERIOD, Period),
+        (VK_OEM_2, Slash),
+        (VK_OEM_3, GraveAccent),
+        (VK_OEM_4, LeftBracket),
+        (VK_OEM_5, Backslash),
+        (VK_OEM_6, RightBracket),
+        (VK_OEM_7, Apostrophe),
+    ]
+};
+
+fn physical_key(scan: u32) -> Option<ViewportPhysicalKey> {
+    SCAN_ROWS.iter().find_map(|&(start, row)| {
+        let idx = scan.checked_sub(start)? as usize;
+        row.get(idx).copied()
+    })
 }
 
 fn virtual_key(vk: u16, scan: u32) -> Option<ViewportPhysicalKey> {
-    use ViewportPhysicalKey::*;
-    Some(match vk {
-        VK_RETURN if scan == 0xe01c => KeypadEnter,
-        0x30 => Alpha0,
-        0x31 => Alpha1,
-        0x32 => Alpha2,
-        0x33 => Alpha3,
-        0x34 => Alpha4,
-        0x35 => Alpha5,
-        0x36 => Alpha6,
-        0x37 => Alpha7,
-        0x38 => Alpha8,
-        0x39 => Alpha9,
-        0x41 => A,
-        0x42 => B,
-        0x43 => C,
-        0x44 => D,
-        0x45 => E,
-        0x46 => F,
-        0x47 => G,
-        0x48 => H,
-        0x49 => I,
-        0x4a => J,
-        0x4b => K,
-        0x4c => L,
-        0x4d => M,
-        0x4e => N,
-        0x4f => O,
-        0x50 => P,
-        0x51 => Q,
-        0x52 => R,
-        0x53 => S,
-        0x54 => T,
-        0x55 => U,
-        0x56 => V,
-        0x57 => W,
-        0x58 => X,
-        0x59 => Y,
-        0x5a => Z,
-        VK_F1 => F1,
-        VK_F2 => F2,
-        VK_F3 => F3,
-        VK_F4 => F4,
-        VK_F5 => F5,
-        VK_F6 => F6,
-        VK_F7 => F7,
-        VK_F8 => F8,
-        VK_F9 => F9,
-        VK_F10 => F10,
-        VK_F11 => F11,
-        VK_F12 => F12,
-        VK_NUMPAD0 => Keypad0,
-        VK_NUMPAD1 => Keypad1,
-        VK_NUMPAD2 => Keypad2,
-        VK_NUMPAD3 => Keypad3,
-        VK_NUMPAD4 => Keypad4,
-        VK_NUMPAD5 => Keypad5,
-        VK_NUMPAD6 => Keypad6,
-        VK_NUMPAD7 => Keypad7,
-        VK_NUMPAD8 => Keypad8,
-        VK_NUMPAD9 => Keypad9,
-        VK_ESCAPE => Escape,
-        VK_TAB => Tab,
-        VK_BACK => Backspace,
-        VK_RETURN => Enter,
-        VK_SPACE => Space,
-        VK_LEFT => LeftArrow,
-        VK_RIGHT => RightArrow,
-        VK_UP => UpArrow,
-        VK_DOWN => DownArrow,
-        VK_PRIOR => PageUp,
-        VK_NEXT => PageDown,
-        VK_HOME => Home,
-        VK_END => End,
-        VK_INSERT => Insert,
-        VK_DELETE => Delete,
-        VK_LCONTROL => LeftCtrl,
-        VK_RCONTROL => RightCtrl,
-        VK_LSHIFT => LeftShift,
-        VK_RSHIFT => RightShift,
-        VK_LMENU => LeftAlt,
-        VK_RMENU => RightAlt,
-        VK_LWIN => LeftSuper,
-        VK_RWIN => RightSuper,
-        VK_APPS => Menu,
-        VK_CAPITAL => CapsLock,
-        VK_SCROLL => ScrollLock,
-        VK_NUMLOCK => NumLock,
-        VK_SNAPSHOT => PrintScreen,
-        VK_PAUSE => Pause,
-        VK_DECIMAL => KeypadDecimal,
-        VK_DIVIDE => KeypadDivide,
-        VK_MULTIPLY => KeypadMultiply,
-        VK_SUBTRACT => KeypadSubtract,
-        VK_ADD => KeypadAdd,
-        VK_OEM_1 => Semicolon,
-        VK_OEM_PLUS => Equal,
-        VK_OEM_COMMA => Comma,
-        VK_OEM_MINUS => Minus,
-        VK_OEM_PERIOD => Period,
-        VK_OEM_2 => Slash,
-        VK_OEM_3 => GraveAccent,
-        VK_OEM_4 => LeftBracket,
-        VK_OEM_5 => Backslash,
-        VK_OEM_6 => RightBracket,
-        VK_OEM_7 => Apostrophe,
-        _ => return None,
-    })
+    if vk == VK_RETURN && scan == 0xe01c {
+        return Some(ViewportPhysicalKey::KeypadEnter);
+    }
+    match vk {
+        0x30..=0x39 => Some(VK_DIGITS[(vk - 0x30) as usize]),
+        0x41..=0x5a => Some(VK_LETTERS[(vk - 0x41) as usize]),
+        VK_F1..=VK_F12 => Some(VK_FN[(vk - VK_F1) as usize]),
+        VK_NUMPAD0..=VK_NUMPAD9 => Some(VK_NUMPAD[(vk - VK_NUMPAD0) as usize]),
+        _ => VK_SPECIAL
+            .iter()
+            .find_map(|&(code, key)| (code == vk).then_some(key)),
+    }
 }

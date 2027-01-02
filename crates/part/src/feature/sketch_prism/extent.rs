@@ -92,24 +92,7 @@ impl SketchPrismDefinition {
         selection: SketchPrismSelection,
         extent: SketchPrismExtent,
     ) -> Result<Self, SketchPrismError> {
-        let definition = Self {
-            sketch,
-            selection,
-            additional_outputs: Vec::new(),
-            displacement: [DatumLength::Constant(0.); 3],
-            direction: SketchPrismDirection::Positive,
-            second_depth: None,
-            taper: None,
-            second_taper: None,
-            extent: Some(extent),
-            boolean_target: None,
-            additional_boolean_targets: Vec::new(),
-            auto_boolean: None,
-            flip_side_to_cut: false,
-            thin_feature: None,
-        };
-        validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
-        Ok(definition)
+        Self::with_extent(sketch, selection, SketchPrismDirection::Positive, extent)
     }
 
     /// Author a prism with independent Direction 1 and optional Direction 2 end conditions (#4228).
@@ -121,26 +104,32 @@ impl SketchPrismDefinition {
         first: ExtrudeEndCondition,
         second: Option<ExtrudeEndCondition>,
     ) -> Result<Self, SketchPrismError> {
-        let definition = Self {
-            sketch,
-            selection,
-            additional_outputs: Vec::new(),
-            displacement: [DatumLength::Constant(0.); 3],
-            direction,
-            second_depth: None,
-            taper: None,
-            second_taper: None,
-            extent: Some(SketchPrismExtent::Directional { first, second }),
-            boolean_target: None,
-            additional_boolean_targets: Vec::new(),
-            auto_boolean: None,
-            flip_side_to_cut: false,
-            thin_feature: None,
-        };
+        let extent = SketchPrismExtent::Directional { first, second };
+        Self::with_extent(sketch, selection, direction, extent)
+    }
+
+    fn with_extent(
+        sketch: DocumentSketchId,
+        selection: SketchPrismSelection,
+        direction: SketchPrismDirection,
+        extent: SketchPrismExtent,
+    ) -> Result<Self, SketchPrismError> {
+        let mut definition = Self::empty_for_extent((sketch, selection, direction));
+        definition.extent = Some(extent);
         validation::validate_sources(&definition).map_err(|cause| definition.decline(cause))?;
         Ok(definition)
     }
+
+    fn empty_for_extent(base: PrismExtentBase) -> Self {
+        let (sketch, selection, direction) = base;
+        Self {
+            direction,
+            ..Self::empty((sketch, selection, [DatumLength::Constant(0.); 3]))
+        }
+    }
 }
+
+type PrismExtentBase = (DocumentSketchId, SketchPrismSelection, SketchPrismDirection);
 
 impl SketchPrismExtent {
     /// Compare exact authored extent values, including signed zero on scalar fields.
@@ -155,14 +144,7 @@ impl SketchPrismExtent {
                     first: f2,
                     second: s2,
                 },
-            ) => {
-                f1.same_recipe(f2)
-                    && match (s1, s2) {
-                        (None, None) => true,
-                        (Some(a), Some(b)) => a.same_recipe(b),
-                        _ => false,
-                    }
-            }
+            ) => f1.same_recipe(f2) && same_opt_condition(s1, s2),
             _ => self == other,
         }
     }
@@ -200,20 +182,29 @@ impl SketchPrismExtent {
         if let Self::ThroughAll { direction } = self {
             return target_span(sketch, *direction).map_err(SketchPrismCause::Definition);
         }
-        let [start, end] = self.references().map(|reference| {
-            reference
-                .map(|plane| plane_offset(sketch, plane, resolver))
-                .transpose()
-        });
-        let start = start?.unwrap_or(0.);
-        let end = end?.unwrap_or(0.);
-        let depth = (end - start).abs();
-        if !depth.is_finite() || depth == 0. {
-            return Err(SketchPrismCause::Definition(format!(
-                "extent planes at offsets {start:?} and {end:?}: expected distinct finite bounds"
-            )));
-        }
-        Ok((start.min(end), depth))
+        let [s, e] = self
+            .references()
+            .map(|r| r.map(|p| plane_offset(sketch, p, resolver)).transpose());
+        require_extent_span(s?.unwrap_or(0.), e?.unwrap_or(0.))
+    }
+}
+
+fn require_extent_span(start: f64, end: f64) -> Result<(f64, f64), SketchPrismCause> {
+    let depth = (end - start).abs();
+    if !depth.is_finite() || depth == 0. {
+        let msg = format!(
+            "extent planes at offsets {start:?} and {end:?}: expected distinct finite bounds"
+        );
+        return Err(SketchPrismCause::Definition(msg));
+    }
+    Ok((start.min(end), depth))
+}
+
+fn same_opt_condition(a: &Option<ExtrudeEndCondition>, b: &Option<ExtrudeEndCondition>) -> bool {
+    match (a, b) {
+        (None, None) => true,
+        (Some(x), Some(y)) => x.same_recipe(y),
+        _ => false,
     }
 }
 
@@ -226,21 +217,12 @@ pub(super) fn plane_offset(
         .clone()
         .frame(resolver)
         .map_err(SketchPrismCause::Extent)?;
-    let normal = sketch.normal();
-    let other = target.normal();
-    let cross: [f64; 3] = std::array::from_fn(|axis| {
-        let i = (axis + 1) % 3;
-        let j = (axis + 2) % 3;
-        normal[i] * other[j] - normal[j] * other[i]
-    });
-    if cross.into_iter().map(|v| v * v).sum::<f64>().sqrt() > sketch.options().angular_deviation {
-        return Err(SketchPrismCause::Definition(format!(
-            "extent plane {reference:?}: expected a plane parallel to the profile"
-        )));
+    let (normal, other) = (sketch.normal(), target.normal());
+    let cross = crate::vec3::cross(normal, other);
+    if crate::vec3::norm(cross) > sketch.options().angular_deviation {
+        let msg = format!("extent plane {reference:?}: expected a plane parallel to the profile");
+        return Err(SketchPrismCause::Definition(msg));
     }
-    let origin = sketch.recipe().origin;
-    let target = target.recipe().origin;
-    Ok((0..3)
-        .map(|axis| (target[axis] - origin[axis]) * normal[axis])
-        .sum())
+    let (o, to) = (sketch.recipe().origin, target.recipe().origin);
+    Ok(crate::vec3::dot(crate::vec3::sub(to, o), normal))
 }

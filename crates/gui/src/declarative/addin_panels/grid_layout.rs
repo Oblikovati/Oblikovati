@@ -80,18 +80,18 @@ pub(super) fn track_widths(tracks: &[GridTrack], texts: &[f32], total: f32, gap:
         _ => limited(track, *text),
     };
     let mut widths: Vec<f32> = tracks.iter().zip(texts).map(own).collect();
-    let shares = |track: &&GridTrack| track.kind == GRID_TRACK_FRACTION;
-    let parts: f64 = tracks.iter().filter(shares).map(|track| track.value).sum();
+    assign_fraction_widths(tracks, &mut widths, free);
+    widths.iter().map(|width| width.max(1.)).collect()
+}
+
+fn assign_fraction_widths(tracks: &[GridTrack], widths: &mut [f32], free: f32) {
+    let is_frac = |track: &&GridTrack| track.kind == GRID_TRACK_FRACTION;
+    let parts: f64 = tracks.iter().filter(is_frac).map(|track| track.value).sum();
     let rest = (free - widths.iter().sum::<f32>()).max(0.);
-    for (width, track) in widths
-        .iter_mut()
-        .zip(tracks)
-        .filter(|(_, track)| shares(track))
-    {
+    for (width, track) in widths.iter_mut().zip(tracks).filter(|(_, t)| is_frac(t)) {
         let share = if parts > 0. { track.value / parts } else { 0. };
         *width = limited(track, rest * share as f32);
     }
-    widths.iter().map(|width| width.max(1.)).collect()
 }
 
 fn limited(track: &GridTrack, width: f32) -> f32 {

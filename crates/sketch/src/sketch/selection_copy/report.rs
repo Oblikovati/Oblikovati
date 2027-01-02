@@ -2,7 +2,7 @@
 use super::{CopyIdentities, PreparedSelectionCopy, SketchEntityId, SketchError};
 pub use crate::sketch::SketchEntityEditError as SketchCopyError;
 /// Selection copies in input order and complete source/copy relations, including defining points.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct SketchCopyReport {
     pub copies: Vec<SketchEntityId>,
     pub relations: Vec<(SketchEntityId, SketchEntityId)>,

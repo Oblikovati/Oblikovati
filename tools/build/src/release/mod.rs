@@ -37,24 +37,23 @@ pub(crate) fn run(root: &Path, runner: &dyn Runner, args: &[&str]) -> BuildResul
 fn dispatch_distribution(root: &Path, runner: &dyn Runner, args: &[&str]) -> BuildResult<()> {
     match args {
         ["collect", ver, input, output, rest @ ..] => {
-            let filter = parse_optional_platform("collect", rest)?;
-            driver::collect_for_platform(
-                root,
-                runner,
-                ver,
-                filter,
-                Path::new(input),
-                Path::new(output),
-            )
+            let f = parse_optional_platform("collect", rest)?;
+            driver::collect_for_platform(root, runner, ver, f, Path::new(input), Path::new(output))
         }
         ["verify", ver, output, rest @ ..] => {
-            let filter = parse_optional_platform("verify", rest)?;
-            driver::verify_release_for_platform(root, runner, ver, filter, Path::new(output))
+            let f = parse_optional_platform("verify", rest)?;
+            driver::verify_release_for_platform(root, runner, ver, f, Path::new(output))
         }
         ["publish", channel, rest @ ..] => publish::run_publish_cli(root, runner, channel, rest),
         ["merge-feeds", rest @ ..] => merge_feeds::run_merge_feeds_cli(root, rest),
         ["sign-manifest", rest @ ..] => manifest_cli::run_sign_cli(root, rest),
         ["verify-manifest", rest @ ..] => manifest_cli::run_verify_cli(root, rest),
+        _ => dispatch_package_repos(root, runner, args),
+    }
+}
+
+fn dispatch_package_repos(root: &Path, runner: &dyn Runner, args: &[&str]) -> BuildResult<()> {
+    match args {
         ["apt-repo", rest @ ..] => crate::linux_repo::run_apt_cli(root, runner, rest),
         ["rpm-repo", rest @ ..] => crate::linux_repo::run_rpm_cli(root, runner, rest),
         ["aur", rest @ ..] => crate::linux_repo::run_aur_cli(root, rest),

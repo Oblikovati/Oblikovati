@@ -2,19 +2,47 @@
 //! The lines that show which items a panel has in its selection (#4308).
 
 use super::{
+    datum_shapes::UCS_REFERENCE,
     default_part_policy,
     evaluated::{EvaluatedPart, eval_err},
 };
 use crate::{
     document::PartDocument,
     features::panel_input::{SelectedItem, selected_item},
-    kernel::{NamedSolid, sketch_prism::sketch_region_outline},
+    kernel::{NamedSolid, face_outline::border_edges, sketch_prism::sketch_region_outline},
     tolerances::DEFAULT_DISPLAY_CHORDAL_TOL_CM as DEFLECTION,
 };
 use oblikovati_foundation::DomainError;
 use oblikovati_sketch::{DocumentSketchId, Sketch2D, SketchKernelService};
 
 type Segments = Vec<[[f64; 3]; 2]>;
+type ResolvedSketchFrame<'a> = (
+    crate::sketch::SketchPlane,
+    &'a crate::document_sketch::PlacedSketch,
+);
+
+/// An item that the definition of a feature stores: a point of a curve, or a plane.
+fn stored_item_outline(part: &PartDocument, item: &str) -> Result<Option<Segments>, DomainError> {
+    let point = part.blend_point_place(item)?;
+    let point = point.map(|at| vec![[at, at]]);
+    Ok(point.or_else(|| part.stored_plane_outline(item)))
+}
+
+/// The outline of an item that needs no evaluated body: a part of a form or of a sketch.
+fn outline_without_body(part: &PartDocument, item: &str) -> Result<Option<Segments>, DomainError> {
+    if item.starts_with("freeform/") {
+        return form_part_outline(part, item).map(Some);
+    }
+    match spatial_item_outline(part, item)? {
+        Some(lines) => Ok(Some(lines)),
+        None => stored_item_outline(part, item),
+    }
+}
+
+fn form_part_outline(part: &PartDocument, item: &str) -> Result<Segments, DomainError> {
+    let missing = || eval_err(format!("selected item {item:?}"), "a part of a form");
+    part.form_part_lines(item).ok_or_else(missing)
+}
 
 impl EvaluatedPart {
     /// The border of a selected item as line segments; a point gives one segment without length.
@@ -34,33 +62,46 @@ impl EvaluatedPart {
         if let Some(shape) = self.datum_outline(part, item) {
             return Ok(shape);
         }
-        if let Some(id) = item.strip_prefix("entity:") {
-            return spatial_curve_lines(part, id);
+        if let Some(axes) = self.coordinate_system_outline(part, item) {
+            return Ok(axes);
         }
-        if let Some(id) = item.strip_prefix("point:") {
-            return spatial_point_cross(part, id);
-        }
-        if let Some(lines) = spatial_sketch_lines(part, item) {
+        if let Some(lines) = outline_without_body(part, item)? {
             return Ok(lines);
         }
-        match selected_item(part, self, item)? {
-            SelectedItem::Point(at) => Ok(vec![[at, at]]),
-            SelectedItem::Edge(key) => self.first_of_body(item, |body| self.edge_lines(body, &key)),
-            SelectedItem::Face(key) => self.first_of_body(item, |body| self.face_lines(body, &key)),
-            SelectedItem::Body(key) => self.first_of_body(item, |body| self.body_lines(body, &key)),
-            SelectedItem::Sketch(sketch) => self.sketch_lines(part, sketch, |it| {
-                SketchKernelService::sample_curves(it, DEFLECTION)
-            }),
-            SelectedItem::Curve(sketch, curve) => self.sketch_lines(part, sketch, |it| {
-                SketchKernelService::sample_entity(it, curve, DEFLECTION)
-            }),
-            SelectedItem::Profile(sketch, index) => self.profile_lines(part, sketch, index),
+        match self.iso_curve_lines(item)? {
+            Some(lines) => Ok(lines),
+            None => self.selected_item_outline(part, item, selected_item(part, self, item)?),
         }
     }
 
+    fn selected_item_outline(
+        &self,
+        part: &PartDocument,
+        item: &str,
+        selected: SelectedItem,
+    ) -> Result<Segments, DomainError> {
+        match selected {
+            SelectedItem::Point(at) => Ok(vec![[at, at]]),
+            SelectedItem::Edge(key) => self.first_of_body(item, |b| self.edge_lines(b, &key)),
+            SelectedItem::Face(key) => self.first_of_body(item, |b| self.face_lines(b, &key)),
+            SelectedItem::Body(key) => self.first_of_body(item, |b| self.body_lines(b, &key)),
+            SelectedItem::Sketch(s) => self.sketch_lines(part, s, |it| {
+                SketchKernelService::sample_curves(it, DEFLECTION)
+            }),
+            SelectedItem::Curve(s, c) => self.sketch_lines(part, s, |it| {
+                SketchKernelService::sample_entity(it, c, DEFLECTION)
+            }),
+            SelectedItem::Profile(s, i) => self.profile_lines(part, s, i),
+        }
+    }
+
+    /// The browser row of a work feature is `feature:7`, and a click in the view gives `axis/7`.
     fn datum_outline(&self, part: &PartDocument, item: &str) -> Option<Segments> {
+        let row = item.strip_prefix("feature:");
+        let names = row.map(|id| ["plane", "axis", "point"].map(|kind| format!("{kind}/{id}")));
+        let is_item = |name: &String| name == item || names.iter().flatten().any(|it| it == name);
         let mut datums = self.datum_shapes(part).into_iter();
-        let (_, _, shape) = datums.find(|(reference, _, _)| reference == item)?;
+        let (_, _, shape) = datums.find(|(reference, _, _)| is_item(reference))?;
         Some(match shape.as_slice() {
             [at] => vec![[*at, *at]],
             [start, end] => vec![[*start, *end]],
@@ -68,6 +109,19 @@ impl EvaluatedPart {
                 .map(|i| [ring[i], ring[(i + 1) % ring.len()]])
                 .collect(),
         })
+    }
+
+    /// The three axes of a coordinate system. Its browser row is a feature that makes no body, and
+    /// the search for a body gave an error in the status bar while the row was selected (#4432).
+    fn coordinate_system_outline(&self, part: &PartDocument, item: &str) -> Option<Segments> {
+        let feature = item.strip_prefix("feature:")?;
+        let axes = format!("{UCS_REFERENCE}{feature}/axis/");
+        let shapes = self.datum_shapes(part).into_iter();
+        let ends = shapes.filter(|(reference, _, _)| reference.starts_with(&axes));
+        let lines: Segments = ends
+            .filter_map(|(_, _, shape)| shape.try_into().ok())
+            .collect();
+        (!lines.is_empty()).then_some(lines)
     }
 
     /// A key does not tell its body, thus each body gets the question.
@@ -86,7 +140,13 @@ impl EvaluatedPart {
     }
 
     fn face_lines(&self, body: &NamedSolid, key: &[u8]) -> Result<Segments, String> {
-        let edges = body.face_boundary_edges(self.scope(), self.document_guid(), key)?;
+        let (scope, guid) = (self.scope(), self.document_guid());
+        let border = border_edges(body.native_face(scope, guid, key)?)?;
+        let mut edges = body.edge_reference_keys(scope, guid)?;
+        edges.retain(|edge| {
+            let shape = body.native_edge(scope, guid, edge);
+            shape.is_ok_and(|shape| border.iter().any(|own| own.is_same(shape)))
+        });
         self.lines_of(body, &edges)
     }
 
@@ -115,23 +175,33 @@ impl EvaluatedPart {
     ) -> Result<Segments, DomainError> {
         let failed = |cause: String| eval_err(format!("sketch {} curves", sketch.0), cause);
         let snapshot = part.to_eval_snapshot();
-        let datums = self.evaluation().datum_evaluation();
-        let plane = snapshot.resolve_sketch_plane_with_replay_datums(sketch, &datums);
-        let plane = plane.map_err(|cause| failed(cause.to_string()))?;
-        let placed = snapshot.sketches.get(sketch);
-        let placed = placed.map_err(|cause| failed(cause.to_string()))?;
-        let place = |at| {
-            plane
-                .to_model(at)
-                .map_err(|cause| failed(cause.to_string()))
-        };
+        let (plane, placed) = self.resolved_sketch_frame(&snapshot, sketch)?;
         let mut lines = Vec::new();
         for path in paths(placed.geometry()).map_err(failed)? {
             for pair in path.windows(2) {
-                lines.push([place(pair[0])?, place(pair[1])?]);
+                let a = plane.to_model(pair[0]).map_err(|e| failed(e.to_string()))?;
+                let b = plane.to_model(pair[1]).map_err(|e| failed(e.to_string()))?;
+                lines.push([a, b]);
             }
         }
         Ok(lines)
+    }
+
+    fn resolved_sketch_frame<'a>(
+        &self,
+        snapshot: &'a crate::eval_source::PartEvalSnapshot,
+        sketch: DocumentSketchId,
+    ) -> Result<ResolvedSketchFrame<'a>, DomainError> {
+        let failed = |cause: String| eval_err(format!("sketch {} curves", sketch.0), cause);
+        let datums = self.evaluation().datum_evaluation();
+        let plane = snapshot
+            .resolve_sketch_plane_with_replay_datums(sketch, &datums)
+            .map_err(|cause| failed(cause.to_string()))?;
+        let placed = snapshot
+            .sketches
+            .get(sketch)
+            .map_err(|cause| failed(cause.to_string()))?;
+        Ok((plane, placed))
     }
 
     fn profile_lines(
@@ -156,6 +226,16 @@ fn spatial_sketch_lines(part: &PartDocument, item: &str) -> Option<Segments> {
     let paths = part.sketches().spatial_sketch_paths(DocumentSketchId(id))?;
     let lines = paths.iter().flat_map(|path| path.array_windows().copied());
     Some(lines.collect())
+}
+
+fn spatial_item_outline(part: &PartDocument, item: &str) -> Result<Option<Segments>, DomainError> {
+    if let Some(id) = item.strip_prefix("entity:") {
+        return spatial_curve_lines(part, id).map(Some);
+    }
+    if let Some(id) = item.strip_prefix("point:") {
+        return spatial_point_cross(part, id).map(Some);
+    }
+    Ok(spatial_sketch_lines(part, item))
 }
 
 fn spatial_curve_lines(part: &PartDocument, id: &str) -> Result<Segments, DomainError> {

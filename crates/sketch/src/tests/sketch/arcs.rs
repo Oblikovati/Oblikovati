@@ -280,3 +280,57 @@ fn radius_parameter_errors_and_cancellation_keep_arc_definitions_intact() {
     assert_eq!(result.numerical().termination, SolveTermination::Cancelled);
     assert_eq!(result.candidate(), &sketch);
 }
+
+#[test]
+fn diameter_zero_and_signed_edits_collapse_or_resize_arc() {
+    let mut sketch = Sketch2D::default();
+    for (id, pos) in [(1, [0.0, 0.0]), (2, [2.0, 0.0]), (3, [0.0, 2.0])] {
+        sketch.add_point(entity(id), pos).unwrap();
+    }
+    sketch
+        .add_arc(entity(4), entity(1), [entity(2), entity(3)], true)
+        .unwrap();
+    sketch
+        .add_constraint(
+            constraint(1),
+            PlanarConstraint::Fix {
+                point: entity(1),
+                position: [0.0, 0.0],
+            },
+        )
+        .unwrap();
+    sketch
+        .add_constraint(
+            constraint(2),
+            PlanarConstraint::Diameter {
+                curve: entity(4),
+                parameter: 1,
+            },
+        )
+        .unwrap();
+    let mut params = parameters();
+    params.set_expression(1, "50 mm").unwrap();
+    let resized = sketch
+        .solve(&params, SolveOptions::default(), || false)
+        .unwrap();
+    assert_eq!(resized.numerical().termination, SolveTermination::Converged);
+    assert!((resized.candidate().arc_radius(entity(4)).unwrap() - 2.5).abs() < 1e-8);
+
+    params.set_expression(1, "0 mm").unwrap();
+    let collapsed = sketch
+        .solve(&params, SolveOptions::default(), || false)
+        .unwrap();
+    assert_eq!(
+        collapsed.numerical().termination,
+        SolveTermination::Converged
+    );
+    assert!(collapsed.candidate().arc_radius(entity(4)).unwrap() < 1e-10);
+
+    params.set_expression(1, "-50 mm").unwrap();
+    assert!(
+        sketch
+            .solve(&params, SolveOptions::default(), || false)
+            .is_err(),
+        "negative diameter must be rejected"
+    );
+}

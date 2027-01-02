@@ -8,14 +8,15 @@ use super::inputs::{
 };
 use super::resolve::ResolveCtx;
 use super::resolve_curve_tools::{
-    live_plane, refresh_curve_fillet, refresh_offset_curve, refresh_projected_curve,
+    live_plane, refresh_combined_curve, refresh_curve_fillet, refresh_offset_curve,
+    refresh_projected_curve, refresh_trimmed_curve,
 };
 use super::{CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, SurfacingCurveKind};
-use crate::surfacing::align_rebuild::{fair_curve_with_tangent_lock, rebuild_curve};
+use crate::surfacing::align_rebuild::{fair_curve_with_tangent_lock, rebuild_curve, refit_curve};
 use crate::surfacing::blend_curve::{
     BlendBetweenCurvesOptions, CurveEnd, build_blend_between_curves,
 };
-use crate::surfacing::curve_tools::{planarize_curve, reverse_curve};
+use crate::surfacing::curve_tools::{planarize_curve, planarize_with_locked_ends, reverse_curve};
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::curves_options::{
     CurveSnapConstraint, EditPointInterpRequest, build_cv_base_curve_opts,
@@ -24,7 +25,7 @@ use crate::surfacing::curves_options::{
 use crate::surfacing::trim_extend::surface_plane_section_curve;
 
 impl ResolveCtx<'_> {
-    fn curve_at(&self, idx: usize) -> Result<Option<NurbsCurve3D>, String> {
+    pub(super) fn curve_at(&self, idx: usize) -> Result<Option<NurbsCurve3D>, String> {
         let Some(geom_ref) = self.refs.sketch_curve_refs.get(idx) else {
             return Ok(None);
         };
@@ -39,20 +40,33 @@ pub(super) fn refresh_curve3d(
     curve: &mut NurbsCurve3D,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
+    use SurfacingCurveKind as K;
     match kind {
-        SurfacingCurveKind::SectionCurve => refresh_section_curve(curve, ctx),
-        SurfacingCurveKind::ReverseCurve => refresh_reversed_curve(curve, ctx),
-        SurfacingCurveKind::BlendCurve => refresh_blend_curve(curve, ctx),
-        SurfacingCurveKind::RebuildCurve => refresh_rebuilt_curve(curve, ctx),
-        SurfacingCurveKind::FairCurve => refresh_faired_curve(curve, ctx),
-        SurfacingCurveKind::PlanarizeCurve => refresh_planarized_curve(curve, ctx),
-        SurfacingCurveKind::CvCurve | SurfacingCurveKind::EditPointCurve => {
-            refresh_snapped_curve(curve, ctx)
+        K::SectionCurve => refresh_section_curve(curve, ctx),
+        K::ReverseCurve => refresh_reversed_curve(curve, ctx),
+        K::BlendCurve => refresh_blend_curve(curve, ctx),
+        K::RebuildCurve => refresh_rebuilt_curve(curve, ctx),
+        K::FairCurve => refresh_faired_curve(curve, ctx),
+        K::PlanarizeCurve => refresh_planarized_curve(curve, ctx),
+        K::CvCurve | K::EditPointCurve => refresh_snapped_curve(curve, ctx),
+        K::KeypointCurve => refresh_direct_curve(curve, ctx),
+        K::OffsetCurve => refresh_offset_curve(curve, ctx),
+        K::ProjectedCurve => refresh_projected_curve(curve, ctx),
+        _ => refresh_from_two_curves(kind, curve, ctx),
+    }
+}
+
+fn refresh_from_two_curves(
+    kind: SurfacingCurveKind,
+    curve: &mut NurbsCurve3D,
+    ctx: &ResolveCtx<'_>,
+) -> Result<(), String> {
+    match kind {
+        SurfacingCurveKind::TrimmedCurve => refresh_trimmed_curve(curve, ctx),
+        SurfacingCurveKind::CombinedCurve | SurfacingCurveKind::TangentLine => {
+            refresh_combined_curve(curve, ctx)
         }
-        SurfacingCurveKind::KeypointCurve => refresh_direct_curve(curve, ctx),
-        SurfacingCurveKind::OffsetCurve => refresh_offset_curve(curve, ctx),
-        SurfacingCurveKind::CurveFillet => refresh_curve_fillet(curve, ctx),
-        SurfacingCurveKind::ProjectedCurve => refresh_projected_curve(curve, ctx),
+        _ => refresh_curve_fillet(curve, ctx),
     }
 }
 
@@ -181,8 +195,8 @@ fn snap_at_parts(at: CurveSnapAt) -> (Option<CurveEnd>, Option<f64>) {
 }
 
 fn refresh_direct_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    if let Some(CurveEditRecipe::Keypoint { shape }) = ctx.curve_edit_recipe {
-        *curve = shape.curve()?;
+    if let Some(CurveEditRecipe::Keypoint { shape, form }) = ctx.curve_edit_recipe {
+        *curve = shape.curve_in(*form)?;
         return Ok(());
     }
     if let Some(c) = ctx.first_curve()? {
@@ -217,11 +231,15 @@ fn refresh_rebuilt_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Resu
     let Some(parent) = ctx.first_curve()? else {
         return Ok(());
     };
-    let Some(CurveEditRecipe::Rebuild { degree, spans }) = ctx.curve_edit_recipe else {
-        return Ok(());
+    *curve = match ctx.curve_edit_recipe {
+        Some(CurveEditRecipe::Rebuild { degree, spans }) => {
+            rebuild_curve(&parent, *degree, *spans)?.curve
+        }
+        Some(CurveEditRecipe::Refit { refit }) => {
+            refit_curve(&parent, ctx.curve_at(1)?.as_ref(), refit)?
+        }
+        _ => return Ok(()),
     };
-    let rebuilt = rebuild_curve(&parent, *degree, *spans)?;
-    *curve = rebuilt.curve;
     Ok(())
 }
 
@@ -243,20 +261,34 @@ fn refresh_faired_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Resul
 }
 
 fn refresh_planarized_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {
-    let Some(parent) = ctx.first_curve()? else {
-        return Ok(());
-    };
     let Some(CurveEditRecipe::Planarize {
         plane_origin,
         plane_normal,
+        lock_ends,
+        ..
     }) = ctx.curve_edit_recipe
     else {
         return Ok(());
     };
+    let Some(parent) = ctx.first_curve()? else {
+        return Ok(());
+    };
     let given = (*plane_origin, *plane_normal);
-    let (origin, normal) = live_plane(ctx, given, |origin, normal| (Some(origin), Some(normal)))?;
-    *curve = planarize_curve(&parent, origin, normal)?;
+    let plane = live_plane(ctx, given, |origin, normal| (Some(origin), Some(normal)))?;
+    *curve = flat_curve(&parent, plane, *lock_ends)?;
     Ok(())
+}
+
+/// `parent` on the given plane, or on its own best plane when `normal` is absent.
+fn flat_curve(
+    parent: &NurbsCurve3D,
+    (origin, normal): (Option<[f64; 3]>, Option<[f64; 3]>),
+    lock_ends: bool,
+) -> Result<NurbsCurve3D, String> {
+    match lock_ends && normal.is_none() {
+        true => planarize_with_locked_ends(parent),
+        false => planarize_curve(parent, origin, normal),
+    }
 }
 
 fn refresh_section_curve(curve: &mut NurbsCurve3D, ctx: &ResolveCtx<'_>) -> Result<(), String> {

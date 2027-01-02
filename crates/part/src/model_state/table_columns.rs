@@ -31,21 +31,24 @@ impl ModelStateMembers {
         columns: &[ModelStateTableColumn],
     ) -> Result<(), String> {
         for (index, column) in columns.iter().enumerate() {
-            let known = match column {
-                ModelStateTableColumn::Property(key) => self.property_table.base(key).is_some(),
-                ModelStateTableColumn::Suppression(feature) => *feature != 0,
-                ModelStateTableColumn::Parameter(parameter) => self
-                    .parameter_table
-                    .bases()
-                    .iter()
-                    .any(|base| base.parameter == *parameter),
-            };
-            if !known || columns[..index].contains(column) {
+            if !self.is_known_table_column(column) || columns[..index].contains(column) {
                 return Err(format!(
                     "model-state column {column:?}: expected a unique existing owner and retained base"
                 ));
             }
         }
         Ok(())
+    }
+
+    fn is_known_table_column(&self, column: &ModelStateTableColumn) -> bool {
+        match column {
+            ModelStateTableColumn::Property(key) => self.property_table.base(key).is_some(),
+            ModelStateTableColumn::Suppression(feature) => *feature != 0,
+            ModelStateTableColumn::Parameter(parameter) => self
+                .parameter_table
+                .bases()
+                .iter()
+                .any(|base| base.parameter == *parameter),
+        }
     }
 }

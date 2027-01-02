@@ -261,6 +261,13 @@ impl CommandPresets {
         Ok(())
     }
 
+    fn save_current(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
+        let now = self.changes;
+        let preset = self.require_current()?;
+        (preset.settings, preset.modified) = (panel_settings(panel), now);
+        Ok(())
+    }
+
     fn start_with(&mut self, first: FirstSettings) -> Result<(), String> {
         if first == FirstSettings::CurrentPreset {
             self.first_preset = Some(self.require_current()?.name.clone());
@@ -332,22 +339,28 @@ impl PanelPresets {
             .cloned()
             .unwrap_or_default();
         next.changes += 1;
+        let taken = self.apply_to_command(&mut next, action, panel)?;
+        self.commands.insert(panel.command_id.clone(), next);
+        Ok(taken)
+    }
+
+    fn apply_to_command(
+        &mut self,
+        next: &mut CommandPresets,
+        action: &PresetAction,
+        panel: &PropertyPanelSpec,
+    ) -> Result<PanelSettings, String> {
         let mut taken = PanelSettings::new();
         match action {
             PresetAction::Select(name) => taken = next.select(name.clone())?,
             PresetAction::SaveNew => next.save_new(panel),
-            PresetAction::SaveCurrent => {
-                let now = next.changes;
-                let preset = next.require_current()?;
-                (preset.settings, preset.modified) = (panel_settings(panel), now);
-            }
+            PresetAction::SaveCurrent => next.save_current(panel)?,
             PresetAction::Rename(name) => next.rename(name)?,
             PresetAction::DeleteCurrent => next.delete_current()?,
             PresetAction::Sort(order) => next.order = *order,
             PresetAction::StartWith(first) => next.start_with(*first)?,
             PresetAction::Hide(hidden) => self.is_hidden = *hidden,
         }
-        self.commands.insert(panel.command_id.clone(), next);
         Ok(taken)
     }
 
@@ -367,6 +380,24 @@ impl PanelPresets {
     pub fn note_used(&mut self, command: &str, settings: PanelSettings) {
         let own = self.commands.entry(command.to_owned()).or_default();
         own.last_used = settings;
+    }
+
+    /// Open each panel with its default values again. The named presets stay.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::declarative::panel_presets::{PanelPresets, PanelSettings};
+    /// let mut presets = PanelPresets::default();
+    /// presets.note_used("Create.Extrude", PanelSettings::new());
+    /// presets.forget_used();
+    /// assert!(presets.first_settings("Create.Extrude").is_empty());
+    /// ```
+    pub fn forget_used(&mut self) {
+        for own in self.commands.values_mut() {
+            own.last_used.clear();
+            (own.first_settings, own.first_preset) = Default::default();
+            own.current = None;
+        }
     }
 
     /// The settings for the panel of a new feature. The row shows the preset that gives them.

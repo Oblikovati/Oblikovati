@@ -109,6 +109,7 @@ pub(super) fn model_feature_source_recipe(
         Def::NonParametricBase(d) => Src::NonParametricBase(d.recipe()),
         Def::Surfacing(d) => Src::Surfacing(Box::new(d.recipe())),
         Def::RepairBodies(d) => Src::RepairBodies(d.recipe()),
+        Def::ZeroTransforms(d) => Src::ZeroTransforms(d.recipe()),
         Def::Simplify(d) => Src::Simplify(d.recipe()),
         _ => return None,
     })

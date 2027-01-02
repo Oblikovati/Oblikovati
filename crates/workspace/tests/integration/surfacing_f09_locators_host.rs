@@ -60,6 +60,7 @@ fn planar_network(z: f64, size: f64) -> NetworkSurface {
             Some(vec![Some(vec![-size, size, z]), Some(vec![size, size, z])]),
         ]),
         v_curves: None,
+        ..Default::default()
     }
 }
 

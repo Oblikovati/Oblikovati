@@ -95,20 +95,41 @@ impl GuiFrameCompiler {
             .prepared
             .lock()
             .map_err(|_| "GUI frame preparation: expected a live draw cache")?;
+        let draws = self.prepare_batches(frame, projection, &mut prepared)?;
+        Ok(RenderLayer::new(draws, false, false, false))
+    }
+    fn prepare_batches(
+        &self,
+        frame: &GuiFrame,
+        projection: [f32; 16],
+        prepared: &mut PreparedGuiLayer,
+    ) -> Result<Vec<PrimitiveDraw>, String> {
         if prepared.extent != frame.extent {
             prepared.batches.clear();
             prepared.extent = frame.extent;
         }
         let mut draws = Vec::with_capacity(frame.batches.len());
         for batch in &frame.batches {
-            if batch.indices.is_empty() {
-                self.image(batch.texture)?;
-                continue;
-            }
-            draws.push(self.prepare_draw(batch, projection, &mut prepared.batches, draws.len())?);
+            let draw =
+                self.prepare_or_check(batch, projection, &mut prepared.batches, draws.len())?;
+            draws.extend(draw);
         }
         prepared.batches.truncate(draws.len());
-        Ok(RenderLayer::new(draws, false, false, false))
+        Ok(draws)
+    }
+    fn prepare_or_check(
+        &self,
+        batch: &GuiBatch,
+        projection: [f32; 16],
+        prepared: &mut Vec<PreparedGuiBatch>,
+        index: usize,
+    ) -> Result<Option<PrimitiveDraw>, String> {
+        if batch.indices.is_empty() {
+            self.image(batch.texture)?;
+            return Ok(None);
+        }
+        self.prepare_draw(batch, projection, prepared, index)
+            .map(Some)
     }
     fn prepare_draw(
         &self,
@@ -117,22 +138,11 @@ impl GuiFrameCompiler {
         prepared: &mut Vec<PreparedGuiBatch>,
         index: usize,
     ) -> Result<PrimitiveDraw, String> {
-        let previous = prepared.get_mut(index);
-        if let Some(slot) = &previous
-            && slot.source == *batch
-        {
+        if let Some(slot) = prepared.get(index).filter(|slot| slot.source == *batch) {
             return Ok(slot.draw.clone());
         }
         let draw = compile_batch(batch, self.image(batch.texture)?, projection)?;
-        let next = PreparedGuiBatch {
-            source: batch.clone(),
-            draw: draw.clone(),
-        };
-        if let Some(slot) = previous {
-            *slot = next;
-        } else {
-            prepared.push(next);
-        }
+        store_prepared(prepared, index, batch.clone(), draw.clone());
         Ok(draw)
     }
     fn image(&self, key: GuiTextureKey) -> Result<RasterImage, String> {
@@ -142,6 +152,19 @@ impl GuiFrameCompiler {
             .ok_or_else(|| format!("GUI texture {}: expected a compiled resource", key.raw()))
     }
 }
+fn store_prepared(
+    prepared: &mut Vec<PreparedGuiBatch>,
+    index: usize,
+    source: GuiBatch,
+    draw: PrimitiveDraw,
+) {
+    let next = PreparedGuiBatch { source, draw };
+    match prepared.get_mut(index) {
+        Some(slot) => *slot = next,
+        None => prepared.push(next),
+    }
+}
+
 /// Lower a complete owned GUI frame before any GPU work.
 /// Example: `compile_gui_frame(&snapshot, &atlas)?`; retain a compiler for repeated frames.
 pub fn compile_gui_frame(frame: &GuiFrame, atlas: &GuiAtlas) -> Result<RenderFrame, String> {

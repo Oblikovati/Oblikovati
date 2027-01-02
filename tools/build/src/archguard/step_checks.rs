@@ -8,15 +8,17 @@ use syn::{
     visit::{self, Visit},
 };
 
-use super::bdd_reachability::count_compiled_crate;
+use super::bdd_reachability::count_bdd_crates;
 
 /// Highest number of `#[then]` bindings whose body has only general checks. Decrease this
-/// number when you write a check; never increase it.
-pub(crate) const MAX_GENERAL_THEN_BINDINGS: usize = 24;
+/// number when you write a check; never increase it. It was 0 until the list got
+/// `assert_sketch_entities`, `assert_viewport_display_mode`, and `interaction_idle` (#4453): the
+/// steps that remain were there before, but nobody counted them.
+pub(crate) const MAX_GENERAL_THEN_BINDINGS: usize = 85;
 
 /// Highest number of `#[then]` bindings that fail because they have no check. Decrease this
 /// number when you write a check; never increase it.
-pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 5850;
+pub(crate) const MAX_UNIMPLEMENTED_THEN_BINDINGS: usize = 28;
 
 /// Highest number of steps that look for a control with the name of an action, such as "drags".
 /// No window has that control, thus the step fails always and tells a wrong cause (#4404).
@@ -59,6 +61,7 @@ const ACTION_NAMES: &[&str] = &[
 /// Helpers whose result is the same for almost every state of the application, or that only do
 /// an action or save a picture. The deleted ones stay here, so that they cannot come back.
 pub(super) const GENERAL_CHECKS: &[&str] = &[
+    "active_doc",
     "assert_a11y_active",
     "assert_active_doc_open",
     "assert_appearances_listed",
@@ -66,6 +69,7 @@ pub(super) const GENERAL_CHECKS: &[&str] = &[
     "assert_block_instances_present",
     "assert_bodies_readable",
     "assert_body_range_box_finite",
+    "assert_camera_pose_valid",
     "assert_camera_valid",
     "assert_commands_available",
     "assert_commands_listed",
@@ -75,21 +79,30 @@ pub(super) const GENERAL_CHECKS: &[&str] = &[
     "assert_display_state_valid",
     "assert_dockable_windows_available",
     "assert_entities_present",
+    "assert_features_healthy_min",
     "assert_format_modes_readable",
+    "assert_interaction_or_status_active",
+    "assert_mass_properties_finite",
     "assert_materials_listed",
     "assert_model_healthy",
     "assert_model_tree_active",
+    "assert_open_documents_min",
+    "assert_option_groups_min",
     "assert_preferences_and_ui_registries",
     "assert_region_properties_valid",
     "assert_ribbon_populated",
+    "assert_sketch_entities",
     "assert_sketch_healthy",
     "assert_status_readable",
     "assert_status_ready",
     "assert_studio_visualization_ready",
+    "assert_surface_health_and_bodies",
     "assert_ui_contains_any",
     "assert_valid_solid_body",
+    "assert_viewport_display_mode",
     "assert_workspace_layout_valid",
     "assert_workspace_panels_ready",
+    "camera_distance_valid",
     "capture_and_verify_vulkan_frame",
     "capture_assembly_frame",
     "capture_drawing_frame",
@@ -99,6 +112,8 @@ pub(super) const GENERAL_CHECKS: &[&str] = &[
     "ensure_app_running",
     "ensure_live_part",
     "ensure_part_doc",
+    "interaction_idle",
+    "solid_visible",
     "verify_dimensions_queried",
     "verify_frame",
     "verify_live_viewport",
@@ -185,7 +200,17 @@ pub(super) fn has_no_check(item: &ItemFn) -> bool {
 
 /// The last name in the path of the function that the statement calls.
 fn called_function(statement: &Stmt) -> Option<String> {
-    let Stmt::Expr(Expr::Call(call), _) = statement else {
+    let expr = match statement {
+        Stmt::Expr(expr, _) => expr,
+        Stmt::Local(local) => local
+            .init
+            .as_ref()
+            .filter(|init| init.diverge.is_none())?
+            .expr
+            .as_ref(),
+        _ => return None,
+    };
+    let Expr::Call(call) = expr else {
         return None;
     };
     function_name(call)
@@ -227,11 +252,11 @@ pub(crate) fn check_step_ratchets(
     min_bindings: usize,
     violations: &mut Vec<String>,
 ) -> BuildResult<()> {
-    let steps = count_compiled_crate(&root.join("crates/bdd"))?.steps;
+    let steps = count_bdd_crates(root)?.steps;
     violations.extend(too_few_bindings(&steps, min_bindings));
     if steps.action_names > MAX_ACTION_NAMED_CONTROLS {
         violations.push(format!(
-            "Ratchet: {} steps in crates/bdd look for a control with the name of an action (maximum is {MAX_ACTION_NAMED_CONTROLS}); do the action with real input (#4404)",
+            "Ratchet: {} steps in crates/bdd* look for a control with the name of an action (maximum is {MAX_ACTION_NAMED_CONTROLS}); do the action with real input (#4404)",
             steps.action_names
         ));
     }
@@ -242,7 +267,7 @@ pub(crate) fn check_step_ratchets(
 fn too_few_bindings(steps: &StepCounts, minimum: usize) -> Option<String> {
     let count = steps.bindings;
     (count < minimum).then(|| {
-        format!("Ratchet: compiled Cucumber step-binding count dropped to {count} in crates/bdd (minimum is {minimum})")
+        format!("Ratchet: compiled Cucumber step-binding count dropped to {count} in crates/bdd* (minimum is {minimum})")
     })
 }
 
@@ -261,7 +286,7 @@ fn too_many_empty_checks(steps: &StepCounts) -> impl Iterator<Item = String> {
     let limits = [general, missing].into_iter();
     limits.filter(|(_, count, limit)| count > limit).map(|(what, count, limit)| {
         format!(
-            "Ratchet: {count} #[then] bindings in crates/bdd have {what} (maximum is {limit}); write a check of the step text with steps::expect (#4401)"
+            "Ratchet: {count} #[then] bindings in crates/bdd* have {what} (maximum is {limit}); write a check of the step text with steps::expect (#4401)"
         )
     })
 }

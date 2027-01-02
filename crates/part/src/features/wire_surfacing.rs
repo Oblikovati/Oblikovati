@@ -20,7 +20,7 @@ use crate::{
         wire_surfacing_cv::parse_cv_sculpt_args,
         wire_surfacing_refs::finalize_with_refs,
     },
-    kernel::body_queries::hex_key,
+    kernel::body_queries::{hex_key, hex_keys},
 };
 use oblikovati_api::wire::{
     FeatureDetail, FeatureInfo, FeatureOutputs, METHOD_SYMMETRY_GET, METHOD_SYMMETRY_REALIZE,
@@ -114,6 +114,22 @@ fn find_surface_by_index(
         .ok_or_else(|| wire_err("workSurface", format!("existing surface index {index}")))
 }
 
+fn build_symmetry_state(
+    args: SymmetrySetArgs,
+    work_plane_ref: String,
+    continuity: &str,
+) -> SymmetryState {
+    let keys = collect_non_empty_keys(args.target_body_keys);
+    SymmetryState {
+        enabled: args.enabled,
+        work_plane_ref,
+        target_body_keys: (!keys.is_empty()).then_some(keys),
+        collection_id: args.collection_id.trim().to_owned(),
+        centerline_continuity: continuity.into(),
+        show_zebra: args.show_zebra,
+    }
+}
+
 fn handle_symmetry_set(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -123,15 +139,7 @@ fn handle_symmetry_set(
     let plane_ref = normalize_plane_ref(&args.work_plane_ref);
     let _ = resolve_plane_frame(doc, eval, &plane_ref)?;
     let continuity = parse_continuity(&args.centerline_continuity)?;
-    let keys = collect_non_empty_keys(args.target_body_keys);
-    let state = SymmetryState {
-        enabled: args.enabled,
-        work_plane_ref: plane_ref,
-        target_body_keys: (!keys.is_empty()).then_some(keys),
-        collection_id: args.collection_id.trim().to_owned(),
-        centerline_continuity: continuity.into(),
-        show_zebra: args.show_zebra,
-    };
+    let state = build_symmetry_state(args, plane_ref, continuity);
     doc.set_symmetry_state(state.clone());
     encode_json(&state)
 }
@@ -151,18 +159,38 @@ fn handle_symmetry_realize(
 ) -> Result<String, DomainError> {
     let args = decode_symmetry_realize_args(json)?;
     let active = doc.symmetry_state();
-    let (origin, normal) =
-        resolve_plane_frame(doc, eval, &resolve_realize_plane_ref(&args, &active))?;
-    let body_key = resolve_mirror_source_key(doc, eval, &args, &active)?;
-    let (mirror_feature, mirror_outputs) =
-        append_symmetry_mirror(doc, eval, &args, body_key.clone(), origin, normal)?;
-    let (stitch_feature, outputs) =
-        maybe_stitch_symmetry(doc, eval, &args, body_key, mirror_outputs)?;
-    encode_json(&SymmetryRealizeResult {
+    let result = realize_symmetry(doc, eval, &args, &active)?;
+    end_symmetry_display(doc, active);
+    encode_json(&result)
+}
+
+fn realize_symmetry(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    args: &SymmetryRealizeArgs,
+    active: &SymmetryState,
+) -> Result<SymmetryRealizeResult, DomainError> {
+    let plane = resolve_realize_plane_ref(args, active);
+    let (origin, normal) = resolve_plane_frame(doc, eval, &plane)?;
+    let source = resolve_mirror_source_key(doc, eval, args, active)?;
+    let (mirror_feature, mirrored) =
+        append_symmetry_mirror(doc, eval, args, source.clone(), origin, normal)?;
+    let (stitch_feature, outputs) = maybe_stitch_symmetry(doc, eval, args, source, mirrored)?;
+    Ok(SymmetryRealizeResult {
         mirror_feature,
         stitch_feature,
         outputs,
     })
+}
+
+/// The real mirrored body takes the place of the drawn half. The plane stays for the next time.
+fn end_symmetry_display(doc: &mut PartDocument, active: SymmetryState) {
+    if active.enabled {
+        doc.set_symmetry_state(SymmetryState {
+            enabled: false,
+            ..active
+        });
+    }
 }
 
 fn maybe_stitch_symmetry(
@@ -361,16 +389,12 @@ fn build_feature_detail(
     }
 }
 
-pub(super) fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) -> FeatureOutputs {
+fn outputs_for_body(
+    index: usize,
+    solid: &crate::kernel::NamedSolid,
+    evaluated: &EvaluatedPart,
+) -> FeatureOutputs {
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    let found = evaluated
-        .evaluation()
-        .ordered_body_slots()
-        .enumerate()
-        .find(|(_, ((fid, _), _))| *fid == id);
-    let Some((index, (_, solid))) = found else {
-        return FeatureOutputs::default();
-    };
     let body_key = solid
         .body_reference_key(scope, guid)
         .map(hex_key)
@@ -384,7 +408,18 @@ pub(super) fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) ->
     }
 }
 
+pub(super) fn build_feature_outputs(id: FeatureId, evaluated: &EvaluatedPart) -> FeatureOutputs {
+    let found = evaluated
+        .evaluation()
+        .ordered_body_slots()
+        .enumerate()
+        .find(|(_, ((fid, _), _))| *fid == id);
+    match found {
+        Some((index, (_, solid))) => outputs_for_body(index, solid, evaluated),
+        None => FeatureOutputs::default(),
+    }
+}
+
 fn encode_key_list(res: Result<Vec<Vec<u8>>, String>) -> Option<Vec<String>> {
-    res.ok()
-        .map(|list| list.into_iter().map(|k| hex_key(&k)).collect())
+    res.ok().map(|list| hex_keys(&list))
 }

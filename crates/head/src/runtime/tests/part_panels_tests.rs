@@ -37,7 +37,12 @@ fn verify_extrude_panel_and_a11y(rt: &mut DesktopRuntime<MemoryDocumentFiles>) {
 fn each_part_panel_has_a_tool_that_refuses_an_empty_panel() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    let editors = [PartPanelKind::IPart, PartPanelKind::ExportObjects];
+    let editors = [
+        PartPanelKind::IPart,
+        PartPanelKind::ExportObjects,
+        PartPanelKind::ShapeGenerator,
+        PartPanelKind::AlignForm,
+    ];
     for kind in editors {
         rt.start_command(kind.command_id()).unwrap();
         assert_eq!(rt.active_part_panel(), None, "{kind:?} shows an open part");
@@ -64,14 +69,78 @@ fn each_part_panel_has_a_tool_that_refuses_an_empty_panel() {
     }
 }
 
-/// The window does not draw the picture of a decal, thus the command is refused by name.
+/// `Create.Decal` opens the Decal declarative panel wired to the Decal feature slice (#4424).
 #[test]
-fn a_decal_is_refused_by_name() {
+fn decal_command_opens_decal_panel() {
     let _guard = super::lock_gui_runtime();
     let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
-    let error = rt.start_command("Create.Decal").unwrap_err();
-    assert!(error.contains("Create.Decal is not available"), "{error}");
+    rt.start_command("Create.Decal").unwrap();
+    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::Decal));
+    assert_eq!(rt.cancel_part_panel(), Some(PartPanelKind::Decal));
+}
+
+#[test]
+fn shape_generator_panel_edits_and_stores_study_settings_on_active_part() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    super::call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
+        serde_json::json!({"type": "part"}),
+    );
+    rt.start_command("Part.ShapeGenerator").unwrap();
+    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::ShapeGenerator));
+    rt.handle_property_panel_event(&PropertyPanelEvent::FieldChanged {
+        field_id: "name".into(),
+        value: oblikovati_command_core::PanelValue::Text("Study Alpha".into()),
+    });
+    rt.handle_property_panel_event(&PropertyPanelEvent::Ok);
     assert!(rt.active_part_panel().is_none());
+    let part = rt
+        .workspace()
+        .active_document()
+        .and_then(|doc| doc.as_part())
+        .expect("active part");
+    let study = part
+        .document()
+        .shape_generator_study()
+        .expect("stored study");
+    assert_eq!(study.name, "Study Alpha");
+}
+
+/// After OK the status bar still had only the result, and did not tell that the command ended.
+#[test]
+fn the_window_is_ready_after_ok_and_not_after_apply() {
+    use super::part_panel_picks_tests::{change, runtime_over_box};
+    use oblikovati_command_core::PanelValue;
+    let _guard = super::lock_gui_runtime();
+    let mut rt = runtime_over_box();
+    rt.start_command("WorkPlane.Offset").unwrap();
+    for (event, is_ready) in [
+        (PropertyPanelEvent::Apply, false),
+        (PropertyPanelEvent::Ok, true),
+    ] {
+        let base = PanelValue::Selection(vec!["origin/plane/xy".into()]);
+        change(&mut rt, "base_plane", base);
+        rt.handle_gui_event(&DeclarativeGuiEvent::PropertyPanel(event));
+        let message = &rt.status_message;
+        assert_eq!(message.starts_with("Ready. "), is_ready, "{message}");
+    }
+    assert!(rt.active_part_panel().is_none());
+}
+
+#[test]
+fn align_form_command_opens_panel_on_active_part() {
+    let _guard = super::lock_gui_runtime();
+    let mut rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.170.0").unwrap();
+    super::call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_DOCUMENTS_CREATE,
+        serde_json::json!({"type": "part"}),
+    );
+    rt.start_command("Freeform.AlignForm").unwrap();
+    assert_eq!(rt.active_part_panel(), Some(PartPanelKind::AlignForm));
+    assert_eq!(rt.cancel_part_panel(), Some(PartPanelKind::AlignForm));
 }
 
 #[test]

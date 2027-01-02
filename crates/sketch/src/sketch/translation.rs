@@ -94,19 +94,17 @@ impl Sketch2D {
         affine: &SelectionAffine,
         transform: SketchSelectionTransform,
     ) -> Result<(), SketchError> {
-        if matches!(transform, SketchSelectionTransform::Move(_)) {
+        use SketchSelectionTransform as T;
+        if matches!(transform, T::Move(_)) {
             return Ok(());
         }
         let selected: BTreeSet<_> = entities.iter().copied().collect();
         self.transform_selected_axes(&selected, affine)?;
-        if let SketchSelectionTransform::Similarity { scale, .. } = transform {
-            self.scale_selected_curves(&selected, scale.abs())?;
-        }
-        if let SketchSelectionTransform::Scale { factor, .. } = transform {
-            self.scale_selected_curves(&selected, factor)?;
-        }
-        if matches!(transform, SketchSelectionTransform::Reflect { .. }) {
-            self.reverse_selected_arcs(&selected);
+        match transform {
+            T::Similarity { scale, .. } => self.scale_selected_curves(&selected, scale.abs())?,
+            T::Scale { factor, .. } => self.scale_selected_curves(&selected, factor)?,
+            T::Reflect { .. } => self.reverse_selected_arcs(&selected),
+            _ => {}
         }
         Ok(())
     }

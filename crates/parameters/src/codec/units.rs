@@ -66,15 +66,17 @@ fn apply_display(
         "anglePrecision" => display.angle_precision = precision(key, value)?,
         "lengthFormat" => display.length_format = length_format(value)?,
         "angleFormat" => display.angle_format = angle_format(value)?,
-        _ => {
-            return Err(invalid_unit(
-                key,
-                value,
-                "a supported quantity category or unit display/scale setting",
-            ));
-        }
+        _ => return Err(unknown_unit_setting(key, value)),
     }
     units.set_display_options(display).map_err(unit_error)
+}
+
+fn unknown_unit_setting(key: &str, value: &str) -> PackageCodecError {
+    invalid_unit(
+        key,
+        value,
+        "a supported quantity category or unit display/scale setting",
+    )
 }
 
 fn precision(key: &str, value: &str) -> Result<i64, PackageCodecError> {

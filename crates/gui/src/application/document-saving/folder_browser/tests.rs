@@ -129,7 +129,7 @@ fn a_reset_starts_over_in_the_initial_folder_with_no_history() {
     browser.selected = Some("a.opd".into());
     browser.reset();
     assert_eq!(browser.folder, fixture_path("work/parts"));
-    assert!(browser.selected.is_none() && browser.history.is_empty());
+    assert!(browser.selected.is_none() && browser.nav.history.is_empty());
 }
 #[test]
 fn visited_folders_appear_once_most_recent_first_and_a_reset_restores_the_recent_pane() {
@@ -138,7 +138,7 @@ fn visited_folders_appear_once_most_recent_first_and_a_reset_restores_the_recent
     browser.navigate("old");
     browser.back();
     assert_eq!(
-        browser.recent,
+        browser.nav.recent,
         [fixture_path("work/parts"), fixture_path("work/parts/old")]
     );
     browser.navigation = NavigationPane::SystemLocations;

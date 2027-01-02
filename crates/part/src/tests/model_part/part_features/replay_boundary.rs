@@ -167,7 +167,7 @@ fn new_tail_parameter_does_not_invalidate_an_unrelated_prefix() {
 }
 
 #[test]
-fn added_parameter_restarts_when_an_existing_feature_already_reads_it() {
+fn an_added_parameter_starts_at_the_feature_that_reads_it_already() {
     let mut source = part_document();
     let point = PartFeatureDefinition::Point([
         DatumLength::Parameter(4),
@@ -182,22 +182,21 @@ fn added_parameter_restarts_when_an_existing_feature_already_reads_it() {
     append_parameter_and_point(&mut candidate);
     assert_eq!(
         source.part_replay_change(&candidate),
-        Some(FeatureReplayRange { start: 0, end: 3 })
+        Some(FeatureReplayRange { start: 1, end: 3 })
     );
 }
 
 #[test]
-fn added_parameter_without_an_appended_feature_restarts_the_program() {
+fn a_parameter_without_a_reader_starts_after_the_last_feature() {
     let source = document_with_two_planes();
     let mut candidate = source.clone();
     candidate
         .parameters
         .insert_expression(4, "new_length", oblikovati_api::types::USER_PARAM, "1 cm")
         .unwrap();
-    assert_eq!(
-        source.part_replay_change(&candidate),
-        Some(FeatureReplayRange { start: 0, end: 2 })
-    );
+    let nothing = Some(FeatureReplayRange { start: 2, end: 2 });
+    assert_eq!(source.part_replay_change(&candidate), nothing);
+    assert_eq!(candidate.part_replay_change(&source), nothing);
 }
 
 #[test]

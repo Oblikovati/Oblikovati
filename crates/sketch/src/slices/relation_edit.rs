@@ -6,13 +6,14 @@ use super::{
     SketchConstraintKind, SketchConstraintSlice,
     constraint_session::TEXT_PLACE,
     dimension_measure::{chosen_measure, placed_orientation, placed_radius},
-    dimension_operands::dimensional_creation,
+    dimension_operands::{dimensional_creation, line_pair, spans_one_axis},
     relation_operands::{Operand, Shape, geometric_creation, operands},
+    relation_preserve::keep_sizes,
 };
 use crate::sketch::{
-    LineRelation, MeasuredDimensionOperands, PlanarConstraint, Sketch2D, SketchConstraintId,
-    SketchDimensionalConstraintCreation as Dimensional, SketchError,
-    SketchGeometricConstraintCreation as Creation, SketchPoint2D, require_position,
+    MeasuredDimensionOperands, Sketch2D, SketchConstraintId,
+    SketchDimensionalConstraintCreation as Dimensional, SketchError, SketchPoint2D,
+    require_position,
 };
 use oblikovati_api::{
     types::*,
@@ -24,7 +25,6 @@ use oblikovati_api::{
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Dimension, DomainError, Quantity};
 use oblikovati_parameters::ParameterSheet;
-use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 use std::collections::BTreeMap;
 
 fn invalid(cause: SketchError) -> DomainError {
@@ -125,14 +125,7 @@ impl SketchConstraintSlice {
         creation
             .append(&mut candidate, id, parameter)
             .map_err(invalid)?;
-        candidate
-            .set_dimension_reference(id, request.driven)
-            .map_err(invalid)?;
-        if let Some(at) = text_position(request)? {
-            candidate
-                .set_dimension_text_point(id, at)
-                .map_err(invalid)?;
-        }
+        apply_dimension_metadata(&mut candidate, id, request)?;
         *sketch = candidate;
         Ok(())
     }
@@ -161,12 +154,7 @@ impl SketchConstraintSlice {
         if self.kind() == SketchConstraintKind::GeneralDimension {
             return dimension_request(sketch_index, values, sketch, &selected);
         }
-        // The contract gives the point first, for example [point, line].
-        ids.sort_by_key(|id| {
-            let shape = selected.iter().find(|operand| operand.id.0 == *id);
-            let axis_last = self.kind() == SketchConstraintKind::Symmetric;
-            !axis_last && shape.is_none_or(|operand| operand.shape != Shape::Point)
-        });
+        order_contract_ids(self.kind(), &mut ids, &selected);
         let request = AddConstraintArgs {
             sketch_index,
             kind: contract_kind(self.kind(), &selected).0.into_owned(),
@@ -175,6 +163,31 @@ impl SketchConstraintSlice {
         };
         encode(METHOD_SKETCH_ADD_CONSTRAINT, &request)
     }
+}
+
+fn apply_dimension_metadata(
+    candidate: &mut Sketch2D,
+    id: SketchConstraintId,
+    request: &AddDimensionArgs,
+) -> Result<(), DomainError> {
+    candidate
+        .set_dimension_reference(id, request.driven)
+        .map_err(invalid)?;
+    if let Some(at) = text_position(request)? {
+        candidate
+            .set_dimension_text_point(id, at)
+            .map_err(invalid)?;
+    }
+    Ok(())
+}
+
+fn order_contract_ids(kind: SketchConstraintKind, ids: &mut [u64], selected: &[Operand]) {
+    // The contract gives the point first, for example [point, line].
+    let axis_last = kind == SketchConstraintKind::Symmetric;
+    ids.sort_by_key(|id| {
+        let shape = selected.iter().find(|operand| operand.id.0 == *id);
+        !axis_last && shape.is_none_or(|operand| operand.shape != Shape::Point)
+    });
 }
 
 fn encode<T: serde::Serialize>(
@@ -203,56 +216,6 @@ fn text_position(request: &AddDimensionArgs) -> Result<Option<[f64; 2]>, DomainE
     Ok(Some(at))
 }
 
-/// Solve with the current sizes as a preference; `None` when the relation has no preference.
-fn keep_sizes(
-    sketch: &Sketch2D,
-    creation: &Creation,
-    parameters: &ParameterSheet,
-    anchors: &[SketchPoint2D],
-) -> Result<Option<Sketch2D>, SketchError> {
-    let options = SolveOptions::default();
-    match creation {
-        Creation::CircularTangent { curves } => {
-            sketch.solve_preserving_circle_radii(parameters, anchors, *curves, options)
-        }
-        Creation::Relation(PlanarConstraint::EqualRadius { curves }) => {
-            sketch.solve_preserving_equal_radius(parameters, anchors, *curves, options)
-        }
-        Creation::Relation(PlanarConstraint::Smooth { curves }) => {
-            sketch.solve_preserving_smooth(parameters, anchors, *curves, options)
-        }
-        Creation::Relation(PlanarConstraint::Lines {
-            lines: [_, moved],
-            relation: LineRelation::Collinear,
-        }) => keep_line_place(sketch, *moved, parameters, anchors),
-        _ => Ok(None),
-    }
-}
-
-/// A collinear line slides as little as possible.
-fn keep_line_place(
-    sketch: &Sketch2D,
-    line: crate::sketch::SketchEntityId,
-    parameters: &ParameterSheet,
-    anchors: &[SketchPoint2D],
-) -> Result<Option<Sketch2D>, SketchError> {
-    let [first, last] = sketch.line(line)?.endpoints;
-    let ends = [*sketch.point(first)?, *sketch.point(last)?];
-    let solved = sketch.solve_with_point_preferences(
-        parameters,
-        anchors,
-        &ends,
-        SolveOptions::default(),
-        || false,
-    );
-    // The normal solve reports a failure of the relation itself.
-    let Ok((outcome, _)) = solved else {
-        return Ok(None);
-    };
-    let converged = outcome.numerical().termination == SolveTermination::Converged;
-    Ok(converged.then(|| outcome.into_candidate()))
-}
-
 pub(super) fn selected_ids(values: &BTreeMap<String, PanelValue>) -> Result<Vec<u64>, DomainError> {
     let Some(PanelValue::Selection(ids)) = values.get("entities") else {
         return Ok(Vec::new());
@@ -268,18 +231,23 @@ pub(super) fn selected_ids(values: &BTreeMap<String, PanelValue>) -> Result<Vec<
 
 fn contract_kind(kind: SketchConstraintKind, selected: &[Operand]) -> GeometricConstraintKind {
     use SketchConstraintKind as K;
-    let has = |test: fn(Shape) -> bool| selected.iter().any(|operand| test(operand.shape));
+    let has = |test: fn(Shape) -> bool| selected.iter().any(|o| test(o.shape));
     match kind {
         K::Coincident if has(Shape::is_circular) => GEO_CONSTRAINT_POINT_ON_CIRCLE,
-        K::Coincident if has(|shape| shape == Shape::Line) => GEO_CONSTRAINT_POINT_ON_LINE,
+        K::Coincident if has(|s| s == Shape::Line) => GEO_CONSTRAINT_POINT_ON_LINE,
         K::Coincident => GEO_CONSTRAINT_COINCIDENT,
         K::Equal if has(Shape::is_circular) => GEO_CONSTRAINT_EQUAL_RADIUS,
         K::Equal => GEO_CONSTRAINT_EQUAL_LENGTH,
         // A line or an arc has no "fix" in the contract; "ground" holds all its points.
-        K::Fix if !has(|shape| matches!(shape, Shape::Point | Shape::Circle)) => {
-            GEO_CONSTRAINT_GROUND
-        }
+        K::Fix if !has(|s| matches!(s, Shape::Point | Shape::Circle)) => GEO_CONSTRAINT_GROUND,
         K::Fix => GEO_CONSTRAINT_FIX,
+        _ => direct_contract_kind(kind),
+    }
+}
+
+fn direct_contract_kind(kind: SketchConstraintKind) -> GeometricConstraintKind {
+    use SketchConstraintKind as K;
+    match kind {
         K::Collinear => GEO_CONSTRAINT_COLLINEAR,
         K::Concentric => GEO_CONSTRAINT_CONCENTRIC,
         K::Horizontal => GEO_CONSTRAINT_HORIZONTAL,
@@ -289,7 +257,7 @@ fn contract_kind(kind: SketchConstraintKind, selected: &[Operand]) -> GeometricC
         K::Tangent => GEO_CONSTRAINT_TANGENT,
         K::Symmetric => GEO_CONSTRAINT_SYMMETRY,
         K::Smooth => GEO_CONSTRAINT_SMOOTH,
-        K::GeneralDimension => GEO_CONSTRAINT_UNKNOWN,
+        _ => GEO_CONSTRAINT_UNKNOWN,
     }
 }
 
@@ -299,39 +267,64 @@ fn dimension_request(
     sketch: &Sketch2D,
     selected: &[Operand],
 ) -> Result<(&'static str, serde_json::Value), DomainError> {
-    let (kind, entities) = dimension_kind(sketch, selected).ok_or_else(|| {
-        let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
-        DomainError::Validation {
-            subject: format!("sketch dimension of {shapes:?}"),
-            expected: "one curve, two points, two lines, a point and a line, a line and a circle, or three points".into(),
-        }
-    })?;
-    let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
+    let shapes: Vec<Shape> = selected.iter().map(|o| o.shape).collect();
+    let (kind, entities) = resolve_dimension_kind(sketch, selected, &shapes)?;
     let measure = chosen_measure(values, &shapes)?;
-    let automatic = measure.is_none();
-    let (chosen, orientation) = measure.unwrap_or_default();
-    let typed = match values.get("value") {
-        Some(PanelValue::Expression(raw) | PanelValue::Text(raw)) => raw.trim(),
-        _ => "",
+    let (chosen, orientation) = measure.clone().unwrap_or_default();
+    let linear_diameter = spans_one_axis(sketch, &kind, selected);
+    let args = (chosen.unwrap_or(kind), orientation, entities);
+    let mut request = build_dimension_args(sketch_index, values, args)?;
+    request.linear_diameter = linear_diameter;
+    fill_dimension_defaults(sketch, selected, measure.is_none(), &mut request)?;
+    encode(METHOD_SKETCH_ADD_DIMENSION, &request)
+}
+
+fn fill_dimension_defaults(
+    sketch: &Sketch2D,
+    selected: &[Operand],
+    infer_kind: bool,
+    request: &mut AddDimensionArgs,
+) -> Result<(), DomainError> {
+    if infer_kind {
+        request.kind = kind_at_text(sketch, selected, request)?;
+        request.orientation = orientation_at_text(sketch, request)?.into();
+    }
+    if request.expression.is_empty() {
+        request.expression = measured_expression(sketch, request)?;
+    }
+    Ok(())
+}
+
+fn resolve_dimension_kind(
+    sketch: &Sketch2D,
+    selected: &[Operand],
+    shapes: &[Shape],
+) -> Result<(DimensionConstraintKind, Vec<u64>), DomainError> {
+    dimension_kind(sketch, selected).ok_or_else(|| DomainError::Validation {
+        subject: format!("sketch dimension of {shapes:?}"),
+        expected: "one curve, two points, two lines, a point and a line, a line and a circle, or three points".into(),
+    })
+}
+
+fn build_dimension_args(
+    sketch_index: i64,
+    values: &BTreeMap<String, PanelValue>,
+    (kind, orientation, entities): (DimensionConstraintKind, String, Vec<u64>),
+) -> Result<AddDimensionArgs, DomainError> {
+    let expression = match values.get("value") {
+        Some(PanelValue::Expression(raw) | PanelValue::Text(raw)) => raw.trim().into(),
+        _ => String::new(),
     };
-    let mut request = AddDimensionArgs {
+    Ok(AddDimensionArgs {
         sketch_index,
-        kind: chosen.unwrap_or(kind).0.into_owned(),
+        kind: kind.0.into_owned(),
         orientation,
         entities: Some(entities),
-        expression: typed.into(),
+        expression,
         driven: matches!(values.get("driven"), Some(PanelValue::Toggle(true))),
         text_point: text_place(values)?,
         ..Default::default()
-    };
-    if automatic {
-        request.kind = kind_at_text(sketch, selected, &request)?;
-        request.orientation = orientation_at_text(sketch, &request)?.into();
-    }
-    if typed.is_empty() {
-        request.expression = measured_expression(sketch, &request)?;
-    }
-    encode(METHOD_SKETCH_ADD_DIMENSION, &request)
+    })
 }
 
 /// The size that the place of the text asks for: an ellipse has two radii.
@@ -399,20 +392,31 @@ fn dimension_kind(
     sketch: &Sketch2D,
     selected: &[Operand],
 ) -> Option<(DimensionConstraintKind, Vec<u64>)> {
-    let in_order = selected.iter().map(|operand| operand.id.0).collect();
-    let reversed = selected.iter().rev().map(|operand| operand.id.0).collect();
-    let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
+    let in_order = selected.iter().map(|o| o.id.0).collect();
+    let shapes: Vec<Shape> = selected.iter().map(|o| o.shape).collect();
     match shapes.as_slice() {
         [Shape::Line] | [Shape::Point, Shape::Point] => Some((DIM_CONSTRAINT_DISTANCE, in_order)),
         [Shape::Circle] => Some((DIM_CONSTRAINT_DIAMETER, in_order)),
         [Shape::Arc] => Some((DIM_CONSTRAINT_RADIUS, in_order)),
         [Shape::Ellipse] => Some((DIM_CONSTRAINT_ELLIPSE_RADIUS, in_order)),
         [Shape::OffsetSpline] => Some((DIM_CONSTRAINT_OFFSET_SPLINE, in_order)),
-        [Shape::Point, Shape::Line] => Some((DIM_CONSTRAINT_OFFSET, in_order)),
-        [Shape::Line, Shape::Point] => Some((DIM_CONSTRAINT_OFFSET, reversed)),
         [Shape::Line, Shape::Line] => line_pair(sketch, selected[0], selected[1]),
+        _ => multi_operand_dimension_kind(sketch, selected, &shapes, in_order),
+    }
+}
+
+fn multi_operand_dimension_kind(
+    sketch: &Sketch2D,
+    selected: &[Operand],
+    shapes: &[Shape],
+    in_order: Vec<u64>,
+) -> Option<(DimensionConstraintKind, Vec<u64>)> {
+    let rev = selected.iter().rev().map(|o| o.id.0).collect();
+    match shapes {
+        [Shape::Point, Shape::Line] => point_line_dim(sketch, selected[0], selected[1], in_order),
+        [Shape::Line, Shape::Point] => point_line_dim(sketch, selected[1], selected[0], rev),
         [Shape::Line, b] if b.is_circular() => Some((DIM_CONSTRAINT_TANGENT_DISTANCE, in_order)),
-        [a, Shape::Line] if a.is_circular() => Some((DIM_CONSTRAINT_TANGENT_DISTANCE, reversed)),
+        [a, Shape::Line] if a.is_circular() => Some((DIM_CONSTRAINT_TANGENT_DISTANCE, rev)),
         [Shape::Point, Shape::Point, Shape::Point] => {
             Some((DIM_CONSTRAINT_THREE_POINT_ANGLE, in_order))
         }
@@ -420,26 +424,32 @@ fn dimension_kind(
     }
 }
 
-/// Parallel lines have a distance; other lines have an angle.
-fn line_pair(
+/// A line endpoint paired with a non-parallel line measures the angle between the two lines.
+fn point_line_dim(
     sketch: &Sketch2D,
-    first: Operand,
-    second: Operand,
+    point: Operand,
+    line: Operand,
+    fallback: Vec<u64>,
 ) -> Option<(DimensionConstraintKind, Vec<u64>)> {
-    let direction = |operand: Operand| {
-        let [a, b] = sketch.line(operand.id).ok()?.endpoints;
-        let (a, b) = (
-            sketch.point(a).ok()?.position,
-            sketch.point(b).ok()?.position,
-        );
-        let length = (b[0] - a[0]).hypot(b[1] - a[1]);
-        Some([(b[0] - a[0]) / length, (b[1] - a[1]) / length])
-    };
-    let (a, b) = (direction(first)?, direction(second)?);
-    let sine = (a[0] * b[1] - a[1] * b[0]).abs();
-    if sine > crate::tolerances::DIRECTION_TOL {
-        return Some((DIM_CONSTRAINT_ANGLE, vec![first.id.0, second.id.0]));
+    if let Some(owner) = sole_owner_line(sketch, point, line)
+        && let Some((kind, ids)) = line_pair(sketch, owner, line)
+        && kind == DIM_CONSTRAINT_ANGLE
+    {
+        return Some((kind, ids));
     }
-    let start = sketch.line(first.id).ok()?.endpoints[0];
-    Some((DIM_CONSTRAINT_OFFSET, vec![start.0, second.id.0]))
+    Some((DIM_CONSTRAINT_OFFSET, fallback))
+}
+
+fn sole_owner_line(sketch: &Sketch2D, point: Operand, exclude: Operand) -> Option<Operand> {
+    let mut owners = sketch
+        .lines()
+        .iter()
+        .filter(|c| c.id != exclude.id && c.endpoints.contains(&point.id));
+    let (Some(owner), None) = (owners.next(), owners.next()) else {
+        return None;
+    };
+    Some(Operand {
+        id: owner.id,
+        shape: Shape::Line,
+    })
 }

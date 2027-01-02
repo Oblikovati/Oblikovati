@@ -70,6 +70,9 @@ fn an_angle_plane_turns_in_the_two_directions() {
     let [axis, base] = refs;
     let mut values = vec![axis, base];
     part.datum(Kind::WorkPlaneAtAngleAboutAxis, &values);
+    part.assert_plane([0.0, -1.0, 0.0], 0.0);
+    values.push(("angle", typed("45 deg")));
+    part.datum(Kind::WorkPlaneAtAngleAboutAxis, &values);
     part.assert_plane([0.0, -half, half], 0.0);
     values.push(("direction", chosen("Clockwise")));
     part.datum(Kind::WorkPlaneAtAngleAboutAxis, &values);
@@ -190,7 +193,7 @@ fn a_redefined_plane_gets_a_new_number_and_a_new_reference() {
     for refused in [
         json!({ "repick": [{ "slot": 1, "ref": XY }] }),
         json!({ "scalars": [{ "index": 1, "value": "1" }] }),
-        json!({ "autoResize": true }),
+        json!({ "size": [[0.0, 0.0, 0.0]] }),
     ] {
         assert!(redefine(refused.clone()).is_err(), "{refused}");
     }

@@ -71,20 +71,15 @@ fn require_diagnostic_blend_certainty(
     evaluation: &crate::feature::part::PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
     source: FeatureId,
 ) -> Result<(), String> {
-    use crate::feature::FeatureEvaluationStatus;
-    for record in evaluation.health() {
-        if matches!(
-            record.status,
-            FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed
-        ) {
-            continue;
-        }
-        if diagnostic_blend_source(snapshot, record.feature).map_err(|error| error.to_string())?
-            == Some(source)
+    use crate::feature::FeatureEvaluationStatus::{Healthy, Suppressed};
+    for rec in evaluation.health() {
+        if !matches!(rec.status, Healthy | Suppressed)
+            && diagnostic_blend_source(snapshot, rec.feature).map_err(|e| e.to_string())?
+                == Some(source)
         {
             return Err(format!(
                 "prism {source:?}, blend {:?}: expected a certified policy to establish the current body",
-                record.feature
+                rec.feature
             ));
         }
     }
@@ -141,13 +136,15 @@ mod reference_shape;
 mod subentities;
 mod surface_pick;
 pub use blend::{BlendCandidate, BlendNamedTopology, RigidMotion};
-#[cfg(test)]
-pub use blend::{
-    MarkEligibility, analyze_stitch_surfaces, check_mark_eligibility, finish_appearance_rgba,
-    preview_sculpt_curves,
+pub(crate) use blend::{
+    FaceChain, FaceGraph, MirrorTopologySpec, PreservedDerivedBody, stitch_shapes,
 };
-pub(crate) use blend::{MirrorTopologySpec, PreservedDerivedBody, stitch_shapes};
-pub use face_topology::{PrismFaceTopology, PrismSurfaceKind};
+pub use blend::{MarkEligibility, check_mark_eligibility};
+#[cfg(test)]
+pub use blend::{analyze_stitch_surfaces, finish_appearance_rgba, preview_sculpt_curves};
+pub use face_topology::PrismFaceTopology;
+#[cfg(test)]
+pub use face_topology::PrismSurfaceKind;
 pub use solid::{CertifiedNamedSolidEvaluator, NamedSolid, PartKernelEvaluator};
 #[cfg(test)]
 pub use solid::{named_solid_part_properties, retain_certified_named_sketch_prism};
@@ -210,12 +207,11 @@ impl NamedPrismSnapshot {
     ) -> Result<Vec<u8>, String> {
         let mut found = None;
         for key in self.bindings.encoded_keys(history, document)? {
-            let envelope = crate::identity::ReferenceEnvelope::decode(key)
-                .map_err(|error| error.to_string())?;
-            if envelope.kind != 1 || *self.bindings.bind(history, document, key, 1)? != Some(role) {
-                continue;
-            }
-            if found.replace(key.to_vec()).is_some() {
+            let env = crate::identity::ReferenceEnvelope::decode(key).map_err(|e| e.to_string())?;
+            if env.kind == 1
+                && *self.bindings.bind(history, document, key, 1)? == Some(role)
+                && found.replace(key.to_vec()).is_some()
+            {
                 return Err(format!(
                     "face role {role:?}: expected exactly one semantic name"
                 ));
@@ -229,17 +225,16 @@ impl NamedPrismSnapshot {
         history: &'a DocumentEditHistory,
         document: DocumentGuid,
     ) -> Result<&'a [u8], String> {
-        let mut body_keys = self
+        let mut keys = self
             .bindings
             .encoded_keys(history, document)?
             .filter(|key| {
-                crate::identity::ReferenceEnvelope::decode(key)
-                    .is_ok_and(|envelope| envelope.kind == 4)
+                crate::identity::ReferenceEnvelope::decode(key).is_ok_and(|e| e.kind == 4)
             });
-        let key = body_keys
+        let key = keys
             .next()
             .ok_or_else(|| "prism body names 0: expected exactly one".to_string())?;
-        if body_keys.next().is_some() {
+        if keys.next().is_some() {
             return Err("prism body names greater than 1: expected exactly one".into());
         }
         self.bindings.bind(history, document, key, 4)?;
@@ -369,9 +364,10 @@ mod projection;
 mod work_axis_queries;
 #[path = "named/work_plane_queries.rs"]
 mod work_plane_queries;
+#[path = "named/work_point_queries.rs"]
+pub(crate) mod work_point_queries;
 
 pub use cut_edges::CutEdgeCurve2D;
 pub(crate) use discretize::curve_parameters;
 pub use projection::DrawingProjectionFrame;
-#[cfg(test)]
 pub use work_axis_queries::AnalyticEdgeAxisKind;

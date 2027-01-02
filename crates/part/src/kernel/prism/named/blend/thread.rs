@@ -66,34 +66,19 @@ fn inspect_cylinder(
     adaptor: &BRepAdaptorSurface,
     orientation: Orientation,
 ) -> Result<ThreadableFaceInfo, String> {
-    let cyl = adaptor.cylinder().map_err(|cause| cause.to_string())?;
-    let radius = cyl.radius();
-    let (u_mid, v_min, v_max) = uv_span(adaptor)?;
-    let p0 = point_coords(adaptor.value(u_mid, v_min).map_err(|e| e.to_string())?);
-    let p1 = point_coords(adaptor.value(u_mid, v_max).map_err(|e| e.to_string())?);
-    let full_depth_cm = distance3(p0, p1);
-    let axis = cyl.axis();
-    let axis_origin = point_coords(axis.location());
-    let axis_dir = *axis.direction().coordinates();
-    let internal = face_points_inward(
+    let cyl = adaptor.cylinder().map_err(|c| c.to_string())?;
+    let (u_mid, v_mid, p0, p1) = surface_v_endpoints(adaptor)?;
+    let axis = axis_origin_dir(cyl.axis());
+    let internal = check_inward(
         body,
         adaptor,
         orientation,
-        u_mid,
-        0.5 * (v_min + v_max),
-        axis_origin,
-        axis_dir,
-        radius,
+        (u_mid, v_mid),
+        axis,
+        cyl.radius(),
     )?;
-    let diameter_cm = 2.0 * radius;
-    Ok(ThreadableFaceInfo {
-        diameter_cm,
-        min_diameter_cm: diameter_cm,
-        max_diameter_cm: diameter_cm,
-        full_depth_cm,
-        internal,
-        conical: false,
-    })
+    let d = 2.0 * cyl.radius();
+    Ok(threadable_info(d, d, d, distance3(p0, p1), internal, false))
 }
 
 fn inspect_cone(
@@ -101,37 +86,72 @@ fn inspect_cone(
     adaptor: &BRepAdaptorSurface,
     orientation: Orientation,
 ) -> Result<ThreadableFaceInfo, String> {
-    let cone = adaptor.cone().map_err(|cause| cause.to_string())?;
+    let cone = adaptor.cone().map_err(|c| c.to_string())?;
+    let (u, v, p0, p1) = surface_v_endpoints(adaptor)?;
+    let axis = axis_origin_dir(cone.axis());
+    let (r0, r1) = cone_end_radii(p0, p1, axis);
+    let r_mid = 0.5 * (r0 + r1);
+    let internal = check_inward(body, adaptor, orientation, (u, v), axis, r_mid)?;
+    Ok(threadable_info(
+        2.0 * r_mid,
+        2.0 * r0.min(r1),
+        2.0 * r0.max(r1),
+        distance3(p0, p1),
+        internal,
+        true,
+    ))
+}
+
+fn cone_end_radii(p0: [f64; 3], p1: [f64; 3], (origin, dir): ([f64; 3], [f64; 3])) -> (f64, f64) {
+    (
+        radial_distance(p0, origin, dir),
+        radial_distance(p1, origin, dir),
+    )
+}
+
+fn axis_origin_dir(axis: martensite_tkmath::gp::Axis1) -> ([f64; 3], [f64; 3]) {
+    (
+        point_coords(axis.location()),
+        *axis.direction().coordinates(),
+    )
+}
+
+fn check_inward(
+    body: Option<&Shape>,
+    adaptor: &BRepAdaptorSurface,
+    orientation: Orientation,
+    uv: (f64, f64),
+    axis: ([f64; 3], [f64; 3]),
+    radius: f64,
+) -> Result<bool, String> {
+    face_points_inward(body, adaptor, orientation, uv, axis, radius)
+}
+
+fn threadable_info(
+    diameter_cm: f64,
+    min_diameter_cm: f64,
+    max_diameter_cm: f64,
+    full_depth_cm: f64,
+    internal: bool,
+    conical: bool,
+) -> ThreadableFaceInfo {
+    ThreadableFaceInfo {
+        diameter_cm,
+        min_diameter_cm,
+        max_diameter_cm,
+        full_depth_cm,
+        internal,
+        conical,
+    }
+}
+
+fn surface_v_endpoints(
+    adaptor: &BRepAdaptorSurface,
+) -> Result<(f64, f64, [f64; 3], [f64; 3]), String> {
     let (u_mid, v_min, v_max) = uv_span(adaptor)?;
     let p0 = point_coords(adaptor.value(u_mid, v_min).map_err(|e| e.to_string())?);
     let p1 = point_coords(adaptor.value(u_mid, v_max).map_err(|e| e.to_string())?);
-    let full_depth_cm = distance3(p0, p1);
-    let axis = cone.axis();
-    let axis_origin = point_coords(axis.location());
-    let axis_dir = *axis.direction().coordinates();
-    let r0 = radial_distance(p0, axis_origin, axis_dir);
-    let r1 = radial_distance(p1, axis_origin, axis_dir);
-    let r_min = r0.min(r1);
-    let r_max = r0.max(r1);
-    let r_mid = 0.5 * (r0 + r1);
-    let internal = face_points_inward(
-        body,
-        adaptor,
-        orientation,
-        u_mid,
-        0.5 * (v_min + v_max),
-        axis_origin,
-        axis_dir,
-        r_mid,
-    )?;
-    Ok(ThreadableFaceInfo {
-        diameter_cm: 2.0 * r_mid,
-        min_diameter_cm: 2.0 * r_min,
-        max_diameter_cm: 2.0 * r_max,
-        full_depth_cm,
-        internal,
-        conical: true,
-    })
+    Ok((u_mid, 0.5 * (v_min + v_max), p0, p1))
 }
 
 /// Reject geometrically incompatible thread specs (such as straight JIS Pipe Threads with model
@@ -140,24 +160,18 @@ pub(crate) fn validate_thread_compatibility(
     info: &ThreadableFaceInfo,
     input: &ResolvedThread,
 ) -> Result<(), String> {
-    if !info.full_depth_cm.is_finite()
-        || info.full_depth_cm <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
-    {
+    let depth = info.full_depth_cm;
+    if !depth.is_finite() || depth <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(format!(
-            "thread face length {}: expected a finite positive face length",
-            info.full_depth_cm
+            "thread face length {depth}: expected a finite positive face length"
         ));
     }
-    if info.conical
-        && input.display_in_model
-        && input
-            .spec
-            .thread_type
-            .eq_ignore_ascii_case("JIS Pipe Threads")
-    {
+    let s = &input.spec;
+    let jis = s.thread_type.eq_ignore_ascii_case("JIS Pipe Threads");
+    if info.conical && input.display_in_model && jis {
         return Err(format!(
             "Edit Thread Feature Failed: {} (size {}, class {}) cannot display on a conical face",
-            input.spec.thread_type, input.spec.size, input.spec.class
+            s.thread_type, s.size, s.class
         ));
     }
     Ok(())
@@ -174,70 +188,77 @@ fn uv_span(adaptor: &BRepAdaptorSurface) -> Result<(f64, f64, f64), String> {
     Ok((0.5 * (u_min + u_max), v_min, v_max))
 }
 
-#[allow(clippy::too_many_arguments)]
 fn face_points_inward(
     body: Option<&Shape>,
     adaptor: &BRepAdaptorSurface,
     orientation: Orientation,
-    u: f64,
-    v: f64,
-    axis_origin: [f64; 3],
-    axis_dir: [f64; 3],
+    (u, v): (f64, f64),
+    (axis_origin, axis_dir): ([f64; 3], [f64; 3]),
     radius: f64,
 ) -> Result<bool, String> {
     let d1 = adaptor.d1(u, v).map_err(|e| e.to_string())?;
     let p = point_coords(d1.point);
+    let radial = radial_vector(p, axis_origin, axis_dir);
+    if let Some(inward) = body.and_then(|s| classify_solid_inward(s, p, radial, radius)) {
+        return Ok(inward);
+    }
+    let n = cross3(vec_coords(d1.d1u), vec_coords(d1.d1v));
+    Ok(dot3(n, radial) * orient_sign(orientation) < 0.0)
+}
+
+fn orient_sign(orientation: Orientation) -> f64 {
+    if orientation == Orientation::Reversed {
+        -1.0
+    } else {
+        1.0
+    }
+}
+
+fn vec_coords(v: martensite_tkmath::gp::Vector3) -> [f64; 3] {
+    [v.x(), v.y(), v.z()]
+}
+
+fn radial_vector(p: [f64; 3], axis_origin: [f64; 3], axis_dir: [f64; 3]) -> [f64; 3] {
     let rel = [
         p[0] - axis_origin[0],
         p[1] - axis_origin[1],
         p[2] - axis_origin[2],
     ];
     let proj = dot3(rel, axis_dir);
-    let radial = [
+    [
         rel[0] - proj * axis_dir[0],
         rel[1] - proj * axis_dir[1],
         rel[2] - proj * axis_dir[2],
-    ];
-    if let Some(solid) = body {
-        let r_hat = normalize3(radial);
-        let eps = (radius * 0.02).clamp(1e-4, 1e-2);
-        let p_out = Point3::new(
-            p[0] + eps * r_hat[0],
-            p[1] + eps * r_hat[1],
-            p[2] + eps * r_hat[2],
-        );
-        let p_in = Point3::new(
-            p[0] - eps * r_hat[0],
-            p[1] - eps * r_hat[1],
-            p[2] - eps * r_hat[2],
-        );
-        if let Ok(mut classifier) = BRepClass3dSolidClassifier::with_shape(solid)
-            && classifier
-                .perform(&p_out, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
-                .is_ok()
-        {
-            let out_state = classifier.state();
-            if classifier
-                .perform(&p_in, crate::tolerances::GEOMETRIC_COINCIDENCE_TOL)
-                .is_ok()
-            {
-                let in_state = classifier.state();
-                if out_state == State::In && in_state != State::In {
-                    return Ok(true);
-                }
-                if in_state == State::In && out_state != State::In {
-                    return Ok(false);
-                }
-            }
-        }
+    ]
+}
+
+fn classify_solid_inward(
+    solid: &Shape,
+    p: [f64; 3],
+    radial: [f64; 3],
+    radius: f64,
+) -> Option<bool> {
+    let r_hat = normalize3(radial);
+    let eps = (radius * 0.02).clamp(1e-4, 1e-2);
+    let (p_out, p_in) = (offset_pt(p, r_hat, eps), offset_pt(p, r_hat, -eps));
+    let tol = crate::tolerances::GEOMETRIC_COINCIDENCE_TOL;
+    let mut clf = BRepClass3dSolidClassifier::with_shape(solid).ok()?;
+    clf.perform(&p_out, tol).ok()?;
+    let out_state = clf.state();
+    clf.perform(&p_in, tol).ok()?;
+    match (out_state == State::In, clf.state() == State::In) {
+        (true, false) => Some(true),
+        (false, true) => Some(false),
+        _ => None,
     }
-    let du = [d1.d1u.x(), d1.d1u.y(), d1.d1u.z()];
-    let dv = [d1.d1v.x(), d1.d1v.y(), d1.d1v.z()];
-    let mut n = cross3(du, dv);
-    if orientation == Orientation::Reversed {
-        n = n.map(|c| -c);
-    }
-    Ok(dot3(n, radial) < 0.0)
+}
+
+fn offset_pt(p: [f64; 3], dir: [f64; 3], dist: f64) -> Point3 {
+    Point3::new(
+        p[0] + dist * dir[0],
+        p[1] + dist * dir[1],
+        p[2] + dist * dir[2],
+    )
 }
 
 pub(super) fn radial_distance(p: [f64; 3], axis_origin: [f64; 3], axis_dir: [f64; 3]) -> f64 {

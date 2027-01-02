@@ -74,55 +74,40 @@ impl AsyncProducerDigest {
             return;
         }
         let (sender, receiver) = mpsc::channel();
-        #[cfg(test)]
-        let job: Box<dyn FnOnce() -> Result<String, String> + Send + 'static> = self
-            .loader
-            .take()
-            .unwrap_or_else(|| Box::new(current_executable_digest));
-        #[cfg(not(test))]
-        let job = current_executable_digest;
-        match std::thread::Builder::new()
+        let job = self.take_digest_job();
+        let spawned = std::thread::Builder::new()
             .name("assembly-producer".into())
             .spawn(move || {
-                let result = job();
-                let _ = sender.send(result);
-            }) {
-            Ok(_) => self.state = ProducerDigestState::Pending { receiver },
-            Err(error) => {
-                self.state = ProducerDigestState::Ready(Err(format!(
-                    "assembly producer worker: expected a background thread: {error}"
-                )));
-            }
+                let _ = sender.send(job());
+            });
+        self.state = match spawned {
+            Ok(_) => ProducerDigestState::Pending { receiver },
+            Err(error) => ProducerDigestState::Ready(Err(format!(
+                "assembly producer worker: expected a background thread: {error}"
+            ))),
+        };
+    }
+
+    fn take_digest_job(&mut self) -> Box<dyn FnOnce() -> Result<String, String> + Send + 'static> {
+        #[cfg(test)]
+        if let Some(loader) = self.loader.take() {
+            return loader;
         }
+        Box::new(current_executable_digest)
     }
 
     /// Return the cached digest, waiting for an active background job or computing synchronously.
     pub(crate) fn blocking_get(&mut self) -> Result<String, String> {
         let _ = self.poll();
-        match std::mem::take(&mut self.state) {
-            ProducerDigestState::Ready(result) => {
-                self.state = ProducerDigestState::Ready(result.clone());
-                result
-            }
-            ProducerDigestState::Pending { receiver } => {
-                let result = receiver.recv().unwrap_or_else(|_| {
-                    Err("assembly producer worker stopped before returning a digest".into())
-                });
-                self.state = ProducerDigestState::Ready(result.clone());
-                result
-            }
-            ProducerDigestState::Idle => {
-                #[cfg(test)]
-                let result = match self.loader.take() {
-                    Some(job) => job(),
-                    None => current_executable_digest(),
-                };
-                #[cfg(not(test))]
-                let result = current_executable_digest();
-                self.state = ProducerDigestState::Ready(result.clone());
-                result
-            }
-        }
+        let result = match std::mem::take(&mut self.state) {
+            ProducerDigestState::Ready(result) => result,
+            ProducerDigestState::Pending { receiver } => receiver.recv().unwrap_or_else(|_| {
+                Err("assembly producer worker stopped before returning a digest".into())
+            }),
+            ProducerDigestState::Idle => (self.take_digest_job())(),
+        };
+        self.state = ProducerDigestState::Ready(result.clone());
+        result
     }
 }
 
@@ -155,15 +140,9 @@ fn unsupported_platform_error(platform: &str) -> String {
 }
 
 fn digest_reader(mut reader: impl Read) -> Result<String, String> {
-    let mut digest = Sha256::new();
-    let mut buffer = [0_u8; 65536];
-    let mut total = 0_u64;
+    let (mut digest, mut buffer, mut total) = (Sha256::new(), [0_u8; 65536], 0_u64);
     loop {
-        let count = match reader.read(&mut buffer) {
-            Ok(count) => count,
-            Err(error) if error.kind() == std::io::ErrorKind::Interrupted => continue,
-            Err(error) => return Err(error.to_string()),
-        };
+        let count = read_chunk(&mut reader, &mut buffer)?;
         if count == 0 {
             break;
         }
@@ -173,8 +152,21 @@ fn digest_reader(mut reader: impl Read) -> Result<String, String> {
     if total == 0 {
         return Err("expected a nonempty executable".into());
     }
-    let digest = digest.finalize();
-    Ok(digest.iter().map(|byte| format!("{byte:02x}")).collect())
+    Ok(digest
+        .finalize()
+        .iter()
+        .map(|b| format!("{b:02x}"))
+        .collect())
+}
+
+fn read_chunk(reader: &mut impl Read, buffer: &mut [u8]) -> Result<usize, String> {
+    loop {
+        match reader.read(buffer) {
+            Ok(count) => return Ok(count),
+            Err(err) if err.kind() == std::io::ErrorKind::Interrupted => continue,
+            Err(err) => return Err(err.to_string()),
+        }
+    }
 }
 
 #[cfg(test)]

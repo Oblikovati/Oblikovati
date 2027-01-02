@@ -25,6 +25,14 @@ impl PlaneLabel {
         }
         orient(&mut corners);
         let map = QuadProjection::from_corners(corners)?;
+        let (margins, half, scale) = Self::label_metrics(&corners, [width, height]);
+        Self::at_visible_corner(map, margins, half, (scale, opacity), area)
+    }
+
+    fn label_metrics(
+        corners: &[[f32; 2]; 4],
+        [width, height]: [f32; 2],
+    ) -> ([f32; 2], [f32; 2], f32) {
         let lengths = [
             length(corners[0], corners[1]),
             length(corners[0], corners[3]),
@@ -32,46 +40,46 @@ impl PlaneLabel {
         let scale = (1. / lengths[0].max(lengths[1])).min(0.7 / width.max(height));
         let half = [width * scale / 2., height * scale / 2.];
         let inset = lengths.map(|span| (10. / span).min(0.15));
-        let margins = std::array::from_fn(|axis| half[axis] + inset[axis]);
-        Self::at_visible_corner(map, margins, half, scale, opacity, area)
+        (
+            std::array::from_fn(|axis| half[axis] + inset[axis]),
+            half,
+            scale,
+        )
     }
 
     fn at_visible_corner(
         map: QuadProjection,
         [u, v]: [f32; 2],
-        [half_u, half_v]: [f32; 2],
-        scale: f32,
-        opacity: f32,
+        half: [f32; 2],
+        (scale, opacity): (f32, f32),
         area: WorkspaceArea,
     ) -> Option<Self> {
-        let at_center = |center: [f32; 2]| {
-            let footprint = [
-                [-half_u, -half_v],
-                [half_u, -half_v],
-                [half_u, half_v],
-                [-half_u, half_v],
-            ]
-            .map(|[x, y]| map.point([center[0] + x, center[1] + y]));
-            footprint
-                .iter()
-                .all(|&[x, y]| {
-                    (area.left..=area.right).contains(&x) && (area.top..=area.bottom).contains(&y)
-                })
-                .then_some(Self {
-                    map,
-                    center,
-                    scale,
-                    opacity,
-                    footprint,
-                })
-        };
+        let try_center = |c| Self::try_at_center(map, c, half, (scale, opacity), area);
         [[1. - u, 1. - v], [u, 1. - v], [1. - u, v], [u, v]]
             .into_iter()
-            .find_map(at_center)
-            .or_else(|| {
-                map.visible_center([u, v], [half_u, half_v], area)
-                    .and_then(at_center)
-            })
+            .find_map(try_center)
+            .or_else(|| map.visible_center([u, v], half, area).and_then(try_center))
+    }
+
+    fn try_at_center(
+        map: QuadProjection,
+        center: [f32; 2],
+        [hu, hv]: [f32; 2],
+        (scale, opacity): (f32, f32),
+        area: WorkspaceArea,
+    ) -> Option<Self> {
+        let footprint = [[-hu, -hv], [hu, -hv], [hu, hv], [-hu, hv]]
+            .map(|[x, y]| map.point([center[0] + x, center[1] + y]));
+        let visible = footprint.iter().all(|&[x, y]| {
+            (area.left..=area.right).contains(&x) && (area.top..=area.bottom).contains(&y)
+        });
+        visible.then_some(Self {
+            map,
+            center,
+            scale,
+            opacity,
+            footprint,
+        })
     }
 
     pub(super) fn point(&self, [x, y]: [f32; 2]) -> [f32; 2] {
@@ -154,28 +162,32 @@ impl QuadProjection {
         half: [f32; 2],
         area: WorkspaceArea,
     ) -> Option<[f32; 2]> {
-        const VIEW_MARGIN: f32 = 8.;
-        let limits = [
+        let limits = self.center_bounds([u, v], half, area);
+        limits
+            .iter()
+            .enumerate()
+            .flat_map(|(i, a)| limits[i + 1..].iter().filter_map(|b| a.crossing(*b)))
+            .filter(|&c| limits.iter().all(|limit| limit.includes(c)))
+            .max_by(|a, b| (a[0] + a[1]).total_cmp(&(b[0] + b[1])))
+    }
+
+    fn center_bounds(
+        self,
+        [u, v]: [f32; 2],
+        half: [f32; 2],
+        area: WorkspaceArea,
+    ) -> [CenterBound; 8] {
+        const M: f32 = 8.;
+        [
             CenterBound([1., 0.], -u),
             CenterBound([-1., 0.], 1. - u),
             CenterBound([0., 1.], -v),
             CenterBound([0., -1.], 1. - v),
-            self.screen_limit(0, area.left + VIEW_MARGIN, 1., half),
-            self.screen_limit(0, area.right - VIEW_MARGIN, -1., half),
-            self.screen_limit(1, area.top + VIEW_MARGIN, 1., half),
-            self.screen_limit(1, area.bottom - VIEW_MARGIN, -1., half),
-        ];
-        // A preferred corner of the feasible polygon lies at two boundary lines.
-        limits
-            .iter()
-            .enumerate()
-            .flat_map(|(index, first)| {
-                limits[index + 1..]
-                    .iter()
-                    .filter_map(|second| first.crossing(*second))
-            })
-            .filter(|&center| limits.iter().all(|limit| limit.includes(center)))
-            .max_by(|a, b| (a[0] + a[1]).total_cmp(&(b[0] + b[1])))
+            self.screen_limit(0, area.left + M, 1., half),
+            self.screen_limit(0, area.right - M, -1., half),
+            self.screen_limit(1, area.top + M, 1., half),
+            self.screen_limit(1, area.bottom - M, -1., half),
+        ]
     }
 
     fn screen_limit(self, axis: usize, edge: f32, sign: f32, half: [f32; 2]) -> CenterBound {

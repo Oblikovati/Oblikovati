@@ -125,6 +125,7 @@ fn centered_emboss_part() -> (DocumentEditHistory, FeatureId, Vec<u8>) {
         holes: Vec::new(),
     };
     let prism_def = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(1),
         selection,
@@ -139,6 +140,7 @@ fn centered_emboss_part() -> (DocumentEditHistory, FeatureId, Vec<u8>) {
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         extent: None,

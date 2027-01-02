@@ -66,22 +66,24 @@ fn kept_size(
     })
 }
 
+fn has_single_point(args: &AddSketchEntityArgs) -> bool {
+    let pts = args.points.as_ref().map_or(0, Vec::len);
+    let exprs = args.point_exprs.as_ref().map_or(0, Vec::len);
+    pts.max(exprs) < 2
+}
+
 fn dimension_of(
     args: &AddSketchEntityArgs,
     field: &str,
 ) -> Option<(DimensionConstraintKind, Measured)> {
-    let points = args.points.as_ref().map_or(0, Vec::len);
-    let expressions = args.point_exprs.as_ref().map_or(0, Vec::len);
-    // With a second point, that point sets the size of a polygon, not the radius.
-    let one_point = points.max(expressions) < 2;
+    let one = has_single_point(args);
     Some(match (args.kind.as_str(), args.variant.as_str(), field) {
         ("circle", "threePoint", _) => return None,
         ("circle" | "fillet", _, "radius") => (DIM_CONSTRAINT_RADIUS, Measured::Curve(0)),
-        // The size of a circumscribed polygon is the distance from the center to an edge.
-        ("polygon", "circumscribed", "radius") if one_point => {
+        ("polygon", "circumscribed", "radius") if one => {
             (DIM_CONSTRAINT_OFFSET, Measured::CenterToFirstEdge)
         }
-        ("polygon", _, "radius") if one_point => (DIM_CONSTRAINT_RADIUS, Measured::LastCurve),
+        ("polygon", _, "radius") if one => (DIM_CONSTRAINT_RADIUS, Measured::LastCurve),
         ("slot", _, "width") => (DIM_CONSTRAINT_DIAMETER, Measured::Curve(3)),
         ("ellipse", _, "majorRadius") => (DIM_CONSTRAINT_ELLIPSE_RADIUS, Measured::Curve(0)),
         ("ellipse", _, "minorRadius") => (DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS, Measured::Curve(0)),
@@ -102,16 +104,24 @@ pub(super) fn keep_form(
         _ => Vec::new(),
     };
     for (kind, entities) in relations {
-        let request = AddConstraintArgs {
-            kind: kind.0.into_owned(),
-            entities: Some(entities),
-            ..Default::default()
-        };
-        let id = doc.base_mut().reservations_mut().allocate()?;
-        // The shape is new, thus no projected point anchors it.
-        SketchConstraintSlice::add_constraint(geometry, &request, id, doc.parameters(), &[])?;
+        apply_form_relation(doc, geometry, kind, entities)?;
     }
     Ok(())
+}
+
+fn apply_form_relation(
+    doc: &mut PartDocument,
+    geometry: &mut Sketch2D,
+    kind: GeometricConstraintKind,
+    entities: Vec<u64>,
+) -> Result<(), DomainError> {
+    let req = AddConstraintArgs {
+        kind: kind.0.into_owned(),
+        entities: Some(entities),
+        ..Default::default()
+    };
+    let id = doc.base_mut().reservations_mut().allocate()?;
+    SketchConstraintSlice::add_constraint(geometry, &req, id, doc.parameters(), &[])
 }
 
 type Relation = (GeometricConstraintKind, Vec<u64>);

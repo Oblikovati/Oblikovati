@@ -51,9 +51,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(open) = &self.frame.dimension_properties else {
             return;
         };
-        if front == Some(open.document) {
-            self.frame.dimension_properties = self.dimension_values(open.parameter).ok();
+        if front != Some(open.document) {
+            return;
         }
+        // Each API call reads the values again; only the user closes a refusal.
+        let refusal = open.refusal.clone();
+        let values = self.dimension_values(open.parameter).ok();
+        self.frame.dimension_properties =
+            values.map(|values| GuiDimensionProperties { refusal, ..values });
     }
 
     pub(super) fn apply_dimension_properties(&self, commands: &mut GuiCommandState) {
@@ -69,22 +74,45 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         change: &GuiDimensionPropertiesChange,
     ) -> Result<(), String> {
         self.require_active(change.document)?;
-        let edited = self
+        if let Err(cause) = self
             .workspace
-            .edit_parameters(CHANGE, |sheet, _| apply(sheet, change));
-        if let Err(cause) = edited {
-            if let Some(open) = &mut self.frame.dimension_properties {
-                open.refusal = Some(cause.clone());
-            }
+            .edit_parameters(CHANGE, |sheet, _| apply(sheet, change))
+        {
+            self.record_dimension_refusal(&cause);
             return Err(cause);
         }
         self.sync_display_from_workspace()?;
-        if change.close {
+        self.show_dimension_change(change.close);
+        Ok(())
+    }
+
+    fn show_dimension_change(&mut self, close: bool) {
+        self.forget_dimension_refusal();
+        if close {
             self.frame.dimension_properties = None;
         }
         self.refresh_dimension_properties();
         self.status_message = CHANGE.into();
-        Ok(())
+    }
+
+    /// Close the window. The status bar tells the name of a change only while the window is open.
+    pub(super) fn close_dimension_properties(&mut self) {
+        self.frame.dimension_properties = None;
+        if self.status_message == CHANGE {
+            self.status_message = "Ready".into();
+        }
+    }
+
+    fn record_dimension_refusal(&mut self, cause: &str) {
+        if let Some(open) = &mut self.frame.dimension_properties {
+            open.refusal = Some(cause.to_owned());
+        }
+    }
+
+    pub(super) fn forget_dimension_refusal(&mut self) {
+        if let Some(open) = &mut self.frame.dimension_properties {
+            open.refusal = None;
+        }
     }
 
     /// Choose what the texts of all dimensions in the document show.
@@ -112,6 +140,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = document.ok_or("Dimension Properties: expected an open document")?;
         let mut values = values_of(self.sheet_of_front()?, parameter)?;
         values.document = document.raw();
+        values.decimal_comma = self.workspace.sketch_options().decimal_comma;
         Ok(values)
     }
 }
@@ -131,10 +160,10 @@ fn nominal(
 
 fn values_of(sheet: &ParameterSheet, parameter: u64) -> Result<GuiDimensionProperties, String> {
     let nominal = nominal(sheet, parameter)?;
-    let state = sheet.get(parameter);
-    let state = state.ok_or_else(|| format!("parameter {parameter}: expected a parameter"))?;
+    let state = sheet
+        .get(parameter)
+        .ok_or_else(|| format!("parameter {parameter}: expected a parameter"))?;
     let size = unit_size(sheet, nominal.dimension);
-    let stored = &state.tolerance;
     Ok(GuiDimensionProperties {
         parameter,
         name: state.name.clone(),
@@ -143,15 +172,19 @@ fn values_of(sheet: &ParameterSheet, parameter: u64) -> Result<GuiDimensionPrope
         unit: sheet.units().preferred_name(nominal.dimension).to_owned(),
         millimeters: unit_centimeters(sheet, nominal.dimension) * MILLIMETERS_PER_CENTIMETER,
         precision: state.annotations.precision,
-        tolerance: Tolerance {
-            upper: stored.upper / size,
-            lower: stored.lower / size,
-            ..stored.clone()
-        },
+        tolerance: scaled_tolerance(&state.tolerance, size),
         evaluated: state.model_value_type,
         settings: sheet.settings_info()?,
         ..GuiDimensionProperties::default()
     })
+}
+
+fn scaled_tolerance(tolerance: &Tolerance, size: f64) -> Tolerance {
+    Tolerance {
+        upper: tolerance.upper / size,
+        lower: tolerance.lower / size,
+        ..tolerance.clone()
+    }
 }
 
 /// The length of one preferred unit. An angle has no length, thus its factor is 1.
@@ -191,26 +224,31 @@ fn set_tolerance(
     change: &GuiDimensionChange,
 ) -> Result<(), String> {
     let tolerance = &change.tolerance;
-    let done = if tolerance.type_ == TOLERANCE_DEFAULT {
-        sheet.set_tolerance_default(id)
-    } else if ToleranceFormat::is_fit_tolerance(tolerance.type_) {
-        // The table gives the exact zone; the window has rounded it to its unit.
-        let (hole, shaft) = (&tolerance.hole_tolerance, &tolerance.shaft_tolerance);
-        let resolved = sheet.set_fits(id, hole, shaft);
-        resolved.and_then(|()| {
-            let zone = sheet.get(id).map(|state| state.tolerance.clone());
-            let zone = zone.unwrap_or_default();
-            let type_ = tolerance.type_;
-            sheet.set_tolerance(id, Tolerance { type_, ..zone })
-        })
-    } else {
-        let size = unit_size(sheet, nominal(sheet, id)?.dimension);
-        let mut stored = tolerance.clone();
-        stored.upper *= size;
-        stored.lower *= size;
-        sheet.set_tolerance(id, stored)
+    if tolerance.type_ == TOLERANCE_DEFAULT {
+        return sheet.set_tolerance_default(id).map_err(|e| e.to_string());
+    }
+    if ToleranceFormat::is_fit_tolerance(tolerance.type_) {
+        return apply_fit_tolerance(sheet, id, tolerance);
+    }
+    let size = unit_size(sheet, nominal(sheet, id)?.dimension);
+    let mut stored = tolerance.clone();
+    (stored.upper, stored.lower) = (stored.upper * size, stored.lower * size);
+    sheet.set_tolerance(id, stored).map_err(|e| e.to_string())
+}
+
+fn apply_fit_tolerance(sheet: &mut ParameterSheet, id: u64, tol: &Tolerance) -> Result<(), String> {
+    sheet
+        .set_fits(id, &tol.hole_tolerance, &tol.shaft_tolerance)
+        .map_err(|e| e.to_string())?;
+    let zone = sheet
+        .get(id)
+        .map(|s| s.tolerance.clone())
+        .unwrap_or_default();
+    let next = Tolerance {
+        type_: tol.type_,
+        ..zone
     };
-    done.map_err(|cause| cause.to_string())
+    sheet.set_tolerance(id, next).map_err(|e| e.to_string())
 }
 
 fn set_evaluated(

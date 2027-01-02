@@ -20,7 +20,8 @@ use crate::{
 };
 use oblikovati_api::types::{
     INFER_HORIZONTAL, INFER_PARALLEL, INFER_PERPENDICULAR, INFER_VERTICAL,
-    INFERENCE_SCOPE_ALL_GEOMETRY, SKETCH_INFER_COINCIDENT, SketchSettings,
+    INFERENCE_SCOPE_ALL_GEOMETRY, INFERENCE_SCOPE_CURRENT_COMMAND, SKETCH_INFER_COINCIDENT,
+    SketchSettings,
 };
 use oblikovati_foundation::{RecipeIdAllocator, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
@@ -62,7 +63,7 @@ impl LineInference {
                 let entities: Vec<_> = entities.iter().copied().map(SketchEntityId).collect();
                 SketchInferenceCandidates::new(mode.clone(), &entities)?
             }
-            None => SketchInferenceCandidates::new(INFERENCE_SCOPE_ALL_GEOMETRY, &[])?,
+            None => SketchInferenceCandidates::new(INFERENCE_SCOPE_CURRENT_COMMAND, &[])?,
         };
         Ok(Some(Self { settings, scope }))
     }
@@ -87,7 +88,11 @@ impl LineInference {
             snap_distance_working: reach,
             ..SketchInferencePolicy::for_units(&UnitsOfMeasure::default())
         };
-        let scope = self.scope.existing_in(sketch);
+        let scope = if *self.scope.mode() == INFERENCE_SCOPE_CURRENT_COMMAND {
+            SketchInferenceCandidates::new(INFERENCE_SCOPE_ALL_GEOMETRY, &[])?
+        } else {
+            self.scope.existing_in(sketch)
+        };
         sketch.infer_point_coincidence_scoped(at, &[], &self.settings, policy, &scope, &[])
     }
 
@@ -99,22 +104,21 @@ impl LineInference {
         units: &UnitsOfMeasure,
     ) -> Result<AlignedLines, SketchError> {
         let policy = SketchInferencePolicy::for_units(units);
-        let current = Self {
-            settings: self.settings.clone(),
-            scope: self.scope.existing_in(sketch),
-        };
+        let current = self.with_scope(sketch);
         let mut chain = KnownLines::new(sketch, points)?;
-        let mut relations = Vec::new();
-        for line in 0..chain.points.len().saturating_sub(1) {
-            relations.extend(chain.align_line(line, &current, policy)?);
-        }
-        if !self.settings.persist_inferred_constraints {
-            relations.clear();
-        }
+        let relations =
+            chain.align_all(&current, policy, self.settings.persist_inferred_constraints)?;
         Ok(AlignedLines {
             points: chain.points,
             relations,
         })
+    }
+
+    fn with_scope(&self, sketch: &Sketch2D) -> Self {
+        Self {
+            settings: self.settings.clone(),
+            scope: self.scope.existing_in(sketch),
+        }
     }
 }
 
@@ -131,6 +135,22 @@ struct KnownLines {
 }
 
 impl KnownLines {
+    fn align_all(
+        &mut self,
+        current: &LineInference,
+        policy: SketchInferencePolicy,
+        persist: bool,
+    ) -> Result<Vec<InferredRelation>, SketchError> {
+        let mut relations = Vec::new();
+        for line in 0..self.points.len().saturating_sub(1) {
+            relations.extend(self.align_line(line, current, policy)?);
+        }
+        if !persist {
+            relations.clear();
+        }
+        Ok(relations)
+    }
+
     fn new(sketch: &Sketch2D, points: Vec<ToolPoint>) -> Result<Self, SketchError> {
         // A new point that no curve uses is not in the entity index yet.
         let drawn = sketch.points().iter().map(|point| point.id.0);
@@ -175,23 +195,30 @@ impl KnownLines {
     ) -> Result<Option<InferredRelation>, SketchError> {
         let end = self.points[line + 1];
         self.add_end(end)?;
-        // An arc has no direction; the curve before it and its end give its form.
         if end.ends_arc {
             return Ok(None);
         }
         let ends = [self.ends[line], self.ends[line + 1]];
-        let policy = self.policy_for(line, policy);
-        let direction = self.direction(ends, inference, policy)?;
+        let direction = self.direction(ends, inference, self.policy_for(line, policy))?;
         let relation = direction
-            .map(|direction| self.adopt(line, direction))
+            .map(|d| self.adopt(line, d))
             .transpose()?
             .flatten();
+        self.record_segment(line, ends)?;
+        Ok(relation)
+    }
+
+    fn record_segment(
+        &mut self,
+        line: usize,
+        ends: [SketchEntityId; 2],
+    ) -> Result<(), SketchError> {
         if ends[0] != ends[1] {
             let id = self.fresh_id();
             self.sketch.add_line(id, ends)?;
             self.lines.insert(id, line);
         }
-        Ok(relation)
+        Ok(())
     }
 
     /// Only an exact direction is of use for a line that must not move. The strongest direction
@@ -239,22 +266,31 @@ impl KnownLines {
         let aligned = self.aligned_end(start, end, direction)?;
         // A click on the first point closes the chain, thus this end must stay there.
         let closes = line > 0 && end.at == self.points[0].at;
-        let fixed_end = closes || end.owned.is_some() || end.freedom == Freedom::Exact;
-        let start_is_new = line == 0 && is_new(self.points[line]);
-        let miss = (aligned[0] - end.at[0]).hypot(aligned[1] - end.at[1]);
-        if fixed_end && miss > CONFUSION_TOL {
+        let fixed = closes || end.owned.is_some() || end.freedom == Freedom::Exact;
+        if fixed && (aligned[0] - end.at[0]).hypot(aligned[1] - end.at[1]) > CONFUSION_TOL {
             return Ok(None);
         }
-        if !fixed_end {
+        if !fixed {
             self.points[line + 1].at = aligned;
             self.sketch.set_position(self.ends[line + 1], aligned)?;
         }
-        Ok(Some(InferredRelation {
+        Ok(Some(self.inferred_relation(line, direction, closes, end)))
+    }
+
+    fn inferred_relation(
+        &self,
+        line: usize,
+        direction: SketchDirectionInference,
+        closes: bool,
+        end: ToolPoint,
+    ) -> InferredRelation {
+        let start_is_new = line == 0 && is_new(self.points[line]);
+        InferredRelation {
             line,
             direction,
             chain_target: direction.target.and_then(|id| self.lines.get(&id).copied()),
             can_repeat: closes || !(start_is_new || is_new(end)),
-        }))
+        }
     }
 
     fn aligned_end(
@@ -263,17 +299,13 @@ impl KnownLines {
         end: ToolPoint,
         direction: SketchDirectionInference,
     ) -> Result<[f64; 2], SketchError> {
+        let keeps_length = end.freedom == Freedom::AtLength;
+        if let Some(snapped) = cardinal_end(start, end.at, direction.kind, keeps_length) {
+            return Ok(snapped);
+        }
         let offset = [end.at[0] - start[0], end.at[1] - start[1]];
         let axis = self.axis_of(direction)?;
         let along = offset[0] * axis[0] + offset[1] * axis[1];
-        let keeps_length = end.freedom == Freedom::AtLength;
-        // The other coordinate of a horizontal or vertical line stays on the grid.
-        if !keeps_length && direction.kind == INFER_HORIZONTAL {
-            return Ok([end.at[0], start[1]]);
-        }
-        if !keeps_length && direction.kind == INFER_VERTICAL {
-            return Ok([start[0], end.at[1]]);
-        }
         let reach = if keeps_length {
             offset[0].hypot(offset[1]).copysign(along)
         } else {
@@ -311,20 +343,29 @@ impl AlignedLines {
         ids: &mut RecipeIdAllocator,
     ) -> Result<Vec<SketchConstraintId>, SketchError> {
         let mut added = Vec::new();
-        for inferred in &self.relations {
-            let Some(relation) = inferred.relation(lines)? else {
-                continue;
-            };
-            if inferred.can_repeat {
-                added.extend(add_unless_repeated(sketch, relation, parameters, ids)?);
-            } else {
-                let id = new_relation_id(ids)?;
-                sketch.add_constraint(id, relation)?;
-                added.push(id);
+        for inf in &self.relations {
+            if let Some(rel) = inf.relation(lines)? {
+                let res = apply_inferred(sketch, rel, inf.can_repeat, parameters, ids)?;
+                added.extend(res);
             }
         }
         Ok(added)
     }
+}
+
+fn apply_inferred(
+    sketch: &mut Sketch2D,
+    relation: PlanarConstraint,
+    can_repeat: bool,
+    parameters: &ParameterSheet,
+    ids: &mut RecipeIdAllocator,
+) -> Result<Option<SketchConstraintId>, SketchError> {
+    if can_repeat {
+        return add_unless_repeated(sketch, relation, parameters, ids);
+    }
+    let id = new_relation_id(ids)?;
+    sketch.add_constraint(id, relation)?;
+    Ok(Some(id))
 }
 
 /// A new point that is not on a curve has no relation yet.
@@ -338,25 +379,45 @@ impl InferredRelation {
         let Some(&line) = lines.get(self.line) else {
             return Ok(None);
         };
-        let target = match self.chain_target {
-            Some(index) => lines.get(index).copied(),
-            None => self.direction.target,
-        };
-        let pair = |relation: LineRelation, target| PlanarConstraint::Lines {
-            lines: [line, target],
-            relation,
-        };
-        match (self.direction.kind, target) {
-            (INFER_HORIZONTAL, None) => Ok(Some(PlanarConstraint::LineHorizontal { line })),
-            (INFER_VERTICAL, None) => Ok(Some(PlanarConstraint::LineVertical { line })),
-            (INFER_PARALLEL, Some(target)) => Ok(Some(pair(LineRelation::Parallel, target))),
-            (INFER_PERPENDICULAR, Some(target)) => {
-                Ok(Some(pair(LineRelation::Perpendicular, target)))
-            }
-            shape => Err(SketchError::Definition(format!(
-                "inferred line relation {shape:?}: expected horizontal or vertical without a \
-                 line, or parallel or perpendicular with a line"
-            ))),
-        }
+        let target = self
+            .chain_target
+            .map_or(self.direction.target, |index| lines.get(index).copied());
+        build_inferred_relation(self.direction.kind, line, target).map(Some)
+    }
+}
+
+fn cardinal_end(
+    start: [f64; 2],
+    end: [f64; 2],
+    kind: oblikovati_api::types::ConstraintInferenceKind,
+    keeps_length: bool,
+) -> Option<[f64; 2]> {
+    if keeps_length {
+        return None;
+    }
+    match kind {
+        k if k == INFER_HORIZONTAL => Some([end[0], start[1]]),
+        k if k == INFER_VERTICAL => Some([start[0], end[1]]),
+        _ => None,
+    }
+}
+
+fn build_inferred_relation(
+    kind: oblikovati_api::types::ConstraintInferenceKind,
+    line: SketchEntityId,
+    target: Option<SketchEntityId>,
+) -> Result<PlanarConstraint, SketchError> {
+    let pair = |relation: LineRelation, t| PlanarConstraint::Lines {
+        lines: [line, t],
+        relation,
+    };
+    match (kind, target) {
+        (k, None) if k == INFER_HORIZONTAL => Ok(PlanarConstraint::LineHorizontal { line }),
+        (k, None) if k == INFER_VERTICAL => Ok(PlanarConstraint::LineVertical { line }),
+        (k, Some(t)) if k == INFER_PARALLEL => Ok(pair(LineRelation::Parallel, t)),
+        (k, Some(t)) if k == INFER_PERPENDICULAR => Ok(pair(LineRelation::Perpendicular, t)),
+        shape => Err(SketchError::Definition(format!(
+            "inferred line relation {shape:?}: expected horizontal or vertical without a line, or parallel or perpendicular with a line"
+        ))),
     }
 }

@@ -31,14 +31,18 @@ mod lighting_presets;
 pub(crate) mod live_clipping;
 mod mass_properties;
 mod mass_rollup;
+mod named_cameras;
 mod occurrence_tree;
 pub(crate) mod opposite_hand;
 mod option_checks;
 mod params_assets;
 pub(crate) use params_assets::commit_document_assets;
 mod part_body;
+pub(crate) use part_body::change_part;
 mod pdf_import;
 mod point_clouds;
+mod reference_layer_selection;
+mod result_selection;
 mod shell_documents;
 mod shell_prefs;
 mod shell_ui;
@@ -46,11 +50,14 @@ mod shell_views;
 pub(crate) mod sketch;
 pub(crate) mod sketch3d;
 mod sketch3d_face_curves;
+mod sketch3d_helix_preview;
 mod sketch3d_refs;
 mod sketch_brep_projection;
+pub(crate) use sketch_brep_projection::{ProjectionSources, projection_sources};
 mod sketch_corners;
 mod sketch_dimensions;
 mod sketch_drag;
+mod sketch_drag_plan;
 mod sketch_drag_policy;
 mod sketch_entity_input;
 mod sketch_extra;
@@ -61,7 +68,9 @@ mod sketch_options;
 mod sketch_placement;
 mod sketch_queries;
 mod sketch_regions;
+pub(crate) mod sketch_rotate_dimensions;
 mod sketch_shapes;
+pub(crate) mod sketch_stretch;
 mod sketch_transform;
 pub(crate) mod studio_lighting;
 pub(crate) use mass_properties::document_mass;
@@ -83,7 +92,9 @@ use oblikovati_storage::DocumentFiles;
 use serde::{Serialize, de::DeserializeOwned};
 use std::{cell::RefCell, collections::BTreeSet};
 
+pub(crate) use commands_camera::orientation_frame;
 pub use sketch_drag::CertifiedMovePreview;
+pub(crate) use sketch_drag::{commit_pointer_drag, plan_pointer_drag};
 
 /// Decode canonical JSON object or null wire arguments.
 ///
@@ -211,6 +222,7 @@ fn dispatch_documents<F: DocumentFiles>(
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
     documents::try_dispatch(ws, guids, version, method, request)
+        .or_else(|| params_assets::try_library_dispatch(ws, method, request))
         .or_else(|| file_imports::try_dispatch(ws, method, request))
         .or_else(|| derived_parts::try_dispatch(ws, method, request))
         .or_else(|| documents_metadata::try_dispatch(&mut ws.state, guids, method, request))
@@ -279,6 +291,7 @@ fn insert_shell_methods(methods: &mut BTreeSet<String>) {
     insert_all(methods, shell_prefs::METHODS);
     insert_all(methods, shell_ui::METHODS);
     insert_all(methods, shell_views::METHODS);
+    insert_all(methods, named_cameras::METHODS);
     insert_all(methods, shell_documents::METHODS);
 }
 
@@ -319,22 +332,39 @@ fn dispatch_shell_state(
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    commands_camera::try_dispatch(ws, method, request)
-        .or_else(|| in_place::try_dispatch(ws, method, request))
-        .or_else(|| shell_prefs::try_dispatch(ws, method, request))
-        .or_else(|| shell_ui::try_dispatch(ws, method, request))
-        .or_else(|| shell_views::try_dispatch(ws, method, request))
-        .or_else(|| views_selection::try_dispatch(ws, method, request))
-        .or_else(|| studio_lighting::try_dispatch(ws, method, request))
-        .or_else(|| live_clipping::try_dispatch(ws, method, request))
-        .or_else(|| client_graphics::try_dispatch(ws, method, request))
-        .or_else(|| point_clouds::try_dispatch(ws, method, request))
-        .or_else(|| dispatch_wire_extensions(ws, method, request))
+    dispatch_shell_ui(ws, method, request)
+        .or_else(|| dispatch_shell_graphics(ws, method, request))
         .unwrap_or_else(|| {
             Err(Error(format!(
                 "unsupported workspace wire method {method:?}"
             )))
         })
+}
+
+fn dispatch_shell_ui(
+    ws: &mut crate::workspace_state::WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    commands_camera::try_dispatch(ws, method, request)
+        .or_else(|| in_place::try_dispatch(ws, method, request))
+        .or_else(|| shell_prefs::try_dispatch(ws, method, request))
+        .or_else(|| shell_ui::try_dispatch(ws, method, request))
+        .or_else(|| named_cameras::try_dispatch(ws, method, request))
+        .or_else(|| shell_views::try_dispatch(ws, method, request))
+        .or_else(|| views_selection::try_dispatch(ws, method, request))
+}
+
+fn dispatch_shell_graphics(
+    ws: &mut crate::workspace_state::WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    studio_lighting::try_dispatch(ws, method, request)
+        .or_else(|| live_clipping::try_dispatch(ws, method, request))
+        .or_else(|| client_graphics::try_dispatch(ws, method, request))
+        .or_else(|| point_clouds::try_dispatch(ws, method, request))
+        .or_else(|| dispatch_wire_extensions(ws, method, request))
 }
 
 struct WorkspaceDocView<'a> {

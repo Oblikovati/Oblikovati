@@ -4,7 +4,10 @@
 //! between a driving and a driven dimension, and the selection priority (#4439).
 
 use super::{
-    DesktopRuntime, marking_menu::OpenMenu, prompt_modals::constraint_dialog_kind_for_error,
+    DesktopRuntime,
+    marking_menu::OpenMenu,
+    prompt_modals::constraint_dialog_kind_for_error,
+    sketch_pick_cue::{NearEntities, is_point},
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_gui::{
@@ -14,13 +17,19 @@ use oblikovati_gui::{
 use oblikovati_workspace::DocumentFiles;
 
 const SKETCH_DIMENSION: &str = "Sketch.Dimension";
+/// The row that decides if the value editor opens for a new dimension.
+const TOGGLE_EDIT: &str = "Sketch.ToggleEditDimension";
 /// The command that opens the menu of the selection priority.
 const PRIORITY_COMMAND: &str = "Sketch.SelectionPriority";
-const PRIORITIES: [(&str, GuiSketchSelectionPriority); 2] = [
+const PRIORITIES: [(&str, GuiSketchSelectionPriority); 3] = [
     ("Sketch Priority", GuiSketchSelectionPriority::Sketch),
     (
         "Annotation Priority",
         GuiSketchSelectionPriority::Annotation,
+    ),
+    (
+        "Select Face and Edges",
+        GuiSketchSelectionPriority::FaceAndEdges,
     ),
 ];
 
@@ -36,29 +45,27 @@ const DISPLAYS: [(&str, &str); 5] = [
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dimension_action(&mut self, action: &GuiDimensionAction) -> Result<(), String> {
         match action {
-            GuiDimensionAction::Start => {
-                self.start_sketch_relation(SKETCH_DIMENSION);
-                Ok(())
-            }
             GuiDimensionAction::SetMeasure(measure) => self.set_dimension_measure(measure),
             GuiDimensionAction::ToggleSelectedDriven => self.toggle_driven_dimensions(),
-            GuiDimensionAction::SetSelectionPriority(priority) => {
-                self.frame.marks.priority = *priority;
-                Ok(())
-            }
             GuiDimensionAction::OpenProperties => self.open_dimension_properties(),
             GuiDimensionAction::ApplyProperties(change) => self.change_dimension(change),
             GuiDimensionAction::SetDisplay(display) => self.set_dimension_display(display),
-            GuiDimensionAction::CloseProperties => {
-                self.frame.dimension_properties = None;
+            _ => {
+                self.apply_dimension_ui_action(action);
                 Ok(())
             }
-            GuiDimensionAction::DismissRefusal => {
-                if let Some(open) = &mut self.frame.dimension_properties {
-                    open.refusal = None;
-                }
-                Ok(())
+        }
+    }
+
+    fn apply_dimension_ui_action(&mut self, action: &GuiDimensionAction) {
+        match action {
+            GuiDimensionAction::Start => self.start_sketch_relation(SKETCH_DIMENSION),
+            GuiDimensionAction::SetSelectionPriority(priority) => {
+                self.frame.marks.priority = *priority;
             }
+            GuiDimensionAction::CloseProperties => self.close_dimension_properties(),
+            GuiDimensionAction::DismissRefusal => self.forget_dimension_refusal(),
+            _ => {}
         }
     }
 
@@ -86,6 +93,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         found
     }
 
+    /// The dimension with a leader at `position`. A dimension with extension lines has no leader.
+    pub(super) fn leader_at(&self, position: [i32; 2]) -> Option<u64> {
+        let lines = self.leader_lines().into_iter();
+        let mut near = lines.filter(|(_, line)| is_near(*line, position));
+        near.next().map(|(dimension, _)| dimension)
+    }
+
     pub(super) fn dimension_tool_is_active(&self) -> bool {
         self.active_sketch_tool().as_deref() == Some(SKETCH_DIMENSION)
     }
@@ -108,7 +122,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 GuiDimensionAction::SetMeasure(measure.into()),
             )
         };
-        measures.map(row).collect()
+        measures.map(row).chain(self.edit_dimension_row()).collect()
+    }
+
+    fn edit_dimension_row(&self) -> Option<GuiViewportMenuRow> {
+        let settings = self.active_sketch_settings()?;
+        let toggle = GuiShellAction::Command(TOGGLE_EDIT);
+        Some(GuiViewportMenuRow {
+            checked: settings.edit_dimensions_when_created,
+            ..GuiViewportMenuRow::new("Edit Dimension", toggle)
+        })
+    }
+
+    /// The menu row changes the document setting that Sketch Options also shows. The tool keeps its
+    /// picks.
+    pub(super) fn try_toggle_dimension_edit(&mut self, command: &str) -> Result<bool, String> {
+        if command != TOGGLE_EDIT {
+            return Ok(false);
+        }
+        let settings = self.active_sketch_settings();
+        let mut settings = settings.ok_or("Edit Dimension: expected an active document")?;
+        settings.edit_dimensions_when_created = !settings.edit_dimensions_when_created;
+        self.store_sketch_settings(settings)?;
+        self.show_sketch_tool_panel();
+        Ok(true)
     }
 
     fn set_dimension_measure(&mut self, measure: &str) -> Result<(), String> {
@@ -186,6 +223,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         PRIORITIES.map(row).to_vec()
     }
 
+    /// The entity that a click selects from the entities `near` it.
+    pub(super) fn first_by_priority(&self, near: &NearEntities) -> Option<u64> {
+        let curves_first = self.frame.marks.priority == GuiSketchSelectionPriority::FaceAndEdges;
+        let mut curves = near.iter().filter(|(_, kind)| !is_point(kind));
+        let curve = curves_first.then(|| curves.next()).flatten();
+        curve.or(near.first()).map(|(entity, _)| *entity)
+    }
+
     /// True when an entity at `position` gets the click in place of a dimension label there.
     pub(super) fn entity_has_priority(&mut self, position: [i32; 2]) -> bool {
         if self.frame.marks.priority == GuiSketchSelectionPriority::Annotation
@@ -203,7 +248,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 /// The window opens the value editor for a click at most this far from a dimension line.
 const LINE_RADIUS_PIXELS: f64 = 5.0;
 
-fn is_near(line: [[i32; 2]; 2], position: [i32; 2]) -> bool {
+pub(super) fn is_near(line: [[i32; 2]; 2], position: [i32; 2]) -> bool {
     let [from, to, at] = [line[0], line[1], position].map(|pixel| pixel.map(f64::from));
     let along = [to[0] - from[0], to[1] - from[1]];
     let beside = [at[0] - from[0], at[1] - from[1]];

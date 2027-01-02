@@ -182,7 +182,6 @@ fn read_text(header: &Header, body: &[u8]) -> Result<Samples, String> {
 fn read_records(header: &Header, body: &[u8]) -> Result<Samples, String> {
     let mut samples = Samples::in_unit(CM_PER_MILLIMETER);
     let big = header.encoding == Encoding::BigEndian;
-    let scalars = &header.layout.scalars;
     let ends = header.layout.ends();
     let stride = ends.last().copied().unwrap_or(1);
     let records = body.chunks_exact(stride).take(header.vertices);
@@ -194,14 +193,18 @@ fn read_records(header: &Header, body: &[u8]) -> Result<Samples, String> {
         ));
     }
     for record in records {
-        let value = |place: usize| {
-            let scalar = scalars[place];
-            scalar.value(&record[ends[place] - scalar.size()..ends[place]], big)
-        };
-        let sample = header.layout.sample(value);
-        sample.map_or(Ok(()), |sample| samples.push(sample))?;
+        decode_ply_sample(header, record, &ends, big)
+            .map_or(Ok(()), |sample| samples.push(sample))?;
     }
     Ok(samples)
+}
+
+fn decode_ply_sample(header: &Header, record: &[u8], ends: &[usize], big: bool) -> Option<Sample> {
+    let scalars = &header.layout.scalars;
+    header.layout.sample(|place| {
+        let scalar = scalars[place];
+        scalar.value(&record[ends[place] - scalar.size()..ends[place]], big)
+    })
 }
 
 impl Scalar {

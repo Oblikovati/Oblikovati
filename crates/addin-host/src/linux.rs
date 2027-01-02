@@ -44,12 +44,9 @@ impl ResidentLibrary {
     #[cfg(any(target_os = "linux", target_os = "macos"))]
     unsafe fn symbol<T: Copy>(&self, name: &CStr) -> Result<Option<T>, Error> {
         // SAFETY: the mapping remains resident; names are static C strings and T is a canonical ffi function pointer.
-        unsafe {
-            libc::dlerror();
-        }
+        unsafe { libc::dlerror() };
         let address = unsafe { libc::dlsym(self.handle.as_ptr(), name.as_ptr()) };
-        let failed = unsafe { !libc::dlerror().is_null() };
-        if failed || address.is_null() {
+        if unsafe { !libc::dlerror().is_null() } || address.is_null() {
             return Ok(None);
         }
         if std::mem::size_of::<T>() != std::mem::size_of_val(&address) {
@@ -59,9 +56,7 @@ impl ResidentLibrary {
             )));
         }
         // SAFETY: private callers select only the exact published prototype; trusted exports must implement it.
-        Ok(Some(unsafe {
-            std::mem::transmute_copy::<*mut c_void, T>(&address)
-        }))
+        Ok(Some(unsafe { std::mem::transmute_copy(&address) }))
     }
 }
 #[cfg(target_os = "windows")]

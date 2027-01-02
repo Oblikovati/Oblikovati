@@ -40,8 +40,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    fn put_base_view(&mut self, [x, y]: [f64; 2]) {
-        let place = PanelValue::Selection(vec![format!("pt2:{x:.3},{y:.3}")]);
+    fn put_base_view(&mut self, at: [f64; 2]) {
+        let place = PanelValue::Selection(vec![ToolPick::Point2D(at).field_text()]);
         let step = self.workspace.edit_active_tool_field(PLACEMENT, place);
         self.show_panel_after(step);
     }
@@ -74,15 +74,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return self.leader_grips(tool);
         }
         if tool.launch_mode() != ToolLaunchMode::Create {
-            let edited = self.preview_of_named_view();
-            return edited.iter().map(preview_mark).collect();
+            return self
+                .preview_of_named_view()
+                .iter()
+                .map(preview_mark)
+                .collect();
         }
-        let [before, after] = [self.active_sheet(), self.preview_sheet()];
-        let Some((before, after)) = before.zip(after) else {
+        self.new_view_marks(tool.command_id())
+    }
+
+    fn new_view_marks(&self, command_id: &str) -> Vec<GuiSheetMark> {
+        let Some((before, after)) = self.active_sheet().zip(self.preview_sheet()) else {
             return Vec::new();
         };
         let mut marks: Vec<_> = added_views(&before, &after).map(preview_mark).collect();
-        if tool.command_id() == BASE_VIEW
+        if command_id == BASE_VIEW
             && let Some((_, bounds)) = self.preview_of_named_view()
         {
             marks.extend(DIRECTIONS.map(|direction| direction_mark(bounds, direction)));

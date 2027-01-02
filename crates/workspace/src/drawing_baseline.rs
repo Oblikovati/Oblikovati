@@ -61,17 +61,25 @@ impl<F: DocumentFiles> Workspace<F> {
         let mut copy = drawing.clone();
         // The lines do not need the model, thus the preview does not evaluate it.
         let models = DrawingModels::default();
-        let added = DrawingCommandSlice::place_baseline(&mut copy, &models, layout, origin, points);
-        let names = added.unwrap_or_default();
-        let dimensions = copy.dimensions_on_sheet(copy.active_sheet());
-        let added = dimensions.iter().filter(|dim| names.contains(&dim.name));
-        added
-            .map(|dim| {
-                (
-                    [dim.anchor_start_mm, dim.anchor_end_mm],
-                    dim.text_position_mm,
-                )
-            })
-            .collect()
+        let names = DrawingCommandSlice::place_baseline(&mut copy, &models, layout, origin, points)
+            .unwrap_or_default();
+        placed_lines_for(&copy, &names)
     }
+}
+
+fn placed_lines_for(
+    drawing: &oblikovati_drawing::DrawingDocument,
+    names: &[String],
+) -> Vec<PlacedLine> {
+    drawing
+        .dimensions_on_sheet(drawing.active_sheet())
+        .iter()
+        .filter(|dim| names.contains(&dim.name))
+        .map(|dim| {
+            (
+                [dim.anchor_start_mm, dim.anchor_end_mm],
+                dim.text_position_mm,
+            )
+        })
+        .collect()
 }

@@ -27,11 +27,11 @@ fn display_options_preserve_small_parts_and_scale_large_models() {
         .shape()
         .unwrap()
         .clone();
-    let small_eff = effective_mesh_options(&small, opts);
+    let small_eff = DisplayDetail::from(opts).limits_for(&small);
     assert_eq!(small_eff.chord_error, 0.002);
     assert_eq!(small_eff.angular_error, 0.1);
     assert!(!has_compatible_triangulation(&small, small_eff.chord_error));
-    mesh_shape(&small, opts).unwrap();
+    mesh_shape(&small, opts.into()).unwrap();
     assert!(has_compatible_triangulation(&small, small_eff.chord_error));
 
     let large = BRepPrimAPIMakeBox::from_sizes(4400.0, 1900.0, 1200.0)
@@ -39,7 +39,7 @@ fn display_options_preserve_small_parts_and_scale_large_models() {
         .shape()
         .unwrap()
         .clone();
-    let large_eff = effective_mesh_options(&large, opts);
+    let large_eff = DisplayDetail::from(opts).limits_for(&large);
     assert!(large_eff.chord_error > 2.0, "{large_eff:?}");
-    assert_eq!(large_eff.angular_error, DISPLAY_LARGE_MODEL_ANGULAR_ERROR);
+    assert_eq!(large_eff.angular_error, 0.35);
 }

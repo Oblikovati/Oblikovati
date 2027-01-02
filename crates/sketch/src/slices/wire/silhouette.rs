@@ -5,19 +5,18 @@
 //! the sketch curves, thus a line stays a line and a circle stays a circle.
 
 use super::{
-    SketchWireContext, decode_args, encode_reply,
-    projection_curves::{
-        PROJ_COLLINEAR_TOL_CM, dist2, insert_arc, insert_circle, insert_ellipse,
-        insert_line_or_point, insert_spline,
-    },
-    resolve_sketch_id,
+    SketchWireContext, decode_args, encode_reply, geometry_ops::ground_projected_batch,
+    projection_curves::insert_shape, resolve_sketch_id,
 };
-use crate::sketch::{Sketch2D, SketchEntityId, SketchSplineKind};
-use oblikovati_api::{Error, types::SPLINE_FIT_SMOOTH, wire::*};
-use oblikovati_foundation::{PlanarArc, PlanarCurve};
-
-// tol:geometric — chord error (cm) of the points that a spline interpolates on an elliptic arc.
-const ELLIPSE_ARC_CHORD_CM: f64 = 1.0e-3;
+use crate::{
+    DocumentSketchId,
+    document_sketch::{
+        SketchGeometryProjection, SketchProjectionSource, projected_shape::ProjectedShape,
+    },
+    sketch::Sketch2D,
+};
+use oblikovati_api::{Error, wire::*};
+use oblikovati_foundation::PlanarCurve;
 
 pub(super) fn project_silhouette(
     ctx: &mut SketchWireContext<'_>,
@@ -27,20 +26,52 @@ pub(super) fn project_silhouette(
     let sketch = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     validate_silhouette_args(&args)?;
     let curves = host_outline(ctx, &args.face_ref)?;
-    let placed = ctx.sketches.get(sketch).map_err(|e| Error(e.to_string()))?;
-    let mut geometry = placed.geometry().clone();
-    let mut created = Vec::with_capacity(curves.len());
-    for curve in &curves {
-        created.extend(insert_curve(ctx, &mut geometry, curve)?);
-    }
-    mark_construction(&mut geometry, &created)?;
-    ctx.sketches
-        .replace_geometry(sketch, geometry)
-        .map_err(|e| Error(e.to_string()))?;
+    let created = apply_silhouette_curves(ctx, sketch, (&args, &curves))?;
     encode_reply(&ProjectGeometryResult {
         created: Some(created),
         healthy: true,
     })
+}
+
+fn apply_silhouette_curves(
+    ctx: &mut SketchWireContext<'_>,
+    sketch: DocumentSketchId,
+    (args, curves): (&ProjectSilhouetteArgs, &[PlanarCurve]),
+) -> Result<Vec<u64>, Error> {
+    let placed = ctx.sketches.get(sketch).map_err(api_error)?;
+    let mut geometry = placed.geometry().clone();
+    let request = serde_json::to_string(args).map_err(api_error)?;
+    let links = insert_silhouette_curves(ctx, &mut geometry, (&request, curves))?;
+    let created = links.iter().map(|link| link.entity.0).collect();
+    ctx.sketches
+        .replace_geometry(sketch, geometry)
+        .and_then(|()| ctx.sketches.append_geometry_projections(sketch, links))
+        .map_err(api_error)?;
+    Ok(created)
+}
+
+fn api_error(error: impl std::fmt::Display) -> Error {
+    Error(error.to_string())
+}
+
+/// Each curve has the request and its position in the outline, thus it can follow the model.
+fn insert_silhouette_curves(
+    ctx: &mut SketchWireContext<'_>,
+    geometry: &mut Sketch2D,
+    (request, curves): (&str, &[PlanarCurve]),
+) -> Result<Vec<SketchGeometryProjection>, Error> {
+    let mut links = Vec::with_capacity(curves.len());
+    for (index, curve) in (0_u32..).zip(curves) {
+        let source = SketchProjectionSource::Silhouette {
+            request: request.to_owned(),
+            index,
+            count: curves.len() as u32,
+        };
+        let made = insert_shape(ctx, geometry, ProjectedShape::of_outline(curve))?;
+        ground_projected_batch(ctx.allocator, geometry, &made, &source, &mut links)?;
+    }
+    mark_construction(geometry, &links)?;
+    Ok(links)
 }
 
 fn validate_silhouette_args(args: &ProjectSilhouetteArgs) -> Result<(), Error> {
@@ -77,64 +108,15 @@ fn host_outline(
     Ok(curves)
 }
 
-fn insert_curve(
-    ctx: &mut SketchWireContext<'_>,
+fn mark_construction(
     geometry: &mut Sketch2D,
-    curve: &PlanarCurve,
-) -> Result<Vec<u64>, Error> {
-    match curve {
-        PlanarCurve::Segment { start, end } => insert_line_or_point(ctx, geometry, *start, *end),
-        PlanarCurve::Arc(arc) => insert_conic(ctx, geometry, arc),
-        PlanarCurve::Path(points) => insert_fit(ctx, geometry, points),
-    }
-}
-
-fn insert_conic(
-    ctx: &mut SketchWireContext<'_>,
-    geometry: &mut Sketch2D,
-    arc: &PlanarArc,
-) -> Result<Vec<u64>, Error> {
-    match (arc.is_circular(), arc.is_closed()) {
-        (true, true) => insert_circle(ctx, geometry, arc.center, arc.radii[0]),
-        (true, false) => {
-            let ends = [arc.point_at(arc.start), arc.point_at(arc.end())];
-            insert_arc(ctx, geometry, arc.center, ends[0], ends[1], arc.sweep > 0.0)
-        }
-        (false, true) => insert_ellipse(ctx, geometry, arc.center, arc.axis, arc.radii),
-        // A sketch has no elliptic arc, thus a spline goes through exact points of the arc.
-        (false, false) => {
-            let points = PlanarCurve::Arc(*arc).display_points(ELLIPSE_ARC_CHORD_CM);
-            insert_fit(ctx, geometry, &points)
-        }
-    }
-}
-
-fn insert_fit(
-    ctx: &mut SketchWireContext<'_>,
-    geometry: &mut Sketch2D,
-    points: &[[f64; 2]],
-) -> Result<Vec<u64>, Error> {
-    let kind = SketchSplineKind::Fit {
-        method: SPLINE_FIT_SMOOTH,
-    };
-    match points {
-        [first, open @ .., last]
-            if open.len() >= 2 && dist2(*first, *last) < PROJ_COLLINEAR_TOL_CM =>
-        {
-            insert_spline(ctx, geometry, &points[..points.len() - 1], true, kind)
-        }
-        _ => insert_spline(ctx, geometry, points, false, kind),
-    }
-}
-
-fn mark_construction(geometry: &mut Sketch2D, created: &[u64]) -> Result<(), Error> {
-    let ids: Vec<_> = created.iter().copied().map(SketchEntityId).collect();
-    geometry
-        .set_curve_construction(&ids, true)
-        .map(|_| ())
-        .map_err(|e| {
-            Error(format!(
-                "silhouette curves {created:?}: set construction: {e}"
-            ))
-        })
+    links: &[SketchGeometryProjection],
+) -> Result<(), Error> {
+    let ids: Vec<_> = links.iter().map(|link| link.entity).collect();
+    let marked = geometry.set_curve_construction(&ids, true);
+    marked.map(drop).map_err(|cause| {
+        Error(format!(
+            "silhouette curves {ids:?}: set construction: {cause}"
+        ))
+    })
 }

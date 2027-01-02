@@ -17,12 +17,20 @@ pub(crate) const EXTRUDE: ArgTable = ArgTable {
         "toBody",
         "toBody2",
         "toFace2",
+        "profileFace",
         "bodyKey",
         "thinThickness",
         "wallThickness",
         "thinThickness2",
     ],
-    boolean: &["flipSideToCut", "reverseOffset", "reverseOffset2"],
+    boolean: &[
+        "flipSideToCut",
+        "extendFace",
+        "alternateSolution",
+        "reverseOffset",
+        "reverseOffset2",
+        "surface",
+    ],
     list: &["profileSeeds", "profileIndices", "targetBodies"],
     object: &[
         "toFaceGeom",
@@ -189,6 +197,8 @@ pub(crate) const RIB: ArgTable = ArgTable {
 
 pub(crate) const UNWRAP: ArgTable = ArgTable {
     text: &["faceRef"],
+    list: &["faceRefs"],
+    boolean: &["autoFaceChain", "mergeResultBody"],
     choice: &[("alignment", &["xy", "xz", "yz", "flip"])],
     ..NO_ARGS
 };
@@ -272,7 +282,13 @@ pub(crate) const MIRROR: ArgTable = ArgTable {
 pub(crate) const FILLET: ArgTable = ArgTable {
     number: &["rho"],
     text: &["radius", "width"],
-    boolean: &["tangentPropagation"],
+    boolean: &[
+        "tangentPropagation",
+        "smoothRadiusTransition",
+        "rollAlongSharpEdges",
+        "rollingBallWherePossible",
+        "preserveAllFeatures",
+    ],
     list: &[
         "edgeRefs",
         "edgeSets",
@@ -282,9 +298,10 @@ pub(crate) const FILLET: ArgTable = ArgTable {
         "faceRefs",
         "facesGeom",
     ],
+    object: &["cornerSetback"],
     choice: &[
         ("cornerType", &["miter"]),
-        ("crossSection", &["arc"]),
+        ("crossSection", &["arc", "conic", "g2"]),
         ("concaveStrategy", &["outward"]),
     ],
     ..NO_ARGS
@@ -299,7 +316,7 @@ pub(crate) const CHAMFER: ArgTable = ArgTable {
         "partialStart",
         "partialLength",
     ],
-    boolean: &["tangentPropagation"],
+    boolean: &["tangentPropagation", "edgeChainSecond", "setbackSecond"],
     list: &["edgeRefs", "edgesGeom", "faceRefs", "facesGeom"],
     object: &["referenceFaceGeom"],
     choice: &[
@@ -307,6 +324,7 @@ pub(crate) const CHAMFER: ArgTable = ArgTable {
             "chamferType",
             &["distance", "distanceAndAngle", "twoDistances"],
         ),
+        ("partialDriven", &["toStart", "chamfer", "toEnd"]),
         ("concaveStrategy", &["outward"]),
     ],
     ..NO_ARGS
@@ -315,6 +333,7 @@ pub(crate) const CHAMFER: ArgTable = ArgTable {
 pub(crate) const DRAFT: ArgTable = ArgTable {
     text: &["angle", "neutralPlane", "partingPlane"],
     list: &["faceRefs", "pullDirection", "facesGeom"],
+    choice: &[("angleMode", &["absolute", "relative"])],
     ..NO_ARGS
 };
 
@@ -380,10 +399,12 @@ pub(crate) const SHELL: ArgTable = ArgTable {
 
 pub(crate) const THICKEN: ArgTable = ArgTable {
     text: &["thickness", "approximation"],
+    number: &["approximationPercent"],
     boolean: &[
         "createVerticalSurfaces",
         "automaticFaceChain",
         "automaticBlending",
+        "allowApproximation",
     ],
     list: &["faceRefs"],
     choice: &[
@@ -392,6 +413,11 @@ pub(crate) const THICKEN: ArgTable = ArgTable {
             "operation",
             &["join", "cut", "intersect", "newSolid", "surface"],
         ),
+        (
+            "approximationType",
+            &["mean", "neverTooThin", "neverTooThick"],
+        ),
+        ("approximationTolerance", &["optimized", "specified"]),
     ],
     ..NO_ARGS
 };
@@ -427,22 +453,6 @@ pub(crate) const SPLIT_SOLID: ArgTable = ArgTable {
         ("type", &["splitSolid", "trimSolid", "splitFace"]),
         ("tool", &["workPlane", "path"]),
     ],
-    ..NO_ARGS
-};
-
-pub(crate) const DIRECT_EDIT: ArgTable = ArgTable {
-    integer: &["bodyIndex"],
-    number: &["scale"],
-    text: &["distance", "angle", "bodyKey"],
-    list: &[
-        "faceRefs",
-        "translation",
-        "direction",
-        "axisPoint",
-        "axisDir",
-        "base",
-    ],
-    choice: &[("operation", &["move", "rotate", "delete", "scale"])],
     ..NO_ARGS
 };
 

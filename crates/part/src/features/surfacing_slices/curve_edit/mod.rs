@@ -1,11 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Edit Curve: reverse, rebuild, fair, planarize, offset, fillet, or project a curve (#4395).
+//! Edit Curve: reverse, rebuild, fair, offset, project, or trim a curve, or make one from two curves
+//! (#4395, #4405).
 //!
 //! The API has no kind for it. The new curve follows its sources in each recompute.
+pub(crate) mod fit;
 mod panel;
+mod rebuild;
+mod refit;
+mod shown;
 mod wire_add;
 
-use super::{SurfacingSliceConfig, surfacing_slice_spec};
+use super::{SurfacingSliceConfig, keep_source::KEEP_ORIGINALS, surfacing_slice_spec};
 use crate::{
     feature::surfacing_feature::{CurveEditRecipe, SurfacingFeatureDefinition},
     features::{
@@ -13,9 +18,18 @@ use crate::{
         spec::prelude::*,
     },
 };
+pub(crate) use panel::is_shown;
+pub(crate) use rebuild::{
+    COMMAND as REBUILD_COMMAND, REBUILD_CURVE_SPEC, is_shown as rebuild_shows,
+    prompt as rebuild_prompt, title as rebuild_title,
+};
 pub(crate) use wire_add::{EDIT_CURVE_ARGS, add_edited_curve};
 
+pub(crate) const COMMAND: &str = "Surface.EditCurve";
 pub(crate) const KIND_EDIT_CURVE: &str = "editCurve";
+
+/// The operation with a panel of its own.
+const REBUILD: &str = "rebuild";
 
 /// One operation: panel text, API name, and the arguments that it reads.
 struct CurveTool {
@@ -24,33 +38,75 @@ struct CurveTool {
     args: &'static [&'static str],
 }
 
-const TOOLS: [CurveTool; 7] = [
+/// Panel text and API name of the part that a trim keeps.
+const KEPT_PARTS: [(&str, &str); 2] = [("Start", "start"), ("End", "end")];
+
+/// Panel text and API name of a direction along a principal axis.
+const AXES: [(&str, &str); 3] = [("X", "x"), ("Y", "y"), ("Z", "z")];
+/// The arguments that name a second curve.
+const OTHER_CURVES: [&str; 2] = ["cutter", "second"];
+
+const TOOLS: [CurveTool; 9] = [
     tool("Reverse", "reverse", &["curve", "operation"]),
     tool(
         "Rebuild",
-        "rebuild",
-        &["curve", "operation", "degree", "spans"],
+        REBUILD,
+        &[
+            "curve",
+            "operation",
+            "degree",
+            "spans",
+            KEEP_ORIGINALS,
+            "rebuildType",
+            "tolerance",
+            "maxSpans",
+            "maxSpansFactor",
+            "cvs",
+            "smooth",
+            "second",
+        ],
     ),
     tool(
         "Fair",
         "fair",
         &["curve", "operation", "smoothing", "iterations", "lockEnds"],
     ),
-    tool("Planarize", "planarize", &["curve", "operation", "plane"]),
     tool(
         "Offset",
         "offset",
-        &["curve", "operation", "plane", "distance"],
-    ),
-    tool(
-        "Fillet",
-        "fillet",
-        &["curve", "operation", "second", "radius"],
+        &["curve", "operation", "plane", "distance", "cutLoops"],
     ),
     tool(
         "Project",
         "project",
         &["curve", "operation", "surface", "plane"],
+    ),
+    tool(
+        "Offset on Surface",
+        "offsetOnSurface",
+        &["curve", "operation", "surface", "distance"],
+    ),
+    tool(
+        "Trim",
+        "trim",
+        &["curve", "operation", "cutter", "keep", KEEP_ORIGINALS],
+    ),
+    tool(
+        "Combine",
+        "combine",
+        &[
+            "curve",
+            "operation",
+            "second",
+            "automaticDirection",
+            "direction1",
+            "direction2",
+        ],
+    ),
+    tool(
+        "Line Tangent",
+        "tangentLine",
+        &["curve", "operation", "second", "solution"],
     ),
 ];
 
@@ -58,28 +114,21 @@ const fn tool(label: &'static str, name: &'static str, args: &'static [&'static 
     CurveTool { label, name, args }
 }
 
-const SCALARS: [ScalarArg; 2] = [
-    ScalarArg {
-        key: "distance",
-        label: "Distance",
-        unit: "cm",
-    },
-    ScalarArg {
-        key: "radius",
-        label: "Radius",
-        unit: "cm",
-    },
-];
+const SCALARS: [ScalarArg; 1] = [ScalarArg {
+    key: "distance",
+    label: "Distance",
+    unit: "cm",
+}];
 
 pub(crate) const EDIT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Surface.EditCurve",
+    command_id: COMMAND,
     label: "Edit Curve",
     tab: "Surface",
     category: "Modify",
     alias: "SEC",
     primary_word: "SURFEDITCURVE",
     aliases: &[],
-    syntax: "SURFEDITCURVE (curve) [Reverse|Rebuild|Fair|Planarize|Offset|Fillet|Project]",
+    syntax: "SURFEDITCURVE (curve) [Reverse|Fair|Offset|Project|Trim|Combine|Line Tangent]",
     prompt: "Select a curve and an operation",
     options: &[],
     button_style: SMALL_ICON_BUTTON,
@@ -87,7 +136,7 @@ pub(crate) const EDIT_CURVE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfacing
     sections: panel::SECTIONS,
     primary_quantity_id: None,
     require_positive_primary: false,
-    hydrate_edit: panel::show,
+    hydrate_edit: shown::show,
     scalars,
     apply_edit,
     panel_request: panel::request,
@@ -102,12 +151,11 @@ fn edited_curve(def: &PartFeatureDefinition) -> Option<&SurfacingFeatureDefiniti
 
 fn scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Vec<FeatureScalar> {
     let recipe = edited_curve(def).and_then(SurfacingFeatureDefinition::curve_edit_recipe);
-    let values = match recipe {
-        Some(CurveEditRecipe::Offset { distance }) => [Some(*distance), None],
-        Some(CurveEditRecipe::Fillet { radius }) => [None, Some(*radius)],
-        _ => [None, None],
+    let distance = match recipe {
+        Some(CurveEditRecipe::Offset { distance, .. }) => Some(*distance),
+        _ => None,
     };
-    scalar_list(&SCALARS, values)
+    scalar_list(&SCALARS, [distance])
 }
 
 fn apply_edit(
@@ -118,3 +166,6 @@ fn apply_edit(
 ) -> Result<PartFeatureDefinition, DomainError> {
     edit_with_args(doc, eval, request, &SCALARS)
 }
+
+#[cfg(test)]
+mod tests;

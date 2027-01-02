@@ -2,16 +2,18 @@
 //! Immutable `AssemblyEvaluationService` & `EvaluatedAssembly` consuming `Arc<EvaluatedPart>`
 //! and `Arc<EvaluatedAssembly>` snapshots with Express-to-Full loading support.
 
+pub use crate::occurrence_frame::compose_placements;
+pub(crate) use crate::occurrence_frame::transform_point;
 use crate::{
     document::{AssemblyDocument, OccurrenceAssetOverride},
-    document_ops::is_singular,
     express::{AssemblyLoadMode, SavedAssemblyTriangle, SavedAssemblyView},
     machining::{Failures, Machining},
+    occurrence_frame::{IDENTITY, mul_mat4, parse_transform},
     tolerances::MAX_ASSEMBLY_DEPTH,
 };
-use martensite_tkmath::gp::Point3;
+use oblikovati_api::{types::SectionPlane, wire::OccurrenceInfo};
 use oblikovati_foundation::DomainError;
-use oblikovati_part::{AssemblyBodySummary, EvaluatedPart, PrismMeshOptions};
+use oblikovati_part::{AssemblyBodySummary, DisplayDetail, EvaluatedPart};
 use std::{
     collections::{BTreeMap, BTreeSet},
     sync::Arc,
@@ -31,20 +33,21 @@ pub struct ComponentSnapshotRegistry {
 }
 
 impl ComponentSnapshotRegistry {
+    /// Construct an empty component snapshot registry.
     pub fn new() -> Self {
         Self::default()
     }
-
+    /// Register an evaluated part snapshot under its component reference path.
     pub fn insert_part(&mut self, reference: impl Into<String>, part: Arc<EvaluatedPart>) {
         self.entries
             .insert(reference.into(), ComponentSnapshot::Part(part));
     }
-
+    /// Register an evaluated sub-assembly snapshot under its component reference path.
     pub fn insert_assembly(&mut self, reference: impl Into<String>, asm: Arc<EvaluatedAssembly>) {
         self.entries
             .insert(reference.into(), ComponentSnapshot::SubAssembly(asm));
     }
-
+    /// Look up a registered component snapshot by reference path.
     pub fn get(&self, reference: &str) -> Option<&ComponentSnapshot> {
         self.entries.get(reference)
     }
@@ -65,11 +68,13 @@ pub struct EvaluatedOccurrence {
 }
 
 /// Immutable generation-stamped assembly evaluation snapshot.
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct EvaluatedAssembly {
     generation: u64,
     mode: AssemblyLoadMode,
     occurrences: Vec<EvaluatedOccurrence>,
+    occurrence_tree: Vec<OccurrenceInfo>,
+    section_planes: Vec<SectionPlane>,
     express_triangles: Vec<SavedAssemblyTriangle>,
     total_volume: f64,
     total_area: f64,
@@ -126,26 +131,51 @@ impl EvaluatedAssembly {
         failures.map(|(id, reason)| format!("assembly feature {id} failed: {reason}"))
     }
 
+    /// Return the document generation captured by this evaluated snapshot.
     pub const fn generation(&self) -> u64 {
         self.generation
     }
-
+    /// Return whether this snapshot was produced in Express or Full mode.
     pub const fn load_mode(&self) -> AssemblyLoadMode {
         self.mode
     }
-
+    /// Return all evaluated leaf occurrences in assembly order.
     pub fn occurrences(&self) -> &[EvaluatedOccurrence] {
         &self.occurrences
     }
-
+    /// Return the hierarchical browser tree of occurrences, with nested subassembly children.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyDocument, AssemblyEvaluationService};
+    /// let id = oblikovati_foundation::DocumentId::new(1).unwrap();
+    /// let empty = AssemblyDocument::new(id, "A");
+    /// let evaluated = AssemblyEvaluationService::new().evaluate_full(&empty, &Default::default());
+    /// assert!(evaluated.unwrap().occurrence_tree().is_empty());
+    /// ```
+    pub fn occurrence_tree(&self) -> &[OccurrenceInfo] {
+        &self.occurrence_tree
+    }
+    /// Return the section planes of the active Design View representation.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_assembly::{AssemblyDocument, AssemblyEvaluationService};
+    /// let doc = AssemblyDocument::new(oblikovati_foundation::DocumentId::new(1).unwrap(), "A");
+    /// assert!(AssemblyEvaluationService::new().evaluate_full(&doc, &Default::default()).unwrap().section_planes().is_empty());
+    /// ```
+    pub fn section_planes(&self) -> &[SectionPlane] {
+        &self.section_planes
+    }
+    /// Return cached Express-mode display triangles, if any.
     pub fn express_triangles(&self) -> &[SavedAssemblyTriangle] {
         &self.express_triangles
     }
-
+    /// Return the combined volume across all evaluated leaf bodies.
     pub const fn total_volume(&self) -> f64 {
         self.total_volume
     }
-
+    /// Return the combined surface area across all evaluated leaf bodies.
     pub const fn total_area(&self) -> f64 {
         self.total_area
     }
@@ -153,14 +183,15 @@ impl EvaluatedAssembly {
     /// Tessellate all evaluated leaf occurrences in assembly world coordinates for Viewport or Drawing.
     pub fn world_display_triangles(
         &self,
-        options: PrismMeshOptions,
+        detail: impl Into<DisplayDetail>,
     ) -> Result<Vec<[[f64; 3]; 3]>, DomainError> {
         if self.mode == AssemblyLoadMode::Express && self.occurrences.is_empty() {
             return Ok(express_triangles_f64(&self.express_triangles));
         }
+        let detail = detail.into();
         let mut out = Vec::new();
         for occ in self.occurrences.iter().filter(|occ| !occ.hidden) {
-            out.extend(occ.triangles_placed_at(&occ.world_transform, options)?);
+            out.extend(occ.triangles_placed_at(&occ.world_transform, detail)?);
         }
         Ok(out)
     }
@@ -174,6 +205,7 @@ pub struct AssemblyEvaluationService {
 }
 
 impl AssemblyEvaluationService {
+    /// Construct a new evaluation service with an empty cache.
     pub fn new() -> Self {
         Self::default()
     }
@@ -189,12 +221,8 @@ impl AssemblyEvaluationService {
         let evaluated = Arc::new(EvaluatedAssembly {
             generation: doc.generation(),
             mode: AssemblyLoadMode::Express,
-            occurrences: Vec::new(),
             express_triangles: view.triangles.clone(),
-            total_volume: 0.0,
-            total_area: 0.0,
-            feature_failures: Failures::new(),
-            unresolved: Vec::new(),
+            ..EvaluatedAssembly::default()
         });
         self.cached = Some(Arc::clone(&evaluated));
         Ok(evaluated)
@@ -207,23 +235,11 @@ impl AssemblyEvaluationService {
         doc: &AssemblyDocument,
         snapshots: &ComponentSnapshotRegistry,
     ) -> Result<Arc<EvaluatedAssembly>, DomainError> {
-        let mut out = Vec::new();
-        let mut stack = BTreeSet::new();
-        let mut ctx = EvalCtx {
-            parent_xform: identity_array(),
-            path_ids: Vec::new(),
-            path_names: Vec::new(),
-            depth: 0,
-            unresolved: Vec::new(),
-        };
+        let (mut out, mut stack, mut ctx) = (Vec::new(), BTreeSet::new(), EvalCtx::root());
         collect_doc_occurrences(doc, snapshots, &mut ctx, &mut stack, &mut out)?;
         let failures = self.machining.run(doc, &mut out)?;
-        let evaluated = Arc::new(finalize_full(
-            doc.generation(),
-            out,
-            failures,
-            ctx.unresolved,
-        ));
+        let tree = crate::slices::wire::occurrence_tree_rows(doc, snapshots)?;
+        let evaluated = Arc::new(finalize_full(doc, (out, tree), failures, ctx.unresolved));
         self.cached = Some(Arc::clone(&evaluated));
         Ok(evaluated)
     }
@@ -237,6 +253,7 @@ impl AssemblyEvaluationService {
         self.evaluate_full(doc, snapshots)
     }
 
+    /// Return the most recently cached evaluated assembly snapshot, if any.
     pub fn cached(&self) -> Option<Arc<EvaluatedAssembly>> {
         self.cached.as_ref().map(Arc::clone)
     }
@@ -248,6 +265,18 @@ struct EvalCtx {
     path_names: Vec<String>,
     depth: usize,
     unresolved: Vec<UnresolvedComponent>,
+}
+
+impl EvalCtx {
+    fn root() -> Self {
+        Self {
+            parent_xform: IDENTITY,
+            path_ids: Vec::new(),
+            path_names: Vec::new(),
+            depth: 0,
+            unresolved: Vec::new(),
+        }
+    }
 }
 
 fn collect_doc_occurrences(
@@ -287,16 +316,22 @@ fn eval_one_occurrence(
 ) -> Result<(), DomainError> {
     let world = mul_mat4(&ctx.parent_xform, &parse_transform(&row.transform)?);
     let Some(snap) = snapshots.get(&row.component) else {
-        let path = extend_path(&ctx.path_ids, row.session_id);
-        let text = format!("{} ({})", row.name, row.component);
-        ctx.unresolved.push((path, text));
+        ctx.record_unresolved(row);
         return Ok(());
     };
     enter_component(stack, &row.component)?;
-    let asset = doc.occurrence_asset_override(row.session_id).cloned();
+    let asset = doc.effective_asset_override(row.session_id);
     push_snapshot_occurrences(snap, row, world, asset, ctx, out)?;
     stack.remove(&row.component);
     Ok(())
+}
+
+impl EvalCtx {
+    fn record_unresolved(&mut self, row: &crate::assembly::AssemblyOccurrenceRecipe) {
+        let path = extend_path(&self.path_ids, row.session_id);
+        self.unresolved
+            .push((path, format!("{} ({})", row.name, row.component)));
+    }
 }
 
 fn enter_component(stack: &mut BTreeSet<String>, component: &str) -> Result<(), DomainError> {
@@ -321,19 +356,30 @@ fn push_snapshot_occurrences(
             out.push(build_leaf_occurrence(ids, names, row, world, part, asset)?);
         }
         ComponentSnapshot::SubAssembly(sub) => {
-            let first = out.len();
-            let inner = sub.unresolved.iter();
-            ctx.unresolved.extend(inner.map(|(path, text)| {
-                let within = format!("{} / {text}", names.join(" / "));
-                ([ids.as_slice(), path].concat(), within)
-            }));
-            append_sub_assembly(sub, &ids, &names, &world, asset, out);
-            out[first..]
-                .iter_mut()
-                .for_each(|occ| occ.hidden |= row.hidden);
+            push_sub_assembly(sub, &ids, &names, (&world, row.hidden), asset, ctx, out);
         }
     }
     Ok(())
+}
+
+fn push_sub_assembly(
+    sub: &EvaluatedAssembly,
+    ids: &[u64],
+    names: &[String],
+    (world, hidden): (&[f64; 16], bool),
+    asset: Option<OccurrenceAssetOverride>,
+    ctx: &mut EvalCtx,
+    out: &mut Vec<EvaluatedOccurrence>,
+) {
+    let first = out.len();
+    let prefix = names.join(" / ");
+    ctx.unresolved.extend(
+        sub.unresolved
+            .iter()
+            .map(|(p, t)| ([ids, p].concat(), format!("{prefix} / {t}"))),
+    );
+    append_sub_assembly(sub, ids, names, world, asset, out);
+    out[first..].iter_mut().for_each(|occ| occ.hidden |= hidden);
 }
 
 fn extend_path<T: Clone>(base: &[T], item: T) -> Vec<T> {
@@ -370,15 +416,11 @@ fn append_sub_assembly(
     override_asset: Option<OccurrenceAssetOverride>,
     out: &mut Vec<EvaluatedOccurrence>,
 ) {
-    for child in &sub.occurrences {
-        out.push(rebase_child(
-            child,
-            prefix_ids,
-            prefix_names,
-            world,
-            &override_asset,
-        ));
-    }
+    out.extend(
+        sub.occurrences
+            .iter()
+            .map(|c| rebase_child(c, prefix_ids, prefix_names, world, &override_asset)),
+    );
 }
 
 fn rebase_child(
@@ -403,25 +445,18 @@ fn rebase_child(
 }
 
 fn finalize_full(
-    generation: u64,
-    occurrences: Vec<EvaluatedOccurrence>,
+    doc: &AssemblyDocument,
+    (occurrences, occurrence_tree): (Vec<EvaluatedOccurrence>, Vec<OccurrenceInfo>),
     feature_failures: Failures,
     unresolved: Vec<UnresolvedComponent>,
 ) -> EvaluatedAssembly {
-    let total_volume = occurrences
-        .iter()
-        .flat_map(|o| &o.bodies)
-        .map(|b| b.properties.geometry.volume)
-        .sum();
-    let total_area = occurrences
-        .iter()
-        .flat_map(|o| &o.bodies)
-        .map(|b| b.properties.area)
-        .sum();
+    let (total_volume, total_area) = totals(&occurrences);
     EvaluatedAssembly {
-        generation,
+        generation: doc.generation(),
         mode: AssemblyLoadMode::Full,
         occurrences,
+        occurrence_tree,
+        section_planes: doc.shown_sections().to_vec(),
         express_triangles: Vec::new(),
         total_volume,
         total_area,
@@ -430,59 +465,17 @@ fn finalize_full(
     }
 }
 
-pub(crate) fn transform_point(m: &[f64; 16], p: [f64; 3]) -> [f64; 3] {
-    let q = Point3::new(
-        m[0] * p[0] + m[1] * p[1] + m[2] * p[2] + m[3],
-        m[4] * p[0] + m[5] * p[1] + m[6] * p[2] + m[7],
-        m[8] * p[0] + m[9] * p[1] + m[10] * p[2] + m[11],
-    );
-    [q.x(), q.y(), q.z()]
+fn totals(occurrences: &[EvaluatedOccurrence]) -> (f64, f64) {
+    let bodies = || occurrences.iter().flat_map(|o| &o.bodies);
+    let volume = bodies().map(|b| b.properties.geometry.volume).sum();
+    let area = bodies().map(|b| b.properties.area).sum();
+    (volume, area)
 }
 
 fn express_triangles_f64(tris: &[SavedAssemblyTriangle]) -> Vec<[[f64; 3]; 3]> {
     tris.iter()
-        .map(|t| {
-            t.positions
-                .map(|p| [f64::from(p[0]), f64::from(p[1]), f64::from(p[2])])
-        })
+        .map(|t| t.positions.map(|p| p.map(f64::from)))
         .collect()
-}
-
-fn parse_transform(raw: &[f64]) -> Result<[f64; 16], DomainError> {
-    if raw.is_empty() {
-        return Ok(identity_array());
-    }
-    let m = <[f64; 16]>::try_from(raw)
-        .map_err(|_| eval_err("transform", "16 finite row-major floats"))?;
-    if is_singular(&m) {
-        return Err(eval_err(
-            "transform",
-            "non-singular 3x3 rotation/scale submatrix",
-        ));
-    }
-    Ok(m)
-}
-
-fn identity_array() -> [f64; 16] {
-    [
-        1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 0.0, 1.0,
-    ]
-}
-
-/// Compose two row-major placements: `parent` first, then `child` in the frame of `parent`.
-/// Example: `compose_placements(&sub_assembly_world, &occurrence_local)`.
-pub fn compose_placements(parent: &[f64; 16], child: &[f64; 16]) -> [f64; 16] {
-    mul_mat4(parent, child)
-}
-
-fn mul_mat4(a: &[f64; 16], b: &[f64; 16]) -> [f64; 16] {
-    let mut out = [0.0; 16];
-    for r in 0..4 {
-        for c in 0..4 {
-            out[r * 4 + c] = (0..4).map(|k| a[r * 4 + k] * b[k * 4 + c]).sum();
-        }
-    }
-    out
 }
 
 fn eval_err(subject: &str, detail: impl std::fmt::Display) -> DomainError {

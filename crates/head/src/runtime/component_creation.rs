@@ -131,13 +131,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if name.is_empty() {
             return Err("New Component Name: expected a name, got \"\"".into());
         }
-        let GuiComponentSource::File {
-            template,
-            location,
-            constrain_to_plane,
-        } = &component.source
-        else {
-            return self.create_virtual_component(name, &component.structure);
+        match &component.source {
+            GuiComponentSource::Virtual => {
+                self.create_virtual_component(name, &component.structure)
+            }
+            GuiComponentSource::File { .. } => self.prepare_file_component(name, component),
+        }
+    }
+
+    fn prepare_file_component(
+        &mut self,
+        name: &str,
+        component: &GuiNewComponent,
+    ) -> Result<(), String> {
+        let Some((template, location, constrain_to_plane)) = file_source(&component.source) else {
+            return Ok(());
         };
         let file = self.new_component_file(name, template, location)?;
         self.require_no_document(name)?;
@@ -146,7 +154,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             structure: component.structure.clone(),
             template: template.clone(),
             file,
-            constrain_to_plane: *constrain_to_plane,
+            constrain_to_plane,
         });
         Ok(())
     }
@@ -223,5 +231,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let waiting = self.frame.component_creation.waiting.take();
         let component = waiting.ok_or("base plane: expected a component that waits for it")?;
         self.create_component_on(&component, item, plane)
+    }
+}
+
+fn file_source(source: &GuiComponentSource) -> Option<(&GuiComponentTemplate, &str, bool)> {
+    match source {
+        GuiComponentSource::File {
+            template,
+            location,
+            constrain_to_plane,
+        } => Some((template, location, *constrain_to_plane)),
+        GuiComponentSource::Virtual => None,
     }
 }

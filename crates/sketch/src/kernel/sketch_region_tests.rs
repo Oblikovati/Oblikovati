@@ -88,3 +88,29 @@ fn a_closed_circle_reports_area_perimeter_centroid_and_inertia() {
         pick.inertia[1]
     );
 }
+
+#[test]
+fn an_open_line_does_not_remove_the_closed_rectangle_profile() {
+    let cases = [
+        ("loose outside", [[7.0, 1.0], [9.0, 2.0]]),
+        ("from corner to outside", [[5.0, 3.0], [7.0, 4.0]]),
+        ("from edge to outside", [[5.0, 2.0], [7.0, 2.0]]),
+        ("from edge to inside", [[1.0, 2.0], [3.0, 2.0]]),
+        ("completely inside", [[2.0, 2.0], [3.0, 2.5]]),
+        ("crossing one edge", [[4.0, 2.0], [7.0, 2.0]]),
+    ];
+    for (label, [a, b]) in cases {
+        let mut sketch = Sketch2D::default();
+        chain(&mut sketch, 1, &[[1., 1.], [5., 1.], [5., 3.], [1., 3.]]);
+        let (pa, pb, line) = (SketchEntityId(50), SketchEntityId(51), SketchEntityId(150));
+        sketch.add_point(pa, a).unwrap();
+        sketch.add_point(pb, b).unwrap();
+        sketch.add_line(line, [pa, pb]).unwrap();
+        let region = region_at(&sketch, [1.5, 1.5])
+            .unwrap_or_else(|| panic!("{label}: closed rectangle profile was lost"));
+        close(region.area, 8.0);
+        close(region.perimeter, 12.0);
+        close(region.centroid[0], 3.0);
+        close(region.centroid[1], 2.0);
+    }
+}

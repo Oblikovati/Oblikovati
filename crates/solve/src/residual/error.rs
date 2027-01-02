@@ -60,35 +60,71 @@ impl fmt::Display for EvaluationError {
     fn fmt(&self, output: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
             Self::Input(error) => write!(output, "solver input: {error}"),
-            Self::Variable {
-                block,
-                local,
-                global,
-                count,
-            } => write!(
-                output,
-                "residual block {block} local variable {local} maps to {global}: expected global index below {count}"
-            ),
             Self::Source { block, cause } => write!(output, "residual block {block}: {cause}"),
-            Self::Rows {
-                block,
-                expected,
-                actual,
-            } => write!(
-                output,
-                "residual block {block} returned {actual} equations: expected {expected}"
-            ),
             Self::Columns {
                 block,
                 row,
                 expected,
                 actual,
-            } => write!(
-                output,
-                "residual block {block} row {row} returned {actual} partials: expected {expected} global columns or a constant"
-            ),
+            } => fmt_columns(output, *block, *row, *expected, *actual),
+            _ => fmt_shape_error(self, output),
         }
     }
+}
+
+fn fmt_shape_error(error: &EvaluationError, output: &mut fmt::Formatter<'_>) -> fmt::Result {
+    match error {
+        EvaluationError::Variable {
+            block,
+            local,
+            global,
+            count,
+        } => fmt_variable(output, *block, *local, *global, *count),
+        EvaluationError::Rows {
+            block,
+            expected,
+            actual,
+        } => fmt_rows(output, *block, *expected, *actual),
+        _ => Ok(()),
+    }
+}
+
+fn fmt_variable(
+    output: &mut fmt::Formatter<'_>,
+    block: usize,
+    local: usize,
+    global: usize,
+    count: usize,
+) -> fmt::Result {
+    write!(
+        output,
+        "residual block {block} local variable {local} maps to {global}: expected global index below {count}"
+    )
+}
+
+fn fmt_rows(
+    output: &mut fmt::Formatter<'_>,
+    block: usize,
+    expected: usize,
+    actual: usize,
+) -> fmt::Result {
+    write!(
+        output,
+        "residual block {block} returned {actual} equations: expected {expected}"
+    )
+}
+
+fn fmt_columns(
+    output: &mut fmt::Formatter<'_>,
+    block: usize,
+    row: usize,
+    expected: usize,
+    actual: usize,
+) -> fmt::Result {
+    write!(
+        output,
+        "residual block {block} row {row} returned {actual} partials: expected {expected} global columns or a constant"
+    )
 }
 impl Error for EvaluationError {
     fn source(&self) -> Option<&(dyn Error + 'static)> {

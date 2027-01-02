@@ -16,7 +16,7 @@ use serde::Serialize;
 use serde_json::{Value, json};
 
 #[derive(Default)]
-struct MeshGuids(u64);
+pub(crate) struct MeshGuids(u64);
 
 impl GuidSource for MeshGuids {
     fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
@@ -27,7 +27,7 @@ impl GuidSource for MeshGuids {
     }
 }
 
-fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
+pub(crate) fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
     let raw = serde_json::to_vec(&payload).expect("encode");
     let reply = host
         .call(method, &raw)
@@ -35,7 +35,7 @@ fn call(host: &dyn Caller, method: &str, payload: Value) -> Value {
     serde_json::from_slice(&reply).expect("decode")
 }
 
-fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
+pub(crate) fn call_err(host: &dyn Caller, method: &str, payload: Value) -> String {
     let raw = serde_json::to_vec(&payload).expect("encode");
     host.call(method, &raw)
         .expect_err("expected error")
@@ -168,6 +168,7 @@ fn surfacing_f11_mesh_placement_and_fit_surface_roundtrip() {
             degree: 3,
             nu: 4,
             nv: 4,
+            ..Default::default()
         },
     );
     assert!(fitted["health"].as_str().unwrap_or_default().is_empty());
@@ -242,7 +243,7 @@ fn surfacing_f11_declines_invalid_stl_path_and_bad_fit_degree() {
         METHOD_FEATURES_ADD,
         json!({
             "kind": featureargs::KIND_FIT_SURFACE,
-            "args": FitSurface { cloud: "scan".into(), degree: 9, nu: 4, nv: 4 }
+            "args": FitSurface { cloud: "scan".into(), degree: 9, nu: 4, nv: 4, ..Default::default() }
         }),
     );
     assert!(bad_fit.contains("1..=5"), "{bad_fit}");
@@ -252,7 +253,7 @@ fn surfacing_f11_declines_invalid_stl_path_and_bad_fit_degree() {
         METHOD_FEATURES_ADD,
         json!({
             "kind": featureargs::KIND_FIT_SURFACE,
-            "args": FitSurface { cloud: "missing_mesh".into(), degree: 3, nu: 4, nv: 4 }
+            "args": FitSurface { cloud: "missing_mesh".into(), degree: 3, nu: 4, nv: 4, ..Default::default() }
         }),
     );
     assert!(unknown_cloud.contains("missing_mesh"), "{unknown_cloud}");
@@ -339,6 +340,7 @@ fn surfacing_f11_fit_surface_supports_degrees_4_and_5() {
         degree: 4,
         nu: 6,
         nv: 6,
+        ..Default::default()
     };
     let fid = add_dto(&host, &fit)["id"].as_u64().unwrap();
     let edit = json!({ "id": fid, "scalars": [{ "index": 0, "value": "5" }] });
@@ -388,6 +390,7 @@ fn surfacing_f11_fit_surface_honors_nu_nv_measurably() {
             degree: 3,
             nu: 4,
             nv: 4,
+            ..Default::default()
         },
     );
     let z_4x4 = eval_last_surface_z(&host, 0.35, 0.35);
@@ -398,6 +401,7 @@ fn surfacing_f11_fit_surface_honors_nu_nv_measurably() {
             degree: 3,
             nu: 6,
             nv: 5,
+            ..Default::default()
         },
     );
     let z_6x5 = eval_last_surface_z(&host, 0.35, 0.35);

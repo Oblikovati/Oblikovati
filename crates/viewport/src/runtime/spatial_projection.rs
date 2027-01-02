@@ -18,19 +18,30 @@ impl Viewport {
         if !inside(pixel, extent) {
             return Ok(None);
         }
-        let live = self.live()?;
-        let camera = live.view.camera();
-        let mut hits = points.iter().copied().filter(|&point| {
-            let position = position_of(point).map(|value| f64::from(value as f32));
-            let [x, y, z] = position;
-            let depth = camera.project(&Point3::new(x, y, z)).z();
-            (-1. ..=1.).contains(&depth)
-                && self
-                    .model_pixel_checked_extent(position)
-                    .is_ok_and(|center| inside(center, extent) && within_pick_radius(center, pixel))
-        });
+        let camera = self.live()?.view.camera();
+        let mut hits = points
+            .iter()
+            .copied()
+            .filter(|&p| self.spatial_point_matches(&camera, position_of(p), extent, pixel));
         let hit = hits.next();
         Ok(hit.filter(|_| hits.next().is_none()))
+    }
+
+    fn spatial_point_matches(
+        &self,
+        camera: &martensite_tkservice::graphic3d::Graphic3dCamera,
+        raw: [f64; 3],
+        extent: [i32; 2],
+        pixel: [i32; 2],
+    ) -> bool {
+        let position = raw.map(|value| f64::from(value as f32));
+        let depth = camera
+            .project(&Point3::new(position[0], position[1], position[2]))
+            .z();
+        (-1. ..=1.).contains(&depth)
+            && self
+                .model_pixel_checked_extent(position)
+                .is_ok_and(|center| inside(center, extent) && within_pick_radius(center, pixel))
     }
 
     /// Update transient spatial XYZ geometry, independently of the authored scene.

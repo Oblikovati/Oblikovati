@@ -6,7 +6,8 @@ impl GuiFrameEngine {
     /// Remember a saved project template before the chooser opens.
     /// Example: `engine.remember_project_template(saved_path)`.
     pub fn remember_project_template(&mut self, path: Option<PathBuf>) {
-        self.document_files
+        self.panels
+            .document_files
             .templates
             .remember_project_template(path);
     }
@@ -14,6 +15,6 @@ impl GuiFrameEngine {
     /// Read the named selection for the next desktop session.
     /// Example: `let selection = engine.project_template_path();`.
     pub fn project_template_path(&self) -> Option<&Path> {
-        self.document_files.templates.project_template_path()
+        self.panels.document_files.templates.project_template_path()
     }
 }

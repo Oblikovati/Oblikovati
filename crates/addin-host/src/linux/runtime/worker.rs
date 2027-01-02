@@ -78,29 +78,51 @@ pub(super) fn run<W: DispatchWakeup>(
     routes.adopt_worker();
     let mut registry = NativeAddInRegistry::new(binding);
     for request in incoming {
-        if !request.turn.start() {
-            continue;
-        }
-        let stopped = match &request.action {
-            NativeAction::Deactivate(id) => Some(id.clone()),
-            _ => None,
-        };
-        let outcome = apply_routed(&mut registry, routes, request.action);
-        let left = stopped.map(|id| routes.surfaces.remove(&id, desktop));
-        let finished = outcome == Ok(NativeCompletion::Shutdown);
-        let reply = checkpoint(&registry, outcome, left.unwrap_or_default());
-        let _ = request.completed.send(reply);
-        let _ = wakeup.wake();
-        if finished {
+        if request.turn.start() && handle_request(&mut registry, routes, desktop, &wakeup, request)
+        {
             break;
         }
     }
+}
+
+fn handle_request<W: DispatchWakeup>(
+    registry: &mut NativeAddInRegistry,
+    routes: &PeerRoutes,
+    desktop: &impl Caller,
+    wakeup: &RuntimeSignal<W>,
+    request: NativeRequest,
+) -> bool {
+    let stopped = match &request.action {
+        NativeAction::Deactivate(id) => Some(id.clone()),
+        _ => None,
+    };
+    let outcome = apply_routed(registry, routes, request.action);
+    let left = stopped.map(|id| routes.surfaces.remove(&id, desktop));
+    let finished = outcome == Ok(NativeCompletion::Shutdown);
+    let _ = request
+        .completed
+        .send(checkpoint(registry, outcome, left.unwrap_or_default()));
+    let _ = wakeup.wake();
+    finished
 }
 fn checkpoint(
     registry: &NativeAddInRegistry,
     outcome: Result<NativeCompletion, Error>,
     left: AddInLeavings,
 ) -> NativeReply {
+    let (catalog, states) = snapshot_registry(registry);
+    NativeReply {
+        outcome,
+        catalog,
+        states,
+        counts: registry.buffer_counts(),
+        left,
+    }
+}
+
+fn snapshot_registry(
+    registry: &NativeAddInRegistry,
+) -> (Vec<AddInInfo>, Vec<(String, AddInState)>) {
     let ids = registry.registered().unwrap_or_default();
     let catalog = ids
         .iter()
@@ -113,13 +135,7 @@ fn checkpoint(
             (id, state)
         })
         .collect();
-    NativeReply {
-        outcome,
-        catalog,
-        states,
-        counts: registry.buffer_counts(),
-        left,
-    }
+    (catalog, states)
 }
 /// Keep the routes equal to the state of the registry around one control.
 fn apply_routed(
@@ -142,20 +158,19 @@ fn apply(
     registry: &mut NativeAddInRegistry,
     action: NativeAction,
 ) -> Result<NativeCompletion, Error> {
+    use NativeAction::*;
     // SAFETY: runtime admission trusts each library's ABI and fixed worker affinity; callbacks stay owned.
     unsafe {
         match action {
-            NativeAction::Load(path) => registry.load(&path).map(NativeCompletion::Loaded),
-            NativeAction::Activate(id) => registry.activate(&id).map(finished),
-            NativeAction::Deactivate(id) => registry.deactivate(&id).map(finished),
-            NativeAction::Policy(id, policy) => {
-                registry.set_load_behavior(&id, policy).map(finished)
-            }
-            NativeAction::Notify(id, bytes) => registry.notify(&id, &bytes).map(finished),
-            NativeAction::Automation(id, method, bytes) => registry
+            Load(path) => registry.load(&path).map(NativeCompletion::Loaded),
+            Activate(id) => registry.activate(&id).map(finished),
+            Deactivate(id) => registry.deactivate(&id).map(finished),
+            Policy(id, policy) => registry.set_load_behavior(&id, policy).map(finished),
+            Notify(id, bytes) => registry.notify(&id, &bytes).map(finished),
+            Automation(id, method, bytes) => registry
                 .call_automation(&id, &method, &bytes)
                 .map(NativeCompletion::Automation),
-            NativeAction::Shutdown => stop(registry),
+            Shutdown => stop(registry),
         }
     }
 }

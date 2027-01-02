@@ -3,7 +3,7 @@
 
 use super::*;
 use oblikovati_api::{types::BASE_ENVIRONMENT, wire::*};
-use oblikovati_command_core::CommandVocabulary;
+use oblikovati_command_core::{CommandVocabulary, PanelValue};
 use oblikovati_gui::{GuiConstraintKind, GuiJointKind};
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
@@ -46,6 +46,35 @@ fn no_word_of_the_command_manual_is_unknown() {
     }
 }
 
+/// One panel edits a curve, thus the word of a curve tool opens it with that tool chosen (#4405).
+#[test]
+fn a_curve_word_opens_the_curve_panel_with_its_operation() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    for (word, operation) in [
+        ("TRIMCURVE", "Trim"),
+        ("OFFSETCURVE", "Offset"),
+        ("COMBINECURVES", "Combine"),
+        ("LINETANGENT", "Line Tangent"),
+    ] {
+        assert_eq!(rt.submit_repl_line(word).error, "", "{word}");
+        assert_eq!(active_tool(&rt), Some("Surface.EditCurve"), "{word}");
+        let values = rt.workspace().repl().active_tool().unwrap().commit_values();
+        assert_eq!(values["operation"], PanelValue::Choice(operation.into()));
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+    }
+}
+
+/// A rebuild has a panel of its own and not the one of Edit Curve (#4405).
+#[test]
+fn the_word_of_a_rebuild_opens_its_own_panel() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    assert_eq!(rt.submit_repl_line("REBUILDCURVE").error, "");
+    assert_eq!(active_tool(&rt), Some("Surface.RebuildCurve"));
+}
+
 #[test]
 fn sketch_words_work_only_while_a_sketch_is_open() {
     let _guard = lock_gui_runtime();
@@ -58,6 +87,32 @@ fn sketch_words_work_only_while_a_sketch_is_open() {
     assert_eq!(rt.submit_repl_line("FINISHSKETCH").error, "");
     assert_eq!(rt.workspace().active_environment(), BASE_ENVIRONMENT);
     assert!(rt.submit_repl_line("LINE").error.contains("disabled"));
+}
+
+/// The name "Arc" is a sketch tool in a sketch and a surface tool outside of it (#4405).
+#[test]
+fn a_name_of_two_tools_starts_the_tool_of_the_environment() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    for (name, shape) in [
+        ("Arc", "Arc"),
+        ("Ellipse", "Ellipse"),
+        ("Lines", "Line"),
+        ("Line-arc", "Line-arc"),
+    ] {
+        assert_eq!(rt.submit_repl_line(name).error, "", "{name}");
+        assert_eq!(active_tool(&rt), Some("Surface.KeypointCurve"), "{name}");
+        let values = rt.workspace().repl().active_tool().unwrap().commit_values();
+        assert_eq!(values["shape"], PanelValue::Choice(shape.into()));
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+    }
+    rt.start_sketch_on_plane("XY").unwrap();
+    for (name, tool) in [("Arc", "Sketch.Arc"), ("Ellipse", "Sketch.Ellipse")] {
+        assert_eq!(rt.submit_repl_line(name).error, "", "{name}");
+        assert_eq!(active_tool(&rt), Some(tool), "{name}");
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+    }
 }
 
 #[test]

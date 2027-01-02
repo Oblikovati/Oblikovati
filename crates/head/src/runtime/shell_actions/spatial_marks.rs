@@ -121,17 +121,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = format!("Constraint marks are {state}");
     }
 
-    /// Escape ends Show Constraints, and then drops the selected mark; false when there is none.
+    /// Escape ends Show Constraints (keeping the constraint cue), and a second Escape drops the
+    /// selected mark or cue; false when none is active.
     pub(in crate::runtime) fn end_spatial_marks(&mut self) -> bool {
         let marks = &mut self.frame.spatial_marks;
         let (chose, open) = (marks.choosing, marks.dialog_open);
         marks.end_choice();
         marks.dialog_open = false;
-        if !chose && !open && marks.selected.take().is_none() {
-            return false;
+        if chose || open {
+            self.status_message = "Ready".into();
+            return true;
         }
-        self.status_message = "Ready".into();
-        true
+        if marks.selected.take().is_some() || self.clear_spatial_mark_cue() {
+            self.status_message = "Ready".into();
+            return true;
+        }
+        false
     }
 
     /// Show the marks of the item at `position`; false when Show Constraints does not run.
@@ -140,19 +145,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         self.status_message = match self.point_or_curve_at(position) {
-            Ok(Some(item)) => {
-                let found = self.relations_of_item(item);
-                let count = found.len();
-                let marks = &mut self.frame.spatial_marks;
-                marks.hidden.retain(|id| !found.contains(id));
-                marks.shown.extend(&found);
-                marks.explained = found;
-                format!("{count} constraints")
-            }
+            Ok(Some(item)) => self.explain_item_marks(position, item),
             Ok(None) => format!("{CHOOSE_PROMPT}: nothing suitable at this point"),
             Err(cause) => cause,
         };
         true
+    }
+
+    fn explain_item_marks(&mut self, position: [i32; 2], item: u64) -> String {
+        let found = self.relations_of_item(item);
+        let count = found.len();
+        let marks = &mut self.frame.spatial_marks;
+        marks.hidden.retain(|id| !found.contains(id));
+        marks.shown.extend(&found);
+        marks.explained = found.clone();
+        self.note_explained_marks(position, &found);
+        format!("{count} constraints")
     }
 
     pub(in crate::runtime) fn relations_of_item(&self, item: u64) -> BTreeSet<u64> {
@@ -186,6 +194,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Vec<u64> {
         self.follow_spatial_marks();
         let marks = self.marks_at(position).into_iter();
+        let marks = marks.filter(|mark| !mark.dimension);
         let mut found: Vec<u64> = marks.map(|mark| mark.constraint).collect();
         let shown = self.sketch_relation_glyphs().into_iter();
         let shown: BTreeSet<u64> = shown.map(|glyph| glyph.constraint.0).collect();
@@ -213,10 +222,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let marks = &self.frame.spatial_marks;
         let rows = self.spatial_relation_rows();
         let rows = rows.filter(|(id, _)| marks.has_focus(*id));
-        let items: BTreeSet<u64> = rows.flat_map(|(_, items)| items).copied().collect();
-        let curves = items.into_iter().filter(|id| self.is_spatial_curve(*id));
-        let curves: Vec<String> = curves.map(|id| format!("entity:{id}")).collect();
-        (!curves.is_empty()).then_some(curves)
+        let items: BTreeSet<String> = rows.flat_map(|(_, items)| self.outlined(items)).collect();
+        (!items.is_empty()).then(|| items.into_iter().collect())
+    }
+
+    /// The items of the relation `constraint`, as the view outlines them.
+    pub(in crate::runtime) fn items_of_relation(&self, constraint: u64) -> Vec<String> {
+        let mut rows = self.spatial_relation_rows();
+        let row = rows.find(|(id, _)| *id == constraint);
+        row.map(|(_, related)| self.outlined(related))
+            .unwrap_or_default()
+    }
+
+    /// The point of a relation tells its place, thus the curve of the relation stays plain.
+    fn outlined(&self, related: &[u64]) -> Vec<String> {
+        let points = related.iter().filter(|id| self.is_spatial_point(**id));
+        let points: Vec<String> = points.map(|id| format!("point:{id}")).collect();
+        if !points.is_empty() {
+            return points;
+        }
+        let curves = related.iter().filter(|id| self.is_spatial_curve(**id));
+        curves.map(|id| format!("entity:{id}")).collect()
+    }
+
+    fn is_spatial_point(&self, id: u64) -> bool {
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let sketches = part.map(|part| part.document().sketches().spatial_sketches());
+        let mut points = sketches.into_iter().flatten().flat_map(|it| it.points());
+        points.any(|point| point.id.0 == id)
     }
 
     fn is_spatial_curve(&self, id: u64) -> bool {
@@ -229,12 +262,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.spatial_marks.selected
     }
 
+    pub(in crate::runtime) fn is_spatial_mark_focused(&self, constraint: u64) -> bool {
+        self.frame.spatial_marks.has_focus(constraint)
+    }
+
+    pub(in crate::runtime) fn is_spatial_mark_visible(&self, constraint: u64) -> bool {
+        let marks = &self.frame.spatial_marks;
+        marks.shown.contains(&constraint) || (marks.all && !marks.hidden.contains(&constraint))
+    }
+
     /// Run a row of the menu or the dialog in a 3D sketch; false for each other action.
     pub(in crate::runtime) fn try_spatial_mark_action(&mut self, action: &GuiShellAction) -> bool {
+        if let GuiShellAction::BrowserChoice { choice, .. } = action
+            && self.try_route_sketch3d_browser_choice(choice)
+        {
+            return true;
+        }
+        if let GuiShellAction::SelectBrowserFeature { feature, .. } = action
+            && self.try_route_sketch3d_browser_feature(*feature)
+        {
+            return true;
+        }
         if self.open_spatial_sketch().is_none() {
             return false;
         }
         self.follow_spatial_marks();
+        self.apply_spatial_mark_action(action)
+    }
+
+    fn apply_spatial_mark_action(&mut self, action: &GuiShellAction) -> bool {
         match action {
             GuiShellAction::SetSketchConstraintMarks(all) => self.show_spatial_marks(*all),
             GuiShellAction::HideSketchConstraint(id) => self.hide_spatial_mark(*id),

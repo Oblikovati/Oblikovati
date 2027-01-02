@@ -3,15 +3,21 @@
 //! words all fill the same [`SketchToolRecipe`].
 
 use super::{
-    SketchToolKind,
-    tool_fields::{ToolPicks, fields_for, picks_for, typed_shape},
+    SketchToolKind, block_stage,
+    chamfer_shape::{self, follow_field},
+    equation_shape, offset_stage, pattern_stage,
+    polygon_shape::{CIRCUMSCRIBED, is_circumscribed, wrong_sides},
+    tool_cartesian::{mark_distances, takes_setting},
+    tool_fields::{ToolPicks, fields_for, picks_for, unknown_choice},
     tool_meta::meta_for,
-    tool_panel::{build_tool_panel, panel_has_control},
+    tool_panel::{blends_corner, build_tool_panel, panel_has_control},
     tool_prompts::next_prompt,
     tool_recipe::{
         CHAIN, MOUSE_POSITION, ON_CURVE, SketchToolRecipe, TANGENT_ARC, TYPED_ANGLE, TYPED_LENGTH,
     },
-    tool_steps::{has_typed_width, step_fields},
+    tool_steps::{missing_picks, step_fields},
+    transform_policy::keep_base_policies,
+    transform_stage as stage,
 };
 use oblikovati_command_core::{
     CommandCoord, CommandToken, InteractiveTool, PanelValue, PropertyPanelSpec, ToolLaunchMode,
@@ -63,34 +69,55 @@ impl SketchInteractiveTool {
     /// Keys without a click go to the size of this step. A step without a size leaves them to the
     /// command aliases.
     fn takes_typed_size(&self) -> bool {
-        meta_for(self.kind()).supports_dim_input && step_fields(&self.recipe).next().is_some()
+        !stage::waits_for_center(&self.recipe)
+            && meta_for(self.kind()).supports_dim_input
+            && step_fields(&self.recipe).next().is_some()
     }
 
     /// Finish when this pick was the last one that the tool needs.
     fn after_pick(&mut self, message: &str) -> ToolStepOutcome {
         self.dim_focused = self.takes_typed_size();
-        if self.picks.finishes && self.missing().is_none() {
+        let is_staged_wait = stage::waits_for_angle(&mut self.recipe, self.typed_fields > 0);
+        if self.picks.finishes && !is_staged_wait && self.missing().is_none() {
             return self.on_enter();
         }
         self.proceed(message)
     }
 
+    /// A free position is of no use for this step. A click on empty space then keeps the prompt.
+    fn needs_entity(&self) -> bool {
+        let has_no_base = self.picks.points == 0 || stage::needs_geometry(&self.recipe);
+        offset_stage::takes_source(&self.recipe)
+            || (has_no_base && !block_stage::takes_insertion(&self.recipe))
+    }
+
     fn add_point(&mut self, point: String) -> ToolStepOutcome {
-        if self.picks.points == 0 {
+        if block_stage::takes_insertion(&self.recipe) {
+            block_stage::set_insertion(&mut self.recipe, point);
+            return self.proceed("Insertion point selected");
+        }
+        if self.needs_entity() {
             return self.reject(format_args!(
                 "expected a selected entity, got point {point:?}"
             ));
         }
+        if stage::has_center(&self.recipe) {
+            return self.proceed("The center is known");
+        }
         if self.recipe.arc {
             return self.add_arc_end(&point);
         }
+        self.add_position(point)
+    }
+
+    fn add_position(&mut self, point: String) -> ToolStepOutcome {
         if self.recipe.points.is_empty() {
-            // This pick starts a new chain; the segments of the last one are in the sketch.
             self.recipe.chain.clear();
         }
         let point = self.with_typed_sizes(point);
         let first_field = step_fields(&self.recipe).map(|field| field.id).next();
         self.recipe.points.push(point);
+        keep_base_policies(&mut self.recipe);
         if step_fields(&self.recipe).map(|field| field.id).next() != first_field {
             self.typed_fields = 0;
         }
@@ -105,7 +132,7 @@ impl SketchInteractiveTool {
                 "expected a line before the tangent arc, got {picks} points"
             ));
         }
-        let sizes = ["primary", "angle"].map(|id| self.recipe.text(id));
+        let sizes = ["primary", "angle", "dx", "dy"].map(|id| self.recipe.text(id));
         if let Some(size) = sizes.into_iter().find(|size| !size.is_empty()) {
             return self.reject(format_args!(
                 "expected no typed size for a tangent arc, got {size:?}"
@@ -121,6 +148,7 @@ impl SketchInteractiveTool {
         if self.kind() != SketchToolKind::Line || self.recipe.points.is_empty() {
             return point;
         }
+        point = mark_distances(&mut self.recipe, point);
         for (id, mark) in [("primary", TYPED_LENGTH), ("angle", TYPED_ANGLE)] {
             let typed = self.recipe.text(id).to_owned();
             if !typed.is_empty() {
@@ -176,12 +204,27 @@ impl SketchInteractiveTool {
 
     fn add_entity(&mut self, id: &str, role: &str) -> ToolStepOutcome {
         let on_point = role == SKETCH_POINT_ROLE;
-        let base_point = on_point && !self.recipe.entities.is_empty();
+        let is_point_of_block = block_stage::takes_insertion(&self.recipe);
+        if block_stage::toggles_picks(self.kind()) && !is_point_of_block {
+            block_stage::toggle_geometry(&mut self.recipe, id);
+            return self.after_pick("Geometry selected");
+        }
+        let base_point =
+            !self.recipe.entities.is_empty() && (on_point || stage::selection_ended(&self.recipe));
         let takes_entities = self.picks.entities > 0 || self.kind() == SketchToolKind::Centerline;
-        if takes_entities && !(base_point && self.picks.points > 0) {
-            self.recipe.entities.push(id.into());
+        if takes_entities && !is_point_of_block && !(base_point && self.picks.points > 0) {
+            if on_point && blends_corner(self.kind()) && self.recipe.entities.is_empty() {
+                // A corner point stands for both of its curves.
+                stage::add_entity(&mut self.recipe, id);
+            }
+            stage::add_entity(&mut self.recipe, id);
             return self.after_pick("Entity selected");
         }
+        self.add_point_on_entity(id, on_point)
+    }
+
+    /// A pick on a sketch point, or on a place of a curve.
+    fn add_point_on_entity(&mut self, id: &str, on_point: bool) -> ToolStepOutcome {
         let (entity, position) = id.split_once('@').unwrap_or((id, ""));
         if on_point {
             return self.add_point(format!("#{entity}"));
@@ -196,45 +239,32 @@ impl SketchInteractiveTool {
 
     /// What the tool still needs, or `None` when it can finish.
     fn missing(&self) -> Option<String> {
-        Self::missing_in(&self.recipe)
+        missing_picks(&self.recipe)
     }
 
-    pub(super) fn missing_in(recipe: &SketchToolRecipe) -> Option<String> {
-        let picks = picks_for(recipe.kind);
-        let (entities, points) = (recipe.entities.len(), recipe.points.len());
-        // Centerline changes the selected lines, or draws a new one.
-        if recipe.kind == SketchToolKind::Centerline && entities > 0 {
-            return None;
+    /// Enter ends the selection of a tool that needs a position after it.
+    fn end_selection(&mut self) -> Option<ToolStepOutcome> {
+        if stage::takes_geometry(&self.recipe) && !self.recipe.entities.is_empty() {
+            stage::switch(&mut self.recipe, stage::BASE_POINT, true);
+            return Some(self.proceed("Selection ended"));
         }
-        if entities < picks.entities {
-            let expected = picks.entities;
-            return Some(format!("{expected} selected entities, got {entities}"));
-        }
-        // Typed sizes replace all points after the first.
-        let sizes = typed_shape(recipe.kind);
-        let typed = !sizes.is_empty() && sizes.iter().all(|id| !recipe.text(id).is_empty());
-        let expected = match typed {
-            true => 1,
-            false => picks.points - usize::from(has_typed_width(recipe)),
-        };
-        (points < expected).then(|| format!("{expected} points, got {points}"))
+        offset_stage::ends_source(&mut self.recipe).then(|| self.after_pick("Source selected"))
     }
 
     fn set_field(&mut self, id: &str, value: String) -> ToolStepOutcome {
-        if id == "sides" && self.kind() == SketchToolKind::Polygon {
-            let sides = value.trim().parse::<u32>();
-            if !sides.is_ok_and(|sides| (3..=120).contains(&sides)) {
-                return self.reject(format_args!(
-                    "expected polygon sides as a whole number in 3..=120, got {value:?}"
-                ));
-            }
-        }
         if let Some(options) = unknown_choice(self.kind(), id, &value) {
             return self.reject(format_args!("expected one of {options:?}, got {value:?}"));
         }
         self.dim_focused = self.takes_typed_size();
         self.recipe.fields.insert(id.into(), value);
+        follow_field(&mut self.recipe, id);
+        equation_shape::follow_field(&mut self.recipe, id);
         self.proceed("Value changed")
+    }
+
+    fn set_entities(&mut self, ids: Vec<String>) -> ToolStepOutcome {
+        self.recipe.entities = ids;
+        self.proceed("Selection changed")
     }
 
     fn set_toggle(&mut self, id: &str, on: bool) -> ToolStepOutcome {
@@ -244,7 +274,14 @@ impl SketchInteractiveTool {
             "center_point" => self.recipe.center_point = on,
             "copy" => self.recipe.copy = on,
             "arc" => self.recipe.arc = on,
-            _ => return self.reject(format_args!("expected a switch, got field {id:?}")),
+            "self_symmetric" => self.recipe.self_symmetric = on,
+            _ if chamfer_shape::has_switch(self.kind(), id) => {
+                stage::switch(&mut self.recipe, id, on);
+            }
+            _ => match stage::own_switch(self.kind(), id) {
+                Some(switch) => switch(&mut self.recipe, id, on),
+                None => return self.reject(format_args!("expected a switch, got field {id:?}")),
+            },
         }
         self.proceed("Option changed")
     }
@@ -258,6 +295,9 @@ impl SketchInteractiveTool {
         else {
             return self.reject(format_args!("expected no number, got {value}"));
         };
+        if let Some(wrong) = wrong_sides(&self.recipe, field.id, value) {
+            return self.reject(wrong);
+        }
         let outcome = self.set_field(field.id, value.to_string());
         if matches!(outcome, ToolStepOutcome::Rejected { .. }) {
             return outcome;
@@ -267,6 +307,9 @@ impl SketchInteractiveTool {
     }
 
     fn type_point(&mut self, coord: &CommandCoord) -> ToolStepOutcome {
+        if stage::reopen_empty_selection(&mut self.recipe) {
+            return self.proceed("No geometry is selected");
+        }
         let prefix = if coord.relative { "@" } else { "" };
         self.add_point(format!("{prefix}{},{}", coord.x, coord.y))
     }
@@ -293,6 +336,10 @@ impl SketchInteractiveTool {
     }
 
     fn undo_pick(&mut self) -> ToolStepOutcome {
+        offset_stage::reopen_source(&mut self.recipe);
+        if stage::is_staged(self.kind()) {
+            stage::undo_selection_end(&mut self.recipe);
+        }
         let removed = self
             .recipe
             .points
@@ -303,15 +350,6 @@ impl SketchInteractiveTool {
             None => self.reject("expected a pick to remove, got none"),
         }
     }
-}
-
-/// The values that a list field has, when `value` is not one of them.
-fn unknown_choice(kind: SketchToolKind, id: &str, value: &str) -> Option<&'static [&'static str]> {
-    let options = fields_for(kind)
-        .iter()
-        .find(|field| field.id == id)?
-        .options;
-    (!options.is_empty() && !options.contains(&value)).then_some(options)
 }
 
 impl InteractiveTool for SketchInteractiveTool {
@@ -345,7 +383,14 @@ impl InteractiveTool for SketchInteractiveTool {
 
     fn on_viewport_pick(&mut self, pick: ToolPick) -> ToolStepOutcome {
         match pick {
+            _ if stage::reopen_empty_selection(&mut self.recipe) => {
+                self.proceed("No geometry is selected")
+            }
             // The viewport gives sketch coordinates in centimetres.
+            ToolPick::Point2D(_) if self.needs_entity() => ToolStepOutcome::Continue {
+                prompt: self.prompt().into(),
+                message: None,
+            },
             ToolPick::Point2D([x, y]) => self.add_point(format!("{MOUSE_POSITION}{x} cm,{y} cm")),
             ToolPick::Point3D(point) => self.reject(format_args!(
                 "expected a point on the sketch plane, got 3D point {point:?}"
@@ -358,27 +403,20 @@ impl InteractiveTool for SketchInteractiveTool {
         if let (CHAIN, PanelValue::Selection(corners)) = (field_id, &value) {
             return self.continue_chain(corners.clone());
         }
-        let is_field = fields_for(self.kind())
-            .iter()
-            .any(|field| field.id == field_id);
-        if !is_field && !panel_has_control(&self.panel_spec(), field_id) {
+        let keeps_point = stage::keeps_point(self.kind());
+        if let ("points", true, PanelValue::Selection(points)) = (field_id, keeps_point, &value) {
+            self.recipe.points.clone_from(points);
+            return self.proceed("Point kept");
+        }
+        if takes_setting(&mut self.recipe, field_id, &value) {
+            return self.proceed("Setting kept");
+        }
+        if !has_panel_field(self, field_id) {
             return self.reject(format_args!(
                 "expected a field of this tool, got {field_id:?}"
             ));
         }
-        match value {
-            PanelValue::Selection(ids) if field_id == "entities" => {
-                self.recipe.entities = ids;
-                self.proceed("Selection changed")
-            }
-            PanelValue::Expression(raw) | PanelValue::Text(raw) | PanelValue::Choice(raw)
-                if field_id != "entities" =>
-            {
-                self.set_field(field_id, raw)
-            }
-            PanelValue::Toggle(on) => self.set_toggle(field_id, on),
-            other => self.reject(format_args!("field {field_id:?} does not accept {other:?}")),
-        }
+        apply_panel_value(self, field_id, value)
     }
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
@@ -390,7 +428,7 @@ impl InteractiveTool for SketchInteractiveTool {
     }
 
     fn on_enter(&mut self) -> ToolStepOutcome {
-        if let Some(ended) = self.end_chain() {
+        if let Some(ended) = self.end_chain().or_else(|| self.end_selection()) {
             return ended;
         }
         if let Some(missing) = self.missing() {
@@ -419,4 +457,34 @@ impl InteractiveTool for SketchInteractiveTool {
             message: format!("Cancelled {}", meta_for(self.kind()).label),
         }
     }
+}
+
+fn apply_panel_value(
+    tool: &mut SketchInteractiveTool,
+    field_id: &str,
+    value: PanelValue,
+) -> ToolStepOutcome {
+    use PanelValue as V;
+    match value {
+        V::Choice(mode) if field_id == CIRCUMSCRIBED => {
+            tool.set_toggle(field_id, is_circumscribed(&mode))
+        }
+        V::Selection(ids) if field_id == "entities" => tool.set_entities(ids),
+        V::Expression(raw) | V::Text(raw) | V::Choice(raw) if field_id != "entities" => {
+            tool.set_field(field_id, raw)
+        }
+        V::Toggle(on) => tool.set_toggle(field_id, on),
+        other => tool.reject(format_args!("field {field_id:?} does not accept {other:?}")),
+    }
+}
+
+fn has_panel_field(tool: &SketchInteractiveTool, field_id: &str) -> bool {
+    fields_for(tool.kind())
+        .iter()
+        .any(|field| field.id == field_id)
+        || stage::has_switch(tool.kind(), field_id)
+        || pattern_stage::has_switch(tool.kind(), field_id)
+        || pattern_stage::has_state(tool.kind(), field_id)
+        || equation_shape::has_state(tool.kind(), field_id)
+        || panel_has_control(&tool.panel_spec(), field_id)
 }

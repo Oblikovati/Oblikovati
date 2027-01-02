@@ -72,3 +72,41 @@ fn required_exit_width_is_reserved_when_other_panels_collapse() {
         0
     );
 }
+
+/// Constrain is wide, and the panels behind it were buttons beside 238 free points (#4429).
+#[test]
+fn a_panel_behind_a_wide_button_takes_the_free_room() {
+    let sizes = [(700., 64.), (588., 64.), (224., 64.), (240., 64.)];
+    let mut shown = [true, false, false, false];
+    fill_free_room(&mut shown, &sizes, 8., 1154., 120.);
+    assert_eq!(shown, [true, false, true, false]);
+}
+
+#[test]
+fn a_row_with_little_free_room_keeps_its_buttons() {
+    let sizes = [(100., 60.), (500., 60.), (90., 60.)];
+    for available in [236., 356.] {
+        let mut shown = [true, false, false];
+        fill_free_room(&mut shown, &sizes, 8., available, 120.);
+        assert_eq!(shown, [true, false, false], "{available}");
+    }
+}
+
+#[test]
+fn a_row_never_becomes_wider_than_its_room() {
+    let sizes = [
+        (100., 60.),
+        (500., 60.),
+        (190., 60.),
+        (260., 60.),
+        (130., 60.),
+    ];
+    for step in 0..60 {
+        let available = 380. + 20. * step as f32;
+        let mut shown = [true, false, false, false, false];
+        fill_free_room(&mut shown, &sizes, 8., available, 120.);
+        let width = |(shown, size): (&bool, &(f32, f32))| if *shown { size.0 } else { size.1 };
+        let used: f32 = shown.iter().zip(&sizes).map(width).sum();
+        assert!(used + 32. <= available, "{available}: {shown:?}");
+    }
+}

@@ -48,27 +48,35 @@ impl IsolatedLuaEngine {
     pub fn start(&self, program: ScriptProgram) -> Result<ScriptExecution, String> {
         program.limits.validate(&program.source)?;
         let lease = RunLease::acquire(self.active.clone())?;
-        let mut command = Command::new(&self.executable);
-        #[cfg(target_os = "windows")]
-        {
-            use std::os::windows::process::CommandExt;
-            use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
-            command.creation_flags(CREATE_NO_WINDOW);
-        }
-        let child = command
-            .args(&self.arguments)
-            .stdin(Stdio::piped())
-            .stdout(Stdio::piped())
-            .stderr(Stdio::piped())
-            .spawn()
-            .map_err(|error| {
-                format!(
-                    "script worker {:?}: expected executable child: {error}",
-                    self.executable
-                )
-            })?;
+        let child = self.spawn_worker()?;
         ScriptExecution::attach(child, program, lease)
     }
+
+    fn spawn_worker(&self) -> Result<Child, String> {
+        let mut command = worker_command(&self.executable, &self.arguments);
+        command.spawn().map_err(|error| {
+            format!(
+                "script worker {:?}: expected executable child: {error}",
+                self.executable
+            )
+        })
+    }
+}
+
+fn worker_command(executable: &Path, arguments: &[OsString]) -> Command {
+    let mut command = Command::new(executable);
+    #[cfg(target_os = "windows")]
+    {
+        use std::os::windows::process::CommandExt;
+        use windows_sys::Win32::System::Threading::CREATE_NO_WINDOW;
+        command.creation_flags(CREATE_NO_WINDOW);
+    }
+    command
+        .args(arguments)
+        .stdin(Stdio::piped())
+        .stdout(Stdio::piped())
+        .stderr(Stdio::piped());
+    command
 }
 struct WorkerProcess {
     child: Arc<Mutex<Child>>,

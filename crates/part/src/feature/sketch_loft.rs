@@ -5,11 +5,15 @@ use super::{FeatureReadFootprint, FeatureReadKey, work_geometry::WorkGeometryEva
 mod sections;
 #[path = "sketch_loft_spatial.rs"]
 mod spatial;
+#[path = "sketch_loft_loop.rs"]
+mod spatial_loop;
 use crate::{document_sketch::DocumentSketchId, history::DocumentSnapshot, sketch::SketchEntityId};
 pub(crate) use sections::ResolvedLoft;
 pub use sections::{
-    ResolvedLoftProfile, ResolvedProfileLoft, SketchLoftProfile, SketchLoftSections,
+    LoftProfileSource, ResolvedLoftProfile, ResolvedLoftRail, ResolvedProfileLoft,
+    SketchLoftProfile, SketchLoftSections,
 };
+pub(crate) use spatial_loop::loop_boundary;
 
 /// An exact authored circle in its source sketch.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -25,6 +29,14 @@ pub struct SketchLoftSection {
 pub struct SketchLoftCenterLine {
     pub sketch: DocumentSketchId,
     pub line: SketchEntityId,
+}
+
+/// One authored guide rail curve in a separate sketch.
+#[derive(Clone, Copy, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
+#[serde(deny_unknown_fields)]
+pub struct SketchLoftRail {
+    pub sketch: DocumentSketchId,
+    pub curve: SketchEntityId,
 }
 
 /// A closed solid or a shell lofted through the current section boundaries.
@@ -132,6 +144,11 @@ pub struct SketchLoftRecipe {
     pub placed: Option<SketchLoftPlacedSection>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub takeoff: Option<LoftTakeoffCondition>,
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub rails: Vec<SketchLoftRail>,
+    /// The loft goes from the last section back to the first one.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub closed: bool,
 }
 
 /// A Loft whose sources are structurally valid and can be resolved for the current Part.
@@ -160,6 +177,7 @@ pub struct ResolvedSketchLoft {
     pub center_line: Option<ResolvedLoftCenterLine>,
     pub placed: Option<SketchLoftPlacedSection>,
     pub takeoff: Option<LoftTakeoffCondition>,
+    pub closed: bool,
 }
 
 impl ResolvedSketchLoft {
@@ -219,6 +237,8 @@ impl SketchLoftDefinition {
             center_line: None,
             placed: None,
             takeoff: None,
+            rails: Vec::new(),
+            closed: false,
         })
     }
 
@@ -241,7 +261,9 @@ impl SketchLoftDefinition {
             loft = loft.with_center_line(path)?;
         }
         loft.with_placed_section(recipe.placed)?
-            .with_takeoff(recipe.takeoff)
+            .with_takeoff(recipe.takeoff)?
+            .with_rails(recipe.rails)?
+            .with_closed_loop(recipe.closed)
     }
 
     /// Choose the result kind (solid or open surface) over the same sections.
@@ -328,6 +350,36 @@ impl SketchLoftDefinition {
         Ok(self)
     }
 
+    /// Bind ordered guide rail curves that the loft surface must follow (#4425).
+    ///
+    /// # Example
+    /// ```ignore
+    /// # use oblikovati_part::feature::sketch_loft::{SketchLoftDefinition, SketchLoftRail};
+    /// # fn guide(loft: SketchLoftDefinition, rail: SketchLoftRail) {
+    /// let _guided = loft.with_rails(vec![rail]);
+    /// # }
+    /// ```
+    pub fn with_rails(mut self, rails: Vec<SketchLoftRail>) -> Result<Self, String> {
+        if rails.is_empty() {
+            self.0.rails.clear();
+            return Ok(self);
+        }
+        if self.0.center_line.is_some() || self.0.placed.is_some() || self.0.takeoff.is_some() {
+            return Err("Loft rails cannot combine with center line, placed, or takeoff.".into());
+        }
+        let used = self.0.sections.sketches();
+        if let Some(bad) = rails
+            .iter()
+            .find(|r| r.sketch.0 == 0 || r.curve.0 == 0 || used.contains(&r.sketch))
+        {
+            return Err(format!(
+                "Loft guide rail {bad:?}: expected a separate sketch"
+            ));
+        }
+        self.0.rails = rails;
+        Ok(self)
+    }
+
     /// Visit the source sketches consumed by this Loft definition.
     ///
     /// # Example
@@ -343,6 +395,7 @@ impl SketchLoftDefinition {
             .sketches()
             .into_iter()
             .chain(self.0.center_line.map(|path| path.sketch))
+            .chain(self.0.rails.iter().map(|rail| rail.sketch))
     }
 
     /// Borrow the versioned source recipe without resolved geometry.
@@ -403,20 +456,29 @@ impl SketchLoftDefinition {
         datums: &WorkGeometryEvaluation,
     ) -> Result<ResolvedSketchLoft, String> {
         let [first, last] = self.0.sections.circles()?;
-        let center_line = self
-            .0
-            .center_line
-            .map(|path| spatial::resolve_center_line(snapshot, datums, path))
-            .transpose()?;
+        let sections = [
+            spatial::resolve_section(snapshot, datums, first)?,
+            spatial::resolve_section(snapshot, datums, last)?,
+        ];
+        let center_line = self.resolve_center_line(snapshot, datums)?;
         Ok(ResolvedSketchLoft {
-            sections: [
-                spatial::resolve_section(snapshot, datums, first)?,
-                spatial::resolve_section(snapshot, datums, last)?,
-            ],
+            sections,
             output: self.0.output,
             center_line,
             placed: self.0.placed,
             takeoff: self.0.takeoff,
+            closed: self.0.closed,
         })
+    }
+
+    fn resolve_center_line(
+        &self,
+        snapshot: &DocumentSnapshot,
+        datums: &WorkGeometryEvaluation,
+    ) -> Result<Option<ResolvedLoftCenterLine>, String> {
+        self.0
+            .center_line
+            .map(|path| spatial::resolve_center_line(snapshot, datums, path))
+            .transpose()
     }
 }

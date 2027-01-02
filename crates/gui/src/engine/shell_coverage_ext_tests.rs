@@ -25,7 +25,7 @@ fn full_part_browser() -> crate::GuiModelBrowser {
         suppressed: false,
         extended: Some("10 mm".into()),
         kind: "Extrusion",
-        perf_summary: None,
+        problem: None,
     };
     crate::GuiModelBrowser {
         name: "Bracket.opd".into(),
@@ -107,7 +107,7 @@ fn plane_selection_orientation_and_browser_dialogs_render_headlessly() {
         delta_seconds: 1.0 / 60.0,
         framebuffer_scale: [1.0, 1.0],
     };
-    engine.plane_selection.active = true;
+    engine.panels.plane_selection.active = true;
     engine.orientation.open_test_dialogs();
     engine
         .workspace

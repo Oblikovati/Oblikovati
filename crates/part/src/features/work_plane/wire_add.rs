@@ -4,11 +4,16 @@ use super::linked;
 use crate::{
     document::PartDocument,
     feature::{
+        FeatureId,
         part::PartFeatureDefinition,
-        work_geometry::{WorkPlaneLineAngle, WorkPlaneLinePoint, WorkPlaneThroughPoint},
+        work_geometry::{
+            DatumAngle, WorkPlaneLineAngle, WorkPlaneLinePoint, WorkPlaneThroughPoint,
+        },
+        work_plane::WorkPlaneExtendedDefinition,
     },
     features::{
         feature_args::{datum_angle, datum_length, refuse_unused},
+        sized_datum::{replace_size, size_text},
         wire_helpers::{
             axis_ref,
             dto::{format_axis_ref, format_plane_ref, format_point_ref},
@@ -27,14 +32,13 @@ use oblikovati_api::{
         RedefineWorkPlaneArgs,
     },
 };
-use oblikovati_foundation::DomainError;
+use oblikovati_foundation::{Dimension, DomainError};
 use serde_json::json;
 
 pub(super) fn parse_plane_def(
     doc: &PartDocument,
     req: &CreateWorkPlaneArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let refs = req.refs.as_deref().unwrap_or_default();
     refuse_unused(
         METHOD_WORK_PLANES_CREATE,
         &[
@@ -43,13 +47,21 @@ pub(super) fn parse_plane_def(
             ("quadrant", req.quadrant.is_some()),
         ],
     )?;
+    parse_plane_kind(doc, req, req.refs.as_deref().unwrap_or_default())
+}
+
+fn parse_plane_kind(
+    doc: &PartDocument,
+    req: &CreateWorkPlaneArgs,
+    refs: &[String],
+) -> Result<PartFeatureDefinition, DomainError> {
     match req.kind.as_str() {
         "fixed-frame" | "fixed" => parse_fixed_frame(req),
         k if k == WORK_PLANE_OFFSET.0 => parse_offset(doc, refs, &req.offset),
         k if k == WORK_PLANE_PLANE_AND_POINT.0 => parse_parallel(refs),
         k if k == WORK_PLANE_THREE_POINTS.0 => parse_three_points(refs),
         k if k == WORK_PLANE_LINE_AND_POINT.0 => parse_line_point(refs, false),
-        k if k == WORK_PLANE_NORMAL_TO_CURVE.0 => parse_normal(refs),
+        k if k == WORK_PLANE_NORMAL_TO_CURVE.0 => parse_line_point(refs, true),
         k if k == WORK_PLANE_LINE_PLANE_ANGLE.0 => parse_angle(doc, refs, &req.angle),
         k if k == WORK_PLANE_TWO_LINES.0 => parse_two_lines(refs),
         other => linked::parse(other, refs),
@@ -91,16 +103,35 @@ fn parse_angle(
     };
     let angle = datum_angle(doc, &json!({ "angle": angle }), "angle")?;
     let angle = angle.ok_or_else(|| wire_err("workPlane angle \"\"", "an angle"))?;
-    let (line, base) = (axis_ref(line)?, plane_ref(base)?);
+    angle_plane(line, base, angle)
+}
+
+fn angle_plane(
+    line: &str,
+    base: &str,
+    angle: DatumAngle,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let base = plane_ref(base)?;
+    let Ok(line) = axis_ref(line) else {
+        return linked::angle_around_edge(line, base, angle);
+    };
     Ok(PartFeatureDefinition::AtAngleAboutAxis(
         WorkPlaneLineAngle { line, base, angle },
     ))
+}
+
+/// Each text names a point of the part and not a vertex of a body.
+fn are_points(refs: &[&String]) -> bool {
+    refs.iter().all(|point| point_ref(point).is_ok())
 }
 
 pub(super) fn parse_parallel(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
     let [p, pt] = refs else {
         return Err(wire_err("workPlane parallel", "2 refs [plane, point]"));
     };
+    if !are_points(&[pt]) {
+        return linked::parse(&WORK_PLANE_PLANE_AND_POINT.0, refs);
+    }
     Ok(PartFeatureDefinition::ParallelThroughPoint(
         WorkPlaneThroughPoint {
             base: plane_ref(p)?,
@@ -113,6 +144,9 @@ pub(super) fn parse_three_points(refs: &[String]) -> Result<PartFeatureDefinitio
     let [p1, p2, p3] = refs else {
         return Err(wire_err("workPlane threePoints", "3 point refs"));
     };
+    if !are_points(&[p1, p2, p3]) {
+        return linked::parse(&WORK_PLANE_THREE_POINTS.0, refs);
+    }
     Ok(PartFeatureDefinition::ThroughThreePoints([
         point_ref(p1)?,
         point_ref(p2)?,
@@ -127,14 +161,17 @@ pub(super) fn parse_line_point(
     let [line, pt] = refs else {
         return Err(wire_err("workPlane linePoint", "2 refs [axis, point]"));
     };
-    let spec = WorkPlaneLinePoint {
-        line: axis_ref(line)?,
-        point: point_ref(pt)?,
+    let (Ok(line), Ok(point)) = (axis_ref(line), point_ref(pt)) else {
+        let kind = match normal {
+            true => WORK_PLANE_NORMAL_TO_CURVE,
+            false => WORK_PLANE_LINE_AND_POINT,
+        };
+        return linked::parse(&kind.0, refs);
     };
-    Ok(if normal {
-        PartFeatureDefinition::NormalToAxis(spec)
-    } else {
-        PartFeatureDefinition::LineThroughPoint(spec)
+    let spec = WorkPlaneLinePoint { line, point };
+    Ok(match normal {
+        true => PartFeatureDefinition::NormalToAxis(spec),
+        false => PartFeatureDefinition::LineThroughPoint(spec),
     })
 }
 
@@ -158,29 +195,35 @@ fn parse_two_lines(refs: &[String]) -> Result<PartFeatureDefinition, DomainError
     }
 }
 
-/// A datum axis and a datum point, or a line and a point with an entity of a body.
-fn parse_normal(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
-    match refs {
-        [line, point] if axis_ref(line).is_err() || point_ref(point).is_err() => {
-            linked::parse(&WORK_PLANE_NORMAL_TO_CURVE.0, refs)
-        }
-        _ => parse_line_point(refs, true),
-    }
-}
-
-/// The plane with new values in its number and in its reference slots.
-pub(super) fn redefined(
-    doc: &PartDocument,
+/// Give the plane `id` new values in its number and in its reference slots.
+pub(super) fn redefine_plane(
+    doc: &mut PartDocument,
+    id: FeatureId,
     current: &PartFeatureDefinition,
     req: &RedefineWorkPlaneArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    let display = req.auto_resize.is_some() || req.grounded.is_some() || req.size.is_some();
-    if display {
-        let subject = format!("{REDEFINE} autoResize, grounded, or size");
-        return Err(wire_err(subject, "no value; a plane has no display size"));
-    }
+) -> Result<(), DomainError> {
     let picked = with_slots(current, req)?;
-    with_number(doc, picked, req)
+    let Some(number) = single_scalar_value(req)? else {
+        return doc.replace_feature(id, picked);
+    };
+    let (parameter, dimension) = own_number(&picked);
+    let number = size_text(doc, number, dimension);
+    replace_size(doc, id, (parameter, &number), |doc, number| {
+        with_number(doc, &picked, number)
+    })
+}
+
+/// The parameter of the number of the plane, and its dimension.
+pub(super) fn own_number(plane: &PartFeatureDefinition) -> (Option<u64>, Dimension) {
+    match (plane, linked::angle(plane)) {
+        (PartFeatureDefinition::Offset { distance, .. }, _) => {
+            (distance.parameter(), Dimension::Length)
+        }
+        (_, angle) => {
+            let parameter = angle.and_then(|angle| angle.parameter_id());
+            (parameter, Dimension::Angle)
+        }
+    }
 }
 
 fn with_slots(
@@ -193,37 +236,32 @@ fn with_slots(
     }
     let mut refs = slot_refs(current);
     for repick in repicks {
-        let slot = usize::try_from(repick.slot).ok();
-        let slot = slot.and_then(|slot| refs.get_mut(slot));
-        let slot = slot.ok_or_else(|| {
-            wire_err(
-                format!("{REDEFINE} slot {}", repick.slot),
-                "a slot of the plane",
-            )
-        })?;
-        slot.clone_from(&repick.ref_);
+        apply_repick_slot(&mut refs, repick.slot, &repick.ref_)?;
     }
     from_slots(current, &refs)
 }
 
+fn apply_repick_slot(refs: &mut [String], slot_idx: i64, ref_val: &str) -> Result<(), DomainError> {
+    let slot = usize::try_from(slot_idx).ok().and_then(|i| refs.get_mut(i));
+    let Some(slot) = slot else {
+        let subj = format!("{REDEFINE} slot {slot_idx}");
+        return Err(wire_err(subj, "a slot of the plane"));
+    };
+    ref_val.clone_into(slot);
+    Ok(())
+}
+
 fn slot_refs(plane: &PartFeatureDefinition) -> Vec<String> {
+    use PartFeatureDefinition as Def;
     match plane {
-        PartFeatureDefinition::Offset { base, .. } => vec![format_plane_ref(base)],
-        PartFeatureDefinition::ParallelThroughPoint(d) => {
-            vec![format_plane_ref(&d.base), format_point_ref(d.point)]
-        }
-        PartFeatureDefinition::ThroughThreePoints(points) => {
-            points.iter().copied().map(format_point_ref).collect()
-        }
-        PartFeatureDefinition::LineThroughPoint(d) | PartFeatureDefinition::NormalToAxis(d) => {
+        Def::Offset { base, .. } => vec![format_plane_ref(base)],
+        Def::ParallelThroughPoint(d) => vec![format_plane_ref(&d.base), format_point_ref(d.point)],
+        Def::ThroughThreePoints(pts) => pts.iter().copied().map(format_point_ref).collect(),
+        Def::LineThroughPoint(d) | Def::NormalToAxis(d) => {
             vec![format_axis_ref(d.line), format_point_ref(d.point)]
         }
-        PartFeatureDefinition::AtAngleAboutAxis(d) => {
-            vec![format_axis_ref(d.line), format_plane_ref(&d.base)]
-        }
-        PartFeatureDefinition::ThroughTwoAxes(axes) => {
-            axes.iter().copied().map(format_axis_ref).collect()
-        }
+        Def::AtAngleAboutAxis(d) => vec![format_axis_ref(d.line), format_plane_ref(&d.base)],
+        Def::ThroughTwoAxes(axes) => axes.iter().copied().map(format_axis_ref).collect(),
         _ => linked::slots(plane),
     }
 }
@@ -232,48 +270,66 @@ fn from_slots(
     current: &PartFeatureDefinition,
     refs: &[String],
 ) -> Result<PartFeatureDefinition, DomainError> {
+    use PartFeatureDefinition as Def;
     match (current, refs) {
-        (PartFeatureDefinition::Offset { distance, .. }, [base]) => {
-            let (base, distance) = (plane_ref(base)?, *distance);
-            Ok(PartFeatureDefinition::Offset { base, distance })
-        }
-        (PartFeatureDefinition::AtAngleAboutAxis(d), [line, base]) => {
-            let (line, base, angle) = (axis_ref(line)?, plane_ref(base)?, d.angle);
-            let plane = WorkPlaneLineAngle { line, base, angle };
-            Ok(PartFeatureDefinition::AtAngleAboutAxis(plane))
-        }
-        (PartFeatureDefinition::ParallelThroughPoint(_), _) => parse_parallel(refs),
-        (PartFeatureDefinition::ThroughThreePoints(_), _) => parse_three_points(refs),
-        (PartFeatureDefinition::LineThroughPoint(_), _) => parse_line_point(refs, false),
-        (PartFeatureDefinition::NormalToAxis(_), _) => parse_normal(refs),
-        (PartFeatureDefinition::ThroughTwoAxes(_), _) => parse_two_lines(refs),
-        (PartFeatureDefinition::WorkPlaneExtended(_), _) => {
-            linked::parse(&linked::described(current).0, refs)
-        }
+        (Def::Offset { distance, .. }, [base]) => Ok(Def::Offset {
+            base: plane_ref(base)?,
+            distance: *distance,
+        }),
+        (Def::AtAngleAboutAxis(d), [line, base]) => angle_plane(line, base, d.angle),
+        (Def::ParallelThroughPoint(_), _) => parse_parallel(refs),
+        (Def::ThroughThreePoints(_), _) => parse_three_points(refs),
+        (Def::LineThroughPoint(_), _) => parse_line_point(refs, false),
+        (Def::NormalToAxis(_), _) => parse_line_point(refs, true),
+        (Def::ThroughTwoAxes(_), _) => parse_two_lines(refs),
+        (Def::WorkPlaneExtended(plane), _) => linked_from_slots(current, plane, refs),
         _ => Err(wire_err(REDEFINE, "a plane with reference slots")),
     }
 }
 
-fn with_number(
-    doc: &PartDocument,
-    plane: PartFeatureDefinition,
-    req: &RedefineWorkPlaneArgs,
+/// The plane with other references; an angle stays as it is.
+pub(super) fn linked_from_slots(
+    current: &PartFeatureDefinition,
+    plane: &WorkPlaneExtendedDefinition,
+    refs: &[String],
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let number = match req.scalars.as_deref().unwrap_or_default() {
-        [] => return Ok(plane),
-        [only] if only.index == 0 => only.value.as_str(),
-        other => {
-            let subject = format!("{REDEFINE} scalars {other:?}");
-            return Err(wire_err(subject, "one scalar with index 0"));
+    match (plane, refs) {
+        (WorkPlaneExtendedDefinition::AngleToPlaneAroundEdge { angle, .. }, [line, base]) => {
+            angle_plane(line, base, *angle)
         }
-    };
-    let refs = slot_refs(&plane);
+        _ => linked::parse(&linked::described(current).0, refs),
+    }
+}
+
+/// True for a plane with an offset or an angle.
+pub(crate) fn has_number(plane: &PartFeatureDefinition) -> bool {
+    matches!(plane, PartFeatureDefinition::Offset { .. }) || linked::angle(plane).is_some()
+}
+
+/// The plane with the offset or the angle in `number`, which can be the name of a parameter.
+pub(crate) fn with_number(
+    doc: &PartDocument,
+    plane: &PartFeatureDefinition,
+    number: &str,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let refs = slot_refs(plane);
     match plane {
         PartFeatureDefinition::Offset { .. } => parse_offset(doc, &refs, number),
-        PartFeatureDefinition::AtAngleAboutAxis(_) => parse_angle(doc, &refs, number),
-        _ => {
-            let subject = format!("{REDEFINE} scalar {number:?}");
-            Err(wire_err(subject, "an offset plane or an angle plane"))
-        }
+        _ if linked::angle(plane).is_some() => parse_angle(doc, &refs, number),
+        _ => Err(wire_err(
+            format!("{REDEFINE} scalar {number:?}"),
+            "an offset plane or an angle plane",
+        )),
+    }
+}
+
+fn single_scalar_value(req: &RedefineWorkPlaneArgs) -> Result<Option<&str>, DomainError> {
+    match req.scalars.as_deref().unwrap_or_default() {
+        [] => Ok(None),
+        [only] if only.index == 0 => Ok(Some(only.value.as_str())),
+        other => Err(wire_err(
+            format!("{REDEFINE} scalars {other:?}"),
+            "one scalar with index 0",
+        )),
     }
 }

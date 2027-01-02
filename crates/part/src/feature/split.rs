@@ -145,6 +145,67 @@ pub struct ResolvedSplit {
     pub keep_side: SplitKeepSide,
 }
 
+fn validate_one_split_face<'a>(
+    face: &'a [u8],
+    document: oblikovati_foundation::DocumentGuid,
+    seen: &mut BTreeSet<&'a [u8]>,
+) -> Result<FeatureId, String> {
+    if !seen.insert(face) {
+        return Err("split faces: expected unique face references".into());
+    }
+    let (face_doc, face_source) = reference_identity(face, 1, "split face")?;
+    if face_doc != document {
+        return Err(format!(
+            "split face document {face_doc:?}: expected body document {document:?}"
+        ));
+    }
+    Ok(face_source)
+}
+
+fn validate_split_faces(
+    faces: &[Vec<u8>],
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<Vec<FeatureId>, String> {
+    if faces.is_empty() {
+        return Err("split faces []: expected at least one face in Faces mode".into());
+    }
+    let mut seen = BTreeSet::new();
+    faces
+        .iter()
+        .map(|f| validate_one_split_face(f, document, &mut seen))
+        .collect()
+}
+
+fn validate_split_target(
+    mode: &SplitMode,
+    target: &SplitTarget,
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<Vec<FeatureId>, String> {
+    match (mode, target) {
+        (SplitMode::Faces, SplitTarget::AllFaces { .. })
+        | (SplitMode::Solid, SplitTarget::Solid { .. }) => Ok(Vec::new()),
+        (SplitMode::Faces, SplitTarget::Faces { faces, .. }) => {
+            validate_split_faces(faces, document)
+        }
+        (mode, target) => Err(format!(
+            "split mode {mode:?}, target {target:?}: expected matching target kind"
+        )),
+    }
+}
+
+fn validate_split_tool(tool: &SplitTool) -> Result<Option<FeatureId>, String> {
+    match tool {
+        SplitTool::WorkPlane(id) if id.0 == 0 => {
+            Err("split tool work plane: expected nonzero feature id".into())
+        }
+        SplitTool::WorkPlane(id) => Ok(Some(*id)),
+        SplitTool::SketchCurve { sketch, entity } if sketch.0 == 0 || entity.0 == 0 => {
+            Err("split tool sketch curve: expected nonzero sketch and entity ids".into())
+        }
+        SplitTool::SketchCurve { .. } | SplitTool::OriginPlane(_) => Ok(None),
+    }
+}
+
 impl SplitDefinition {
     /// Validate and construct a Split definition from its serialized recipe.
     /// Example: `SplitDefinition::from_recipe(recipe)?`.
@@ -155,52 +216,9 @@ impl SplitDefinition {
                 recipe.version
             ));
         }
-        let (document, body_source) = reference_identity(recipe.target.body(), 4, "split body")?;
-        let mut face_sources = Vec::new();
-        match (&recipe.mode, &recipe.target) {
-            (SplitMode::Faces, SplitTarget::AllFaces { .. }) => {}
-            (SplitMode::Faces, SplitTarget::Faces { faces, .. }) => {
-                if faces.is_empty() {
-                    return Err("split faces []: expected at least one face in Faces mode".into());
-                }
-                let mut seen = BTreeSet::new();
-                for face in faces {
-                    if !seen.insert(face.as_slice()) {
-                        return Err("split faces: expected unique face references".into());
-                    }
-                    let (face_doc, face_source) = reference_identity(face, 1, "split face")?;
-                    if face_doc != document {
-                        return Err(format!(
-                            "split face document {face_doc:?}: expected body document {document:?}"
-                        ));
-                    }
-                    face_sources.push(face_source);
-                }
-            }
-            (SplitMode::Solid, SplitTarget::Solid { .. }) => {}
-            (mode, target) => {
-                return Err(format!(
-                    "split mode {mode:?}, target {target:?}: expected matching target kind"
-                ));
-            }
-        }
-        let plane_source = match &recipe.tool {
-            SplitTool::WorkPlane(id) => {
-                if id.0 == 0 {
-                    return Err("split tool work plane: expected nonzero feature id".into());
-                }
-                Some(*id)
-            }
-            SplitTool::SketchCurve { sketch, entity } => {
-                if sketch.0 == 0 || entity.0 == 0 {
-                    return Err(
-                        "split tool sketch curve: expected nonzero sketch and entity ids".into(),
-                    );
-                }
-                None
-            }
-            SplitTool::OriginPlane(_) => None,
-        };
+        let (doc, body_source) = reference_identity(recipe.target.body(), 4, "split body")?;
+        let face_sources = validate_split_target(&recipe.mode, &recipe.target, doc)?;
+        let plane_source = validate_split_tool(&recipe.tool)?;
         Ok(Self {
             recipe,
             body_source,

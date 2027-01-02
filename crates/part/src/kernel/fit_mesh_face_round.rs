@@ -111,30 +111,37 @@ fn common_normal(vectors: &[[f64; 3]]) -> Result<[f64; 3], String> {
 
 /// A cylinder: each facet is parallel to the axis.
 pub(super) fn fit_cylinder(facets: &[FacetGeometry]) -> Result<FittedFace, String> {
-    let normals: Vec<_> = facets.iter().map(|facet| facet.normal).collect();
+    let normals: Vec<_> = facets.iter().map(|f| f.normal).collect();
     let mut frame = AxisFrame::new(facets[0].centroid, common_normal(&normals)?)?;
-    let circle = points(facets).map(|point| {
-        let polar = frame.polar(point);
-        let (x, y) = (
-            polar.radius * polar.angle.cos(),
-            polar.radius * polar.angle.sin(),
-        );
+    let (radius, offset) = fit_cylinder_circle(&frame, facets)?;
+    frame.origin = add(frame.origin, offset);
+    let polar = points(facets).map(|pt| frame.polar(pt));
+    let deviation = largest(polar.clone().map(|p| (p.radius - radius).abs()));
+    let (bottom, top) = range(polar.map(|p| p.height));
+    let (start, end) = frame.turn(facets);
+    let cyl = Cylinder3::new(make_axis3(frame.origin, frame.axis, frame.x)?, radius)
+        .map_err(|c| c.to_string())?;
+    let face = made(BRepBuilderAPIMakeFace::from_cylinder_bounds(
+        cyl,
+        (start, end, bottom, top),
+    ))?;
+    Ok(FittedFace { face, deviation })
+}
+
+fn fit_cylinder_circle(
+    frame: &AxisFrame,
+    facets: &[FacetGeometry],
+) -> Result<(f64, [f64; 3]), String> {
+    let circle = points(facets).map(|pt| {
+        let p = frame.polar(pt);
+        let (x, y) = (p.radius * p.angle.cos(), p.radius * p.angle.sin());
         ([2.0 * x, 2.0 * y, 1.0], x * x + y * y)
     });
     let [x, y, rest] = least_squares(circle)?;
-    let radius = (rest + x * x + y * y).sqrt();
-    frame.origin = add(frame.origin, add(scale(frame.x, x), scale(frame.y, y)));
-    let polar = points(facets).map(|point| frame.polar(point));
-    let deviation = largest(polar.clone().map(|polar| (polar.radius - radius).abs()));
-    let (bottom, top) = range(polar.map(|polar| polar.height));
-    let (start, end) = frame.turn(facets);
-    let axes = make_axis3(frame.origin, frame.axis, frame.x)?;
-    let cylinder = Cylinder3::new(axes, radius).map_err(|cause| cause.to_string())?;
-    let bounds = (start, end, bottom, top);
-    let face = made(BRepBuilderAPIMakeFace::from_cylinder_bounds(
-        cylinder, bounds,
-    ))?;
-    Ok(FittedFace { face, deviation })
+    Ok((
+        (rest + x * x + y * y).sqrt(),
+        add(scale(frame.x, x), scale(frame.y, y)),
+    ))
 }
 
 /// A cone: the planes of all facets go through its tip.
@@ -175,6 +182,23 @@ fn cone_face(facets: &[FacetGeometry], frame: &AxisFrame) -> Result<FittedFace, 
 
 /// A sphere: each vertex has the same distance from the center.
 pub(super) fn fit_sphere(facets: &[FacetGeometry]) -> Result<FittedFace, String> {
+    let (center, radius) = solve_sphere_center_radius(facets)?;
+    let deviation = largest(points(facets).map(|p| (norm(sub(p, center)) - radius).abs()));
+    let rays: Vec<_> = points(facets)
+        .filter_map(|p| normalize(sub(p, center)))
+        .collect();
+    let middle = normalize(rays.iter().copied().fold([0.0; 3], add)).unwrap_or(facets[0].normal);
+    let pole = primary_tangent(&facets[0].vertices, middle)?;
+    let sphere =
+        Sphere3::new(make_axis3(center, pole, middle)?, radius).map_err(|c| c.to_string())?;
+    let face = made(BRepBuilderAPIMakeFace::from_sphere_bounds(
+        sphere,
+        sphere_bounds(&rays, middle, pole),
+    ))?;
+    Ok(FittedFace { face, deviation })
+}
+
+fn solve_sphere_center_radius(facets: &[FacetGeometry]) -> Result<([f64; 3], f64), String> {
     let near = facets[0].centroid;
     let rows = points(facets).map(|point| {
         let [x, y, z] = sub(point, near);
@@ -182,21 +206,7 @@ pub(super) fn fit_sphere(facets: &[FacetGeometry]) -> Result<FittedFace, String>
     });
     let [x, y, z, rest] = least_squares(rows)?;
     let offset = [x, y, z];
-    let center = add(near, offset);
-    let radius = (rest + dot(offset, offset)).sqrt();
-    let distances = points(facets).map(|point| norm(sub(point, center)));
-    let deviation = largest(distances.map(|distance| (distance - radius).abs()));
-    let rays: Vec<_> = points(facets)
-        .filter_map(|point| normalize(sub(point, center)))
-        .collect();
-    let middle = normalize(rays.iter().copied().fold([0.0; 3], add));
-    let middle = middle.unwrap_or(facets[0].normal);
-    let pole = primary_tangent(&facets[0].vertices, middle)?;
-    let axes = make_axis3(center, pole, middle)?;
-    let sphere = Sphere3::new(axes, radius).map_err(|cause| cause.to_string())?;
-    let bounds = sphere_bounds(&rays, middle, pole);
-    let face = made(BRepBuilderAPIMakeFace::from_sphere_bounds(sphere, bounds))?;
-    Ok(FittedFace { face, deviation })
+    Ok((add(near, offset), (rest + dot(offset, offset)).sqrt()))
 }
 
 /// The longitudes from `middle` and the latitudes from the plane normal to `pole`.

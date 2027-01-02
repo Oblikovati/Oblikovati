@@ -66,17 +66,26 @@ fn rust_ci_runs_for_the_working_branch() {
     assert!(workflow.contains("cargo xtask wasm-tools --check-only"));
     assert!(workflow.contains("cargo xtask wasm-check"));
     assert!(workflow.contains("cargo xtask gate-shard"));
+    assert!(workflow.contains("cargo xtask gate-bdd-shard"));
+    assert!(workflow.contains("needs: [gate-shard, gate-bdd-shard]"));
     assert!(workflow.contains("cargo xtask gate-merge"));
     assert!(workflow.contains("cargo xtask ci-matrix"));
+    assert!(!workflow.contains("matrix.target != 'aarch64-pc-windows-msvc'"));
     let entries = ci_matrix();
-    assert_eq!(entries.len(), PLATFORMS.len() - 1 + LINUX_NATIVE_SHARDS);
-    assert_eq!(
-        entries
+    assert_eq!(entries.len(), PLATFORMS.len() * CI_NATIVE_SHARDS);
+    for platform in PLATFORMS {
+        let shards: Vec<&str> = entries
             .iter()
-            .filter(|entry| entry.target == "x86_64-unknown-linux-gnu")
-            .count(),
-        LINUX_NATIVE_SHARDS
-    );
+            .filter(|entry| entry.target == platform.target)
+            .map(|entry| entry.shard.as_str())
+            .collect();
+        assert_eq!(
+            shards,
+            ["hash:1/4", "hash:2/4", "hash:3/4", "hash:4/4"],
+            "expected all 4 nextest shards for {}",
+            platform.target
+        );
+    }
 }
 
 #[test]
@@ -110,10 +119,16 @@ fn per_platform_matrices_and_independent_release_workflows_partition_cleanly() {
     assert_eq!(platforms_for(ReleasePlatform::Macos).len(), 2);
     assert_eq!(
         ci_matrix_for(ReleasePlatform::Linux).len(),
-        LINUX_NATIVE_SHARDS + 1
+        2 * CI_NATIVE_SHARDS
     );
-    assert_eq!(ci_matrix_for(ReleasePlatform::Windows).len(), 2);
-    assert_eq!(ci_matrix_for(ReleasePlatform::Macos).len(), 2);
+    assert_eq!(
+        ci_matrix_for(ReleasePlatform::Windows).len(),
+        2 * CI_NATIVE_SHARDS
+    );
+    assert_eq!(
+        ci_matrix_for(ReleasePlatform::Macos).len(),
+        2 * CI_NATIVE_SHARDS
+    );
     assert_eq!(verify_upgrade_matrix_for(ReleasePlatform::Linux).len(), 1);
     assert_eq!(verify_upgrade_matrix_for(ReleasePlatform::Windows).len(), 1);
     assert_eq!(verify_upgrade_matrix_for(ReleasePlatform::Macos).len(), 1);

@@ -14,7 +14,7 @@ use martensite_tkg3d::{
 };
 use martensite_tkmath::{
     bnd::{BoundingBox3, OrientedBoundingBox},
-    poly::mesh_purpose,
+    poly::{Triangulation, mesh_purpose},
 };
 use martensite_tkmesh::brep_mesh::{BRepMeshDiscretRoot, BRepMeshIncrementalMesh};
 use martensite_tktopalgo::{brep_bnd_lib::BRepBndLib, brep_builder_api::BRepBuilderAPIMakeShape};
@@ -56,26 +56,33 @@ pub(super) fn surface_trimmed_obb(shape: &Shape) -> Result<BodyRangeBoxResult, S
 }
 
 pub(super) fn obb_to_result(obb: &OrientedBoundingBox) -> BodyRangeBoxResult {
-    let c = obb.center();
-    let x = obb.x_direction();
-    let y = obb.y_direction();
-    let z = obb.z_direction();
     let h = obb.half_sizes();
-    let corner = vec![
+    BodyRangeBoxResult {
+        corner: Some(obb_corner(obb)),
+        direction_one: Some(scale_xyz(obb.x_direction(), h.x)),
+        direction_two: Some(scale_xyz(obb.y_direction(), h.y)),
+        direction_three: Some(scale_xyz(obb.z_direction(), h.z)),
+        ..Default::default()
+    }
+}
+
+fn obb_corner(obb: &OrientedBoundingBox) -> Vec<f64> {
+    let (c, x, y, z, h) = (
+        obb.center(),
+        obb.x_direction(),
+        obb.y_direction(),
+        obb.z_direction(),
+        obb.half_sizes(),
+    );
+    vec![
         c.x() - h.x * x.x() - h.y * y.x() - h.z * z.x(),
         c.y() - h.x * x.y() - h.y * y.y() - h.z * z.y(),
         c.z() - h.x * x.z() - h.y * y.z() - h.z * z.z(),
-    ];
-    let dir1 = vec![2.0 * h.x * x.x(), 2.0 * h.x * x.y(), 2.0 * h.x * x.z()];
-    let dir2 = vec![2.0 * h.y * y.x(), 2.0 * h.y * y.y(), 2.0 * h.y * y.z()];
-    let dir3 = vec![2.0 * h.z * z.x(), 2.0 * h.z * z.y(), 2.0 * h.z * z.z()];
-    BodyRangeBoxResult {
-        corner: Some(corner),
-        direction_one: Some(dir1),
-        direction_two: Some(dir2),
-        direction_three: Some(dir3),
-        ..Default::default()
-    }
+    ]
+}
+
+fn scale_xyz(d: martensite_tkmath::gp::Xyz, half: f64) -> Vec<f64> {
+    vec![2.0 * half * d.x(), 2.0 * half * d.y(), 2.0 * half * d.z()]
 }
 
 struct AabbAcc {
@@ -142,57 +149,72 @@ fn precise_edges_and_vertices_aabb(shape: &Shape) -> Result<Option<[f64; 6]>, St
 }
 
 fn accumulate_precise_faces(shape: &Shape, acc: &mut AabbAcc) -> Result<(), String> {
-    let faces = collect_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)?;
-    for face_shape in &faces {
-        let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
-        let (tri, location) = BRepTool::triangulation(&face, mesh_purpose::NONE)
-            .map_err(|cause| cause.to_string())?;
-        if tri.is_null() {
-            continue;
-        }
-        let trsf = location.transformation();
-        let node_count = tri.nb_nodes();
-        for i in 1..=node_count {
-            let mut pt = tri.node(i).map_err(|cause| cause.to_string())?;
-            pt.transform(trsf);
-            acc.include([pt.x(), pt.y(), pt.z()]);
-        }
-        if !tri.has_uv_nodes() {
-            continue;
-        }
-        let Ok(surf) = BRepAdaptorSurface::with_face(&face, true) else {
+    for face_shape in &collect_unique_shapes(shape, ShapeEnum::Face, ShapeEnum::Shape)? {
+        accumulate_precise_face(face_shape, acc)?;
+    }
+    Ok(())
+}
+
+fn accumulate_precise_face(face_shape: &Shape, acc: &mut AabbAcc) -> Result<(), String> {
+    let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
+    let (tri, location) =
+        BRepTool::triangulation(&face, mesh_purpose::NONE).map_err(|cause| cause.to_string())?;
+    let Some(mesh) = tri.get() else {
+        return Ok(());
+    };
+    let trsf = location.transformation();
+    for i in 1..=mesh.nb_nodes() {
+        let mut pt = mesh.node(i).map_err(|cause| cause.to_string())?;
+        pt.transform(trsf);
+        acc.include([pt.x(), pt.y(), pt.z()]);
+    }
+    if mesh.has_uv_nodes()
+        && let Ok(surf) = BRepAdaptorSurface::with_face(&face, true)
+    {
+        accumulate_face_uv_midpoints(mesh, &surf, acc)?;
+    }
+    Ok(())
+}
+
+fn accumulate_face_uv_midpoints(
+    tri: &Triangulation,
+    surf: &BRepAdaptorSurface,
+    acc: &mut AabbAcc,
+) -> Result<(), String> {
+    for t in 1..=tri.nb_triangles() {
+        let (i1, i2, i3) = tri.triangle(t).map_err(|cause| cause.to_string())?.get();
+        let Some(samples) = triangle_uv_samples(tri, i1, i2, i3) else {
             continue;
         };
-        let tri_count = tri.nb_triangles();
-        for t in 1..=tri_count {
-            let (i1, i2, i3) = tri.triangle(t).map_err(|cause| cause.to_string())?.get();
-            let (Ok(uv1), Ok(uv2), Ok(uv3)) = (tri.uv_node(i1), tri.uv_node(i2), tri.uv_node(i3))
-            else {
-                continue;
-            };
-            let samples = [
-                (
-                    (uv1.x() + uv2.x() + uv3.x()) / 3.0,
-                    (uv1.y() + uv2.y() + uv3.y()) / 3.0,
-                ),
-                (0.5 * (uv1.x() + uv2.x()), 0.5 * (uv1.y() + uv2.y())),
-                (0.5 * (uv2.x() + uv3.x()), 0.5 * (uv2.y() + uv3.y())),
-                (0.5 * (uv3.x() + uv1.x()), 0.5 * (uv3.y() + uv1.y())),
-            ];
-            for (u, v) in samples {
-                if let Ok(p) = surf.value(u, v) {
-                    acc.include([p.x(), p.y(), p.z()]);
-                }
+        for (u, v) in samples {
+            if let Ok(p) = surf.value(u, v) {
+                acc.include([p.x(), p.y(), p.z()]);
             }
         }
     }
     Ok(())
 }
 
+fn triangle_uv_samples(tri: &Triangulation, i1: i32, i2: i32, i3: i32) -> Option<[(f64, f64); 4]> {
+    let (uv1, uv2, uv3) = (
+        tri.uv_node(i1).ok()?,
+        tri.uv_node(i2).ok()?,
+        tri.uv_node(i3).ok()?,
+    );
+    Some([
+        (
+            (uv1.x() + uv2.x() + uv3.x()) / 3.0,
+            (uv1.y() + uv2.y() + uv3.y()) / 3.0,
+        ),
+        (0.5 * (uv1.x() + uv2.x()), 0.5 * (uv1.y() + uv2.y())),
+        (0.5 * (uv2.x() + uv3.x()), 0.5 * (uv2.y() + uv3.y())),
+        (0.5 * (uv3.x() + uv1.x()), 0.5 * (uv3.y() + uv1.y())),
+    ])
+}
+
 fn accumulate_precise_edges(shape: &Shape, acc: &mut AabbAcc) -> Result<(), String> {
-    let edges = collect_unique_shapes(shape, ShapeEnum::Edge, ShapeEnum::Shape)?;
-    for edge_shape in &edges {
-        let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
+    for edge_shape in &collect_unique_shapes(shape, ShapeEnum::Edge, ShapeEnum::Shape)? {
+        let edge = topods::edge(edge_shape).map_err(|c| c.to_string())?;
         if BRepTool::degenerated(&edge).unwrap_or(false) {
             continue;
         }
@@ -202,114 +224,162 @@ fn accumulate_precise_edges(shape: &Shape, acc: &mut AabbAcc) -> Result<(), Stri
         let (Ok(t0), Ok(t1)) = (curve.first_parameter(), curve.last_parameter()) else {
             continue;
         };
-        if !t0.is_finite()
-            || !t1.is_finite()
-            || (t1 - t0).abs() <= crate::tolerances::SINGULARITY_TOL
+        if t0.is_finite() && t1.is_finite() && (t1 - t0).abs() > crate::tolerances::SINGULARITY_TOL
         {
-            continue;
+            sample_curve_tight(&curve, t0, t1, acc);
         }
-        sample_curve_tight(&curve, t0, t1, acc);
     }
     Ok(())
 }
 
+const CURVE_SAMPLES: usize = 64;
+
+struct CurveGrid {
+    ts: [f64; CURVE_SAMPLES + 1],
+    pts: [[f64; 3]; CURVE_SAMPLES + 1],
+    valid: [bool; CURVE_SAMPLES + 1],
+}
+
 fn sample_curve_tight(curve: &BRepAdaptorCurve, t0: f64, t1: f64, acc: &mut AabbAcc) {
-    const SAMPLES: usize = 64;
-    let mut ts = [0.0; SAMPLES + 1];
-    let mut pts = [[0.0; 3]; SAMPLES + 1];
-    let mut valid = [false; SAMPLES + 1];
-    for i in 0..=SAMPLES {
-        let u = t0 + (t1 - t0) * (i as f64 / SAMPLES as f64);
-        ts[i] = u;
-        if let Ok(p) = curve.value(u) {
-            let pt = [p.x(), p.y(), p.z()];
-            if pt.iter().all(|v| v.is_finite()) {
-                pts[i] = pt;
-                valid[i] = true;
-                acc.include(pt);
-            }
+    let grid = sample_curve_grid(curve, t0, t1, acc);
+    for axis in 0usize..3 {
+        refine_axis_extrema(curve, &grid, axis, acc);
+    }
+}
+
+fn sample_curve_grid(curve: &BRepAdaptorCurve, t0: f64, t1: f64, acc: &mut AabbAcc) -> CurveGrid {
+    let mut grid = CurveGrid {
+        ts: [0.0; CURVE_SAMPLES + 1],
+        pts: [[0.0; 3]; CURVE_SAMPLES + 1],
+        valid: [false; CURVE_SAMPLES + 1],
+    };
+    for i in 0..=CURVE_SAMPLES {
+        let u = t0 + (t1 - t0) * (i as f64 / CURVE_SAMPLES as f64);
+        grid.ts[i] = u;
+        if let Some(pt) = eval_finite_curve_pt(curve, u) {
+            (grid.pts[i], grid.valid[i]) = (pt, true);
+            acc.include(pt);
         }
     }
-    for axis in 0usize..3 {
-        let mut min_idx: Option<usize> = None;
-        let mut max_idx: Option<usize> = None;
-        for (i, (&is_valid, pt)) in valid.iter().zip(pts.iter()).enumerate() {
-            if !is_valid {
-                continue;
-            }
-            if min_idx.is_none_or(|best| pt[axis] < pts[best][axis]) {
-                min_idx = Some(i);
-            }
-            if max_idx.is_none_or(|best| pt[axis] > pts[best][axis]) {
-                max_idx = Some(i);
-            }
+    grid
+}
+
+fn refine_axis_extrema(curve: &BRepAdaptorCurve, grid: &CurveGrid, axis: usize, acc: &mut AabbAcc) {
+    let (min_idx, max_idx) = axis_extremum_indices(grid, axis);
+    if let Some(idx) = min_idx {
+        let range = [
+            grid.ts[idx.saturating_sub(1)],
+            grid.ts[(idx + 1).min(CURVE_SAMPLES)],
+        ];
+        refine_curve_extremum(curve, range, (axis, false), acc);
+    }
+    if let Some(idx) = max_idx {
+        let range = [
+            grid.ts[idx.saturating_sub(1)],
+            grid.ts[(idx + 1).min(CURVE_SAMPLES)],
+        ];
+        refine_curve_extremum(curve, range, (axis, true), acc);
+    }
+}
+
+fn axis_extremum_indices(grid: &CurveGrid, axis: usize) -> (Option<usize>, Option<usize>) {
+    let (mut min_idx, mut max_idx): (Option<usize>, Option<usize>) = (None, None);
+    for (i, (&is_valid, pt)) in grid.valid.iter().zip(grid.pts.iter()).enumerate() {
+        if !is_valid {
+            continue;
         }
-        if let Some(idx) = min_idx {
-            let lo = ts[idx.saturating_sub(1)];
-            let hi = ts[(idx + 1).min(SAMPLES)];
-            refine_curve_extremum(curve, lo, hi, axis, false, acc);
+        if min_idx.is_none_or(|best| pt[axis] < grid.pts[best][axis]) {
+            min_idx = Some(i);
         }
-        if let Some(idx) = max_idx {
-            let lo = ts[idx.saturating_sub(1)];
-            let hi = ts[(idx + 1).min(SAMPLES)];
-            refine_curve_extremum(curve, lo, hi, axis, true, acc);
+        if max_idx.is_none_or(|best| pt[axis] > grid.pts[best][axis]) {
+            max_idx = Some(i);
+        }
+    }
+    (min_idx, max_idx)
+}
+
+struct GoldenBracket {
+    lo: f64,
+    hi: f64,
+    c: f64,
+    d: f64,
+    pc: [f64; 3],
+    pd: [f64; 3],
+}
+
+impl GoldenBracket {
+    fn new(curve: &BRepAdaptorCurve, lo: f64, hi: f64, phi: f64) -> Option<Self> {
+        let (c, d) = (hi - phi * (hi - lo), lo + phi * (hi - lo));
+        let (pc, pd) = (
+            eval_finite_curve_pt(curve, c)?,
+            eval_finite_curve_pt(curve, d)?,
+        );
+        Some(Self {
+            lo,
+            hi,
+            c,
+            d,
+            pc,
+            pd,
+        })
+    }
+
+    fn step(&mut self, curve: &BRepAdaptorCurve, axis: usize, maximize: bool, phi: f64) -> bool {
+        if is_better(self.pc[axis], self.pd[axis], maximize) {
+            (self.hi, self.d, self.pd) = (self.d, self.c, self.pc);
+            self.c = self.hi - phi * (self.hi - self.lo);
+            eval_finite_curve_pt(curve, self.c).is_some_and(|next| {
+                self.pc = next;
+                true
+            })
+        } else {
+            (self.lo, self.c, self.pc) = (self.c, self.d, self.pd);
+            self.d = self.lo + phi * (self.hi - self.lo);
+            eval_finite_curve_pt(curve, self.d).is_some_and(|next| {
+                self.pd = next;
+                true
+            })
+        }
+    }
+
+    fn include_into(&self, curve: &BRepAdaptorCurve, acc: &mut AabbAcc) {
+        acc.include(self.pc);
+        acc.include(self.pd);
+        if let Some(mid) = eval_finite_curve_pt(curve, 0.5 * (self.lo + self.hi)) {
+            acc.include(mid);
         }
     }
 }
 
+fn is_better(a: f64, b: f64, maximize: bool) -> bool {
+    if maximize { a > b } else { a < b }
+}
+
+fn eval_finite_curve_pt(curve: &BRepAdaptorCurve, u: f64) -> Option<[f64; 3]> {
+    let p = curve.value(u).ok()?;
+    let pt = [p.x(), p.y(), p.z()];
+    pt.iter().all(|v| v.is_finite()).then_some(pt)
+}
+
 fn refine_curve_extremum(
     curve: &BRepAdaptorCurve,
-    mut lo: f64,
-    mut hi: f64,
-    axis: usize,
-    maximize: bool,
+    [lo, hi]: [f64; 2],
+    (axis, maximize): (usize, bool),
     acc: &mut AabbAcc,
 ) {
+    let phi = 0.5 * (5.0_f64.sqrt() - 1.0);
     if (hi - lo).abs() <= crate::tolerances::ULTRA_FINE_TOL {
         return;
     }
-    let phi = 0.5 * (5.0_f64.sqrt() - 1.0);
-    let mut c = hi - phi * (hi - lo);
-    let mut d = lo + phi * (hi - lo);
-    let eval = |u: f64| -> Option<[f64; 3]> {
-        let p = curve.value(u).ok()?;
-        let pt = [p.x(), p.y(), p.z()];
-        pt.iter().all(|v| v.is_finite()).then_some(pt)
-    };
-    let (Some(mut pc), Some(mut pd)) = (eval(c), eval(d)) else {
+    let Some(mut b) = GoldenBracket::new(curve, lo, hi, phi) else {
         return;
     };
     for _ in 0..24 {
-        let pick_left = if maximize {
-            pc[axis] > pd[axis]
-        } else {
-            pc[axis] < pd[axis]
-        };
-        if pick_left {
-            hi = d;
-            d = c;
-            pd = pc;
-            c = hi - phi * (hi - lo);
-            let Some(next) = eval(c) else {
-                break;
-            };
-            pc = next;
-        } else {
-            lo = c;
-            c = d;
-            pc = pd;
-            d = lo + phi * (hi - lo);
-            let Some(next) = eval(d) else {
-                break;
-            };
-            pd = next;
+        if !b.step(curve, axis, maximize, phi) {
+            break;
         }
     }
-    acc.include(pc);
-    acc.include(pd);
-    if let Some(mid) = eval(0.5 * (lo + hi)) {
-        acc.include(mid);
-    }
+    b.include_into(curve, acc);
 }
 
 fn accumulate_vertices(shape: &Shape, acc: &mut AabbAcc) -> Result<(), String> {
@@ -345,19 +415,25 @@ fn existing_triangulation_aabb(shape: &Shape) -> Result<Option<[f64; 6]>, String
     }
     let mut acc = AabbAcc::new();
     for face_shape in &faces {
-        let face = topods::face(face_shape).map_err(|cause| cause.to_string())?;
-        let (tri, location) = BRepTool::triangulation(&face, mesh_purpose::NONE)
-            .map_err(|cause| cause.to_string())?;
-        if tri.is_null() {
+        if !include_face_triangulation(&mut acc, face_shape)? {
             return Ok(None);
-        }
-        let trsf = location.transformation();
-        let node_count = tri.nb_nodes();
-        for i in 1..=node_count {
-            let mut pt = tri.node(i).map_err(|cause| cause.to_string())?;
-            pt.transform(trsf);
-            acc.include([pt.x(), pt.y(), pt.z()]);
         }
     }
     Ok(acc.finish())
+}
+
+fn include_face_triangulation(acc: &mut AabbAcc, face_shape: &Shape) -> Result<bool, String> {
+    let face = topods::face(face_shape).map_err(|c| c.to_string())?;
+    let (tri, loc) =
+        BRepTool::triangulation(&face, mesh_purpose::NONE).map_err(|c| c.to_string())?;
+    if tri.is_null() {
+        return Ok(false);
+    }
+    let trsf = loc.transformation();
+    for i in 1..=tri.nb_nodes() {
+        let mut pt = tri.node(i).map_err(|c| c.to_string())?;
+        pt.transform(trsf);
+        acc.include([pt.x(), pt.y(), pt.z()]);
+    }
+    Ok(true)
 }

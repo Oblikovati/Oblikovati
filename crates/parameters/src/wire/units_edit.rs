@@ -45,20 +45,22 @@ fn apply_display(units: &mut UnitsOfMeasure, request: &SetDocumentUnitsArgs) -> 
         display.angle_precision,
     )?;
     if let Some(name) = &request.length_display_format {
-        display.length_format = match name.as_str() {
-            "decimal" => DISPLAY_FORMAT_DECIMAL,
-            "fractional" => DISPLAY_FORMAT_FRACTIONAL,
-            "architectural" => DISPLAY_FORMAT_ARCHITECTURAL,
-            _ => {
-                return Err(Error(format!(
-                    "length display format {name:?}: expected decimal, fractional, or architectural"
-                )));
-            }
-        };
+        display.length_format = parse_length_format(name)?;
     }
     units
         .set_display_options(display)
         .map_err(|error| Error(error.to_string()))
+}
+
+fn parse_length_format(name: &str) -> Result<ParameterDisplayFormat, Error> {
+    match name {
+        "decimal" => Ok(DISPLAY_FORMAT_DECIMAL),
+        "fractional" => Ok(DISPLAY_FORMAT_FRACTIONAL),
+        "architectural" => Ok(DISPLAY_FORMAT_ARCHITECTURAL),
+        _ => Err(Error(format!(
+            "length display format {name:?}: expected decimal, fractional, or architectural"
+        ))),
+    }
 }
 
 fn precision(requested: Option<&i64>, current: i64) -> Result<i64, Error> {

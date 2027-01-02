@@ -99,20 +99,28 @@ fn iterate(
     cancelled: &mut impl FnMut() -> bool,
 ) -> Result<SolveTermination, SolveError> {
     loop {
-        if cancelled() {
-            return Ok(SolveTermination::Cancelled);
-        }
-        if metrics::infinity_norm(&state.scaled.residuals) <= options.relative_tolerance {
-            return Ok(SolveTermination::Converged);
-        }
-        if state.iterations == options.max_iterations {
-            return Ok(SolveTermination::IterationLimit);
+        if let Some(reason) = stop_reason(state, options, cancelled) {
+            return Ok(reason);
         }
         if let Some(reason) = advance(state, blocks, options.max_trial_steps, cancelled)? {
             return Ok(reason);
         }
         state.iterations += 1;
     }
+}
+
+fn stop_reason(
+    state: &Iterate,
+    options: SolveOptions,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Option<SolveTermination> {
+    if cancelled() {
+        return Some(SolveTermination::Cancelled);
+    }
+    if metrics::infinity_norm(&state.scaled.residuals) <= options.relative_tolerance {
+        return Some(SolveTermination::Converged);
+    }
+    (state.iterations == options.max_iterations).then_some(SolveTermination::IterationLimit)
 }
 
 fn advance(
@@ -129,14 +137,25 @@ fn advance(
         if state.damping >= step::MAX_DAMPING {
             break;
         }
-        state.trials += 1;
-        if attempt(state, blocks)? {
+        if try_damped_attempt(state, blocks, &mut growth)? {
             return Ok(None);
         }
-        state.damping *= growth;
-        growth *= 2.0;
     }
     Ok(Some(SolveTermination::Stalled))
+}
+
+fn try_damped_attempt(
+    state: &mut Iterate,
+    blocks: &[ResidualBlock<'_>],
+    growth: &mut f64,
+) -> Result<bool, SolveError> {
+    state.trials += 1;
+    if attempt(state, blocks)? {
+        return Ok(true);
+    }
+    state.damping *= *growth;
+    *growth *= 2.0;
+    Ok(false)
 }
 
 fn attempt(state: &mut Iterate, blocks: &[ResidualBlock<'_>]) -> Result<bool, SolveError> {
@@ -175,18 +194,25 @@ fn evaluate_trial(
     )?;
     let values = step::trial_values(&state.values, &delta, state.scaled.model_scale)?;
     let evaluation = evaluate_residuals(&values, blocks)?;
-    // Compare both points with the SAME weights; moving derivatives cannot fake a decrease.
-    let trial = metrics::scaled_residuals(
-        &evaluation,
-        &state.scaled.weights,
-        state.scaled.model_scale,
-        &state.scaled.domains,
-    )?;
-    let next = metrics::norm(&trial)?;
+    let next = trial_residual_norm(state, &evaluation)?;
     if next >= metrics::norm(&state.scaled.residuals)? {
         return Ok(None);
     }
     accept_trial(state, values, evaluation, &delta, next, blocks).map(Some)
+}
+
+fn trial_residual_norm(
+    state: &Iterate,
+    evaluation: &ResidualEvaluation,
+) -> Result<f64, SolveError> {
+    // Compare both points with the SAME weights; moving derivatives cannot fake a decrease.
+    let trial = metrics::scaled_residuals(
+        evaluation,
+        &state.scaled.weights,
+        state.scaled.model_scale,
+        &state.scaled.domains,
+    )?;
+    metrics::norm(&trial)
 }
 
 fn accept_trial(
@@ -216,29 +242,54 @@ fn retryable(cause: &SolveError) -> bool {
     )
 }
 
+struct ResultDiagnostics {
+    structure: crate::diagnostics::ConstraintStructure,
+    relative_residual: f64,
+    residual_evidence: super::ResidualEvidence,
+    residual_units: Vec<crate::residual::ResidualValueUnit>,
+    conflicts: Vec<usize>,
+}
+
+fn collect_diagnostics(
+    state: &Iterate,
+    options: SolveOptions,
+    blocks: &[ResidualBlock<'_>],
+) -> Result<ResultDiagnostics, SolveError> {
+    let residuals = &state.scaled.residuals;
+    Ok(ResultDiagnostics {
+        structure: analyze_structure(&state.evaluation, options.rank_tolerance)?,
+        relative_residual: metrics::infinity_norm(residuals),
+        residual_evidence: metrics::residual_evidence(&state.evaluation, &state.scaled.domains),
+        residual_units: metrics::equation_units(&state.evaluation, blocks),
+        conflicts: metrics::conflicts(&state.evaluation, residuals, options.relative_tolerance),
+    })
+}
+
 fn finish(
     state: Iterate,
     options: SolveOptions,
     termination: SolveTermination,
     blocks: &[ResidualBlock<'_>],
 ) -> Result<NonlinearResult, SolveError> {
-    let structure = analyze_structure(&state.evaluation, options.rank_tolerance)?;
-    let residuals = &state.scaled.residuals;
-    let conflicts = metrics::conflicts(&state.evaluation, residuals, options.relative_tolerance);
-    let residual_evidence = metrics::residual_evidence(&state.evaluation, &state.scaled.domains);
-    let residual_units = metrics::equation_units(&state.evaluation, blocks);
-    Ok(NonlinearResult {
-        values: state.values,
-        evaluation: state.evaluation,
-        structure,
-        termination,
-        iterations: state.iterations,
-        trial_steps: state.trials,
-        relative_residual: metrics::infinity_norm(residuals),
-        residual_evidence,
-        residual_domains: state.scaled.domains,
-        residual_units,
-        conflicts,
-        rejected_trial: state.rejected,
-    })
+    let diag = collect_diagnostics(&state, options, blocks)?;
+    Ok(diag.into_result(state, termination))
+}
+
+impl ResultDiagnostics {
+    fn into_result(self, state: Iterate, termination: SolveTermination) -> NonlinearResult {
+        NonlinearResult {
+            values: state.values,
+            evaluation: state.evaluation,
+            structure: self.structure,
+            termination,
+            iterations: state.iterations,
+            trial_steps: state.trials,
+            relative_residual: self.relative_residual,
+            residual_evidence: self.residual_evidence,
+            residual_domains: state.scaled.domains,
+            residual_units: self.residual_units,
+            conflicts: self.conflicts,
+            rejected_trial: state.rejected,
+        }
+    }
 }

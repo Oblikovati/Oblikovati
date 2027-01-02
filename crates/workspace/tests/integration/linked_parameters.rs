@@ -160,3 +160,64 @@ fn all_model_values_go_to_one_end_of_their_tolerance() {
         assert!((value(host, "width") - 2.1).abs() <= 2.1 * f64::EPSILON);
     });
 }
+
+#[test]
+fn a_closed_file_gives_its_parameters_and_gets_no_tab() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let case = on_host(&mut ws, |host| {
+        let (gear, case) = gear_and_case(host);
+        activate(host, gear);
+        let file = json!({"newFullDocumentName": "/gear.opd"});
+        call(host, METHOD_DOCUMENTS_SAVE_AS, file);
+        call(
+            host,
+            METHOD_DOCUMENTS_CLOSE,
+            json!({"id": gear, "force": true}),
+        );
+        activate(host, case);
+        case
+    });
+    let mut guids = SeqGuids::default();
+    let file = std::path::Path::new("/gear.opd");
+    let source = ws.open_link_source(file, "0.171.0", &mut guids).unwrap();
+    assert!(ws.is_background_document(source));
+    assert_eq!(ws.active_document_id().unwrap().raw(), case);
+    let again = ws.open_link_source(file, "0.171.0", &mut guids).unwrap();
+    assert_eq!(again, source);
+    let name = ws.parameter_link_sources()[0].reference.clone();
+    on_host(&mut ws, |host| {
+        link(host, &name, &["width"]);
+        assert_eq!(value(host, "width"), 2.0);
+    });
+}
+
+#[test]
+fn a_file_without_parameters_is_refused_and_does_not_stay_open() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    on_host(&mut ws, |host| {
+        let plain = call(
+            host,
+            METHOD_DOCUMENTS_CREATE,
+            json!({"type": "part", "name": "Plain"}),
+        );
+        let file = json!({"newFullDocumentName": "/plain.opd"});
+        call(host, METHOD_DOCUMENTS_SAVE_AS, file);
+        let closed = json!({"id": plain["id"], "force": true});
+        call(host, METHOD_DOCUMENTS_CLOSE, closed);
+        call(
+            host,
+            METHOD_DOCUMENTS_CREATE,
+            json!({"type": "part", "name": "Case"}),
+        );
+    });
+    let mut guids = SeqGuids::default();
+    let file = std::path::Path::new("/plain.opd");
+    let refused = ws
+        .open_link_source(file, "0.171.0", &mut guids)
+        .unwrap_err();
+    assert!(
+        refused.to_string().contains("no parameters to link"),
+        "{refused}"
+    );
+    assert_eq!(ws.documents().len(), 1);
+}

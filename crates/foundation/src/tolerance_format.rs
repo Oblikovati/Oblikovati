@@ -71,25 +71,13 @@ impl ToleranceFormat {
         hole: &str,
         shaft: &str,
     ) -> Result<Tolerance, FitError> {
-        let raw_mm = nominal * 10. * scale;
-        let rounded_mm = raw_mm.round();
-        let nominal_mm = if (raw_mm - rounded_mm).abs() <= 1e-9 {
-            rounded_mm
-        } else {
-            raw_mm
-        };
+        let nominal_mm = nominal_in_mm(nominal, scale);
         let governing = if hole.is_empty() { shaft } else { hole };
         let band = fit_band(nominal_mm, governing)?;
         if !hole.is_empty() && !shaft.is_empty() {
             fit_band(nominal_mm, shaft)?;
         }
-        Ok(Tolerance {
-            type_: TOLERANCE_LIMITS_FITS_STACKED,
-            upper: band.upper_mm / 10.0 / scale,
-            lower: band.lower_mm / 10.0 / scale,
-            hole_tolerance: hole.into(),
-            shaft_tolerance: shaft.into(),
-        })
+        Ok(fit_tolerance(band, scale, hole, shaft))
     }
 
     /// Return the engineering offset from nominal, in document working units.
@@ -173,5 +161,25 @@ impl ToleranceFormat {
             .into_iter()
             .find(|row| row.precision == precision)
             .map(|row| row.tolerance)
+    }
+}
+
+fn nominal_in_mm(nominal: f64, scale: f64) -> f64 {
+    let raw_mm = nominal * 10.0 * scale;
+    let rounded_mm = raw_mm.round();
+    if (raw_mm - rounded_mm).abs() <= 1e-9 {
+        rounded_mm
+    } else {
+        raw_mm
+    }
+}
+
+fn fit_tolerance(band: FitBand, scale: f64, hole: &str, shaft: &str) -> Tolerance {
+    Tolerance {
+        type_: TOLERANCE_LIMITS_FITS_STACKED,
+        upper: band.upper_mm / 10.0 / scale,
+        lower: band.lower_mm / 10.0 / scale,
+        hole_tolerance: hole.into(),
+        shaft_tolerance: shaft.into(),
     }
 }

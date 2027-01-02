@@ -52,6 +52,23 @@ impl CertifiedNamedSolidEvaluator<'_> {
         crate::kernel::shape_voids::is_hidden_in(&shape(inner)?, &shape(outer)?)
     }
 
+    /// The body without its closed spaces, or `None` when it has none.
+    pub(crate) fn fill_body_voids(
+        &mut self,
+        feature: FeatureId,
+        body: &NamedSolid,
+    ) -> Result<Option<NamedSolid>, PartFeatureFailure<EvaluationFailure>> {
+        let refused = |cause| simplify_failure(feature, cause);
+        let filled = body.void_fill_candidate(self.history, self.document);
+        let Some(candidate) = filled.map_err(refused)? else {
+            return Ok(None);
+        };
+        self.record_evaluation();
+        let named = candidate.name_topology(self.history, self.document, feature);
+        let named = NamedSolid::Derived(Box::new(named.map_err(refused)?));
+        self.verify_and_return(body, named).map(Some)
+    }
+
     pub(super) fn named_body_bounding_diagonal(&self, body: &NamedSolid) -> Result<f64, String> {
         body.bounding_diagonal(self.history, self.document)
     }
@@ -63,36 +80,48 @@ impl CertifiedNamedSolidEvaluator<'_> {
         output_index: u32,
         envelope_type: SimplifyEnvelopeType,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        if bodies.is_empty() {
-            return Err(simplify_failure(
-                feature,
-                "simplify envelope: expected at least one target solid".into(),
-            ));
-        }
-        let shapes = bodies
-            .iter()
-            .map(|body| body.native_shape(self.history, self.document));
-        let shapes: Result<Vec<&Shape>, String> = shapes.collect();
-        let shape = shapes
-            .and_then(|shapes| envelope_solid(&shapes, envelope_type))
-            .map_err(|cause| simplify_failure(feature, cause))?;
-        let resolution = self
-            .source_body_resolution(&shape)
-            .map_err(|cause| simplify_failure(feature, cause))?;
+        let shape = self
+            .build_envelope_shape(bodies, envelope_type)
+            .map_err(|c| simplify_failure(feature, c))?;
+        self.name_envelope_solid(feature, output_index, shape)
+            .map_err(|c| simplify_failure(feature, c))
+    }
+
+    fn name_envelope_solid(
+        &self,
+        feature: FeatureId,
+        output_index: u32,
+        shape: Shape,
+    ) -> Result<NamedSolid, String> {
+        let res = self.source_body_resolution(&shape)?;
         let named = BlendNamedTopology::from_simplify_envelope(
             self.history,
             self.document,
             feature,
             output_index,
             shape,
-            resolution,
-        )
-        .map_err(|cause| simplify_failure(feature, cause))?;
+            res,
+        )?;
         Ok(NamedSolid::Derived(Box::new(named)))
+    }
+
+    fn build_envelope_shape(
+        &self,
+        bodies: &[&NamedSolid],
+        envelope_type: SimplifyEnvelopeType,
+    ) -> Result<Shape, String> {
+        if bodies.is_empty() {
+            return Err("simplify envelope: expected at least one target solid".into());
+        }
+        let shapes: Vec<&Shape> = bodies
+            .iter()
+            .map(|b| b.native_shape(self.history, self.document))
+            .collect::<Result<_, _>>()?;
+        envelope_solid(&shapes, envelope_type)
     }
 }
 
-pub(super) fn shape_bounding_box(shape: &Shape) -> Result<[f64; 6], String> {
+pub(crate) fn shape_bounding_box(shape: &Shape) -> Result<[f64; 6], String> {
     let mut bounds = BoundingBox3::default();
     BRepBndLib::add_optimal(shape, &mut bounds, false, false)
         .map_err(|cause| format!("simplify bounds: {cause}"))?;

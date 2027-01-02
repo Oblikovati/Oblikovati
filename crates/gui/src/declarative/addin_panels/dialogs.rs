@@ -33,21 +33,32 @@ pub(super) fn draw_task_panel(
     let title = format!("{}###addin-task-{}", spec.title, spec.id);
     let mut open = true;
     TaskPanelWindow::window(ui, title, &mut open).build(|| {
-        crate::accessibility::record_current_window(ui, Role::Dialog, &spec.title);
-        let mut pen = PanelPen {
-            ui,
-            panel: &spec.id,
-            width: ui.content_region_avail()[0],
-            drafts,
-            out,
-        };
-        draw_header(&mut pen, spec.header_command_i_ds.as_deref(), commands);
-        pen.draw_all(spec.controls.as_deref().unwrap_or_default());
-        draw_task_answers(&mut pen, spec);
+        draw_task_panel_contents(ui, spec, commands, drafts, out);
     });
     if !open {
         out.push(DeclarativeGuiEvent::AddInPanel(closed_task(spec, false)));
     }
+}
+
+fn draw_task_panel_contents(
+    ui: &Ui,
+    spec: &TaskPanelSpec,
+    commands: Option<&CommandCatalog>,
+    drafts: &mut TextDrafts,
+    out: &mut Vec<DeclarativeGuiEvent>,
+) {
+    crate::accessibility::record_current_window(ui, Role::Dialog, &spec.title);
+    let width = ui.content_region_avail()[0];
+    let mut pen = PanelPen {
+        ui,
+        panel: &spec.id,
+        width,
+        drafts,
+        out,
+    };
+    draw_header(&mut pen, spec.header_command_i_ds.as_deref(), commands);
+    pen.draw_all(spec.controls.as_deref().unwrap_or_default());
+    draw_task_answers(&mut pen, spec);
 }
 
 /// The panel starts at the right side; later the person can move it.
@@ -185,10 +196,24 @@ fn send_action(pen: &mut PanelPen, spec: &ModalDialogSpec, action: AddInModalAct
 fn draw_modal_answers(pen: &mut PanelPen, spec: &ModalDialogSpec) {
     pen.ui.separator();
     let last_page = draw_wizard_steps(pen, spec);
-    let mut accepted = None;
-    if last_page && draw_answer(pen, named(&spec.ok_label, "OK"), !spec.ok_disabled) {
-        accepted = Some(true);
+    let mut accepted = (last_page
+        && draw_answer(pen, named(&spec.ok_label, "OK"), !spec.ok_disabled))
+    .then_some(true);
+    draw_modal_extra_actions(pen, spec);
+    let escape = pen.ui.is_key_pressed_no_repeat(Key::Escape);
+    if draw_answer(pen, named(&spec.cancel_label, "Cancel"), true) || escape {
+        accepted = Some(false);
     }
+    draw_help(pen, &spec.help_context_id);
+    if let Some(accepted) = accepted {
+        pen.send(AddInPanelEvent::ModalClosed {
+            dialog: spec.id.clone(),
+            accepted,
+        });
+    }
+}
+
+fn draw_modal_extra_actions(pen: &mut PanelPen, spec: &ModalDialogSpec) {
     for (label, action) in [
         (&spec.apply_label, AddInModalAction::Apply),
         (&spec.reset_label, AddInModalAction::Reset),
@@ -196,15 +221,6 @@ fn draw_modal_answers(pen: &mut PanelPen, spec: &ModalDialogSpec) {
         if !label.is_empty() && draw_answer(pen, label, true) {
             send_action(pen, spec, action, &spec.active_page_id);
         }
-    }
-    let escape = pen.ui.is_key_pressed_no_repeat(Key::Escape);
-    if draw_answer(pen, named(&spec.cancel_label, "Cancel"), true) || escape {
-        accepted = Some(false);
-    }
-    draw_help(pen, &spec.help_context_id);
-    if let Some(accepted) = accepted {
-        let dialog = spec.id.clone();
-        pen.send(AddInPanelEvent::ModalClosed { dialog, accepted });
     }
 }
 

@@ -3,7 +3,8 @@
 
 use crate::{
     feature::{
-        FeatureId, FeatureSequence, FeatureSequenceError, work_geometry::WorkGeometryDefinition,
+        FeatureId, FeatureSequence, FeatureSequenceError,
+        work_geometry::{EvaluatedSketchFrames, WorkGeometryDefinition},
     },
     ipart_factory::IpartFactory,
     model_state::ModelStateMembers,
@@ -11,6 +12,7 @@ use crate::{
 use oblikovati_foundation::{EvaluationScope, HasEvaluationScope};
 use oblikovati_parameters::ParameterCollection;
 use oblikovati_sketch::{DocumentSketchId, DocumentSketches, SketchError};
+use std::borrow::Cow;
 
 /// Numerical solver limits forwarded into `oblikovati-sketch` without exposing `oblikovati-solve`.
 #[derive(Clone, Copy, Debug, PartialEq)]
@@ -40,6 +42,11 @@ pub struct PartEvalSnapshot {
     pub work_geometry: FeatureSequence<WorkGeometryDefinition>,
     pub model_states: Option<ModelStateMembers>,
     pub ipart_factory: Option<IpartFactory>,
+    pub(crate) freeform_cages: std::collections::BTreeMap<u64, crate::document::FreeformCageEdits>,
+    /// The geometry that the features of this snapshot read from evaluated bodies.
+    pub(crate) live_inputs: crate::feature::surfacing_feature::LiveInputs,
+    /// The body places for a reader of the document. The evaluator gets none: it finds them.
+    pub(crate) sketch_frames: EvaluatedSketchFrames,
 }
 
 impl Default for PartEvalSnapshot {
@@ -50,6 +57,9 @@ impl Default for PartEvalSnapshot {
             work_geometry: FeatureSequence::default(),
             model_states: None,
             ipart_factory: None,
+            freeform_cages: std::collections::BTreeMap::new(),
+            live_inputs: Default::default(),
+            sketch_frames: Default::default(),
         }
     }
 }
@@ -67,15 +77,19 @@ pub trait PartEvalSource {
     /// Borrow optional iPart factory overrides.
     fn ipart_factory(&self) -> Option<&IpartFactory>;
 
-    /// Project into an owned `PartEvalSnapshot` for checkpointing and freshness evidence.
-    fn to_part_eval_snapshot(&self) -> PartEvalSnapshot {
-        PartEvalSnapshot {
+    /// Project into a `PartEvalSnapshot` for checkpointing and freshness evidence. A snapshot gives
+    /// itself: each feature asks for it, and a copy for each of them made a long history slow (#4432).
+    fn to_part_eval_snapshot(&self) -> Cow<'_, PartEvalSnapshot> {
+        Cow::Owned(PartEvalSnapshot {
             parameters: self.parameters().clone(),
             sketches: self.sketches().clone(),
             work_geometry: self.work_geometry().clone(),
             model_states: self.model_states().cloned(),
             ipart_factory: self.ipart_factory().cloned(),
-        }
+            freeform_cages: std::collections::BTreeMap::new(),
+            live_inputs: Default::default(),
+            sketch_frames: Default::default(),
+        })
     }
 }
 
@@ -139,8 +153,8 @@ impl PartEvalSource for PartEvalSnapshot {
     fn ipart_factory(&self) -> Option<&IpartFactory> {
         self.ipart_factory.as_ref()
     }
-    fn to_part_eval_snapshot(&self) -> PartEvalSnapshot {
-        self.clone()
+    fn to_part_eval_snapshot(&self) -> Cow<'_, PartEvalSnapshot> {
+        Cow::Borrowed(self)
     }
 }
 
@@ -232,24 +246,20 @@ impl PartEvalSnapshot {
     }
 }
 
-fn solve_one_with_project(
+type SketchProjectResult = Result<Vec<oblikovati_sketch::SketchPoint2D>, SketchError>;
+
+fn solve_one_with_project<P>(
     sketches: &DocumentSketches,
     params: &oblikovati_parameters::ParameterSheet,
     id: DocumentSketchId,
     o: SketchSolveLimits,
     cancelled: impl FnMut() -> bool,
-    project: impl Fn(
-        &oblikovati_sketch::PlacedSketch,
-    ) -> Result<Vec<oblikovati_sketch::SketchPoint2D>, SketchError>,
-) -> Result<(DocumentSketches, bool), SketchError> {
-    sketches.solve_one_with_limits(
-        id,
-        params,
-        o.max_iterations,
-        o.max_trial_steps,
-        o.relative_tolerance,
-        o.rank_tolerance,
-        cancelled,
-        project,
-    )
+    project: P,
+) -> Result<(DocumentSketches, bool), SketchError>
+where
+    P: Fn(&oblikovati_sketch::PlacedSketch) -> SketchProjectResult,
+{
+    let (mi, mt) = (o.max_iterations, o.max_trial_steps);
+    let (rt, rk) = (o.relative_tolerance, o.rank_tolerance);
+    sketches.solve_one_with_limits(id, params, mi, mt, rt, rk, cancelled, project)
 }

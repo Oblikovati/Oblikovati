@@ -21,6 +21,10 @@ pub(super) fn draw(
     let Some(_menu) = ui.popup_menu(MENU) else {
         return;
     };
+    draw_creation_rows(ui, kinds, can_duplicate, asked);
+}
+
+fn draw_creation_rows(ui: &Ui, kinds: &[String], can_duplicate: bool, asked: &mut Vec<Ask>) {
     if ui.menu_row("New Generic Appearance") {
         asked.push(Ask::Create(GENERIC.into()));
     }

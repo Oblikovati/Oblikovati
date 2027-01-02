@@ -5,6 +5,8 @@
 //! status bar; asset, layout, and search panels live in `shell_panel_apply_assets`.
 
 mod import;
+mod settings_windows;
+pub(super) use settings_windows::SettingsWindow;
 
 use super::DesktopRuntime;
 use oblikovati_api::{client::Caller, types::QUADRANT_NORTH, wire::*};
@@ -15,27 +17,36 @@ use oblikovati_workspace::{DesignProject, DocumentFiles, WorkspaceHost};
 use serde::Serialize;
 use std::sync::Arc;
 
+type PanelSpec<'a> = Option<&'a PropertyPanelSpec>;
+type PanelResult = Result<String, String>;
+
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn dispatch_shell_panel_apply(
         &mut self,
         kind: ShellPanelKind,
-        spec: Option<&PropertyPanelSpec>,
-    ) -> Result<String, String> {
+        spec: PanelSpec<'_>,
+    ) -> PanelResult {
+        self.apply_panel(kind, spec)
+    }
+
+    fn apply_panel(&mut self, kind: ShellPanelKind, spec: PanelSpec<'_>) -> PanelResult {
+        use ShellPanelKind as K;
         match kind {
-            ShellPanelKind::HomeNewDocument => self.apply_home_new_document(spec),
-            ShellPanelKind::Projects => Ok(self.apply_projects(spec)),
-            ShellPanelKind::DocumentSettings => self.apply_document_settings(spec),
-            ShellPanelKind::ApplicationOptions => self.apply_application_options(spec),
-            ShellPanelKind::RibbonCustomization => Ok(self.apply_ribbon_customization(spec)),
-            ShellPanelKind::KeyboardMarkingMenu => self.apply_keyboard_marking_menu(spec),
-            ShellPanelKind::ThemeColorScheme => self.apply_theme_color_scheme(spec),
-            ShellPanelKind::MaterialAppearanceBrowser => self.apply_material_browser(spec),
-            ShellPanelKind::ModelStateTable => self.apply_model_state_table(spec),
-            ShellPanelKind::CommandSearch => self.apply_command_search(spec),
-            ShellPanelKind::WindowLayoutDocking => self.apply_window_layout(spec),
-            ShellPanelKind::AttachPointCloud => self.attach_typed_scan(spec),
-            ShellPanelKind::SketchOptions => self.apply_sketch_options(spec),
-            ShellPanelKind::ImportBodies => self.import_typed_file(spec),
+            K::HomeNewDocument => self.apply_home_new_document(spec),
+            K::Projects => Ok(self.apply_projects(spec)),
+            K::DocumentSettings => self.apply_document_settings(spec),
+            K::ApplicationOptions => self.apply_application_options(spec),
+            K::RibbonCustomization => Ok(self.apply_ribbon_customization(spec)),
+            K::KeyboardMarkingMenu => self.apply_keyboard_marking_menu(spec),
+            K::ThemeColorScheme => self.apply_theme_color_scheme(spec),
+            K::MaterialAppearanceBrowser => self.apply_material_browser(spec),
+            K::ModelStateTable => self.apply_model_state_table(spec),
+            K::CommandSearch => self.apply_command_search(spec),
+            K::WindowLayoutDocking => self.apply_window_layout(spec),
+            K::AttachPointCloud => self.attach_typed_scan(spec),
+            K::SketchOptions => self.apply_sketch_options(spec),
+            K::ConstraintSettings => self.apply_constraint_settings(spec),
+            K::ImportBodies => self.import_typed_file(spec),
         }
     }
 
@@ -84,6 +95,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let root = spec_text(spec, "workspace_path")
             .filter(|s| !s.trim().is_empty())
             .unwrap_or(".");
+        let current = self.workspace.project();
+        if current.name() == name && project_root_string(current) == root {
+            return format!("Applied Projects ({name})");
+        }
         let mut project = DesignProject::new(name, root);
         project.add_search_path(root);
         *self.workspace.project_mut() = project;
@@ -100,7 +115,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.shell.set_show_key_tips(tips);
         }
         if let Some(tab) = spec_text(spec, "ribbon_tab").filter(|s| !s.trim().is_empty()) {
-            self.shell.ribbon_declarative_mut().select_tab(tab);
+            self.shell.select_ribbon_tab_by_name(tab);
         }
         "Applied Customize Ribbon".into()
     }
@@ -190,4 +205,12 @@ pub(super) fn spec_text<'a>(spec: Option<&'a PropertyPanelSpec>, id: &str) -> Op
         PanelControlSpec::TextInput { value, .. } => Some(value.as_str()),
         _ => None,
     }
+}
+
+fn project_root_string(project: &DesignProject) -> String {
+    project
+        .root()
+        .or_else(|| project.file())
+        .map(|p| p.to_string_lossy().into_owned())
+        .unwrap_or_else(|| ".".into())
 }

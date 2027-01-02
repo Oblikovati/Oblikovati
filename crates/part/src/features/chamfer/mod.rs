@@ -3,7 +3,7 @@
 
 mod panel;
 mod wire_add;
-use crate::feature::chamfer_options::{ChamferMode, ChamferPartialSpec};
+use crate::feature::chamfer_options::{ChamferDrivenDimension, ChamferMode, ChamferPartialSpec};
 use crate::features::panel_values::{choice_value, edge_values, face_values, length_value};
 pub(crate) use wire_add::wire_add;
 
@@ -113,6 +113,13 @@ const FIELDS: &[FieldBlueprint] = &[
     quantity(EDGE_LENGTH, "Edge Length", Dimension::Length, "0 mm"),
     choice("select", "Selection Mode", EDGE_SELECT_MODES, "Edge"),
     toggle("chain", "Automatic Edge Chain", true),
+    choice(
+        "edge_chain",
+        "Edge Chain",
+        &["Tangent", "Single"],
+        "Tangent",
+    ),
+    choice("setback", "Setback", &["Setback", "No Setback"], "Setback"),
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
@@ -147,49 +154,82 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
     panel_request,
+    selects_result: false,
 };
+
+fn chamfer_mode_label(mode: ChamferMode) -> &'static str {
+    match mode {
+        ChamferMode::EqualDistance => "EqualDistance",
+        ChamferMode::TwoDistances => "TwoDistances",
+        ChamferMode::DistanceAndAngle => "DistanceAndAngle",
+    }
+}
 
 fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::Chamfer(d) = def else {
         return InitialPanelValues::new();
     };
     let r = d.recipe();
-    let mode = match r.options.mode {
-        ChamferMode::EqualDistance => "EqualDistance",
-        ChamferMode::TwoDistances => "TwoDistances",
-        ChamferMode::DistanceAndAngle => "DistanceAndAngle",
-    };
     let second = r.options.distance2.as_ref().unwrap_or(&r.distance);
-    let face = face_values(r.options.reference_face.as_slice());
     let mut values = panel_map([
-        ("chain", PanelValue::Toggle(r.options.automatic_edge_chain)),
         ("edges", edge_values(&r.edges)),
         ("distance", length_value(&r.distance, doc)),
-        ("mode", choice_value(mode)),
-        ("reference_face", face),
+        ("mode", choice_value(chamfer_mode_label(r.options.mode))),
         ("distance2", length_value(second, doc)),
         ("angle", expr_val(r.options.angle_deg, "deg")),
     ]);
+    values.extend(option_values(&r.options));
     values.extend(partial_values(r.options.partial.as_ref()));
     values
 }
 
+fn option_values(o: &crate::feature::chamfer_options::ChamferOptions) -> InitialPanelValues {
+    let ref_face = face_values(o.reference_face.as_slice());
+    let chain = if o.edge_chain_second {
+        "Single"
+    } else {
+        "Tangent"
+    };
+    let setback = if o.setback_second {
+        "No Setback"
+    } else {
+        "Setback"
+    };
+    panel_map([
+        ("chain", PanelValue::Toggle(o.automatic_edge_chain)),
+        ("edge_chain", choice_value(chain)),
+        ("setback", choice_value(setback)),
+        ("reference_face", ref_face),
+    ])
+}
+
 fn partial_values(partial: Option<&ChamferPartialSpec>) -> InitialPanelValues {
-    let [start, length, end, edge] = partial.map_or([0.0, 1.0, 0.0, 0.0], |span| {
-        [
-            span.to_start_cm,
-            span.chamfer_length_cm,
-            span.to_end_cm,
-            span.edge_length_cm,
-        ]
-    });
+    let [start, length, end, edge] = partial.map_or([0.0, 1.0, 0.0, 0.0], partial_lengths);
     panel_map([
         ("partial", PanelValue::Toggle(partial.is_some())),
         ("partial_start", expr_val(start, "cm")),
         ("partial_length", expr_val(length, "cm")),
         ("partial_end", expr_val(end, "cm")),
+        ("partial_driven", choice_value(driven_label(partial))),
         (EDGE_LENGTH, expr_val(edge, "cm")),
     ])
+}
+
+fn partial_lengths(s: &ChamferPartialSpec) -> [f64; 4] {
+    [
+        s.to_start_cm,
+        s.chamfer_length_cm,
+        s.to_end_cm,
+        s.edge_length_cm,
+    ]
+}
+
+fn driven_label(partial: Option<&ChamferPartialSpec>) -> &'static str {
+    match partial.map(|span| span.driven) {
+        Some(ChamferDrivenDimension::ToStart) => "To Start",
+        Some(ChamferDrivenDimension::Chamfer) => "Chamfer",
+        _ => "To End",
+    }
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {

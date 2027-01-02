@@ -1,15 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! G2 Smooth constraint resolution and residual evaluation for splines with splines, lines, or arcs.
 use super::{
-    PlanarConstraint, Sketch2D, SketchEntityId, SketchError, SketchSplineKind,
+    Sketch2D, SketchEntityId, SketchError, SketchSplineKind,
     line_residual::unit_direction,
     residual::{PlanarEquation, point},
 };
-use oblikovati_api::types::{SPLINE_FIT_CHORD, SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET};
+use control_end::ControlEnd;
+use fit_end::FitEnd;
+use oblikovati_api::types::{SPLINE_FIT_SMOOTH, SPLINE_FIT_SWEET};
 use oblikovati_solve::{
     ad::{DualNumber, DualVector},
     residual::ResidualError,
 };
+
+mod approach;
+mod control_end;
+mod fit_end;
+mod outward;
+
+pub(super) use outward::outward_shape;
 
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
 pub(super) enum SmoothSplineSpacing {
@@ -27,17 +36,16 @@ pub(super) enum SmoothCurveKind {
         at_end: bool,
         counter_clockwise: bool,
     },
-    Spline {
-        at_end: bool,
-        spacing: SmoothSplineSpacing,
-    },
+    Fit(FitEnd),
+    Control(ControlEnd),
 }
 
 impl SmoothCurveKind {
     pub(super) fn width(self) -> usize {
         match self {
             Self::Line { .. } => 4,
-            Self::Arc { .. } | Self::Spline { .. } => 6,
+            Self::Arc { .. } | Self::Control(_) => 6,
+            Self::Fit(end) => end.width(),
         }
     }
 }
@@ -62,82 +70,127 @@ impl Sketch2D {
         let Some(junction) = self.smooth_junction(curves) else {
             return Ok(None);
         };
-        let mut temp_ids: Vec<SketchEntityId> = junction.endpoints.to_vec();
-        if let Ok(line) = self.line(curves[0]) {
-            temp_ids.extend(line.endpoints);
-        } else if let Ok(arc) = self.arc(curves[0]) {
-            temp_ids.extend([arc.center, arc.start, arc.end]);
-        } else if let Ok(line) = self.line(curves[1]) {
-            temp_ids.extend(line.endpoints);
-        } else if let Ok(arc) = self.arc(curves[1]) {
-            temp_ids.extend([arc.center, arc.start, arc.end]);
-        } else if let (Ok(sa), Ok(sb)) = (self.spline(curves[0]), self.spline(curves[1])) {
-            // Keep the larger/dominant spline stable so the shorter spline adapts smoothly.
-            let anchor_spline = if spline_chord_length(self, sa) >= spline_chord_length(self, sb) {
-                sa
-            } else {
-                sb
-            };
-            temp_ids.extend(anchor_spline.points().iter().copied());
+        let curve = self.smooth_anchor_ids(junction, curves);
+        let solve = |ids: &[_]| {
+            let held = self.merge_smooth_anchors(anchors, ids);
+            self.solve_near_smooth(parameters, &held, curves, options)
+        };
+        // When one curve cannot stay, only the join stays, so that both can adapt without a drift.
+        let kept = solve(&curve)?;
+        kept.map_or_else(|| solve(&junction.endpoints), |found| Ok(Some(found)))
+    }
+
+    /// The solution near the drawn shape while the points `held` stay.
+    fn solve_near_smooth(
+        &self,
+        parameters: &crate::parameter::ParameterCollection<u64>,
+        held: &[super::SketchPoint2D],
+        curves: [SketchEntityId; 2],
+        options: oblikovati_solve::nonlinear::SolveOptions,
+    ) -> Result<Option<Self>, SketchError> {
+        let near = self.approach_smooth(parameters, held, curves, options)?;
+        near.try_solve_anchored(parameters, held, options)
+    }
+
+    fn smooth_anchor_ids(
+        &self,
+        junction: SmoothJunction,
+        curves: [SketchEntityId; 2],
+    ) -> Vec<SketchEntityId> {
+        let mut temp_ids = junction.endpoints.to_vec();
+        if let Some(curve_ids) = self
+            .dominant_curve_point_ids(curves[0])
+            .or_else(|| self.dominant_curve_point_ids(curves[1]))
+            .or_else(|| self.dominant_spline_point_ids(curves))
+        {
+            temp_ids.extend(curve_ids);
         }
-        let mut combined = anchors.to_vec();
-        for id in temp_ids {
+        temp_ids
+    }
+
+    fn dominant_spline_point_ids(
+        &self,
+        curves: [SketchEntityId; 2],
+    ) -> Option<Vec<SketchEntityId>> {
+        let (Ok(sa), Ok(sb)) = (self.spline(curves[0]), self.spline(curves[1])) else {
+            return None;
+        };
+        let anchor = if spline_chord_length(self, sa) >= spline_chord_length(self, sb) {
+            sa
+        } else {
+            sb
+        };
+        Some(anchor.points().to_vec())
+    }
+
+    fn dominant_curve_point_ids(&self, id: SketchEntityId) -> Option<Vec<SketchEntityId>> {
+        if let Ok(line) = self.line(id) {
+            return Some(line.endpoints.to_vec());
+        }
+        if let Ok(arc) = self.arc(id) {
+            return Some(vec![arc.center, arc.start, arc.end]);
+        }
+        None
+    }
+
+    fn merge_smooth_anchors(
+        &self,
+        base: &[super::SketchPoint2D],
+        ids: &[SketchEntityId],
+    ) -> Vec<super::SketchPoint2D> {
+        let mut combined = base.to_vec();
+        for &id in ids {
             if !combined.iter().any(|p| p.id == id)
                 && let Ok(pt) = self.point(id)
             {
                 combined.push(*pt);
             }
         }
-        let outcome = self.solve_with_grounded_points(parameters, &combined, options, || false)?;
-        if outcome.numerical().termination
-            == oblikovati_solve::nonlinear::SolveTermination::Converged
-        {
-            return Ok(Some(outcome.into_candidate()));
-        }
-        // Fallback: anchor only the shared junction so both curves can adapt without drifting.
-        let mut junction_only = anchors.to_vec();
-        for id in junction.endpoints {
-            if !junction_only.iter().any(|p| p.id == id)
-                && let Ok(pt) = self.point(id)
-            {
-                junction_only.push(*pt);
-            }
-        }
-        let fallback =
-            self.solve_with_grounded_points(parameters, &junction_only, options, || false)?;
-        if fallback.numerical().termination
-            == oblikovati_solve::nonlinear::SolveTermination::Converged
-        {
-            return Ok(Some(fallback.into_candidate()));
-        }
-        Ok(None)
+        combined
+    }
+
+    fn try_solve_anchored(
+        &self,
+        parameters: &crate::parameter::ParameterCollection<u64>,
+        anchors: &[super::SketchPoint2D],
+        options: oblikovati_solve::nonlinear::SolveOptions,
+    ) -> Result<Option<Self>, SketchError> {
+        let outcome = self.solve_with_grounded_points(parameters, anchors, options, || false)?;
+        let converged = outcome.numerical().termination
+            == oblikovati_solve::nonlinear::SolveTermination::Converged;
+        Ok(converged.then(|| outcome.into_candidate()))
     }
 
     /// Resolve the shared or coincident endpoint junction between two Smooth-eligible curves.
     /// Example: `let junction = sketch.smooth_junction([spline_a, spline_b]);`.
     pub fn smooth_junction(&self, curves: [SketchEntityId; 2]) -> Option<SmoothJunction> {
-        if curves[0] == curves[1] {
-            return None;
-        }
-        let first_is_spline = self.spline(curves[0]).is_ok();
-        let second_is_spline = self.spline(curves[1]).is_ok();
-        if !first_is_spline && !second_is_spline {
+        if curves[0] == curves[1]
+            || (self.spline(curves[0]).is_err() && self.spline(curves[1]).is_err())
+        {
             return None;
         }
         let ends_a = curve_endpoints(self, curves[0])?;
         let ends_b = curve_endpoints(self, curves[1])?;
-        for (i, &ea) in ends_a.iter().enumerate() {
-            for (j, &eb) in ends_b.iter().enumerate() {
-                if ea == eb || points_coincident(self, ea, eb) {
-                    return Some(SmoothJunction {
-                        endpoints: [ea, eb],
-                        at_end: [i == 1, j == 1],
-                    });
-                }
+        find_coincident_junction(self, ends_a, ends_b)
+    }
+}
+
+fn find_coincident_junction(
+    sketch: &Sketch2D,
+    ends_a: [SketchEntityId; 2],
+    ends_b: [SketchEntityId; 2],
+) -> Option<SmoothJunction> {
+    for (i, &ea) in ends_a.iter().enumerate() {
+        for (j, &eb) in ends_b.iter().enumerate() {
+            if ea == eb || points_coincident(sketch, ea, eb) {
+                return Some(SmoothJunction {
+                    endpoints: [ea, eb],
+                    at_end: [i == 1, j == 1],
+                });
             }
         }
-        None
     }
+    None
 }
 
 fn spline_chord_length(sketch: &Sketch2D, spline: &super::SketchSpline2D) -> f64 {
@@ -152,7 +205,10 @@ fn spline_chord_length(sketch: &Sketch2D, spline: &super::SketchSpline2D) -> f64
         .sum()
 }
 
-fn curve_endpoints(sketch: &Sketch2D, id: SketchEntityId) -> Option<[SketchEntityId; 2]> {
+pub(super) fn curve_endpoints(
+    sketch: &Sketch2D,
+    id: SketchEntityId,
+) -> Option<[SketchEntityId; 2]> {
     if let Ok(line) = sketch.line(id) {
         return Some(line.endpoints);
     }
@@ -170,12 +226,14 @@ fn curve_endpoints(sketch: &Sketch2D, id: SketchEntityId) -> Option<[SketchEntit
 }
 
 fn points_coincident(sketch: &Sketch2D, a: SketchEntityId, b: SketchEntityId) -> bool {
-    sketch.constraints().iter().any(|c| {
-        matches!(
-            c.relation,
-            PlanarConstraint::Coincident { points } if points == [a, b] || points == [b, a]
-        )
-    })
+    if sketch.points_coincident(a, b).unwrap_or(false) {
+        return true;
+    }
+    let (Ok(pa), Ok(pb)) = (sketch.point(a), sketch.point(b)) else {
+        return false;
+    };
+    (pa.position[0] - pb.position[0]).hypot(pa.position[1] - pb.position[1])
+        <= crate::tolerances::GEOMETRIC_COINCIDENCE_TOL
 }
 
 pub(super) fn smooth_points(
@@ -203,6 +261,14 @@ fn curve_points(
     if let Ok(arc) = sketch.arc(id) {
         return Ok(vec![arc.center, arc.start, arc.end]);
     }
+    spline_end_points(sketch, id, at_end)
+}
+
+fn spline_end_points(
+    sketch: &Sketch2D,
+    id: SketchEntityId,
+    at_end: bool,
+) -> Result<Vec<SketchEntityId>, SketchError> {
     let spline = sketch.spline(id)?;
     let pts = spline.points();
     if spline.closed() || pts.len() < 3 {
@@ -210,11 +276,13 @@ fn curve_points(
             "smooth spline {id:?}: expected an open spline with at least 3 fit points"
         )));
     }
-    if at_end {
-        Ok(pts[pts.len() - 3..].to_vec())
-    } else {
-        Ok(pts[..3].to_vec())
-    }
+    // Each fit point changes the end of its curve; a control vertex changes only the near spans.
+    let shown = match (spline.kind(), at_end) {
+        (SketchSplineKind::Fit { .. }, _) => pts,
+        (SketchSplineKind::Control, true) => &pts[pts.len() - 3..],
+        (SketchSplineKind::Control, false) => &pts[..3],
+    };
+    Ok(shown.to_vec())
 }
 
 pub(super) fn equation_for(
@@ -230,20 +298,17 @@ pub(super) fn equation_for(
         curve_kind(sketch, curves[0], junction.at_end[0])?,
         curve_kind(sketch, curves[1], junction.at_end[1])?,
     ];
-    // A 3-point unhandled interpolation spline is a quadratic parabola with constant C'';
-    // forcing zero curvature against a line would collapse it into a straight line with no comb.
-    let line_with_three_point_spline = (sketch.line(curves[0]).is_ok()
-        && sketch
-            .spline(curves[1])
-            .is_ok_and(|s| s.points().len() == 3))
-        || (sketch.line(curves[1]).is_ok()
-            && sketch
-                .spline(curves[0])
-                .is_ok_and(|s| s.points().len() == 3));
     Ok(PlanarEquation::Smooth {
         kinds,
-        include_curvature: !line_with_three_point_spline,
+        include_curvature: !is_line_with_three_point_spline(sketch, curves),
+        gap: [0.0; 2],
     })
+}
+
+fn is_line_with_three_point_spline(sketch: &Sketch2D, curves: [SketchEntityId; 2]) -> bool {
+    let is_3pt = |id| sketch.spline(id).is_ok_and(|s| s.points().len() == 3);
+    (sketch.line(curves[0]).is_ok() && is_3pt(curves[1]))
+        || (sketch.line(curves[1]).is_ok() && is_3pt(curves[0]))
 }
 
 fn curve_kind(
@@ -260,36 +325,46 @@ fn curve_kind(
             counter_clockwise: arc.counter_clockwise,
         });
     }
-    let spline = sketch.spline(id)?;
-    let spacing = match spline.kind() {
+    Ok(spline_end_kind(sketch.spline(id)?, at_end))
+}
+
+fn spline_end_kind(spline: &super::SketchSpline2D, at_end: bool) -> SmoothCurveKind {
+    if spline.kind() == SketchSplineKind::Control {
+        return SmoothCurveKind::Control(ControlEnd::of_polygon(spline.points().len(), at_end));
+    }
+    SmoothCurveKind::Fit(FitEnd {
+        at_end,
+        points: spline.points().len(),
+        spacing: spline_spacing(spline.kind()),
+    })
+}
+
+fn spline_spacing(kind: SketchSplineKind) -> SmoothSplineSpacing {
+    match kind {
         SketchSplineKind::Fit {
             method: SPLINE_FIT_SMOOTH,
         } => SmoothSplineSpacing::Centripetal,
         SketchSplineKind::Fit {
             method: SPLINE_FIT_SWEET,
         } => SmoothSplineSpacing::Uniform,
-        SketchSplineKind::Fit {
-            method: SPLINE_FIT_CHORD,
-        }
-        | SketchSplineKind::Control
-        | SketchSplineKind::Fit { .. } => SmoothSplineSpacing::Chord,
-    };
-    Ok(SmoothCurveKind::Spline { at_end, spacing })
+        SketchSplineKind::Control | SketchSplineKind::Fit { .. } => SmoothSplineSpacing::Chord,
+    }
 }
 
 pub(super) fn smooth_residual(
     variables: &[DualNumber],
     kinds: [SmoothCurveKind; 2],
     include_curvature: bool,
+    gap: [f64; 2],
 ) -> Result<Vec<DualNumber>, ResidualError> {
     let split = kinds[0].width();
     let (t0, k0) = curve_kinematics(&variables[..split], kinds[0], true)?;
     let (t1, k1) = curve_kinematics(&variables[split..], kinds[1], false)?;
-    let angle = t0.cross(&t1)?.atan2(&t0.dot(&t1)?)?;
+    let angle = t0.cross(&t1)?.atan2(&t0.dot(&t1)?)?.shifted(-gap[0])?;
     if !include_curvature {
         return Ok(vec![angle]);
     }
-    let curvature_diff = k0.minus(&k1)?;
+    let curvature_diff = k0.minus(&k1)?.shifted(-gap[1])?;
     Ok(vec![angle, curvature_diff])
 }
 
@@ -304,9 +379,8 @@ fn curve_kinematics(
             at_end,
             counter_clockwise,
         } => arc_kinematics(vars, at_end, counter_clockwise, arriving),
-        SmoothCurveKind::Spline { at_end, spacing } => {
-            spline_kinematics(vars, at_end, spacing, arriving)
-        }
+        SmoothCurveKind::Fit(end) => end.kinematics(vars, arriving),
+        SmoothCurveKind::Control(end) => end.kinematics(vars, arriving),
     }
 }
 
@@ -331,9 +405,7 @@ fn arc_kinematics(
     counter_clockwise: bool,
     arriving: bool,
 ) -> Result<(DualVector<2>, DualNumber), ResidualError> {
-    let center = point(vars, 0)?;
-    let junction = point(vars, if at_end { 4 } else { 2 })?;
-    let radial = junction.minus(&center)?;
+    let radial = point(vars, if at_end { 4 } else { 2 })?.minus(&point(vars, 0)?)?;
     let radius = radial.length()?;
     let ur = unit_direction(&radial)?;
     let [ux, uy] = ur.components();
@@ -343,72 +415,18 @@ fn arc_kinematics(
         (uy.clone(), ux.negated()?, -1.0)
     };
     let k_nat = DualNumber::constant(sign)?.quotient(&radius)?;
-    let t_nat = DualVector::new([tx, ty])?;
-    if at_end == arriving {
-        Ok((t_nat, k_nat))
-    } else {
-        Ok((t_nat.scaled(-1.0)?, k_nat.negated()?))
-    }
+    orient_kinematics(DualVector::new([tx, ty])?, k_nat, at_end == arriving)
 }
 
-fn spline_kinematics(
-    vars: &[DualNumber],
-    at_end: bool,
-    spacing: SmoothSplineSpacing,
-    arriving: bool,
+fn orient_kinematics(
+    t_nat: DualVector<2>,
+    k_nat: DualNumber,
+    aligned: bool,
 ) -> Result<(DualVector<2>, DualNumber), ResidualError> {
-    let p0 = point(vars, 0)?;
-    let p1 = point(vars, 2)?;
-    let p2 = point(vars, 4)?;
-    let d01 = p1.minus(&p0)?;
-    let d12 = p2.minus(&p1)?;
-    let d02 = p2.minus(&p0)?;
-    let s = spline_middle_station(&d01, &d12, spacing)?;
-    let one = DualNumber::constant(1.0)?;
-    let one_minus_s = one.minus(&s)?;
-    let denom = s.product(&one_minus_s)?;
-    let d1 = if at_end {
-        let a = d12.product(&one.quotient(&denom)?)?;
-        let b = d02.product(&one_minus_s.quotient(&s)?)?;
-        a.minus(&b)?
-    } else {
-        let a = d01.product(&one.quotient(&denom)?)?;
-        let b = d02.product(&s.quotient(&one_minus_s)?)?;
-        a.minus(&b)?
-    };
-    let d2 = {
-        let a = d12.product(&one.quotient(&one_minus_s)?)?;
-        let b = d01.product(&one.quotient(&s)?)?;
-        a.minus(&b)?.scaled(2.0)?
-    };
-    let speed = d1.length()?;
-    let t_nat = unit_direction(&d1)?;
-    let speed_cubed = speed.product(&speed)?.product(&speed)?;
-    let k_nat = d1.cross(&d2)?.quotient(&speed_cubed)?;
-    if at_end == arriving {
+    if aligned {
         Ok((t_nat, k_nat))
     } else {
         Ok((t_nat.scaled(-1.0)?, k_nat.negated()?))
-    }
-}
-
-fn spline_middle_station(
-    d01: &DualVector<2>,
-    d12: &DualVector<2>,
-    spacing: SmoothSplineSpacing,
-) -> Result<DualNumber, ResidualError> {
-    match spacing {
-        SmoothSplineSpacing::Uniform => Ok(DualNumber::constant(0.5)?),
-        SmoothSplineSpacing::Chord => {
-            let h0 = d01.length()?;
-            let h1 = d12.length()?;
-            Ok(h0.quotient(&h0.plus(&h1)?)?)
-        }
-        SmoothSplineSpacing::Centripetal => {
-            let h0 = d01.length()?.sqrt()?;
-            let h1 = d12.length()?.sqrt()?;
-            Ok(h0.quotient(&h0.plus(&h1)?)?)
-        }
     }
 }
 

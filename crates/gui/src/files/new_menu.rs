@@ -23,6 +23,15 @@ impl GuiDocumentFiles {
         if hover {
             ui.open_popup(NEW_MENU);
         }
+        self.draw_new_menu_popup(ui, parent, position, new_bottom);
+    }
+    fn draw_new_menu_popup(
+        &mut self,
+        ui: &Ui,
+        parent: [[f32; 2]; 2],
+        position: [f32; 2],
+        new_bottom: f32,
+    ) {
         crate::widget_abi::next_window_position(ui, position);
         let Some(_menu) = ui.popup_menu(NEW_MENU) else {
             return;

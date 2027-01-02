@@ -69,16 +69,22 @@ impl PanelStore {
             }
             AddInPanelEvent::SelectionAdded { at } => self.add_selection(&at, selected),
             AddInPanelEvent::ReferenceRemoved { at, reference } => {
-                let mut refs = self.references(&at)?;
-                refs.retain(|known| *known != reference);
-                self.change_references(BY_USER, (&at.panel, &at.control), refs, "remove")
+                self.remove_reference(&at, &reference)
             }
-            AddInPanelEvent::ReferencesCleared { at } => {
-                self.change_references(BY_USER, (&at.panel, &at.control), Vec::new(), "remove")
-            }
+            AddInPanelEvent::ReferencesCleared { at } => self.clear_references(&at),
             AddInPanelEvent::WindowClosed { window } => self.set_visible(BY_USER, &window, false),
             other => self.answer_dialog(other),
         }
+    }
+
+    fn clear_references(&mut self, at: &AddInControlId) -> Result<(), Error> {
+        self.change_references(BY_USER, (&at.panel, &at.control), Vec::new(), "remove")
+    }
+
+    fn remove_reference(&mut self, at: &AddInControlId, reference: &str) -> Result<(), Error> {
+        let mut refs = self.references(at)?;
+        refs.retain(|known| known != reference);
+        self.change_references(BY_USER, (&at.panel, &at.control), refs, "remove")
     }
 
     fn answer_dialog(&mut self, event: AddInPanelEvent) -> Result<(), Error> {
@@ -137,11 +143,7 @@ impl PanelStore {
             AddInPanelEvent::ProgressCancelled { bar } => self.cancel_progress(bar),
             AddInPanelEvent::BalloonTipClicked { tip } => self.click_balloon_tip(tip),
             AddInPanelEvent::BalloonTipClosed { tip, suppressed } => {
-                self.close_balloon_tip(&tip)?;
-                if suppressed {
-                    self.memory.hidden_tips.insert(tip);
-                }
-                Ok(())
+                self.close_or_suppress_tip(tip, suppressed)
             }
             AddInPanelEvent::MessagesClosed => {
                 self.messages.open = false;
@@ -149,6 +151,14 @@ impl PanelStore {
             }
             other => self.answer_surface(other),
         }
+    }
+
+    fn close_or_suppress_tip(&mut self, tip: String, suppressed: bool) -> Result<(), Error> {
+        self.close_balloon_tip(&tip)?;
+        if suppressed {
+            self.memory.hidden_tips.insert(tip);
+        }
+        Ok(())
     }
 
     fn click_balloon_tip(&mut self, tip: String) -> Result<(), Error> {
@@ -224,28 +234,39 @@ impl PanelStore {
         selected: &[SelectionItem],
     ) -> Result<(), Error> {
         let place = (at.panel.as_str(), at.control.as_str());
-        let accepts = self.control(BY_USER, place)?.accepts.clone();
-        let accepts = accepts.unwrap_or_default();
+        let accepts = self
+            .control(BY_USER, place)?
+            .accepts
+            .clone()
+            .unwrap_or_default();
         let mut refs = self.references(at)?;
         let before = refs.len();
-        for item in selected {
-            let kind = json!(item.kind);
-            let fits = accepts.is_empty() || accepts.iter().any(|name| kind == name.as_str());
-            if fits && !refs.contains(&item.reference_key) {
-                refs.push(item.reference_key.clone());
-            }
-        }
+        append_accepted_refs(&mut refs, selected, &accepts);
         if refs.len() == before {
-            return Err(Error(format!(
-                "Select an object for the list first; it accepts {}.",
-                accepted_names(&accepts)
-            )));
+            return Err(no_accepted_selection(&accepts));
         }
         self.change_references(BY_USER, place, refs, "add")
     }
 
     pub(super) fn tell(&mut self, event: impl serde::Serialize) {
         self.events.push(json!(event));
+    }
+}
+
+fn no_accepted_selection(accepts: &[String]) -> Error {
+    let names = accepted_names(accepts);
+    Error(format!(
+        "Select an object for the list first; it accepts {names}."
+    ))
+}
+
+fn append_accepted_refs(refs: &mut Vec<String>, selected: &[SelectionItem], accepts: &[String]) {
+    for item in selected {
+        let kind = json!(item.kind);
+        let fits = accepts.is_empty() || accepts.iter().any(|name| kind == name.as_str());
+        if fits && !refs.contains(&item.reference_key) {
+            refs.push(item.reference_key.clone());
+        }
     }
 }
 

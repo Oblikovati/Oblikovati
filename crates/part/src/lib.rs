@@ -3,6 +3,7 @@
 //! `PartFeatureGraph`, lossless `.opd`/`.obk`/`.ipt` `PartCodec`, and single checkpointed
 //! Martensite `PartEvaluationService`.
 
+mod align_form;
 mod codec;
 mod compat_math;
 mod design_view;
@@ -11,11 +12,14 @@ mod document_editor;
 mod eval;
 mod eval_source;
 mod export_objects;
+mod exported_mesh;
 mod feature;
 mod features;
+mod inspection;
 mod ipart_author;
 mod ipart_factory;
 mod kernel;
+mod locators;
 mod model_state;
 mod origin_visibility;
 mod point_cloud;
@@ -23,9 +27,6 @@ mod prism_name;
 mod shape_generator;
 mod sketch_placement;
 mod sketch_projection;
-// The commands Surface.* and Freeform.* have no slice yet, and this is the only implementation of
-// their geometry. The parity check of #4308 decides which modules get a slice and which go.
-#[allow(dead_code, unused_imports)]
 mod surfacing;
 #[cfg(test)]
 mod tests;
@@ -39,9 +40,6 @@ mod vec3 {
 }
 mod dependency {
     pub(crate) use oblikovati_foundation::{DependencyError, DependencyGraph};
-}
-mod named_view {
-    pub(crate) use oblikovati_foundation::{NamedViewCamera, NamedViews};
 }
 mod quantity {
     pub(crate) use oblikovati_foundation::{Dimension, Quantity};
@@ -94,7 +92,7 @@ mod history {
 
 // --- Clean Bounded-Context Public Facade (40 items <= 40 ceiling, zero leaked Martensite handles) ---
 pub use codec::PartCodec;
-pub use design_view::{PartDesignViewSection, SectionPlaneSpec, SectionViewMode};
+pub use design_view::{PartDesignViewSection, SectionViewMode};
 pub use document::{PartDocument, PartFeatureGraph};
 pub use eval::{AssemblyBodySummary, EvaluatedPart, PartEvaluationService};
 pub use feature::{
@@ -103,10 +101,10 @@ pub use feature::{
     sketch_prism::{SketchDirectedCurve, SketchPrismSelection},
 };
 pub use features::{PartFeatureKind, PartFeatureSlice};
-pub use ipart_factory::IpartFactory;
 pub use kernel::{
-    DrawingProjectionFrame, MassRollup, NamedFaceMesh, PrismMeshOptions, PrismResolution,
-    PrismResolutionPolicy,
+    DisplayDetail, DrawingProjectionFrame, MassRollup, NamedFaceMesh, PrismMeshOptions,
+    PrismResolution, PrismResolutionPolicy,
 };
 pub use kernel::{ReferenceShape, SolidOverlap};
+pub use locators::ShownLocator;
 pub use origin_visibility::OriginItem;

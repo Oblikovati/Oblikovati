@@ -232,12 +232,9 @@ fn multi_face_project_to_surface_commits_cleanly_via_wire() {
 fn repl_empty_enter_preserves_sketch3d_panel_and_line3d_opens_line_panel() {
     let _guard = super::lock_gui_runtime();
     let mut rt = part_runtime("ReplLine3dPart");
-    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Bend, ToolLaunchMode::Create);
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(String::new()));
-    assert_eq!(
-        rt.active_sketch3d_panel(),
-        Some(Sketch3DPanelKind::Transform)
-    );
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Bend));
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine("LINE3D".into()));
     assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Line));
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(
@@ -310,12 +307,9 @@ fn empty_enter_after_prior_repl_command_preserves_open_sketch3d_panel() {
         "Create.Revolve".into(),
     ));
     let _ = rt.workspace_mut().escape_command_line();
-    rt.open_sketch3d_panel(Sketch3DPanelKind::Transform, ToolLaunchMode::Create);
+    rt.open_sketch3d_panel(Sketch3DPanelKind::Bend, ToolLaunchMode::Create);
     rt.handle_gui_event(&DeclarativeGuiEvent::SubmitCommandLine(String::new()));
-    assert_eq!(
-        rt.active_sketch3d_panel(),
-        Some(Sketch3DPanelKind::Transform)
-    );
+    assert_eq!(rt.active_sketch3d_panel(), Some(Sketch3DPanelKind::Bend));
     assert!(rt.shell().property_panel().is_open());
 }
 

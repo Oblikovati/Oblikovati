@@ -26,6 +26,12 @@ fn a_straight_line_cuts_through_and_a_half_line_ends_at_its_last_point() {
 }
 
 #[test]
+fn a_line_without_points_is_refused() {
+    let refused = legs(&[], "none").unwrap_err();
+    assert!(refused.contains("0 points"), "{refused}");
+}
+
+#[test]
 fn a_stepped_line_has_one_leg_on_each_side_of_its_step() {
     let line = stepped_line([-20.0, 5.0], [20.0, -4.0]);
     let expected = vec![

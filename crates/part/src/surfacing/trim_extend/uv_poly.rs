@@ -6,6 +6,12 @@ use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 
 pub(super) const DEDUP_TOL: f64 = 1e-7;
 
+/// The natural boundary of a patch in UV, counter-clockwise.
+pub(super) fn natural_uv_polygon(patch: &NurbsSurfacePatch) -> [[f64; 2]; 4] {
+    let ((u0, u1), (v0, v1)) = (patch.u_domain(), patch.v_domain());
+    [[u0, v0], [u1, v0], [u1, v1], [u0, v1]]
+}
+
 pub(super) fn subdivide_polygon(poly: &[[f64; 2]], patch: &NurbsSurfacePatch) -> Vec<[f64; 2]> {
     let (u0, u1) = patch.u_domain();
     let (v0, v1) = patch.v_domain();
@@ -56,21 +62,22 @@ pub(super) fn insert_cos_bridge(
     if cos_pts.len() < 2 {
         return;
     }
-    let i_exit = nearest_idx(cos_pts, exit_pt);
-    let i_entry = nearest_idx(cos_pts, entry_pt);
-    if i_exit == i_entry {
-        return;
-    }
-    let range: Vec<usize> = if i_exit < i_entry {
-        ((i_exit + 1)..i_entry).collect()
-    } else {
-        ((i_entry + 1)..i_exit).rev().collect()
-    };
-    for idx in range {
-        let pt = cos_pts[idx];
-        if point_in_polygon(pt, outer) {
-            push_dedup(out, pt);
+    let (a, b) = (
+        nearest_idx(cos_pts, exit_pt),
+        nearest_idx(cos_pts, entry_pt),
+    );
+    for i in bridge_indices(a, b) {
+        if point_in_polygon(cos_pts[i], outer) {
+            push_dedup(out, cos_pts[i]);
         }
+    }
+}
+
+fn bridge_indices(a: usize, b: usize) -> Vec<usize> {
+    if a < b {
+        ((a + 1)..b).collect()
+    } else {
+        ((b + 1)..a).rev().collect()
     }
 }
 
@@ -78,32 +85,27 @@ pub(super) fn insert_cos_bridge(
 /// clipping, clamping output coordinates to the domain and deduplicating consecutive vertices.
 pub(crate) fn clip_uv_polygon_to_domain(
     subject: &[[f64; 2]],
-    u_min: f64,
-    u_max: f64,
-    v_min: f64,
-    v_max: f64,
+    u0: f64,
+    u1: f64,
+    v0: f64,
+    v1: f64,
 ) -> Vec<[f64; 2]> {
-    let domain_ccw = [
-        [u_min, v_min],
-        [u_max, v_min],
-        [u_max, v_max],
-        [u_min, v_max],
-    ];
-    let raw = clip_polygon_convex_or_bbox(subject, &domain_ccw);
-    let mut out = Vec::with_capacity(raw.len());
-    for pt in raw {
-        let clamped = [pt[0].clamp(u_min, u_max), pt[1].clamp(v_min, v_max)];
-        push_dedup(&mut out, clamped);
+    let domain = [[u0, v0], [u1, v0], [u1, v1], [u0, v1]];
+    let mut out = Vec::new();
+    for pt in clip_polygon_convex_or_bbox(subject, &domain) {
+        push_dedup(&mut out, [pt[0].clamp(u0, u1), pt[1].clamp(v0, v1)]);
     }
-    if out.len() >= 2 && hypot2(out[0], *out.last().expect("non-empty")) <= DEDUP_TOL {
-        out.pop();
-    }
+    pop_closing_dup(&mut out);
     out
 }
 
-/// Clip a 2D UV polygon against the unit square `[0, 1] x [0, 1]` using Sutherland-Hodgman.
-pub fn clip_uv_polygon_to_unit_square(subject: &[[f64; 2]]) -> Vec<[f64; 2]> {
-    clip_uv_polygon_to_domain(subject, 0.0, 1.0, 0.0, 1.0)
+/// Remove the last vertex of a polygon when it repeats the first one.
+pub(super) fn pop_closing_dup(out: &mut Vec<[f64; 2]>) {
+    if let [first, .., last] = out.as_slice()
+        && hypot2(*first, *last) <= DEDUP_TOL
+    {
+        out.pop();
+    }
 }
 
 /// Return `true` when `poly` (assumed CCW) is convex.
@@ -134,29 +136,28 @@ pub(super) fn clip_polygon_convex_or_bbox(
         if output.is_empty() {
             break;
         }
-        let c1 = clip[i];
-        let c2 = clip[(i + 1) % m];
-        let input = std::mem::take(&mut output);
-        let k = input.len();
-        for j in 0..k {
-            let s = input[j];
-            let e = input[(j + 1) % k];
-            let s_in = cross_2d(c1, c2, s) >= -crate::tolerances::STRICT_GEOMETRIC_TOL;
-            let e_in = cross_2d(c1, c2, e) >= -crate::tolerances::STRICT_GEOMETRIC_TOL;
-            if e_in {
-                if !s_in && let Some(pt) = intersect_line_seg(s, e, c1, c2) {
-                    push_dedup(&mut output, pt);
-                }
-                push_dedup(&mut output, e);
-            } else if s_in && let Some(pt) = intersect_line_seg(s, e, c1, c2) {
-                push_dedup(&mut output, pt);
+        output = clip_against_edge(&output, clip[i], clip[(i + 1) % m]);
+    }
+    pop_closing_dup(&mut output);
+    output
+}
+
+fn clip_against_edge(input: &[[f64; 2]], c1: [f64; 2], c2: [f64; 2]) -> Vec<[f64; 2]> {
+    let tol = -crate::tolerances::STRICT_GEOMETRIC_TOL;
+    let mut out = Vec::with_capacity(input.len());
+    for j in 0..input.len() {
+        let (s, e) = (input[j], input[(j + 1) % input.len()]);
+        let (s_in, e_in) = (cross_2d(c1, c2, s) >= tol, cross_2d(c1, c2, e) >= tol);
+        if e_in {
+            if !s_in && let Some(pt) = intersect_line_seg(s, e, c1, c2) {
+                push_dedup(&mut out, pt);
             }
+            push_dedup(&mut out, e);
+        } else if s_in && let Some(pt) = intersect_line_seg(s, e, c1, c2) {
+            push_dedup(&mut out, pt);
         }
     }
-    if output.len() >= 2 && hypot2(output[0], *output.last().expect("non-empty")) <= DEDUP_TOL {
-        output.pop();
-    }
-    output
+    out
 }
 
 fn cross_2d(a: [f64; 2], b: [f64; 2], c: [f64; 2]) -> f64 {
@@ -185,7 +186,7 @@ pub(super) fn filter_holes_inside(
         .collect()
 }
 
-pub(super) fn point_in_polygon(pt: [f64; 2], poly: &[[f64; 2]]) -> bool {
+pub(crate) fn point_in_polygon(pt: [f64; 2], poly: &[[f64; 2]]) -> bool {
     let mut inside = false;
     let n = poly.len();
     let mut j = n.saturating_sub(1);
@@ -226,7 +227,7 @@ pub(super) fn is_closed_uv_curve(pts: &[[f64; 2]], patch: &NurbsSurfacePatch) ->
         .hypot(v1 - v0)
         .max(crate::tolerances::DIRECTION_TOL);
     let tol = (1e-3 * diag).max(1e-4);
-    pts.len() >= 4 && hypot2(pts[0], *pts.last().expect("non-empty")) <= tol
+    matches!(pts, [first, _, .., _, last] if hypot2(*first, *last) <= tol)
 }
 
 fn nearest_idx(pts: &[[f64; 2]], target: [f64; 2]) -> usize {

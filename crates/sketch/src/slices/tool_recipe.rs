@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the user gave to one 2D sketch tool: picks and typed values, before evaluation.
 
-use super::{SketchToolKind, tool_direction::typed_end, tool_fields::fields_for};
+use super::{
+    SketchToolKind, chamfer_shape::first_switches, offset_stage::first_offset_switches,
+    tool_direction::typed_end, tool_fields::fields_for,
+};
 use crate::sketch::{Sketch2D, SketchEntityId};
 use oblikovati_command_core::PanelValue;
 use oblikovati_foundation::{Dimension, DomainError};
@@ -59,6 +62,9 @@ pub struct SketchToolRecipe {
     /// The next pick of a line chain ends a tangent arc.
     #[serde(default)]
     pub arc: bool,
+    /// Mirror replaces the selected geometry with a self-symmetric copy across the mirror line.
+    #[serde(default)]
+    pub self_symmetric: bool,
     /// The corners of a line chain that are in the sketch already, as `"#id"`. The next segment
     /// starts at the last one.
     #[serde(default)]
@@ -111,19 +117,18 @@ pub(super) struct ToolEntity {
 impl SketchToolRecipe {
     /// A recipe without picks; each field has its default.
     pub(crate) fn new(kind: SketchToolKind) -> Self {
-        let default =
-            |field: &super::tool_fields::ToolField| (field.id.into(), field.default.into());
         Self {
             kind,
             points: Vec::new(),
             entities: Vec::new(),
-            fields: fields_for(kind).iter().map(default).collect(),
+            fields: default_tool_fields(kind),
             construction: false,
             closed: false,
             circumscribed: false,
             center_point: false,
             copy: false,
             arc: false,
+            self_symmetric: false,
             chain: Vec::new(),
         }
     }
@@ -148,6 +153,7 @@ impl SketchToolRecipe {
             ("center_point", PanelValue::Toggle(on)) => self.center_point = *on,
             ("copy", PanelValue::Toggle(on)) => self.copy = *on,
             ("arc", PanelValue::Toggle(on)) => self.arc = *on,
+            ("self_symmetric", PanelValue::Toggle(on)) => self.self_symmetric = *on,
             (_, PanelValue::Expression(raw) | PanelValue::Text(raw) | PanelValue::Choice(raw)) => {
                 self.fields.insert(id.into(), raw.clone());
             }
@@ -162,14 +168,18 @@ impl SketchToolRecipe {
             .iter()
             .map(|(id, raw)| (id.clone(), PanelValue::Text(raw.clone())))
             .collect();
-        let lists = [
+        for (id, items) in [
             ("points", &self.points),
             ("entities", &self.entities),
             (CHAIN, &self.chain),
-        ];
-        for (id, items) in lists {
+        ] {
             values.insert(id.into(), PanelValue::Selection(items.clone()));
         }
+        self.insert_toggles(&mut values);
+        values
+    }
+
+    fn insert_toggles(&self, values: &mut BTreeMap<String, PanelValue>) {
         for (id, on) in [
             ("construction", self.construction),
             ("closed", self.closed),
@@ -177,10 +187,10 @@ impl SketchToolRecipe {
             ("center_point", self.center_point),
             ("copy", self.copy),
             ("arc", self.arc),
+            ("self_symmetric", self.self_symmetric),
         ] {
             values.insert(id.into(), PanelValue::Toggle(on));
         }
-        values
     }
 
     /// The text of a field without spaces at its ends; empty when the user gave nothing.
@@ -242,6 +252,7 @@ impl SketchToolRecipe {
             resolved.push(self.resolve_point(raw, before, sketch, sheet)?);
         }
         super::tool_direction::aim_second_point(self, &mut resolved, sheet)?;
+        super::tool_arc::bend_center_arc(self, &mut resolved, sheet)?;
         self.join_chain_start(&mut resolved, sketch)?;
         Ok(resolved)
     }
@@ -265,7 +276,7 @@ impl SketchToolRecipe {
         Ok(())
     }
 
-    fn resolve_point(
+    pub(super) fn resolve_point(
         &self,
         raw: &str,
         before: Option<[f64; 2]>,
@@ -273,41 +284,66 @@ impl SketchToolRecipe {
         sheet: &ParameterSheet,
     ) -> Result<ToolPoint, DomainError> {
         if let Some(end) = raw.strip_prefix(TANGENT_ARC) {
-            return Ok(ToolPoint {
-                ends_arc: true,
-                ..self.resolve_point(end, before, sketch, sheet)?
-            });
+            return self.resolve_tangent_arc_point(end, before, sketch, sheet);
         }
-        let (toward, typed) = typed_parts(raw);
-        if toward != raw {
-            let picked = self.resolve_point(toward, before, sketch, sheet)?;
-            return self.at_typed_sizes(picked, before, typed, sheet);
+        if let Some(end) = self.resolve_typed_end(raw, before, sketch, sheet)? {
+            return Ok(end);
         }
+        self.resolve_tagged_point(raw, sketch, sheet)?
+            .map_or_else(|| self.resolve_plain_point(raw, before, sheet), Ok)
+    }
+
+    fn resolve_tangent_arc_point(
+        &self,
+        end: &str,
+        before: Option<[f64; 2]>,
+        sketch: &Sketch2D,
+        sheet: &ParameterSheet,
+    ) -> Result<ToolPoint, DomainError> {
+        let mut pt = self.resolve_point(end, before, sketch, sheet)?;
+        pt.ends_arc = true;
+        Ok(pt)
+    }
+
+    fn resolve_tagged_point(
+        &self,
+        raw: &str,
+        sketch: &Sketch2D,
+        sheet: &ParameterSheet,
+    ) -> Result<Option<ToolPoint>, DomainError> {
         if let Some((position, curve)) = raw.split_once(ON_CURVE) {
-            let curve = Some(self.entity_id(curve)?);
-            let at = self.position(position, sheet)?;
-            return Ok(ToolPoint {
-                curve,
-                ..ToolPoint::exact(at)
-            });
+            let mut pt = ToolPoint::exact(self.position(position, sheet)?);
+            pt.curve = Some(self.entity_id(curve)?);
+            return Ok(Some(pt));
         }
         if let Some(position) = raw.strip_prefix(MOUSE_POSITION) {
-            return Ok(ToolPoint {
-                freedom: Freedom::Free,
-                ..ToolPoint::exact(self.position(position, sheet)?)
-            });
+            let mut pt = ToolPoint::exact(self.position(position, sheet)?);
+            pt.freedom = Freedom::Free;
+            return Ok(Some(pt));
         }
-        if let Some(id) = raw.strip_prefix('#') {
-            let id = self.entity_id(id)?;
-            let at = sketch
-                .point(id)
-                .map_err(crate::sketch::SketchError::into_domain_error)?
-                .position;
-            return Ok(ToolPoint {
-                owned: Some(id),
-                ..ToolPoint::exact(at)
-            });
-        }
+        raw.strip_prefix('#')
+            .map(|id| self.resolve_entity_point(id, sketch))
+            .transpose()
+    }
+
+    fn resolve_entity_point(&self, id: &str, sketch: &Sketch2D) -> Result<ToolPoint, DomainError> {
+        let id = self.entity_id(id)?;
+        let at = sketch
+            .point(id)
+            .map_err(crate::sketch::SketchError::into_domain_error)?
+            .position;
+        Ok(ToolPoint {
+            owned: Some(id),
+            ..ToolPoint::exact(at)
+        })
+    }
+
+    fn resolve_plain_point(
+        &self,
+        raw: &str,
+        before: Option<[f64; 2]>,
+        sheet: &ParameterSheet,
+    ) -> Result<ToolPoint, DomainError> {
         let at = match raw.strip_prefix('@') {
             Some(offset) => {
                 let before = before.unwrap_or([0.0, 0.0]);
@@ -320,24 +356,16 @@ impl SketchToolRecipe {
     }
 
     /// The end of a line with typed sizes; the pick gives only the size that is not typed.
-    fn at_typed_sizes(
+    pub(super) fn at_typed_sizes(
         &self,
         picked: ToolPoint,
         before: Option<[f64; 2]>,
         [length, angle]: [Option<&str>; 2],
         sheet: &ParameterSheet,
     ) -> Result<ToolPoint, DomainError> {
-        let value = |raw: Option<&str>, dimension| {
-            let subject = format!("{:?} {dimension:?}", self.kind);
-            raw.map(|raw| evaluate(sheet, raw, dimension, &subject))
-                .transpose()
-        };
-        let (length, angle) = (
-            value(length, Dimension::Length)?,
-            value(angle, Dimension::Angle)?,
-        );
+        let length = self.eval_typed_dim(length, Dimension::Length, sheet)?;
+        let angle = self.eval_typed_dim(angle, Dimension::Angle, sheet)?;
         let freedom = match picked.freedom {
-            // The mouse gives no direction when the user typed the angle.
             Freedom::Free if angle.is_none() => Freedom::AtLength,
             Freedom::Free => Freedom::Exact,
             other => other,
@@ -347,6 +375,17 @@ impl SketchToolRecipe {
             freedom,
             ..ToolPoint::exact(typed_end(self, ends, [length, angle])?)
         })
+    }
+
+    fn eval_typed_dim(
+        &self,
+        raw: Option<&str>,
+        dimension: Dimension,
+        sheet: &ParameterSheet,
+    ) -> Result<Option<f64>, DomainError> {
+        let subject = format!("{:?} {dimension:?}", self.kind);
+        raw.map(|raw| evaluate(sheet, raw, dimension, &subject))
+            .transpose()
     }
 
     /// The point at `length` from `start` in the direction of `toward`.
@@ -366,7 +405,11 @@ impl SketchToolRecipe {
         Ok([start[0] + offset[0] * share, start[1] + offset[1] * share])
     }
 
-    fn position(&self, raw: &str, sheet: &ParameterSheet) -> Result<[f64; 2], DomainError> {
+    pub(super) fn position(
+        &self,
+        raw: &str,
+        sheet: &ParameterSheet,
+    ) -> Result<[f64; 2], DomainError> {
         let (x, y) = raw
             .split_once(',')
             .ok_or_else(|| self.refused(&format!("a point \"x,y\", got {raw:?}")))?;
@@ -393,7 +436,7 @@ impl SketchToolRecipe {
         self.entities.iter().map(resolve).collect()
     }
 
-    fn entity_id(&self, raw: &str) -> Result<SketchEntityId, DomainError> {
+    pub(super) fn entity_id(&self, raw: &str) -> Result<SketchEntityId, DomainError> {
         raw.trim()
             .parse::<u64>()
             .map(SketchEntityId)
@@ -419,6 +462,15 @@ pub(super) fn typed_parts(raw: &str) -> (&str, [Option<&str>; 2]) {
         Some((pick, length)) => (pick, [Some(length), angle]),
         None => (rest, [None, angle]),
     }
+}
+
+pub(super) fn default_tool_fields(kind: SketchToolKind) -> BTreeMap<String, String> {
+    let fields = fields_for(kind).iter();
+    fields
+        .map(|field| (field.id.into(), field.default.into()))
+        .chain(first_switches(kind))
+        .chain(first_offset_switches(kind))
+        .collect()
 }
 
 fn evaluate(

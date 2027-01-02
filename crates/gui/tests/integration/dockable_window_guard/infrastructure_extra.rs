@@ -12,8 +12,6 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     // 2D Sketch transient modals, pickers, diagnostics, and mini-toolbars.
     ("sketch_delete.rs", "modal:DELETE_SKETCH_TITLE"),
     // Compact non-modal viewport display overlay bar for surfacing HUD toggles (#4248, #4260).
-    // Embedded declarative Customize dialog hosted inside GuiFrameEngine (#4326).
-    ("declarative/engine_host.rs", "Customize Commands"),
     // The open drawing sheet fills the view, or a window of the desktop that has only the sheet.
     (
         "application/document-creation/workspaces.rs",
@@ -22,6 +20,8 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     ("declarative/detached_drawing.rs", "##detached-drawing"),
     // Cards and notices at a fixed place of the view, without a title bar (#4389, #4411).
     ("declarative/viewport_legends.rs", "<dynamic>"),
+    // The bar with the feature and its source sketch (feature-properties:156, #4405).
+    ("declarative/source_breadcrumb.rs", "BAR"),
     ("declarative/addin_panels/mini_toolbar.rs", "<dynamic>"),
     ("declarative/addin_panels/notices.rs", "name"),
     // An add-in pane is a fixed tab of the browser column; the add-in closes it, not the user.
@@ -31,6 +31,40 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     ("declarative/addin_panels/front_modal.rs", "modal:old"),
     // The list of items below the pointer closes after one choice.
     ("declarative/select_other.rs", "WINDOW"),
+    // The pages of Sketch Doctor wait for one answer. They stand at the left border, because the
+    // user must see the marked curves (#4430).
+    (
+        "declarative/operation_dialogs/sketch_doctor.rs",
+        "modal:title",
+    ),
+    // The message about a refused value of the Geometry-Text window (#4430).
+    (
+        "declarative/operation_dialogs/format_text/path_text/follow_fields.rs",
+        "modal:NOTICE",
+    ),
+    // The file window of a sketch image waits for one answer. The properties stay in front until
+    // the user accepts them, because each of their controls changes the image (#4430).
+    (
+        "declarative/operation_dialogs/file_chooser.rs",
+        "modal:self.title",
+    ),
+    (
+        "declarative/operation_dialogs/sketch_image/properties.rs",
+        "modal:WINDOW",
+    ),
+    // The windows of an import wait for one answer before the sketch changes (#4430).
+    (
+        "declarative/operation_dialogs/sketch_import/mod.rs",
+        "modal:REFUSED",
+    ),
+    (
+        "declarative/operation_dialogs/sketch_import/point_options.rs",
+        "modal:WINDOW",
+    ),
+    (
+        "declarative/operation_dialogs/sketch_import/drawing_options.rs",
+        "modal:WINDOW",
+    ),
     // The question about unapplied changes and the picture chooser wait for one answer (#4429).
     (
         "declarative/operation_dialogs/appearance/picture_chooser.rs",
@@ -39,6 +73,11 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     (
         "declarative/operation_dialogs/appearance/question.rs",
         "modal:QUESTION",
+    ),
+    // The new name of an appearance waits for OK or Cancel.
+    (
+        "declarative/operation_dialogs/appearance/rename.rs",
+        "modal:TITLE",
     ),
     // Questions, warnings, and choosers of the assembly wait for one answer (#4433).
     (
@@ -61,6 +100,10 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
     (
         "declarative/operation_dialogs/sheet_notice.rs",
         "modal:title",
+    ),
+    (
+        "declarative/operation_dialogs/close_loop_notice.rs",
+        "modal:TITLE",
     ),
     (
         "declarative/operation_dialogs/suppression_notice.rs",
@@ -102,6 +145,10 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "modal:TITLE",
     ),
     (
+        "declarative/operation_dialogs/spline_tension.rs",
+        "modal:TITLE",
+    ),
+    (
         "declarative/operation_dialogs/simplify_window/mod.rs",
         "modal:Simplify",
     ),
@@ -109,4 +156,6 @@ pub(super) const INFRASTRUCTURE_EXTRA: &[(&str, &str)] = &[
         "declarative/operation_dialogs/style_editor.rs",
         "modal:NEW_STYLE",
     ),
+    // A panel stays behind the warning about a value that is not possible.
+    ("declarative/property_panel/left_field.rs", "modal:title"),
 ];

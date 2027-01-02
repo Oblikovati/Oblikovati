@@ -2,10 +2,27 @@
 //! First-class Part `SurfacingFeature` definition, strict `.opd` recipe, and evaluation inputs
 //! (Milestone M49 Steps 2, 6B-1, 7B; #4251, #4252, #4253, #4254, #4257, #4261).
 
+mod aligned_pair;
 pub mod analytic_promote;
+mod analytic_promote_sketch;
+mod attach;
+mod cage_combine;
+mod cage_edit;
+mod cage_revolve;
+mod cage_thicken;
+mod cage_tool;
+mod checked_body;
+mod contour_sections;
+mod curve_edit_recipe;
+mod curve_kind;
+mod curve_parents;
+mod curve_projection;
 mod curve_shapes;
 pub mod cv_sculpt;
+mod cv_sculpt_symmetry;
 mod definition;
+mod detach;
+mod edited_surface;
 mod eval;
 mod eval_ext;
 mod eval_helpers;
@@ -14,21 +31,36 @@ mod eval_mesh_edit;
 mod eval_ops;
 mod eval_ops_prim;
 mod eval_primitives;
+mod eval_rail;
+mod keypoint_form;
+pub(crate) use eval_rail::rail_side;
 mod eval_square;
 mod freeform_grid;
 mod freeform_promote;
+mod implied_symmetry;
 pub mod inputs;
 mod inputs_face_key;
 mod inputs_resolve;
 pub mod kinds;
+mod live_inputs;
+mod mesh_kinds;
+mod mesh_sizes;
 mod network;
+mod object_copy;
+mod parameter_links;
+mod replacement_chain;
 mod resolve;
 mod resolve_boundary;
 mod resolve_curve_tools;
 mod resolve_curves;
 mod resolve_mesh_subd;
+mod resolve_offset;
 mod resolve_params;
+mod resolve_pieces;
+mod side_outputs;
 mod sketch_curves;
+mod stored_plane;
+mod surface_curve;
 #[cfg(test)]
 mod tests;
 #[cfg(test)]
@@ -37,14 +69,30 @@ mod tests_ext;
 mod tests_mesh_square;
 #[cfg(test)]
 mod tests_s1_s28;
+mod trim_tool;
 
+pub(crate) use cage_combine::MirrorSource;
+pub use cage_combine::{CageBridge, CageMirror};
+pub use cage_edit::CageEdit;
+pub use cage_revolve::CageRevolve;
+pub use cage_thicken::CageThicken;
+pub(crate) use cage_thicken::{cage_of_feature, source_cage};
+pub use cage_tool::{CagePick, CageTool, CageToolUse};
+pub use contour_sections::{SectionCurve, SectionPlanes};
+pub(crate) use contour_sections::{section_plane, sectioned_surfaces};
+pub use curve_edit_recipe::CurveEditRecipe;
+pub use curve_kind::SurfacingCurveKind;
+pub use curve_parents::CurveParents;
+pub use curve_projection::{CurveProjection, ProjectionVector};
 pub use curve_shapes::KeypointShape;
-pub use cv_sculpt::{CvSculptOffset, local_cv_uvn_frame};
+pub use cv_sculpt::{CvSculptOffset, CvSculptReach, local_cv_uvn_frame};
 pub use definition::{
     ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingFeatureRecipe,
 };
+pub use detach::DetachRecipe;
 pub(crate) use eval_helpers::to_edge_side;
-pub(crate) use freeform_grid::grid_cage;
+pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL, edited_mesh, reduced_mesh};
+pub(crate) use freeform_grid::{GridSpacing, grid_cage};
 pub use freeform_promote::freeform_to_subd_cage;
 #[cfg(test)]
 pub use inputs::resolve_surface_body_ref;
@@ -52,27 +100,40 @@ pub use inputs::{
     SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref, resolve_surface_ref,
     resolve_work_plane_ref,
 };
+pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
+pub use keypoint_form::KeypointForm;
 pub use kinds::{
-    CurveEditRecipe, CurveSnapAt, CurveSnapRecipe, MeshFeatureOptions, SquareBoundaryConstraint,
-    SquareBoundaryCurveSegment, SquareBoundaryOptions, SurfacingCurveKind, SurfacingDeformKind,
-    SurfacingEvalOptions, SurfacingMeshKind,
+    CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
+    SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
 };
+pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
+pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 pub(crate) use network::join_profile;
+pub(crate) use object_copy::{copy_operation, object_body};
+pub(crate) use replacement_chain::current_body;
 #[cfg(test)]
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve::orient_square_quad_curves;
-pub(crate) use resolve_mesh_subd::{mesh_of_body, patch_to_triangle_mesh};
-pub(crate) use sketch_curves::sketch2d_curves;
+pub(crate) use resolve_mesh_subd::{CageTuple, faceted_mesh, mesh_of_body, patch_to_triangle_mesh};
+pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
+pub use side_outputs::{OutputRole, SideOutput};
+pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
+pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
+pub use trim_tool::SurfaceTrimTool;
 
 use crate::feature::non_parametric_base::BrepBodyModel;
-use crate::surfacing::align_rebuild::AlignSurfaceOptions;
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
-use crate::surfacing::mesh::TriangleMesh;
-use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, SkinOptions};
-use crate::surfacing::symmetry::SurfaceBoundaryEdge;
-use crate::surfacing::trim_extend::{ExtendMode, TrimKeepRegion};
-use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
+use crate::surfacing::primary_surfaces::{
+    NurbsSurfacePatch, RevolveTurn, SkinOptions, SquareFill, rail::RailShape,
+};
+use crate::surfacing::{
+    ContinuityOrder, NurbsCurve3D,
+    align_rebuild::AlignSurfaceOptions,
+    mesh::TriangleMesh,
+    symmetry::SurfaceBoundaryEdge,
+    trim_extend::{ExtendMode, TrimKeepRegion},
+};
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 
@@ -80,28 +141,6 @@ use kinds::{
     default_edge_influence, default_fair_iterations, default_lock_boundary, default_planarity_tol,
     default_subd_levels, default_true, is_default_edge_influence, is_true, is_zero_f64, is_zero_u8,
 };
-
-/// Trimming boundary tool for a first-class `TrimSurface` feature.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(
-    tag = "kind",
-    content = "params",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase",
-    deny_unknown_fields
-)]
-pub enum SurfaceTrimTool {
-    /// Trim by a closed 2D UV polygon loop in the surface's natural domain.
-    UvLoop { uv_loop: Vec<[f64; 2]> },
-    /// Trim by projecting a 3D NURBS curve onto the surface (along `direction` or closest-point).
-    Curve3D {
-        curve: NurbsCurve3D,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        direction: Option<[f64; 3]>,
-    },
-    /// Trim by intersecting the surface with an analytic plane `(origin, normal)`.
-    Plane { origin: [f64; 3], normal: [f64; 3] },
-}
 
 /// JSON-safe undirected edge crease entry for a first-class `SubdSurface` recipe.
 #[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
@@ -136,6 +175,9 @@ pub enum SurfacingOperation {
     },
     Rail {
         profile: NurbsCurve3D,
+        /// The generation curves after `profile`, in their order along the rails.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        more_profiles: Vec<NurbsCurve3D>,
         rail_1: NurbsCurve3D,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         rail_2: Option<NurbsCurve3D>,
@@ -145,6 +187,8 @@ pub enum SurfacingOperation {
         continuity: Option<ContinuityOrder>,
         #[serde(default, skip_serializing_if = "std::ops::Not::not")]
         parallel: bool,
+        #[serde(default, skip_serializing_if = "RailShape::is_plain")]
+        shape: RailShape,
     },
     Square {
         c0: NurbsCurve3D,
@@ -155,12 +199,17 @@ pub enum SurfacingOperation {
         crown: f64,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         boundary_continuity: Option<ContinuityOrder>,
+        #[serde(default, skip_serializing_if = "SquareFill::is_plain")]
+        fill: SquareFill,
     },
     Revolve {
         profile: NurbsCurve3D,
         axis_origin: [f64; 3],
         axis_dir: [f64; 3],
         angle_rad: f64,
+        /// A file from before has no options, and keeps its surface.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        turn: Option<RevolveTurn>,
     },
     PrimitivePlane {
         origin: [f64; 3],
@@ -196,6 +245,9 @@ pub enum SurfacingOperation {
         spans: Option<usize>,
         #[serde(default, skip_serializing_if = "Option::is_none")]
         sweep: Option<f64>,
+        /// Six patches without a pole in place of one surface with two poles.
+        #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+        no_poles: bool,
     },
     PrimitiveCone {
         origin: [f64; 3],
@@ -234,13 +286,31 @@ pub enum SurfacingOperation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         spans: Option<usize>,
     },
+    /// A curve that the user draws on a surface.
+    CurveOnSurface {
+        shape: SurfaceCurveShape,
+        curve: NurbsCurve3D,
+        /// The largest distance in cm between the curve and the surface.
+        max_distance: f64,
+    },
+    /// The section curves of surfaces at parallel planes.
+    ContourSections {
+        planes: SectionPlanes,
+        curves: Vec<SectionCurve>,
+    },
     SetPlanar {
         boundary: NurbsCurve3D,
+        /// The other closed loops: holes, islands in holes, and surfaces beside the first one.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        more_loops: Vec<NurbsCurve3D>,
         #[serde(default = "default_planarity_tol")]
         planarity_tol: f64,
     },
     SurfaceOffset {
         base_surface: NurbsSurfacePatch,
+        /// The trimmed source face as a sheet. A source without an effective trim has none.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        base_body: Option<Box<BrepBodyModel>>,
         distance: f64,
     },
     FreeformBlend {
@@ -289,6 +359,41 @@ pub enum SurfacingOperation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         options: Option<AlignSurfaceOptions>,
     },
+    /// A surface that continues in its image at a symmetry plane.
+    SymmetryPlaneAlign {
+        base_surface: NurbsSurfacePatch,
+        align: crate::surfacing::align_rebuild::SymmetryAlign,
+    },
+    /// A free curve that continues in its image at a symmetry plane.
+    SymmetryAlignCurve {
+        base_curve: NurbsCurve3D,
+        /// The end to align. Without a value it is the end that is nearest to the plane.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        end: Option<crate::surfacing::blend_curve::CurveEnd>,
+        align: crate::surfacing::align_rebuild::SymmetryAlign,
+    },
+    /// The body of another object at a place of its own.
+    PlacedCopy {
+        body: Box<BrepBodyModel>,
+        placement: crate::surfacing::object_placement::ObjectPlacement,
+    },
+    /// An object with another size in its place, about `pivot`. It replaces its source.
+    ScaledObject {
+        body: Box<BrepBodyModel>,
+        placement: crate::surfacing::object_placement::ObjectPlacement,
+        pivot: [f64; 3],
+        /// The place of the turn when it is not the place of the scale.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        rotate_pivot: Option<[f64; 3]>,
+        /// The construction plane that was active; without it the axes of the part.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        axes: Option<crate::surfacing::object_change::ScaleAxes>,
+    },
+    /// The same surface with other directions of U and V.
+    ReverseUv {
+        base_surface: NurbsSurfacePatch,
+        change: crate::surfacing::uv_directions::UvChange,
+    },
     RebuildSurface {
         base_surface: NurbsSurfacePatch,
         u_degree: usize,
@@ -331,6 +436,15 @@ pub enum SurfacingOperation {
         kind: SurfacingCurveKind,
         curve: NurbsCurve3D,
     },
+    /// The projections of one curve. A closed target can have several of them.
+    ProjectedCurves {
+        curves: Vec<NurbsCurve3D>,
+        /// The curves belong to the surface, and are not free curves in space.
+        on_surface: bool,
+        /// The face of each curve, which gives its key. A file from before #4405 has none.
+        #[serde(default, skip_serializing_if = "Vec::is_empty")]
+        parents: Vec<CurveParents>,
+    },
     DeformSurface {
         kind: SurfacingDeformKind,
         base_surface: NurbsSurfacePatch,
@@ -356,10 +470,19 @@ pub enum SurfacingOperation {
         iterations: u32,
         #[serde(default)]
         factor: f64,
+        #[serde(default, skip_serializing_if = "MeshToolInputs::is_empty")]
+        inputs: MeshToolInputs,
     },
     CvSculpt {
         base_surface: NurbsSurfacePatch,
         #[serde(default, skip_serializing_if = "Vec::is_empty")]
         offsets: Vec<CvSculptOffset>,
+        /// How the vertices near each moved one follow it. Without it only the vertices in
+        /// `offsets` move.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        falloff: Option<CvSculptReach>,
+        /// The other side of this plane gets the same moves.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        symmetry: Option<crate::surfacing::SymmetryPlane>,
     },
 }

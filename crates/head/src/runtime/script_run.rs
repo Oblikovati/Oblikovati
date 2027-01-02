@@ -43,12 +43,20 @@ pub(super) fn run<F: DocumentFiles>(
     let mut execution = engine.start(program).map_err(|cause| refused(&cause))?;
     let mut output = Vec::new();
     let outcome = execution.wait(&OneProgram(host), &mut output);
+    encode_script_reply(outcome, &output, started)
+}
+
+fn encode_script_reply(
+    outcome: Result<oblikovati_script::ScriptReport, String>,
+    output: &[u8],
+    started: Instant,
+) -> Result<Vec<u8>, Error> {
     let (ops, error) = match outcome {
         Ok(report) => (report.instructions, String::new()),
         Err(cause) => (0, cause),
     };
     encode_wire_reply(&ScriptRunResult {
-        output: String::from_utf8_lossy(&output).into_owned(),
+        output: String::from_utf8_lossy(output).into_owned(),
         error,
         duration_ms: i64::try_from(started.elapsed().as_millis()).unwrap_or(i64::MAX),
         ops,

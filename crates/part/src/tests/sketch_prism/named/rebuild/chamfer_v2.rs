@@ -158,7 +158,7 @@ fn chamfer_v2_modes_and_partial_edge_exact_volume() {
         .unwrap();
     let expected_p = base_vol - 0.5 * 0.1 * 0.1 * partial_len;
     assert!(
-        (p_vol - expected_p).abs() < 1e-3,
+        (p_vol - expected_p).abs() < 1e-6,
         "partial volume {p_vol} vs expected {expected_p}"
     );
 }

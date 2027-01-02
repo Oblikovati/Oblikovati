@@ -334,7 +334,11 @@ fn an_unwrap_of_a_plane_and_of_a_cylinder_keeps_the_area() {
         let face = cylinder_face(&mut part, 2.0);
         part.panel(
             Kind::Unwrap,
-            &[("face", selected([&face])), ("alignment", chosen("XZ"))],
+            &[
+                ("face", selected([&face])),
+                ("alignment", chosen("XZ")),
+                ("auto_face_chain", OFF),
+            ],
         );
         let area = flat_area(&mut part);
         assert!((area - 4.0 * PI * full).abs() < 1e-6, "{angle}: {area}");
@@ -372,7 +376,7 @@ fn an_unwrap_refuses_a_face_that_it_cannot_unfold() {
     let ring = part.face([0.0, 0.0, 0.0], [0.0, -1.0, 0.0]);
     part.assert_panel_refused(
         Kind::Unwrap,
-        &[("face", selected([&ring]))],
+        &[("face", selected([&ring])), ("auto_face_chain", OFF)],
         "2 boundary loops",
     );
     let key = ring.trim_start_matches("face:").to_owned();
@@ -411,12 +415,12 @@ fn an_unwrap_of_an_old_file_names_the_option_that_it_cannot_do() {
         panic!("{:?}", part.last());
     };
     let mut recipe = unwrap.recipe();
-    recipe.auto_face_chain = true;
+    recipe.seam_edges = vec![vec![1]];
     let unwrap = crate::feature::unwrap::UnwrapDefinition::from_recipe(&recipe).unwrap();
     let unwrap = PartFeatureDefinition::Unwrap(Box::new(unwrap));
     part.doc.replace_feature(id, unwrap).unwrap();
     let reason = health(&mut part, id);
-    assert!(reason.contains("face chain"), "{reason}");
+    assert!(reason.contains("seam edges"), "{reason}");
     let error = edit(&mut part, json!({ "args": { "alignment": "yz" } })).unwrap_err();
     assert!(
         error.contains("a feature whose inputs are all in its panel"),

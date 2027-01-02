@@ -18,6 +18,7 @@ impl SketchInferencePolicy {
             snap_distance_working: 0.001 / units.working_scale(),
         }
     }
+    /// Validate that angle and snap-distance tolerances are finite and within admissible bounds.
     pub fn require_valid(self) -> Result<(), SketchError> {
         let angle = self.angle_tolerance_radians;
         let distance = self.snap_distance_working;

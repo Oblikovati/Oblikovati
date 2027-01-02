@@ -61,18 +61,14 @@ fn segment_edge(
     to: [f64; 2],
 ) -> Result<Shape, String> {
     let (du, dv) = (to[0] - from[0], to[1] - from[1]);
-    let direction = Direction2::new(du, dv)
+    let dir = Direction2::new(du, dv)
         .map_err(|_| format!("segment {from:?} to {to:?}: expected two distinct finite points"))?;
-    let line: Handle<dyn Geom2dCurve> = Handle::new(Geom2dLine::from_point(
-        Point2::new(from[0], from[1]),
-        direction,
-    ))
-    .cast();
+    let line: Handle<dyn Geom2dCurve> =
+        Handle::new(Geom2dLine::from_point(Point2::new(from[0], from[1]), dir)).cast();
     let maker = BRepBuilderAPIMakeEdge::from_pcurve_params(&line, surface, 0.0, du.hypot(dv))
         .map_err(|cause| format!("segment {from:?} to {to:?}: {cause}"))?;
-    let edge = Shape::from(maker.edge().map_err(|cause| cause.to_string())?);
-    let lifted = build_curves3d_default(&edge).map_err(|cause| cause.to_string())?;
-    if !lifted {
+    let edge = Shape::from(maker.edge().map_err(|c| c.to_string())?);
+    if !build_curves3d_default(&edge).map_err(|c| c.to_string())? {
         return Err(format!(
             "segment {from:?} to {to:?}: expected a curve inside the surface parameter range"
         ));

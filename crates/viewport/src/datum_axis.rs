@@ -9,34 +9,14 @@ pub struct ViewportDatumAxis {
     pub color: Rgba,
     pub width: f32,
     pub selected: bool,
+    /// Draw the line also where a face is in front of it. It has dashes when it is not selected.
+    pub over_faces: bool,
 }
 
 impl ViewportDatumAxis {
     /// Refuse non-finite or degenerate axis overlay inputs; example: `axis.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
-        if self
-            .endpoints
-            .iter()
-            .flatten()
-            .any(|value| !(*value as f32).is_finite())
-        {
-            return Err(format!(
-                "datum axis endpoints {:?}: expected finite f32 coordinates",
-                self.endpoints
-            ));
-        }
-        let delta = [
-            self.endpoints[1][0] - self.endpoints[0][0],
-            self.endpoints[1][1] - self.endpoints[0][1],
-            self.endpoints[1][2] - self.endpoints[0][2],
-        ];
-        let length = delta[0].hypot(delta[1]).hypot(delta[2]);
-        if !length.is_finite() || length <= 0.0 {
-            return Err(format!(
-                "datum axis endpoints {:?}: expected distinct endpoints",
-                self.endpoints
-            ));
-        }
+        self.validate_endpoints()?;
         if !self.width.is_finite() || self.width <= 0.0 {
             return Err(format!(
                 "datum axis width {}: expected a finite positive width",
@@ -50,6 +30,23 @@ impl ViewportDatumAxis {
         {
             return Err(format!(
                 "datum axis color {color:?}: expected finite RGBA in [0, 1]"
+            ));
+        }
+        Ok(())
+    }
+
+    fn validate_endpoints(&self) -> Result<(), String> {
+        let ep = self.endpoints;
+        if ep.iter().flatten().any(|v| !(*v as f32).is_finite()) {
+            return Err(format!(
+                "datum axis endpoints {ep:?}: expected finite f32 coordinates"
+            ));
+        }
+        let [a, b] = ep;
+        let length = (b[0] - a[0]).hypot(b[1] - a[1]).hypot(b[2] - a[2]);
+        if !length.is_finite() || length <= 0.0 {
+            return Err(format!(
+                "datum axis endpoints {ep:?}: expected distinct endpoints"
             ));
         }
         Ok(())
@@ -72,6 +69,7 @@ mod tests {
             },
             width: 1.5,
             selected: false,
+            over_faces: false,
         };
         assert!(axis.validate().is_ok());
         axis.endpoints[1] = axis.endpoints[0];

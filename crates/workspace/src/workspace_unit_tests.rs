@@ -3,10 +3,9 @@
 //! DomainEventBus, DocumentSession, OpenDocument, and OwnerDispatch/QueuedCaller.
 
 use crate::{
-    ApplicationOptions, DesignProject, DispatchWakeup, DomainEvent, OpenDocument, Workspace,
+    DesignProject, DispatchWakeup, DomainEvent, OpenDocument, OwnerDispatch, Workspace,
     events::DomainEventBus,
-    owner_dispatch,
-    preferences::WorkspacePreferences,
+    preferences::{ApplicationOptions, WorkspacePreferences},
     selection::{SelectionEngine, SelectionItem, SelectionKind},
     session::PresentationDocument,
 };
@@ -27,7 +26,7 @@ use std::{
 };
 
 #[derive(Default)]
-struct SeqGuids(u64);
+pub(crate) struct SeqGuids(pub(crate) u64);
 
 impl GuidSource for SeqGuids {
     fn generate(&mut self) -> Result<DocumentGuid, IdentityTransitionError> {
@@ -225,7 +224,7 @@ impl DispatchWakeup for CountingWake {
 fn owner_dispatch_enforces_worker_thread_queue_timeout_deferral_and_panic_containment() {
     let wakes = Arc::new(AtomicUsize::new(0));
     let fail_wake = Arc::new(AtomicBool::new(false));
-    let (mut owner, caller) = owner_dispatch(
+    let (mut owner, caller) = OwnerDispatch::channel(
         2,
         Duration::from_millis(80),
         CountingWake(Arc::clone(&wakes), Arc::clone(&fail_wake)),
@@ -297,6 +296,11 @@ fn new_documents_default_to_isometric_and_saved_documents_restore_latest_camera(
         up: [0.0, 1.0, 0.0],
         fov_degrees: 35.0,
         orthographic: false,
+        optics: oblikovati_storage::ViewOptics {
+            kept_scales: Some([1.0, 5.0]),
+            planes: Some([0.1, 300.0]),
+            ..Default::default()
+        },
     };
     *ws.camera_mut() = custom_part.clone();
     ws.state.set_camera_projection(PERSPECTIVE_PROJECTION);
@@ -317,6 +321,7 @@ fn new_documents_default_to_isometric_and_saved_documents_restore_latest_camera(
         up: [0.0, 1.0, 0.0],
         fov_degrees: 50.0,
         orthographic: true,
+        ..CameraState::default()
     };
     *ws.camera_mut() = custom_asm.clone();
     ws.save_document_as(asm_id, Path::new("/cam_asm.oad"), "0.170.0", &mut guids)
@@ -332,6 +337,7 @@ fn new_documents_default_to_isometric_and_saved_documents_restore_latest_camera(
     assert_eq!(ws.camera().eye, custom_part.eye);
     assert_eq!(ws.camera().target, custom_part.target);
     assert_eq!(ws.camera().up, custom_part.up);
+    assert_eq!(ws.camera().optics, custom_part.optics);
     assert!((ws.camera().fov_degrees - custom_part.fov_degrees).abs() < 1e-9);
     assert!(!ws.camera().orthographic);
     assert_eq!(ws.state.camera_projection(), PERSPECTIVE_PROJECTION);
@@ -341,6 +347,7 @@ fn new_documents_default_to_isometric_and_saved_documents_restore_latest_camera(
         .unwrap();
     assert_eq!(ws.camera().eye, custom_asm.eye);
     assert_eq!(ws.camera().target, custom_asm.target);
+    assert!(ws.camera().optics.is_usual());
     assert!((ws.camera().fov_degrees - custom_asm.fov_degrees).abs() < 1e-9);
     assert!(ws.camera().orthographic);
     assert_eq!(ws.state.camera_projection(), ORTHOGRAPHIC_PROJECTION);

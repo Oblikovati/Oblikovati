@@ -65,6 +65,86 @@ fn a_zero_is_red_before_enter_and_the_next_digit_removes_the_colour() {
     assert!(panel(&rt).refused_fields.is_empty());
 }
 
+/// HUD Settings: without Dimension Input the keys of a size have no effect.
+#[test]
+fn a_size_needs_a_click_into_its_field_when_dimension_input_is_off() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = start("Sketch.Rectangle.ThreePoint");
+    let mut options = rt.workspace().sketch_options().clone();
+    options.dimension_input = false;
+    let action = GuiShellAction::SetSketchOptions(options.clone());
+    rt.shell_mut().request_action(action);
+    frame(&mut rt);
+    press(&mut rt, &[Key::Alpha0]);
+    assert!(
+        panel(&rt).refused_fields.is_empty(),
+        "the zero is not typed"
+    );
+    options.dimension_input = true;
+    let action = GuiShellAction::SetSketchOptions(options);
+    rt.shell_mut().request_action(action);
+    frame(&mut rt);
+    press(&mut rt, &[Key::Alpha0]);
+    assert!(panel(&rt).refused_fields.contains("primary"));
+}
+
+/// HUD Settings: Cartesian Coordinates replace the length and the angle in the next step and in
+/// the next use of the tool, and Polar Coordinates bring them back.
+#[test]
+fn a_line_takes_two_distances_with_cartesian_dimension_input() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = start("Sketch.Line");
+    assert!(panel(&rt).live_values.contains_key("angle"));
+    set_cartesian(&mut rt, true);
+    hover(&mut rt, [1.0, -0.5]);
+    let live = panel(&rt).live_values;
+    assert_eq!(live.keys().collect::<Vec<_>>(), ["dx", "dy"]);
+    press(&mut rt, &[Key::Alpha3, Key::Tab, Key::Alpha4, Key::Enter]);
+    let line = &entities(&mut rt, "line")[0];
+    let end = [0, 1].map(|axis| line["points"][1][axis].as_f64().expect("the end"));
+    let gap = (end[0] - 0.3).hypot(end[1] + 0.4);
+    assert!(gap < 1e-9, "{line}"); // tol:test
+    press(&mut rt, &[Key::Escape]);
+    rt.start_command("Sketch.Line").expect("line");
+    click(&mut rt, [1.0, 1.0]);
+    hover(&mut rt, [1.5, 1.5]);
+    assert!(panel(&rt).live_values.contains_key("dy"));
+    let mut options = rt.workspace().sketch_options().clone();
+    options.heads_up_display = false;
+    rt.handle_shell_action(&GuiShellAction::SetSketchOptions(options.clone()));
+    hover(&mut rt, [1.5, 1.6]);
+    assert!(panel(&rt).live_values.is_empty(), "HUD is off");
+    options.heads_up_display = true;
+    rt.handle_shell_action(&GuiShellAction::SetSketchOptions(options));
+    set_cartesian(&mut rt, false);
+    hover(&mut rt, [1.5, 1.7]);
+    assert!(panel(&rt).live_values.contains_key("angle"));
+}
+
+fn set_cartesian(rt: &mut Runtime, on: bool) {
+    let mut options = rt.workspace().sketch_options().clone();
+    options.dimension_input_cartesian = on;
+    let action = GuiShellAction::SetSketchOptions(options);
+    rt.shell_mut().request_action(action);
+    frame(rt);
+}
+
+/// The display is the main switch of its parts: without it, Dimension Input has no effect.
+#[test]
+fn a_typed_size_has_no_effect_while_the_heads_up_display_is_off() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = start("Sketch.Rectangle.ThreePoint");
+    for (is_on, is_typed) in [(false, false), (true, true)] {
+        let mut options = rt.workspace().sketch_options().clone();
+        options.heads_up_display = is_on;
+        let action = GuiShellAction::SetSketchOptions(options);
+        rt.shell_mut().request_action(action);
+        frame(&mut rt);
+        press(&mut rt, &[Key::Alpha0]);
+        assert_eq!(panel(&rt).refused_fields.contains("primary"), is_typed);
+    }
+}
+
 #[test]
 fn the_first_escape_clears_the_typed_size_and_the_second_ends_the_tool() {
     let _lease = crate::test_context::acquire();
@@ -191,4 +271,41 @@ fn a_typed_radius_without_a_side_asks_for_the_end_again() {
     assert!(shown.locked_fields.is_empty(), "{shown:?}");
     assert_eq!(shown.live_values["primary"], "0.000 mm");
     assert!(entities(&mut rt, "arc").is_empty());
+}
+
+/// Scenario arc-center-point-11: typed radius + Tab, start pick, typed sweep + Tab, end pick.
+#[test]
+fn center_point_arc_honors_typed_radius_and_sweep_and_creates_dimensions() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = open_sketch();
+    rt.start_command("Sketch.Arc.CenterPoint")
+        .expect("center-point arc");
+    click(&mut rt, [0.0, 0.0]);
+    assert_eq!(rt.status_message(), "Select start point");
+    press(&mut rt, &[Key::Alpha4, Key::Tab]);
+    assert!(panel(&rt).locked_fields.contains("primary"));
+    click(&mut rt, [0.8, 0.0]);
+    assert_eq!(rt.status_message(), "Select end point");
+    press(&mut rt, &[Key::Alpha9, Key::Alpha0, Key::Tab]);
+    assert!(panel(&rt).locked_fields.contains("secondary"));
+    click(&mut rt, [0.0, 0.8]);
+    let arcs = entities(&mut rt, "arc");
+    assert_eq!(arcs.len(), 1, "{arcs:?}");
+    let radius = arcs[0]["radius"].as_f64().expect("arc radius");
+    assert!(
+        (radius - 0.4).abs() < 1e-6,
+        "expected 4 mm (0.4 cm), got {radius}"
+    ); // tol:test
+}
+
+/// Enter in a panel field ends the text input before the user lets the key go. The window must get
+/// the release too, or it repeats Enter and takes the keys from the next field (fillet-12).
+#[test]
+fn the_release_of_a_key_goes_to_the_window_after_a_sketch_tool_took_its_press() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = start("Sketch.Rectangle.ThreePoint");
+    let mut route =
+        |pressed| rt.route_physical_key(Key::Alpha6, ViewportModifiers::default(), pressed);
+    assert!(route(true), "the tool takes the digit");
+    assert!(!route(false), "the window gets the release");
 }

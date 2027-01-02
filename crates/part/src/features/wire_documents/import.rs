@@ -81,16 +81,19 @@ fn import_reply(
     }
     let bodies = listed_bodies(doc, eval)?;
     let added = bodies.get(before..).unwrap_or_default();
-    // The solids are the first bodies of the feature.
-    let Some(first) = added.first() else {
+    build_import_response(added)
+}
+
+fn build_import_response(added: &[bool]) -> Result<ImportResponse, DomainError> {
+    let Some(&solid) = added.first() else {
         return Err(import_err(
             "the file contains no body: expected one or more",
         ));
     };
     Ok(ImportResponse {
         body_count: added.len() as i64,
-        solid: *first,
-        warnings: mixed_bodies(added).map(|warning| vec![warning]),
+        solid,
+        warnings: mixed_bodies(added).map(|w| vec![w]),
     })
 }
 

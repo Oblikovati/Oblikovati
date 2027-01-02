@@ -54,9 +54,8 @@ impl Sketch2D {
         line: SketchEntityId,
         curve: SketchEntityId,
     ) -> Result<Vec<f64>, SketchError> {
-        let endpoints = self.line(line)?.endpoints;
         let mut values = Vec::new();
-        for point in endpoints {
+        for point in self.line(line)?.endpoints {
             values.extend(self.point(point)?.position);
         }
         if let Ok(ellipse) = self.ellipse(curve) {
@@ -66,8 +65,7 @@ impl Sketch2D {
             return Ok(values);
         }
         let (center, radius) = self.frame_values(self.circular_frame(curve)?)?;
-        values.extend(center);
-        values.push(radius);
+        values.extend([center[0], center[1], radius]);
         Ok(values)
     }
     fn circular_pair_values(&self, curves: [SketchEntityId; 2]) -> Result<Vec<f64>, SketchError> {
@@ -106,24 +104,42 @@ impl Sketch2D {
     ) -> Result<Option<Sketch2D>, SketchError> {
         let prepared = super::grounded::prepare(self, parameters, anchors)?;
         let mut preferences = Vec::new();
-        let [first, second] = curves;
+        self.push_first_equal_radius_prefs(&prepared, curves[0], curves[1], &mut preferences)?;
+        self.push_second_equal_radius_prefs(&prepared, curves[1], &mut preferences)?;
+        self.solve_with_preferences(&prepared, &preferences, options)
+    }
+    fn push_first_equal_radius_prefs(
+        &self,
+        prepared: &super::grounded::GroundedSketch,
+        first: SketchEntityId,
+        second: SketchEntityId,
+        preferences: &mut Vec<(usize, f64)>,
+    ) -> Result<(), SketchError> {
         if let Ok(arc) = self.arc(first) {
-            self.push_point_preference(&prepared, arc.center, &mut preferences)?;
+            self.push_point_preference(prepared, arc.center, preferences)?;
             if let Some(target_r) = self.circular_radius(second) {
-                self.push_arc_radial_preferences(&prepared, arc, target_r, &mut preferences)?;
+                self.push_arc_radial_preferences(prepared, arc, target_r, preferences)?;
             }
         } else if let Ok(circle) = self.circle(first) {
-            self.push_point_preference(&prepared, circle.center, &mut preferences)?;
+            self.push_point_preference(prepared, circle.center, preferences)?;
         }
+        Ok(())
+    }
+    fn push_second_equal_radius_prefs(
+        &self,
+        prepared: &super::grounded::GroundedSketch,
+        second: SketchEntityId,
+        preferences: &mut Vec<(usize, f64)>,
+    ) -> Result<(), SketchError> {
         if let Ok(circle) = self.circle(second) {
-            self.push_radius_preference(&prepared, second, circle.radius, &mut preferences)?;
-            self.push_point_preference(&prepared, circle.center, &mut preferences)?;
+            self.push_radius_preference(prepared, second, circle.radius, preferences)?;
+            self.push_point_preference(prepared, circle.center, preferences)?;
         } else if let Ok(arc) = self.arc(second) {
             for point in [arc.center, arc.start, arc.end] {
-                self.push_point_preference(&prepared, point, &mut preferences)?;
+                self.push_point_preference(prepared, point, preferences)?;
             }
         }
-        self.solve_with_preferences(&prepared, &preferences, options)
+        Ok(())
     }
     fn push_radius_preference(
         &self,
@@ -200,21 +216,31 @@ impl Sketch2D {
         if preferences.is_empty() {
             return Ok(None);
         }
-        let result = oblikovati_solve::nonlinear::solve_with_preference(
-            &prepared.warm_start_values(self),
-            &prepared.blocks(),
-            &prepared.constants,
-            preferences,
-            options,
-            || false,
-        )
-        .map_err(|cause| super::source::source_failure(&prepared.origins, cause))?;
+        let warm = prepared.warm_start_values(self);
+        let result = run_preference_solve(&warm, prepared, preferences, options)?;
         if result.solution.termination != oblikovati_solve::nonlinear::SolveTermination::Converged {
             return Ok(None);
         }
-        let values = prepared.restore(&result.solution.values)?;
-        self.candidate_values(&values).map(Some)
+        self.candidate_values(&prepared.restore(&result.solution.values)?)
+            .map(Some)
     }
+}
+
+fn run_preference_solve(
+    warm: &[f64],
+    prepared: &super::grounded::GroundedSketch,
+    preferences: &[(usize, f64)],
+    options: oblikovati_solve::nonlinear::SolveOptions,
+) -> Result<oblikovati_solve::nonlinear::PreferenceResult, SketchError> {
+    oblikovati_solve::nonlinear::solve_with_preference(
+        warm,
+        &prepared.blocks(),
+        &prepared.constants,
+        preferences,
+        options,
+        || false,
+    )
+    .map_err(|cause| super::source::source_failure(&prepared.origins, cause))
 }
 pub(super) fn constants(values: &[f64]) -> Result<Vec<DualNumber>, ResidualError> {
     Ok(values
@@ -239,25 +265,33 @@ pub(super) fn select_signed_side(signed: f64) -> Result<LineContactSide, Residua
 }
 fn select_circle_contact(values: &[f64]) -> Result<CircleContact, ResidualError> {
     let variables = constants(values)?;
-    let first = &variables[4];
-    let second = &variables[5];
+    let (first, second) = (&variables[4], &variables[5]);
     let distance = super::residual::point(&variables, 0)?
         .minus(&super::residual::point(&variables, 2)?)?
         .length()?
         .value();
     let external = first.plus(second)?.value();
     let internal = first.minus(second)?.abs()?.value();
-    let contact = if (distance - internal).abs() < (distance - external).abs() {
-        if first.value() > second.value() {
-            CircleContact::FirstContainsSecond
-        } else {
-            CircleContact::SecondContainsFirst
-        }
-    } else {
-        CircleContact::External
-    };
+    let contact =
+        choose_circle_contact(distance, external, internal, first.value(), second.value());
     tangent_residual::circle_tangent(&variables, contact)?;
     Ok(contact)
+}
+
+fn choose_circle_contact(
+    distance: f64,
+    external: f64,
+    internal: f64,
+    first: f64,
+    second: f64,
+) -> CircleContact {
+    if (distance - internal).abs() >= (distance - external).abs() {
+        CircleContact::External
+    } else if first > second {
+        CircleContact::FirstContainsSecond
+    } else {
+        CircleContact::SecondContainsFirst
+    }
 }
 fn selection_error(id: SketchConstraintId, cause: ResidualError) -> SketchError {
     SketchError::ContactSelection {
@@ -270,6 +304,11 @@ fn select_pinned_contact(values: &[f64], touch: [f64; 2]) -> Result<CircleContac
     let mut values = values.to_vec();
     values.extend(touch);
     let variables = constants(&values)?;
+    if values[4] == 0.0 || values[5] == 0.0 {
+        // The side opens between the two centers.
+        tangent_residual::pinned_circular_tangent(&variables, CircleContact::External)?;
+        return Ok(CircleContact::External);
+    }
     let dot = tangent_residual::radial_contact_dot(&variables)?.value();
     let contact = if dot <= 0.0 {
         CircleContact::External

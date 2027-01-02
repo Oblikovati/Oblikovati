@@ -21,17 +21,15 @@ impl DrawingSectionSpec {
     /// The legs in the order of the line, from the centre of the parent view. The line can have
     /// steps in the view direction and oblique legs, but it cannot turn back.
     pub(crate) fn legs(&self, section_type: Option<&str>) -> Result<Vec<SectionLeg>, String> {
-        let is_half = match section_type {
-            None | Some("" | "none") => false,
-            Some(HALF_SECTION) => true,
-            Some(other) => return Err(format!("section type {other:?}, which needs two lines")),
-        };
+        let is_half = is_half_section(section_type)?;
         let mut legs = Vec::new();
         for ends in self.line_points_mm.windows(2) {
             legs.extend(self.leg([ends[0], ends[1]])?);
         }
-        let last_point = self.line_points_mm[self.line_points_mm.len() - 1];
-        let [_, last_offset] = self.on_line(last_point);
+        let Some(end) = self.line_points_mm.last() else {
+            return Err("section line has 0 points: expected at least 2".into());
+        };
+        let [_, last_offset] = self.on_line(*end);
         if let Some(first) = legs.first_mut() {
             first.open[0] = true;
         }
@@ -61,24 +59,37 @@ impl DrawingSectionSpec {
             return Ok(None);
         }
         if along < 0.0 {
-            let [from, to] = ends;
-            return Err(format!(
-                "a cutting line that turns back from {from:?} to {to:?}"
-            ));
+            return Err(turned_back_error(ends));
         }
         // Rounding must not make a flat leg oblique.
         if across.abs() <= limit {
             end[1] = start[1];
         }
+        let open = [false; 2];
         Ok(Some(SectionLeg {
             ends_mm: [start, end],
-            open: [false; 2],
+            open,
         }))
     }
 
     /// The position along the line, and the distance in the view direction.
     fn on_line(&self, [x, y]: [f64; 2]) -> [f64; 2] {
         [self.line_direction(), self.arrow_direction()].map(|[dx, dy]| x * dx + y * dy)
+    }
+}
+
+fn turned_back_error(ends: [[f64; 2]; 2]) -> String {
+    format!(
+        "a cutting line that turns back from {:?} to {:?}",
+        ends[0], ends[1]
+    )
+}
+
+fn is_half_section(section_type: Option<&str>) -> Result<bool, String> {
+    match section_type {
+        None | Some("" | "none") => Ok(false),
+        Some(HALF_SECTION) => Ok(true),
+        Some(other) => Err(format!("section type {other:?}, which needs two lines")),
     }
 }
 

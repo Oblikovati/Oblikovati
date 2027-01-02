@@ -1,0 +1,257 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Saved-document audit Given steps (part 1: features and options, #4405).
+
+use super::super::curves_ext::curve_refit::add_matched_curve;
+use super::super::shared::{create_cv_curve, ensure_part_doc};
+use super::super::transform::{
+    symmetry_curve::{align_near_end, create_curve_near_plane},
+    symmetry_fillet::align_without_projection,
+};
+use super::actions::{
+    create_blend_deg5_four_points, create_blend_deg7_saved, create_blend_deg7_uniform_snapped,
+};
+use super::curve_checks::create_reference_curve;
+use super::notes::start_not_made;
+use crate::world::BddWorld;
+use cucumber::{gherkin::Step, given};
+#[given(regex = "^(?:\
+    Align is active with Continuity G0|\
+    Apply Trim-Shrink to Output is off|\
+    Auto Update is off|\
+    Axis respects surface normals is off|\
+    Bridge Fillet is active with Bridge Curve off and Trim Type Off|\
+    Circle is active with Periodic Circle on, Degree 5 and Spans 12|\
+    Corner Blend is active|\
+    Create History is off|\
+    Create History is on|\
+    Fitting Objective is Accurate \\(Adaptive\\)|\
+    I created layers \"L1\" and \"L2\"|\
+    Map Max Axis is U 20, V 5|\
+    Map Min Axis is U 0, V 0 and Map Max Axis is U 1, V 1|\
+    Mapping Type is Arc Length Base|\
+    Mapping Type is Parameter Base|\
+    Mesh Output is on|\
+    Multi-Edge Blend is active with Single surface off\
+    )$")]
+fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
+    if step.value == "Align is active with Continuity G0" {
+        ensure_part_doc(world);
+        return;
+    }
+    start_not_made(&step.value);
+}
+
+#[given(regex = "^(?:\
+    Panel Gap is active with Create flange on for both sides and Closeout Flanges off|\
+    Proportionality Method is Distance|\
+    Scale target to full axis length is off|\
+    Surface Offset is active with Offset Mode Explicit, degree 3 in U and V and 1 span in U and V|\
+    Surface U axis is X and Surface V axis is Y|\
+    Surface U axis is X and Surface V axis is Z|\
+    Symmetry Plane Align is applied to that end|\
+    Symmetry Plane Align is applied with Project For Position off|\
+    Type is Exponential with Exponent 1|\
+    a Work Point attached to a surface|\
+    a Work Point placed on a surface at u 0\\.25 and v 0\\.625|\
+    a bead object and two separate path curves|\
+    a bend rig with one target surface bent along a chain of two curves\
+    )$")]
+fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
+    match step.value.as_str() {
+        "Symmetry Plane Align is applied with Project For Position off" => {
+            align_without_projection(world);
+        }
+        "Symmetry Plane Align is applied to that end" => align_near_end(world),
+        other => start_not_made(other),
+    }
+}
+
+#[given(regex = "^(?:\
+    a blend curve of degree 7 with Uniform knot spacing whose first point is attached to a curve end at G2 and whose last point is free|\
+    a blend curve whose degree was set to 7|\
+    a blend curve whose middle blend point has an edited tangent direction and a tangent length of twice its initial value|\
+    a blend curve with a G2 constraint set to parametric curvature|\
+    a blend curve with a blend point attached to a curve and set to interpolation Direction|\
+    a blend curve with a blend point attached to a curve and set to interpolation Geometry|\
+    a blend curve with a blend point attached to a curve and set to interpolation Location|\
+    a blend point set to Directed along world X|\
+    a border row of 4 cage CVs aligned to a NURBS patch with Projection direction Closest, with history|\
+    a canvas plane with Opacity 0\\.5|\
+    a closed curve that crosses the XZ plane at two places with symmetric modelling enabled on it|\
+    a closed loop of four free curves|\
+    a closed shell made of six faces\
+    )$")]
+fn given_audit_group_3(world: &mut BddWorld, step: &Step) {
+    match step.value.as_str() {
+        "a blend curve of degree 7 with Uniform knot spacing whose first point is attached to a curve end at G2 and whose last point is free" =>
+        {
+            create_blend_deg7_uniform_snapped(world);
+        }
+        "a blend curve whose degree was set to 7" => create_blend_deg7_saved(world),
+        _ => start_not_made(&step.value),
+    }
+}
+
+#[given(regex = "^(?:\
+    a collar with Width 2\\.5, Spans Per Segment 1 and Periodic off between two picked points of a border|\
+    a combine surfaces preview with Show Deviation on|\
+    a committed Class-A surface feature built with a tangent tolerance of 0\\.1 degrees|\
+    a committed Class-A surface feature of a tool that has Flow Control|\
+    a committed accelerated surface built from two curves-on-surface in one set|\
+    a committed accelerated surface with Explicit Control on, degree 5, Surface Type Single Surface and Bezier on|\
+    a committed accelerated surface with Flow Control Start Edge Align, Interior Default and End Connect|\
+    a committed accelerated surface with Length 35 mm, Normal Distance -8 mm, Continuity G3 Curvature and Form Factor 2\\.5|\
+    a committed ball corner|\
+    a committed ball corner with Explicit Control on, degree 5 for the sides and degree 3 for the pivot direction|\
+    a committed ball corner with Lock 4th Edge Ratios off, Start Edge Ratio 0\\.6, End Edge Ratio 0\\.8 and Continuity Curvature|\
+    a committed combined surface built with Use Construction Options off and its own tolerances|\
+    a committed combined surface with Auto Smooth U on and Max Smoothing Deviation 0\\.5 mm|\
+    a committed combined surface with U Degree 5, V Spans 6, CV Guide Edge Edge 1, U Smooth 0\\.3 and Extend U - Edge 1 of 4 mm|\
+    a committed corner blend over four fillets with Edge Shape 1 to 4 set to 1\\.0, 0\\.8, 1\\.2 and 0\\.9|\
+    a committed corner blend over three fillets and a base surface|\
+    a committed corner blend over three fillets with Base Blend Control Shape, the shape lock off, Side A Shape 1\\.5 and Side B Shape 0\\.7\
+    )$")]
+fn given_audit_group_4(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
+}
+
+#[given(regex = "^(?:\
+    a committed corner blend over three fillets with Base Curve Type Freeform, Side A Param 0\\.25 and Side B Param 0\\.4|\
+    a committed extrusion of a closed planar profile with Create Caps Cap Both|\
+    a committed extrusion of a closed planar profile with Style Flat, Create Caps Cap Start and Extrude Pivot Component|\
+    a committed fillet flange with Modify Range on, start 0\\.1 and end 0\\.8|\
+    a committed fillet flange with Show Wall on and Auto Trim on|\
+    a committed fillet flange with Variable \"Angle\" and three stations at the start, the middle and the end of the boundary|\
+    a committed fillet flange with Variable \"Length\" and three stations at the start, the middle and the end of the boundary|\
+    a committed fillet flange with Variable \"Radius\" and three stations at the start, the middle and the end of the boundary|\
+    a committed fillet flange with Wall Type Draft, Angle 5 degrees, wall Flip on, Shift Method Flange\\+Fillet, Radius 3 mm, fillet Flip on, Sweep Angle 60 degrees and Length 12 mm|\
+    a committed linear array with Plane XZ, Axis 1 Number 4, Spacing 30 mm and Mirror on, and Axis 2 Number 2, Offset 5 mm and Scale 1\\.5|\
+    a committed linear array with Scale Position on|\
+    a committed multi-edge blend whose Edge Split Type is User Defined|\
+    a committed multi-edge blend whose Star Point Modification is User Defined\
+    )$")]
+fn given_audit_group_5(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
+}
+
+#[given(regex = "^(?:\
+    a committed multi-edge blend with Seam Continuity G2 Curvature, Shape Factor 1\\.5, Cross Variation on, Inner Curvature on, U Degree 5 and V Degree 5|\
+    a committed path array with Position 0, 2 and 0 mm, Rotation 0, 0 and 90 degrees and Incremental Rotation 10, 0 and 0 degrees|\
+    a committed path array with Specify Number and Number 7|\
+    a committed path array with Specify Spacing, Spacing 20 mm, Start 0\\.1, End 0\\.9, Scale 1\\.1 and Range Fit on|\
+    a committed profile blend with Explicit Control on, degree 7, Surface Type Single surface, Bezier Surfaces on and Interior Edge Align on|\
+    a committed profile blend with one edge on side 1, one edge on side 2 and two profile curves|\
+    a committed profile sweep whose second profile has Scale X 2, Scale Y 0\\.5 and Rotation 15 degrees|\
+    a committed profile sweep with Explicit control on, degree 3 in both directions, Rebuild on and Bezier surfaces on|\
+    a committed profile sweep with Modify range on and the path range 0\\.25 to 0\\.75|\
+    a committed profile sweep with Profile orientation Parallel, Frame travel Parallel and Transition type Local|\
+    a committed radial array with Rotate Duplicates on, Fit to Circle on and Center Original off\
+    )$")]
+fn given_audit_group_6(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
+}
+
+#[given(regex = "^(?:\
+    a committed revolve about the local Y axis of its profile curve|\
+    a committed revolve whose axis is a picked vector object|\
+    a committed revolve with Sweep Angle 360, Pitch 0 and Periodic on|\
+    a committed surface array with Primary Rotation on and a rotation per step of 0, 0 and 15 degrees|\
+    a committed surface array with Primary Specify Number, Number 6, Start 0\\.1, End 0\\.9, Scale 1\\.2, Offset 2 mm and Stagger on|\
+    a committed surface array with Primary Specify Spacing and Spacing 25 mm|\
+    a committed surface array with Range Fit on for Primary and off for Secondary|\
+    a committed surface array with Secondary Direction Perpendicular, Side Both and Number Per Side 4|\
+    a committed tube flange whose Tube Flange Range is on with start 0\\.2 and end 0\\.9|\
+    a committed tube flange with Radius 2 mm, tube Flip on, Type Sweep angle, Sweep Angle 60 degrees, flange Flip on and Length 8 mm|\
+    a committed tube flange with Variable Radius and the stations 2 mm at the start, 4 mm at the middle and 2 mm at the end of the curve|\
+    a committed tubular offset along a closed curve with Trim Type Automatic and Periodic on|\
+    a committed tubular offset along a free curve with one intersecting surface picked after the curve\
+    )$")]
+fn given_audit_group_7(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
+}
+
+#[given(regex = "^(?:\
+    a committed tubular offset with Surface Groove, Flip on, Radius 3 mm, Tangent Offset 1 mm and Normal Offset -0\\.5 mm|\
+    a committed tubular offset with the radius stations 1\\.5 mm at the start, 3 mm at the middle and 1\\.5 mm at the end of the curve|\
+    a committed two-section skin whose Flow Control Start is Extend and whose Flow Control End is Connect ends|\
+    a committed two-section skin with Modify range on|\
+    a conform rig that places a flat badge on a curved panel|\
+    a conform rig whose destination is a curve on the curved panel|\
+    a construction plane|\
+    a control vertex of the free curve is moved by 5 mm after it was added|\
+    a corner lattice point is moved|\
+    a crease chain modified with Sharpness 3 and Bias 0\\.5\
+    )$")]
+fn given_audit_group_8(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
+}
+
+#[given(regex = "^(?:\
+    a curve end made tangent to a surface with keep tangent length on|\
+    a curve is added as a constraint|\
+    a curve offset by 1 mm with Curve Break Connection Circular, Curve Cutting Radius 2 mm and Curve Loop Cutting off|\
+    a curve offset by 5 mm with Offset Measure Chordal Length, Both Sides on, Cut Curve Loops on and Blend G2|\
+    a curve offset created with Deviation Tolerance 0\\.1 mm and Min\\. Span Length 0\\.1 mm|\
+    a curve projected normal to a mesh, with history|\
+    a curve projected onto a mesh along a direction vector, with history\
+    )$")]
+fn given_audit_group_9(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
+}
+
+#[given(regex = "^(?:\
+    a curve rebuilt with Rebuild Type Match Knots against a reference curve, with history|\
+    a curve that spans the XZ plane with symmetric modelling enabled on it|\
+    a curve trimmed with Trim Type Range, Segment on and Display Original Template|\
+    a curve whose end lies near the symmetry plane|\
+    a curve-on-surface on a patch|\
+    a degree 5 blend curve with four blend points\
+    )$")]
+fn given_audit_group_10(world: &mut BddWorld, step: &Step) {
+    match step.value.as_str() {
+        "a degree 5 blend curve with four blend points" => create_blend_deg5_four_points(world),
+        "a curve whose end lies near the symmetry plane" => create_curve_near_plane(world),
+        "a curve rebuilt with Rebuild Type Match Knots against a reference curve, with history" => {
+            add_matched_curve(world);
+        }
+        other => start_not_made(other),
+    }
+}
+
+#[given(regex = "^(?:\
+    a document with one referenced file|\
+    a document with one referenced file that has been moved away on disk|\
+    a draft flange preview on two curves|\
+    a feature modifier result made with Keep Continuity on at G2, Min\\. Degree 5 and Vector Options X|\
+    a feature modifier result made with Scale in U 2, Slide in V 0\\.25, Mirror on, Flip Side on and one Rotation step of \\+90 degrees|\
+    a fillet flange preview with Create Flange on|\
+    a fit to a scan mesh with Projection direction Surface Normal, Proximity limit 0, Match Surface off, U degree 3, V degree 1, U spans 1 and V spans 1|\
+    a flat badge and a mesh of a curved panel|\
+    a folder set to Reference that contains a Pickable layer A\
+    )$")]
+fn given_audit_group_11(_world: &mut BddWorld, step: &Step) {
+    start_not_made(&step.value);
+}
+
+#[given(regex = "^(?:\
+    a free curve and Offset Mode Explicit with Degree 3 and Spans 1|\
+    a free curve whose end lies near the end of a second free curve|\
+    a freeform curve blend preview with Blend Control Shape, Side 1 Shape 2\\.0 and Side 2 Shape 0\\.5\
+    )$")]
+fn given_audit_group_12(world: &mut BddWorld, step: &Step) {
+    if step.value == "a free curve whose end lies near the end of a second free curve" {
+        create_reference_curve(world);
+        create_cv_curve(
+            world,
+            "FreeCrv1",
+            &[
+                [0.0, 0.0, 0.0],
+                [3.0, 1.0, 0.0],
+                [6.0, 1.0, 0.0],
+                [9.5, 0.2, 0.0],
+            ],
+        );
+        return;
+    }
+    start_not_made(&step.value);
+}

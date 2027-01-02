@@ -25,6 +25,12 @@ pub struct GuiEditedLevel {
     /// The position of the edited component in `components`.
     pub edited: usize,
 }
+/// The direct inputs and the direct dependents of the selected features.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiRelatedFeatures {
+    pub inputs: Vec<FeatureId>,
+    pub dependents: Vec<FeatureId>,
+}
 /// Immutable document structure; only the desktop owner can activate an edit.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct GuiModelBrowser {
@@ -48,11 +54,17 @@ pub struct GuiModelBrowser {
     pub block_definitions: Vec<String>,
     /// Effective Geometry Properties style for each block definition by name.
     pub block_definition_styles: std::collections::BTreeMap<String, crate::GuiSketchLineStyle>,
+    /// Definitions without a color of their own whose instances have one: their properties vary.
+    pub mixed_block_definitions: std::collections::BTreeSet<String>,
+    /// The row of this placed block is selected.
+    pub selected_block_instances: Vec<oblikovati_foundation::SketchLocalEntityId>,
     pub block_instances: Vec<GuiBrowserBlockInstance>,
+    /// The images of each sketch.
+    pub images: Vec<GuiBrowserImage>,
     /// Rectangular patterns owned by each sketch.
-    pub rectangular_patterns: Vec<GuiBrowserRectangularPattern>,
+    pub rectangular_patterns: Vec<GuiBrowserSketchPattern>,
     /// Circular patterns owned by each sketch.
-    pub circular_patterns: Vec<GuiBrowserCircularPattern>,
+    pub circular_patterns: Vec<GuiBrowserSketchPattern>,
     /// Curves on face owned by each 3D sketch.
     pub curves_on_face: Vec<GuiBrowserCurveOnFace>,
     /// Projected curves owned by each 3D sketch.
@@ -70,12 +82,23 @@ pub struct GuiModelBrowser {
     pub component_patterns: Vec<GuiComponentPattern>,
     /// The attached point clouds.
     pub scans: Vec<crate::GuiBrowserScan>,
+    /// The measurements that the document keeps.
+    pub locators: Vec<crate::GuiBrowserLocator>,
+    /// The names of the cameras of the document.
+    pub cameras: Vec<String>,
     /// Authored datum features currently marked hidden in the model.
     pub hidden_datums: std::collections::BTreeSet<FeatureId>,
+    /// The work planes that can follow the size of the model, and whether each one does.
+    pub plane_auto_resize: std::collections::BTreeMap<FeatureId, bool>,
+    /// The work planes that stay in their place when a source changes.
+    pub grounded_planes: std::collections::BTreeSet<FeatureId>,
+    /// The origin planes and axes with a constant size; `None` when the document does not keep the setting.
+    pub fixed_origin_items: Option<std::collections::BTreeSet<oblikovati_command_core::OriginItem>>,
     /// Sketches whose single-body target lies on the +normal side (Cut stays Positive).
     pub sketch_cut_positive: Vec<DocumentSketchId>,
     /// Display layers / collections shown in the Model Browser Collections / Layers branch (#4260).
     pub layers: Vec<GuiBrowserLayer>,
+    pub groups: Vec<GuiBrowserGroup>,
     /// Named imported mesh entries listed under the 3rd Party browser folder.
     pub third_party_entries: Vec<String>,
     /// Placed components in assembly order, including their reference status.
@@ -87,10 +110,14 @@ pub struct GuiModelBrowser {
     /// The browser-focused occurrence path, retained when empty viewport space clears shading.
     pub focused_occurrence: Option<GuiOccurrencePath>,
     pub selected_sketches: Vec<DocumentSketchId>,
+    /// The row that Find in Browser shows.
+    pub found_row: Option<super::GuiFoundRow>,
     /// The feature row a press chose, when exactly one is selected.
     pub selected_feature: Option<FeatureId>,
     /// All feature rows chosen in the browser (single or multi-selection).
     pub selected_features: Vec<FeatureId>,
+    /// The features that a selected feature reads, and the features that read it.
+    pub related_features: GuiRelatedFeatures,
     /// The body row a press chose, by the feature that made it.
     pub selected_body: Option<FeatureId>,
     /// The document's own row is chosen.
@@ -116,7 +143,7 @@ pub type GuiMaterialChoice = crate::GuiAssetChoice;
 /// A generation-scoped route through assembly owners and occurrence ordinals.
 pub type GuiOccurrencePath = Vec<(u64, u64, usize)>;
 /// A placed assembly component and the occurrences under its referenced assembly.
-#[derive(Clone, Debug, PartialEq, Eq)]
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiBrowserOccurrence {
     pub path: GuiOccurrencePath,
     pub name: String,
@@ -135,23 +162,17 @@ pub struct GuiBrowserOccurrence {
     pub deferred: bool,
     /// Why the picture of the component is not complete, for example a missing file.
     pub error: Option<String>,
+    /// User Coordinate Systems authored in this component's part document (#4433).
+    pub ucs: Vec<(FeatureId, String)>,
     pub relationships: Vec<GuiBrowserRelationship>,
     pub children: Vec<GuiBrowserOccurrence>,
 }
-/// Pattern identity, authored settings and spacing source text for the browser editor.
-#[derive(Clone, Debug, PartialEq)]
-pub struct GuiBrowserRectangularPattern {
+/// A pattern of a sketch, and its number in the browser.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiBrowserSketchPattern {
     pub sketch: DocumentSketchId,
     pub ordinal: usize,
-    pub pattern: crate::declarative::view_models::sketch::GuiSketchRectangularPattern,
-    pub spacing: Result<[String; 2], String>,
-}
-/// Circular sketch pattern identity and browser ordinal.
-#[derive(Clone, Debug, PartialEq)]
-pub struct GuiBrowserCircularPattern {
-    pub sketch: DocumentSketchId,
-    pub ordinal: usize,
-    pub pattern: crate::declarative::view_models::sketch::GuiSketchCircularPattern,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
 }
 /// A placed block's document identity and browser caption.
 #[derive(Clone, Debug, PartialEq)]
@@ -162,6 +183,16 @@ pub struct GuiBrowserBlockInstance {
     pub ordinal: u64,
     pub style: crate::GuiSketchLineStyle,
 }
+/// An image of a sketch, and its state for the menu of its row.
+#[derive(Clone, Debug, PartialEq, Eq)]
+pub struct GuiBrowserImage {
+    pub sketch: DocumentSketchId,
+    pub id: oblikovati_foundation::SketchLocalEntityId,
+    pub name: String,
+    /// The image follows its file.
+    pub linked: bool,
+    pub visible: bool,
+}
 /// One 3D Sketch Curve On Face entry listed under its owning 3D sketch in the model browser.
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct GuiBrowserCurveOnFace {
@@ -170,6 +201,7 @@ pub struct GuiBrowserCurveOnFace {
     pub ordinal: u64,
     pub closed: bool,
     pub link_broken: bool,
+    pub selected: bool,
 }
 /// One 3D Sketch Project to Surface entry listed under its owning 3D sketch in the model browser.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -212,6 +244,19 @@ pub struct GuiBrowserSketch {
     /// Its dimensions show while the sketch does.
     pub dimensions_shown: bool,
 }
+impl GuiBrowserSketch {
+    /// A shared sketch has a row below its feature and one more at the top level.
+    ///
+    /// # Example
+    /// ```no_run
+    /// fn has_two_rows(row: &oblikovati_gui::GuiBrowserSketch) -> bool {
+    ///     row.is_shared() && row.consumed_by.is_some()
+    /// }
+    /// ```
+    pub fn is_shared(&self) -> bool {
+        self.inspection.as_ref().is_ok_and(|info| info.shared)
+    }
+}
 /// One solid in the part, named as the document names it; example: `Solid1` from `Extrude1`.
 #[derive(Clone, Debug, PartialEq)]
 pub struct GuiBrowserBody {
@@ -238,20 +283,32 @@ pub struct GuiBrowserFeature {
     pub extended: Option<String>,
     /// What the Find dialog calls this kind of feature; example: `Extrusion`.
     pub kind: &'static str,
-    /// Optional runtime performance summary line shown in the feature tree tooltip.
-    pub perf_summary: Option<String>,
+    /// Why the feature did not build; the browser marks its row and gives this text as a tip.
+    pub problem: Option<String>,
 }
-/// One Display Layer / Collection entry rendered under `Collections / Layers` in the browser.
-#[derive(Clone, Debug, PartialEq, Eq)]
+/// A group of bodies that the user picks together.
+#[derive(Clone, Debug, PartialEq)]
+pub struct GuiBrowserGroup {
+    pub name: String,
+    /// The members in the order of the group. No other list of the browser has them.
+    pub members: Vec<GuiBrowserBody>,
+}
+/// One layer, or one folder of layers, below `Collections / Layers` in the browser.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiBrowserLayer {
-    pub id: u32,
+    /// The identity of the collection in the API, or of the folder in the document.
+    pub id: String,
     pub name: String,
     pub visible: bool,
-    pub pick_state_label: String,
-    pub is_reference: bool,
+    /// The bodies of the collection are only a reference; a pick does not take them.
     pub is_locked: bool,
-    pub active: bool,
+    /// The number of bodies; for a folder, the number of layers and folders directly in it.
     pub member_count: usize,
+    pub is_folder: bool,
+    /// The number of folders around the row.
+    pub depth: usize,
+    pub is_selected: bool,
+    pub color: Option<[u8; 3]>,
 }
 
 /// The candidates of Select Other, from the front to the back (#4364, #4433).

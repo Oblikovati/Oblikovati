@@ -6,6 +6,7 @@ mod face;
 pub(crate) use face::DatumFaceResolver;
 mod freshness;
 mod queries;
+mod sketch_frames;
 use crate::{
     feature::{
         FeatureHealthRecord, FeatureId, FeatureReplayController, FeatureReplayError,
@@ -13,14 +14,15 @@ use crate::{
     },
     parameter::ParameterCollection,
 };
+pub(crate) use sketch_frames::{EvaluatedSketchFrames, reads_body_place};
 use std::collections::BTreeMap;
 
 /// Current validated construction frames plus complete replay health, without stale fallback.
 #[derive(Clone, Debug, Default)]
 pub struct WorkGeometryEvaluation {
     datums: BTreeMap<FeatureId, WorkGeometryResult>,
-    sketch_faces: BTreeMap<Vec<u8>, Result<crate::sketch::SketchPlane, WorkPlaneError>>,
-    sketch_frame_origins: BTreeMap<Vec<u8>, Result<[f64; 3], WorkPlaneError>>,
+    sketch_faces: sketch_frames::SketchFaces,
+    sketch_frame_origins: sketch_frames::SketchFrameOrigins,
     source_evidence: Option<freshness::EvaluationSource>,
     pub health: Vec<FeatureHealthRecord<WorkPlaneError>>,
 }
@@ -43,6 +45,7 @@ impl FeatureSequence<WorkPlaneDefinition> {
         self.evaluate_work_geometry_internal(parameters, None)
     }
 
+    /// Evaluate the work-geometry program with access to document sketches for sketch-referenced datums.
     pub fn evaluate_work_geometry_with_sketches(
         &self,
         parameters: &ParameterCollection<u64>,
@@ -106,6 +109,16 @@ impl WorkGeometryEvaluation {
     ) {
         self.datums.insert(id, WorkGeometryResult::Axis(axis));
     }
+    pub(crate) fn insert_evaluated_point(&mut self, id: FeatureId, point: [f64; 3]) {
+        self.datums.insert(id, WorkGeometryResult::Point(point));
+    }
+    pub(crate) fn insert_evaluated_ucs(
+        &mut self,
+        id: FeatureId,
+        frame: crate::feature::ucs::ResolvedUcs,
+    ) {
+        self.datums.insert(id, WorkGeometryResult::Ucs(frame));
+    }
     pub(crate) fn insert_sketch_face(
         &mut self,
         reference: &crate::feature::work_plane::WorkPlaneFaceReference,
@@ -150,33 +163,9 @@ impl WorkGeometryEvaluation {
     ) -> Result<(), WorkPlaneError> {
         if let Some(sketches) = sketches
             && let Ok(feature) = sequence.get(id)
-            && let WorkPlaneDefinition::WorkPlaneExtended(def) = feature.definition()
-            && let crate::feature::work_plane::WorkPlaneExtendedDefinition::NormalToCurveAtPoint {
-                sketch,
-                curve,
-                at_end,
-            } = def.as_ref()
+            && !feature.plane_display_settings().holds_frame()
+            && let Some(plane) = try_eval_normal_to_curve(feature, sketches)?
         {
-            feature.validate_plane_metadata()?;
-            let spatial = sketches.spatial(*sketch).ok_or_else(|| {
-                WorkPlaneError::Frame(crate::sketch::SketchError::Definition(format!(
-                    "spatial sketch {sketch:?}: expected an existing 3D sketch"
-                )))
-            })?;
-            let helix = spatial.helix(*curve).ok_or_else(|| {
-                WorkPlaneError::Frame(crate::sketch::SketchError::Definition(format!(
-                    "spatial sketch {sketch:?} curve {curve:?}: expected a helical curve"
-                )))
-            })?;
-            let (origin, normal) = helix.endpoint(*at_end).map_err(|cause| {
-                WorkPlaneError::Frame(crate::sketch::SketchError::Definition(cause))
-            })?;
-            let plane = crate::sketch::SketchPlane::from_origin_normal(
-                origin,
-                normal,
-                crate::sketch::SketchPlaneOptions::default(),
-            )
-            .map_err(WorkPlaneError::Frame)?;
             return self.insert_evaluated_plane(id, feature, plane);
         }
         self.evaluate_entry(sequence, id, parameters)
@@ -199,54 +188,138 @@ impl WorkGeometryEvaluation {
             },
         )
     }
-    pub(crate) fn evaluate_entry_with_topology(
+    pub(crate) fn evaluate_entry_with_topology<F: FaceResolverFn, T: TopologyOriginFn>(
         &mut self,
         sequence: &FeatureSequence<WorkPlaneDefinition>,
         id: FeatureId,
         parameters: &ParameterCollection<u64>,
-        resolve_face: &impl Fn(
-            &crate::feature::work_plane::WorkPlaneFaceReference,
-        ) -> Result<crate::sketch::SketchPlane, WorkPlaneError>,
-        resolve_topology: &impl Fn(
-            &crate::document_sketch::SketchFrameTopologyOrigin,
-        ) -> Result<[f64; 3], WorkPlaneError>,
+        resolve_face: &F,
+        resolve_topology: &T,
     ) -> Result<(), WorkPlaneError> {
-        let feature = sequence.get(id).map_err(|_| WorkPlaneError::Unavailable {
-            feature: id,
-            expected: "datum",
-        })?;
-        feature.validate_plane_metadata()?;
-        if matches!(
-            feature.definition(),
-            WorkPlaneDefinition::SketchPrism(_)
-                | WorkPlaneDefinition::SketchSweep(_)
-                | WorkPlaneDefinition::SketchLoft(_)
-                | WorkPlaneDefinition::SketchRevolve(_)
-                | WorkPlaneDefinition::DeleteBody(_)
-                | WorkPlaneDefinition::Fillet(_)
-                | WorkPlaneDefinition::Chamfer(_)
-                | WorkPlaneDefinition::Hole(_)
-                | WorkPlaneDefinition::MoveBody(_)
-                | WorkPlaneDefinition::Mirror(_)
-                | WorkPlaneDefinition::CircularPattern(_)
-                | WorkPlaneDefinition::RectangularPattern(_)
-                | WorkPlaneDefinition::SketchDrivenPattern(_)
-        ) {
-            return Err(WorkPlaneError::Kind(super::WorkGeometryKindMismatch {
-                feature: id,
-                expected: "datum",
-                actual: "body feature",
-            }));
-        }
+        let feature = lookup_datum_feature(sequence, id)?;
         let resolver = face::DatumTopologyResolver {
             datums: self,
             resolve_face,
             resolve_topology,
         };
         let datum =
-            WorkGeometryResult::evaluate(feature.definition().clone(), parameters, &resolver)?;
-        let datum = datum.with_plane_orientation(feature)?;
-        self.datums.insert(id, datum);
+            WorkGeometryResult::evaluate(feature.placed_definition()?, parameters, &resolver)?;
+        self.datums
+            .insert(id, datum.with_plane_orientation(feature)?);
         Ok(())
     }
+}
+
+pub(crate) trait FaceResolverFn:
+    Fn(
+    &crate::feature::work_plane::WorkPlaneFaceReference,
+) -> Result<crate::sketch::SketchPlane, WorkPlaneError>
+{
+}
+
+impl<
+    F: Fn(
+        &crate::feature::work_plane::WorkPlaneFaceReference,
+    ) -> Result<crate::sketch::SketchPlane, WorkPlaneError>,
+> FaceResolverFn for F
+{
+}
+
+pub(crate) trait TopologyOriginFn:
+    Fn(&crate::document_sketch::SketchFrameTopologyOrigin) -> Result<[f64; 3], WorkPlaneError>
+{
+}
+
+impl<T: Fn(&crate::document_sketch::SketchFrameTopologyOrigin) -> Result<[f64; 3], WorkPlaneError>>
+    TopologyOriginFn for T
+{
+}
+
+fn lookup_datum_feature(
+    sequence: &FeatureSequence<WorkPlaneDefinition>,
+    id: FeatureId,
+) -> Result<&crate::feature::AuthoredFeature<WorkPlaneDefinition>, WorkPlaneError> {
+    let feature = sequence.get(id).map_err(|_| WorkPlaneError::Unavailable {
+        feature: id,
+        expected: "datum",
+    })?;
+    feature.validate_plane_metadata()?;
+    reject_body_feature_as_datum(id, feature.definition())?;
+    Ok(feature)
+}
+
+fn is_body_feature(def: &WorkPlaneDefinition) -> bool {
+    use WorkPlaneDefinition as D;
+    matches!(
+        def,
+        D::SketchPrism(_)
+            | D::SketchSweep(_)
+            | D::SketchLoft(_)
+            | D::SketchRevolve(_)
+            | D::DeleteBody(_)
+            | D::Fillet(_)
+            | D::Chamfer(_)
+            | D::Hole(_)
+            | D::MoveBody(_)
+            | D::Mirror(_)
+            | D::CircularPattern(_)
+            | D::RectangularPattern(_)
+            | D::SketchDrivenPattern(_)
+    )
+}
+
+fn reject_body_feature_as_datum(
+    id: FeatureId,
+    def: &WorkPlaneDefinition,
+) -> Result<(), WorkPlaneError> {
+    if is_body_feature(def) {
+        return Err(WorkPlaneError::Kind(super::WorkGeometryKindMismatch {
+            feature: id,
+            expected: "datum",
+            actual: "body feature",
+        }));
+    }
+    Ok(())
+}
+
+fn try_eval_normal_to_curve(
+    feature: &crate::feature::AuthoredFeature<WorkPlaneDefinition>,
+    sketches: &crate::document_sketch::DocumentSketches,
+) -> Result<Option<crate::sketch::SketchPlane>, WorkPlaneError> {
+    let WorkPlaneDefinition::WorkPlaneExtended(def) = feature.definition() else {
+        return Ok(None);
+    };
+    let crate::feature::work_plane::WorkPlaneExtendedDefinition::NormalToCurveAtPoint {
+        sketch,
+        curve,
+        at_end,
+    } = def.as_ref()
+    else {
+        return Ok(None);
+    };
+    feature.validate_plane_metadata()?;
+    eval_normal_to_curve_plane(sketches, *sketch, *curve, *at_end).map(Some)
+}
+
+fn frame_def_err(msg: String) -> WorkPlaneError {
+    WorkPlaneError::Frame(crate::sketch::SketchError::Definition(msg))
+}
+
+fn eval_normal_to_curve_plane(
+    sketches: &crate::document_sketch::DocumentSketches,
+    sketch: oblikovati_sketch::DocumentSketchId,
+    curve: oblikovati_sketch::SketchEntityId,
+    at_end: bool,
+) -> Result<crate::sketch::SketchPlane, WorkPlaneError> {
+    let spatial = sketches
+        .spatial(sketch)
+        .ok_or_else(|| frame_def_err(format!("spatial sketch {sketch:?}: expected 3D sketch")))?;
+    let helix = spatial.helix(curve).ok_or_else(|| {
+        frame_def_err(format!(
+            "spatial sketch {sketch:?} curve {curve:?}: expected helix"
+        ))
+    })?;
+    let (origin, normal) = helix.endpoint(at_end).map_err(frame_def_err)?;
+    crate::sketch::SketchPlane::from_origin_normal(origin, normal, Default::default())
+        .map_err(WorkPlaneError::Frame)
 }

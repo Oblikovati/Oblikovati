@@ -90,15 +90,11 @@ fn wait_appkit_event(
     let mode = unsafe { NSDefaultRunLoopMode };
     let event = peek_appkit_event(&app, mode, timeout);
     let worker_wake = signaled.swap(false, Ordering::SeqCst);
-    let Some(event) = event else {
-        return Ok(ViewportReady {
-            native_events: false,
-            worker_wake,
-        });
-    };
-    let is_wake = consume_wake_sentinel(&app, mode, &event);
+    let is_wake = event
+        .as_deref()
+        .is_some_and(|ev| consume_wake_sentinel(&app, mode, ev));
     Ok(ViewportReady {
-        native_events: !is_wake,
+        native_events: event.is_some() && !is_wake,
         worker_wake: worker_wake || is_wake,
     })
 }

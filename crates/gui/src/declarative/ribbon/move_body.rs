@@ -58,7 +58,14 @@ fn main_menu(
     {
         owners.customization.report_command_error(error);
     }
-    let toolbar = &mut *owners.quick_access;
+    add_to_toolbar_item(ui, state, owners.quick_access);
+}
+
+fn add_to_toolbar_item(
+    ui: &Ui,
+    state: &GuiCommandState,
+    toolbar: &mut crate::application::quick_access_toolbar::QuickAccessToolbar,
+) {
     let is_new = !toolbar.has_ribbon_command(state, LABEL);
     if menu_item(ui, "Add to Quick Access Toolbar", is_new) {
         toolbar.add_ribbon_command(state, LABEL);

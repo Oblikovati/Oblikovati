@@ -19,28 +19,49 @@ impl NamedSolid {
         kept_by: Option<FeatureId>,
         operation: CombineOperation,
     ) -> Result<BlendCandidate, BooleanFailure> {
-        if tools.is_empty() {
-            return Err(BooleanFailure::Refused(
-                "combine tools []: expected at least one solid tool body".into(),
-            ));
-        }
-        let mut boolean_tools = Vec::with_capacity(tools.len());
-        for tool in tools {
-            let mut boolean_tool = tool.combine_boolean_tool(history, document)?;
-            if let Some(feature) = kept_by {
-                rename_kept_tool(&mut boolean_tool.sources, document, feature)?;
-            }
-            boolean_tools.push(boolean_tool);
-        }
+        let boolean_tools = collect_combine_tools(history, document, tools, kept_by)?;
+        let label = format!("combine {operation}");
         self.boolean_tools(
             history,
             document,
             boolean_tools,
             operation.prism_boolean(),
-            &format!("combine {operation}"),
+            &label,
         )
     }
+}
 
+fn collect_combine_tools(
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    tools: &[&NamedSolid],
+    kept_by: Option<FeatureId>,
+) -> Result<Vec<BooleanTool>, BooleanFailure> {
+    if tools.is_empty() {
+        return Err(BooleanFailure::Refused(
+            "combine tools []: expected at least one solid tool body".into(),
+        ));
+    }
+    tools
+        .iter()
+        .map(|t| prepare_combine_tool(t, history, document, kept_by))
+        .collect()
+}
+
+fn prepare_combine_tool(
+    tool: &NamedSolid,
+    history: &DocumentEditHistory,
+    document: DocumentGuid,
+    kept_by: Option<FeatureId>,
+) -> Result<BooleanTool, BooleanFailure> {
+    let mut boolean_tool = tool.combine_boolean_tool(history, document)?;
+    if let Some(feature) = kept_by {
+        rename_kept_tool(&mut boolean_tool.sources, document, feature)?;
+    }
+    Ok(boolean_tool)
+}
+
+impl NamedSolid {
     pub(in crate::kernel::prism::named) fn combine_boolean_tool(
         &self,
         history: &DocumentEditHistory,

@@ -45,12 +45,14 @@ fn sketch_delete_keyboard_dispatches_once_and_is_inert_without_capability() {
     request.commands.authoring = GuiAuthoringContext::Part;
     assert!(dimension_editor_key(&mut engine, &mut request, GuiKey::Delete).is_empty());
 }
-/// The Dimension tool runs, and one click on the label opened the editor of its value.
-fn open_value_editor(engine: &mut GuiFrameEngine) -> GuiFrameRequest {
+/// A sketch with the label of the dimension d0, and the place of the label.
+fn label_to_edit(engine: &mut GuiFrameEngine, tool_is_active: bool) -> (GuiFrameRequest, [f32; 2]) {
     let mut request = deletion_request(1.);
-    request.commands.dimension_tool_active = true;
+    request.commands.dimension_tool_active = tool_is_active;
+    request.commands.sketch_at_ready = !tool_is_active;
     request.commands.dimension_labels = vec![GuiDimensionLabel {
         pixel: [700, 450],
+        placed: false,
         line: None,
         bend: Vec::new(),
         witnesses: None,
@@ -68,10 +70,92 @@ fn open_value_editor(engine: &mut GuiFrameEngine) -> GuiFrameRequest {
     }];
     settle_ribbon(engine, &mut request);
     let [left, top, right, bottom] = engine.frame(&request).unwrap().sketch_marks[0].bounds;
-    let label = [(left + right) / 2., (top + bottom) / 2.];
+    (request, [(left + right) / 2., (top + bottom) / 2.])
+}
+/// The Dimension tool runs, and one click on the label opened the editor of its value.
+fn open_value_editor(engine: &mut GuiFrameEngine) -> GuiFrameRequest {
+    let (mut request, label) = label_to_edit(engine, true);
     click_ribbon(engine, &mut request, label);
     settle_ribbon(engine, &mut request);
     request
+}
+/// The input of a double-click on `label`, one entry for each frame.
+fn double_click(label: [f32; 2]) -> Vec<Vec<GuiInputEvent>> {
+    let button = |pressed| GuiInputEvent::PointerButton {
+        button: GuiPointerButton::Left,
+        pressed,
+    };
+    let press = |repeated| vec![GuiInputEvent::RepeatedPress(repeated), button(true)];
+    vec![
+        vec![GuiInputEvent::PointerMoved(label)],
+        press(false),
+        vec![button(false)],
+        press(true),
+        vec![button(false)],
+    ]
+}
+/// "12" and Enter, one entry for each frame.
+fn typed_twelve() -> Vec<Vec<GuiInputEvent>> {
+    let text = |letter: &str| vec![GuiInputEvent::Text(letter.into())];
+    let enter = |pressed| {
+        vec![GuiInputEvent::Key {
+            key: GuiKey::Enter,
+            pressed,
+        }]
+    };
+    vec![text("1"), text("2"), enter(true), enter(false)]
+}
+/// Ctrl+A, one entry for each frame.
+fn select_all() -> Vec<Vec<GuiInputEvent>> {
+    let key = |pressed| {
+        let modifiers = oblikovati_gui::GuiModifiers {
+            control: pressed,
+            ..Default::default()
+        };
+        let key = GuiInputEvent::Key {
+            key: GuiKey::A,
+            pressed,
+        };
+        vec![GuiInputEvent::Modifiers(modifiers), key]
+    };
+    vec![key(true), key(false)]
+}
+/// Join the input of `frames` that one slow frame receives together.
+fn in_one_frame(frames: Vec<Vec<GuiInputEvent>>) -> Vec<Vec<GuiInputEvent>> {
+    vec![frames.concat()]
+}
+/// A fast user types the value before the editor has the keys (#4430).
+#[test]
+fn a_value_typed_directly_after_the_double_click_is_accepted() {
+    let replaced = [select_all(), typed_twelve()].concat();
+    let ways = [
+        typed_twelve(),
+        in_one_frame(typed_twelve()),
+        replaced.clone(),
+        in_one_frame(replaced),
+    ];
+    let accepted = ways.map(|typed| {
+        let mut engine = GuiFrameEngine::new().unwrap();
+        let (mut request, label) = label_to_edit(&mut engine, false);
+        let mut actions = Vec::new();
+        let input = double_click(label).into_iter().chain(typed);
+        for events in input.chain(vec![Vec::new(); 24]) {
+            request.events = events;
+            actions.extend(engine.frame(&request).unwrap().actions);
+        }
+        actions
+    });
+    let expected = GuiDimensionValue {
+        sketch: 1,
+        constraint: 2,
+        expression: "12".into(),
+    };
+    for actions in accepted {
+        assert_eq!(
+            actions,
+            [GuiShellAction::EditDimensionValue(expected.clone())]
+        );
+    }
 }
 #[test]
 fn sketch_delete_keyboard_does_not_steal_active_text_entry() {

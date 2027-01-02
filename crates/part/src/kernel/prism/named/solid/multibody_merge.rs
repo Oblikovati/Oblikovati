@@ -18,25 +18,35 @@ impl CertifiedNamedSolidEvaluator<'_> {
         bodies: Vec<NamedSolid>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         if bodies.len() <= 1 {
-            let msg = "multi-profile extrude []: expected at least one solid".into();
-            return bodies
-                .into_iter()
-                .next()
-                .ok_or_else(|| prism_failure(feature, msg));
+            return single_or_empty_extrude(feature, bodies);
         }
         let bboxes = self.collect_output_bboxes(feature, &bodies)?;
         let groups = self.group_touching_outputs(feature, &bodies, &bboxes)?;
         let mut pool: Vec<Option<NamedSolid>> = bodies.into_iter().map(Some).collect();
-        let components: Vec<NamedSolid> = groups
+        let parts: Vec<_> = groups
             .into_iter()
-            .map(|group| self.merge_output_group(feature, &group, &mut pool))
+            .map(|g| self.merge_output_group(feature, &g, &mut pool))
             .collect::<Result<_, _>>()?;
-        match <[NamedSolid; 1]>::try_from(components) {
+        match <[NamedSolid; 1]>::try_from(parts) {
             Ok([single]) => Ok(single),
             Err(lumps) => self.combine_disjoint_lumps(feature, lumps),
         }
     }
+}
 
+fn single_or_empty_extrude(
+    feature: FeatureId,
+    bodies: Vec<NamedSolid>,
+) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
+    bodies.into_iter().next().ok_or_else(|| {
+        prism_failure(
+            feature,
+            "multi-profile extrude []: expected at least one solid".into(),
+        )
+    })
+}
+
+impl CertifiedNamedSolidEvaluator<'_> {
     fn collect_output_bboxes(
         &self,
         feature: FeatureId,
@@ -98,17 +108,9 @@ impl CertifiedNamedSolidEvaluator<'_> {
         visited: &mut [bool],
         queue: &mut Vec<usize>,
     ) -> Result<(), PartFeatureFailure<EvaluationFailure>> {
+        let a = (&bodies[cur], bboxes[cur]);
         for next in 0..bodies.len() {
-            if visited[next] {
-                continue;
-            }
-            if self.outputs_touch(
-                feature,
-                &bodies[cur],
-                &bodies[next],
-                bboxes[cur],
-                bboxes[next],
-            )? {
+            if !visited[next] && self.outputs_touch(feature, a, (&bodies[next], bboxes[next]))? {
                 visited[next] = true;
                 queue.push(next);
             }
@@ -119,25 +121,19 @@ impl CertifiedNamedSolidEvaluator<'_> {
     fn outputs_touch(
         &self,
         feature: FeatureId,
-        first: &NamedSolid,
-        second: &NamedSolid,
-        first_bbox: [f64; 6],
-        second_bbox: [f64; 6],
+        (a, a_box): (&NamedSolid, [f64; 6]),
+        (b, b_box): (&NamedSolid, [f64; 6]),
     ) -> Result<bool, PartFeatureFailure<EvaluationFailure>> {
-        if !bboxes_overlap(
-            first_bbox,
-            second_bbox,
-            crate::tolerances::PLANARITY_SEW_TOL,
-        ) {
+        if !bboxes_overlap(a_box, b_box, crate::tolerances::PLANARITY_SEW_TOL) {
             return Ok(false);
         }
-        let shape_a = first
+        let sa = a
             .native_shape(self.history, self.document)
-            .map_err(|msg| prism_failure(feature, msg))?;
-        let shape_b = second
+            .map_err(|m| prism_failure(feature, m))?;
+        let sb = b
             .native_shape(self.history, self.document)
-            .map_err(|msg| prism_failure(feature, msg))?;
-        exact_fuse_merges_solids(shape_a, shape_b).map_err(|msg| prism_failure(feature, msg))
+            .map_err(|m| prism_failure(feature, m))?;
+        exact_fuse_merges_solids(sa, sb).map_err(|m| prism_failure(feature, m))
     }
 
     fn merge_output_group(
@@ -164,7 +160,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         base: &NamedSolid,
         tools: &[&NamedSolid],
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let candidate = base
+        let cand = base
             .combine_candidate(
                 self.history,
                 self.document,
@@ -172,10 +168,10 @@ impl CertifiedNamedSolidEvaluator<'_> {
                 None,
                 CombineOperation::Join,
             )
-            .map_err(|err| prism_failure(feature, format!("multi-profile union: {err:?}")))?;
-        let named = candidate
+            .map_err(|e| prism_failure(feature, format!("multi-profile union: {e:?}")))?;
+        let named = cand
             .name_topology(self.history, self.document, feature)
-            .map_err(|msg| prism_failure(feature, msg))?;
+            .map_err(|m| prism_failure(feature, m))?;
         Ok(NamedSolid::Derived(Box::new(named)))
     }
 
@@ -184,20 +180,14 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         lumps: Vec<NamedSolid>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
-        let primary_key = lumps[0]
-            .body_reference_key(self.history, self.document)
-            .map_err(|msg| prism_failure(feature, msg))?
+        let (h, d) = (self.history, self.document);
+        let key = lumps[0]
+            .body_reference_key(h, d)
+            .map_err(|m| prism_failure(feature, m))?
             .to_vec();
-        let (compound, resolution, subentities) = self.collect_lump_compound(feature, &lumps)?;
-        let named = BlendNamedTopology::from_lump_entries(
-            self.history,
-            self.document,
-            primary_key,
-            compound,
-            resolution,
-            subentities,
-        )
-        .map_err(|msg| prism_failure(feature, msg))?;
+        let (comp, res, subs) = self.collect_lump_compound(feature, &lumps)?;
+        let named = BlendNamedTopology::from_lump_entries(h, d, key, comp, res, subs)
+            .map_err(|m| prism_failure(feature, m))?;
         Ok(NamedSolid::Derived(Box::new(named)))
     }
 
@@ -206,28 +196,39 @@ impl CertifiedNamedSolidEvaluator<'_> {
         feature: FeatureId,
         lumps: &[NamedSolid],
     ) -> Result<LumpCompound, PartFeatureFailure<EvaluationFailure>> {
-        let builder = BRepBuilder::default();
-        let mut compound = Compound::default();
+        let (builder, mut compound) = (BRepBuilder::default(), Compound::default());
         builder.make_compound(&mut compound);
-        let mut subentities = Vec::new();
-        let mut resolution = None;
+        let (mut subs, mut res) = (Vec::new(), None);
         for lump in lumps {
-            let tool = lump
-                .combine_boolean_tool(self.history, self.document)
-                .map_err(|msg| prism_failure(feature, msg))?;
-            builder
-                .add(&mut compound, &tool.shape)
-                .map_err(|err| prism_failure(feature, format!("multi-lump compound: {err}")))?;
-            resolution = resolution.or(tool.resolution);
-            append_non_body_sources(&mut subentities, tool.sources);
+            res =
+                self.add_lump_to_compound(feature, &builder, &mut compound, lump, &mut subs, res)?;
         }
-        let resolved = resolution.ok_or_else(|| {
+        let resolved = res.ok_or_else(|| {
             prism_failure(
                 feature,
                 "multi-lump extrude: expected certified resolution".into(),
             )
         })?;
-        Ok((Shape::from(compound), resolved, subentities))
+        Ok((Shape::from(compound), resolved, subs))
+    }
+
+    fn add_lump_to_compound(
+        &self,
+        feature: FeatureId,
+        builder: &BRepBuilder,
+        compound: &mut Compound,
+        lump: &NamedSolid,
+        subs: &mut Vec<(Vec<u8>, Shape)>,
+        res: Option<PrismResolution>,
+    ) -> Result<Option<PrismResolution>, PartFeatureFailure<EvaluationFailure>> {
+        let tool = lump
+            .combine_boolean_tool(self.history, self.document)
+            .map_err(|m| prism_failure(feature, m))?;
+        builder
+            .add(compound, &tool.shape)
+            .map_err(|e| prism_failure(feature, format!("multi-lump compound: {e}")))?;
+        append_non_body_sources(subs, tool.sources);
+        Ok(res.or(tool.resolution))
     }
 }
 

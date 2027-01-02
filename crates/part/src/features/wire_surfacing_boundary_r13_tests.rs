@@ -90,6 +90,7 @@ fn bowed_front_wing(z_bow: f64) -> NurbsSurfacePatch {
 fn add_patch_feature(doc: &mut PartDocument, name: &str, patch: NurbsSurfacePatch) -> FeatureId {
     let op = SurfacingOperation::SurfaceOffset {
         base_surface: patch,
+        base_body: None,
         distance: 0.0,
     };
     let def = SurfacingFeatureDefinition::new(op).unwrap();
@@ -100,6 +101,7 @@ fn add_patch_feature(doc: &mut PartDocument, name: &str, patch: NurbsSurfacePatc
 fn replace_patch_feature(doc: &mut PartDocument, fid: FeatureId, patch: NurbsSurfacePatch) {
     let op = SurfacingOperation::SurfaceOffset {
         base_surface: patch,
+        base_body: None,
         distance: 0.0,
     };
     let def = SurfacingFeatureDefinition::new(op).unwrap();
@@ -326,6 +328,7 @@ fn four_edge_square_with_associative_v_and_curved_u_preserves_curved_u_on_replay
         d1: d1_curved.clone(),
         crown: 0.0,
         boundary_continuity: None,
+        fill: Default::default(),
     };
     let opts = SquareBoundaryOptions {
         side_curve_refs: vec![
@@ -334,12 +337,16 @@ fn four_edge_square_with_associative_v_and_curved_u_preserves_curved_u_on_replay
                 param_range: None,
                 source_param_range: None,
                 curve_ref: SurfacingGeometryRef::model_edge(c0_name, 0),
+                implied: None,
+                implied_scale: 1.0,
             },
             SquareBoundaryCurveSegment {
                 slave_edge: SurfaceBoundaryEdge::VMax,
                 param_range: None,
                 source_param_range: None,
                 curve_ref: SurfacingGeometryRef::model_edge(c1_name, 0),
+                implied: None,
+                implied_scale: 1.0,
             },
         ],
         ..Default::default()

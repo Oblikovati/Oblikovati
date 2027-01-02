@@ -1,8 +1,18 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What each 2D sketch tool asks for after its first pick (#4308).
 
-use super::{SketchToolKind, tool_meta::meta_for, tool_recipe::SketchToolRecipe};
+use super::{
+    SketchToolKind,
+    block_stage::takes_insertion,
+    offset_stage::offset_prompt,
+    pattern_stage::{is_pattern, pattern_prompt},
+    tool_meta::meta_for,
+    tool_recipe::SketchToolRecipe,
+    transform_stage::{is_staged, staged_prompt},
+};
 
+/// The Center Point format of the ribbon is off (#4430).
+const PLAIN_POINT: &str = "Select Sketch Point";
 const NEXT_LINE: &[&str] = &[
     "Select end of line",
     "Select end of line, or press Enter to finish",
@@ -30,14 +40,29 @@ const MORE_GEOMETRY: &[&str] = &["Select more geometry, or press Enter to finish
 /// The text for the next pick of the tool. The picks that the tool has give the step, thus the
 /// text is also correct after the user removes a pick.
 pub(super) fn next_prompt(recipe: &SketchToolRecipe) -> &'static str {
+    if takes_insertion(recipe) {
+        return "Select the insertion point of the block";
+    }
+    if let Some(prompt) = offset_prompt(recipe) {
+        return prompt;
+    }
+    if is_pattern(recipe.kind) {
+        return pattern_prompt(recipe);
+    }
+    if is_staged(recipe.kind) {
+        return staged_prompt(recipe);
+    }
+    pick_prompt(recipe)
+}
+
+fn pick_prompt(recipe: &SketchToolRecipe) -> &'static str {
     // The segments of a line chain are in the sketch, and only their corners are here.
-    let segments = match recipe.points.is_empty() {
-        true => 0,
-        false => recipe.chain.len().saturating_sub(1),
-    };
+    let chain = recipe.chain.len().saturating_sub(1);
+    let segments = if recipe.points.is_empty() { 0 } else { chain };
     let done = recipe.entities.len() + recipe.points.len() + segments;
     let later = later_prompts(recipe.kind);
     match (done, later) {
+        (0, _) if recipe.kind == SketchToolKind::Point && !recipe.center_point => PLAIN_POINT,
         (0, _) | (_, []) => meta_for(recipe.kind).prompt,
         (done, later) => later[(done - 1).min(later.len() - 1)],
     }
@@ -57,6 +82,13 @@ fn later_prompts(kind: SketchToolKind) -> &'static [&'static str] {
             "Select second point on circle",
             "Select third point on circle",
         ],
+        _ => later_curve_prompts(kind),
+    }
+}
+
+fn later_curve_prompts(kind: SketchToolKind) -> &'static [&'static str] {
+    use SketchToolKind as K;
+    match kind {
         K::ThreePointArc => ARC_THROUGH,
         K::CenterPointArc => ARC_ABOUT,
         K::ArcSlot => SLOT_THROUGH,
@@ -77,13 +109,9 @@ fn later_modify_prompts(kind: SketchToolKind) -> &'static [&'static str] {
     match kind {
         K::Fillet | K::Chamfer | K::BridgeCurve => &["Select second curve"],
         K::TangentCircle => &["Select second line", "Select third line"],
-        K::Move | K::Copy | K::Stretch => MOVE_STEPS,
-        K::Rotate => &["Specify the rotation center"],
-        K::Scale => &["Specify the base point"],
+        K::Move => MOVE_STEPS,
         K::Mirror => &["Select the mirror line", "Press Enter to finish"],
-        K::Offset | K::ProjectGeometry | K::Construction | K::CreateBlock | K::Format => {
-            MORE_GEOMETRY
-        }
+        K::ProjectGeometry | K::Construction | K::CreateBlock | K::Format => MORE_GEOMETRY,
         _ => &[],
     }
 }

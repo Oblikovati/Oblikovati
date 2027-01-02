@@ -13,6 +13,8 @@ impl TemplateChooser {
         self.requested = true;
     }
 
+    pub(crate) fn sync_projects_panel(&mut self, _projects_open: bool) {}
+
     pub(crate) fn panel(
         &mut self,
         ui: &Ui,
@@ -39,8 +41,12 @@ impl TemplateChooser {
             self.clear_gallery_navigation();
             return;
         };
+        if self.selected.is_none() {
+            self.restore_project_selection(state);
+        }
         self.contents(ui, state, icons);
         self.buttons(ui, state, actions);
+        let _ = self.projects_dialog.draw(ui, state, actions);
     }
 
     fn open_requested_chooser(
@@ -49,7 +55,7 @@ impl TemplateChooser {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if std::mem::take(&mut self.requested) {
+        if std::mem::take(&mut self.requested) && !state.transaction_open {
             actions.push(GuiShellAction::ReadProjectTemplates);
             self.reveal_project_folder(state);
             self.restore_project_selection(state);
@@ -60,7 +66,7 @@ impl TemplateChooser {
 
     /// A frame must follow so a nested dialog opens or returns without waiting for an event.
     pub(crate) fn needs_frame(&self) -> bool {
-        self.gallery_scroll_frames > 0
+        self.requested || self.gallery_scroll_frames > 0 || self.projects_dialog.needs_frame()
     }
 }
 
@@ -71,4 +77,22 @@ fn dialog_geometry(ui: &Ui) {
     ];
     let position = std::array::from_fn(|axis| (ui.io().display_size[axis] - size[axis]) * 0.5);
     crate::widget_abi::window_geometry(ui, position, size, Condition::Appearing);
+}
+
+pub(super) fn draw_projects_button(
+    ui: &Ui,
+    state: &GuiCommandState,
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
+    let enabled = !state.transaction_open;
+    ui.same_line();
+    let disabled = ui.begin_disabled(!enabled);
+    let pressed = crate::widget_abi::button(ui, "Projects", [0.; 2]);
+    crate::accessibility::record_button(ui, "Projects", enabled);
+    drop(disabled);
+    if pressed && enabled {
+        let _ = actions;
+        return true;
+    }
+    false
 }

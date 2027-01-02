@@ -84,7 +84,8 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
     let mut engine = GuiFrameEngine::new().unwrap();
     assert!(!engine.command_window().is_open());
     assert!(!engine.model_browser_declarative().is_open());
-    assert_eq!(engine.quick_access_declarative().entries(&catalog).len(), 3);
+    assert!(engine.pin_quick_access_command("Create.Extrude"));
+    assert_eq!(engine.quick_access_entries(&catalog).len(), 1);
     assert!(!engine.show_key_tips());
     engine.set_show_key_tips(true);
     assert!(engine.show_key_tips());
@@ -131,11 +132,11 @@ fn command_window_model_browser_and_gui_frame_engine_run_full_declarative_frame(
     engine.model_browser_declarative_mut().set_open(false);
     assert!(!engine.model_browser_declarative().is_open());
     engine.model_browser_declarative_mut().set_open(true);
-    engine.ribbon_declarative_mut().select_tab("Tools");
-    assert_eq!(engine.ribbon_declarative_mut().active_tab(), Some("Tools"));
+    assert!(engine.select_ribbon_tab_by_name("Tools"));
+    assert_eq!(engine.active_ribbon_tab_label(), "Tools");
     engine.command_search_declarative_mut().open();
     assert_eq!(engine.command_search_declarative().query(), "");
-    engine.quick_access_declarative_mut().pin("Custom.Widget");
+    assert!(engine.pin_quick_access_command("Custom.Widget"));
 
     let mixed_rows = vec![
         BrowserFeatureRow {

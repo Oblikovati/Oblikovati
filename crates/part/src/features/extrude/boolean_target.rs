@@ -35,17 +35,23 @@ fn apply_resolved_boolean_scope(
 ) -> Result<SketchPrismDefinition, DomainError> {
     if let Some(target_bodies) = raw.get("targetBodies").filter(|v| !v.is_null()) {
         let keys = resolve_target_bodies_array(doc, eval, raw, target_bodies)?;
-        return prism
-            .with_boolean_targets(op, keys)
-            .map_err(|e| wire_err("extrude boolean", e));
+        return with_boolean_targets(prism, op, keys);
     }
     if has_explicit_body_target(raw) {
         let key = resolve_explicit_body_key(doc, eval, raw)?;
-        return prism
-            .with_boolean_target(op, key)
-            .map_err(|e| wire_err("extrude boolean", e));
+        return with_boolean_targets(prism, op, vec![key]);
     }
     apply_implicit_boolean_scope(doc, eval, prism, op)
+}
+
+fn with_boolean_targets(
+    prism: SketchPrismDefinition,
+    op: PrismBoolean,
+    keys: Vec<Vec<u8>>,
+) -> Result<SketchPrismDefinition, DomainError> {
+    prism
+        .with_boolean_targets(op, keys)
+        .map_err(|e| wire_err("extrude boolean", e))
 }
 
 fn apply_implicit_boolean_scope(
@@ -86,17 +92,13 @@ fn resolve_target_bodies_array(
     target_bodies: &Value,
 ) -> Result<Vec<Vec<u8>>, DomainError> {
     if has_explicit_body_target(raw) {
-        return Err(wire_err(
-            "targetBodies",
-            "cannot combine targetBodies with bodyKey or bodyFeature",
-        ));
+        let msg = "cannot combine targetBodies with bodyKey or bodyFeature";
+        return Err(wire_err("targetBodies", msg));
     }
-    let arr = target_bodies.as_array().ok_or_else(|| {
-        wire_err(
-            "targetBodies",
-            format!("got {target_bodies}; expected a non-empty array of body names or keys"),
-        )
-    })?;
+    let expected = format!("got {target_bodies}; expected a non-empty array of body names or keys");
+    let arr = target_bodies
+        .as_array()
+        .ok_or_else(|| wire_err("targetBodies", expected))?;
     let selectors = parse_target_body_selectors(arr).map_err(|e| wire_err("targetBodies", e))?;
     let solids = collect_evaluated_solid_keys(doc, eval)?;
     match_selectors_to_keys(&selectors, &solids)

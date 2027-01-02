@@ -8,7 +8,7 @@ use oblikovati_api::{
     wire::*,
 };
 use oblikovati_storage::NativeDocumentFiles;
-use oblikovati_workspace::{DispatchWakeup, OwnerDispatch, WorkspaceHost, owner_dispatch};
+use oblikovati_workspace::{DispatchWakeup, OwnerDispatch, WorkspaceHost};
 use std::{
     path::Path,
     sync::{
@@ -41,7 +41,8 @@ fn typed_client_creates_constrained_part_edits_undoes_and_reopens_via_native_cal
     let directory = tempfile::tempdir().unwrap();
     let path = directory.path().join("native-part.opd");
     let (signal, awake) = mpsc::channel();
-    let (mut owner, queued) = owner_dispatch(8, Duration::from_secs(5), WorkflowWake(signal));
+    let (mut owner, queued) =
+        OwnerDispatch::channel(8, Duration::from_secs(5), WorkflowWake(signal));
     let binding = HostCallbackBinding::install(Arc::new(queued)).unwrap();
     let transport = NativeCallbackCaller::new(binding.callbacks());
     let worker = start_workflow(transport, &path);

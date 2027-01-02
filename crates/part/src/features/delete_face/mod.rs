@@ -30,8 +30,8 @@ const FIELDS: &[FieldBlueprint] = &[
 ];
 
 const SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
-    id: "delete_face",
-    title: "Delete Face",
+    id: "input",
+    title: "Input Geometry",
     collapsed: false,
     fields: FIELDS,
 }];

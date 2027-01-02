@@ -33,25 +33,9 @@ impl OccurrenceReference {
     ///
     /// Example: `OccurrenceReference::parse("occurrence/v1/11111111-2222-3333-4444-555555555555/1")?`.
     pub fn parse(raw: &str) -> Result<Self, String> {
-        let rest = raw
-            .strip_prefix(OCCURRENCE_REF_V1_PREFIX)
-            .ok_or_else(|| malformed(raw))?;
-        let Some((guid_text, id_text)) = rest.split_once('/') else {
-            return Err(malformed(raw));
-        };
-        if id_text.contains('/') {
-            return Err(malformed(raw));
-        }
-        let document = guid_text
-            .parse::<DocumentGuid>()
-            .map_err(|_| malformed(raw))?;
-        if guid_text != document.to_string() {
-            return Err(malformed(raw));
-        }
-        let occurrence_id = id_text.parse::<u64>().map_err(|_| malformed(raw))?;
-        if occurrence_id == 0 || id_text != occurrence_id.to_string() {
-            return Err(malformed(raw));
-        }
+        let (guid_text, id_text) = split_occurrence_ref(raw).ok_or_else(|| malformed(raw))?;
+        let document = parse_canonical_guid(guid_text).ok_or_else(|| malformed(raw))?;
+        let occurrence_id = parse_canonical_id(id_text).ok_or_else(|| malformed(raw))?;
         Ok(Self {
             document,
             occurrence_id,
@@ -135,6 +119,22 @@ impl OccurrencePath {
     pub fn leaf(&self) -> OccurrenceReference {
         self.0[self.0.len() - 1]
     }
+}
+
+fn split_occurrence_ref(raw: &str) -> Option<(&str, &str)> {
+    let rest = raw.strip_prefix(OCCURRENCE_REF_V1_PREFIX)?;
+    let (guid_text, id_text) = rest.split_once('/')?;
+    (!id_text.contains('/')).then_some((guid_text, id_text))
+}
+
+fn parse_canonical_guid(guid_text: &str) -> Option<DocumentGuid> {
+    let document = guid_text.parse::<DocumentGuid>().ok()?;
+    (guid_text == document.to_string()).then_some(document)
+}
+
+fn parse_canonical_id(id_text: &str) -> Option<u64> {
+    let occurrence_id = id_text.parse::<u64>().ok()?;
+    (occurrence_id != 0 && id_text == occurrence_id.to_string()).then_some(occurrence_id)
 }
 
 fn malformed(raw: &str) -> String {

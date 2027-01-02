@@ -52,6 +52,13 @@ fn append_basic_constraints(
     for c in sketch.fix_constraints() {
         push_c(out, GEO3_D_GROUND, vec![c.entity.0])?;
     }
+    append_colinear_and_equal(sketch, out)
+}
+
+fn append_colinear_and_equal(
+    sketch: &SpatialSketch,
+    out: &mut Vec<Constraint3DInfo>,
+) -> Result<(), Error> {
     for c in sketch.colinear_constraints() {
         push_c(out, GEO3_D_COLLINEAR, vec![c.first_line.0, c.second_line.0])?;
     }
@@ -75,6 +82,13 @@ fn append_pair_constraints(
             vec![c.first_line.0, c.second_line.0],
         )?;
     }
+    append_surface_and_spline_constraints(sketch, out)
+}
+
+fn append_surface_and_spline_constraints(
+    sketch: &SpatialSketch,
+    out: &mut Vec<Constraint3DInfo>,
+) -> Result<(), Error> {
     for c in sketch.tangent_constraints() {
         push_c(out, GEO3_D_TANGENT, vec![c.spline.0, c.connected_curve.0])?;
     }
@@ -131,7 +145,7 @@ fn add_constraint_to_recipe(
     if request.kind == GEO3_D_ON_FACE.0.as_ref() {
         return push_on_face(recipe, cid, refs, &request.face_ref, host);
     }
-    if add_basic_constraint(recipe, cid, &request.kind, refs)? {
+    if add_basic_constraint(recipe, cid, &request.kind, refs, &request.face_ref)? {
         return Ok(());
     }
     add_pair_constraint(recipe, cid, &request.kind, refs)
@@ -162,20 +176,28 @@ fn push_on_face(
     face_ref: &str,
     host: &SpatialHostGeometry,
 ) -> Result<(), Error> {
-    let pt_id = SketchEntityId(require_one(GEO3_D_ON_FACE.0.as_ref(), refs)?);
+    let point = SketchEntityId(require_one(GEO3_D_ON_FACE.0.as_ref(), refs)?);
     let plane = host_context::resolve_plane_frame(face_ref, host)?;
-    if let Some(pt) = recipe.points.iter_mut().find(|p| p.id == pt_id) {
+    project_point_to_plane(&mut recipe.points, point, &plane)?;
+    let c = SpatialSketchOnFaceConstraint {
+        id,
+        point,
+        face_index: plane.face_index,
+        hidden: false,
+    };
+    recipe.on_face_constraints.push(c);
+    Ok(())
+}
+
+fn project_point_to_plane(
+    points: &mut [crate::spatial_sketch::SpatialSketchPoint],
+    point: SketchEntityId,
+    plane: &host_context::ResolvedPlane,
+) -> Result<(), Error> {
+    if let Some(pt) = points.iter_mut().find(|p| p.id == point) {
         pt.position =
             project_point_onto_plane(pt.position, plane.origin, plane.normal).map_err(Error)?;
     }
-    recipe
-        .on_face_constraints
-        .push(SpatialSketchOnFaceConstraint {
-            id,
-            point: pt_id,
-            face_index: plane.face_index,
-            hidden: false,
-        });
     Ok(())
 }
 
@@ -184,34 +206,49 @@ fn add_basic_constraint(
     id: SketchEntityId,
     kind: &str,
     refs: &[u64],
+    face_ref: &str,
 ) -> Result<bool, Error> {
-    if kind == GEO3_D_COINCIDENT.0.as_ref() {
-        push_coincident(recipe, id, require_two(kind, refs)?);
-        return Ok(true);
+    match kind {
+        k if k == GEO3_D_COINCIDENT.0.as_ref() => {
+            push_coincident(recipe, id, require_two(kind, refs)?, face_ref)?
+        }
+        k if k == GEO3_D_GROUND.0.as_ref() => push_fix(recipe, id, require_one(kind, refs)?),
+        k if k == GEO3_D_COLLINEAR.0.as_ref() => {
+            push_colinear(recipe, id, require_two(kind, refs)?)
+        }
+        k if k == GEO3_D_EQUAL.0.as_ref() => push_equal(recipe, id, require_two(kind, refs)?),
+        _ => return Ok(false),
     }
-    if kind == GEO3_D_GROUND.0.as_ref() {
-        push_fix(recipe, id, require_one(kind, refs)?);
-        return Ok(true);
-    }
-    if kind == GEO3_D_COLLINEAR.0.as_ref() {
-        push_colinear(recipe, id, require_two(kind, refs)?);
-        return Ok(true);
-    }
-    if kind == GEO3_D_EQUAL.0.as_ref() {
-        push_equal(recipe, id, require_two(kind, refs)?);
-        return Ok(true);
-    }
-    Ok(false)
+    Ok(true)
 }
 
-fn push_coincident(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, [a, b]: [u64; 2]) {
+fn push_coincident(
+    recipe: &mut SpatialSketchRecipe,
+    id: SketchEntityId,
+    [a, b]: [u64; 2],
+    face_ref: &str,
+) -> Result<(), Error> {
+    let external_sketch = parse_external_sketch_ref(face_ref)?;
     recipe.constraints.push(SpatialSketchCoincident {
         id,
         point: SketchEntityId(a),
         curve: SketchEntityId(b),
         hidden: false,
-        external_sketch: None,
+        external_sketch,
     });
+    Ok(())
+}
+
+fn parse_external_sketch_ref(face_ref: &str) -> Result<Option<DocumentSketchId>, Error> {
+    let Some(raw) = face_ref.strip_prefix("planar_sketch:") else {
+        return Ok(None);
+    };
+    let id = raw.parse::<u64>().map_err(|_| {
+        Error(format!(
+            "sketch3d.addConstraint: invalid planar sketch reference {face_ref:?}"
+        ))
+    })?;
+    Ok(Some(DocumentSketchId(id)))
 }
 
 fn push_fix(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, entity: u64) {
@@ -256,15 +293,17 @@ fn add_pair_constraint(
         push_perpendicular(recipe, id, require_two(kind, refs)?);
         return Ok(());
     }
-    if kind == GEO3_D_TANGENT.0.as_ref() {
-        return push_spline_relation(recipe, id, require_two(kind, refs)?, false);
+    if kind == GEO3_D_TANGENT.0.as_ref() || kind == GEO3_D_SMOOTH.0.as_ref() {
+        let smooth = kind == GEO3_D_SMOOTH.0.as_ref();
+        return push_spline_relation(recipe, id, require_two(kind, refs)?, smooth);
     }
-    if kind == GEO3_D_SMOOTH.0.as_ref() {
-        return push_spline_relation(recipe, id, require_two(kind, refs)?, true);
-    }
-    Err(Error(format!(
+    Err(unsupported_constraint_kind(kind))
+}
+
+fn unsupported_constraint_kind(kind: &str) -> Error {
+    Error(format!(
         "sketch3d.addConstraint: unsupported kind {kind:?} (expected coincident|ground|collinear|equal|parallel|perpendicular|tangent|smooth|onFace|parallelTo*)"
-    )))
+    ))
 }
 
 fn push_parallel(recipe: &mut SpatialSketchRecipe, id: SketchEntityId, [a, b]: [u64; 2]) {

@@ -50,22 +50,35 @@ fn set(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error
         decode_args(METHOD_SKETCH_SET_CUSTOM_LINE_TYPE, request)?;
     let sketch = resolve_sketch_id(ctx.sketches, args.sketch_index)?;
     let name = args.line_type_name.trim();
-    let known = &get_sketch(ctx.sketches, args.sketch_index)?
-        .drafting()
-        .custom_line_type;
-    if !args.replace_existing && known.as_ref().is_some_and(|known| known.name == name) {
-        return Err(Error(format!(
-            "lineTypeName {name:?} is loaded already: expected another name, or replaceExisting true"
-        )));
-    }
+    ensure_replaceable(ctx, args.sketch_index, name, args.replace_existing)?;
     let line_type = SketchCustomLineType {
         name: name.to_owned(),
         pattern: pattern_of(args.full_file_name.trim(), name)?,
         file: args.full_file_name,
     };
-    let stored = ctx.sketches.set_custom_line_type(sketch, line_type);
-    stored.map_err(|cause| Error(cause.to_string()))?;
+    ctx.sketches
+        .set_custom_line_type(sketch, line_type)
+        .map_err(|cause| Error(cause.to_string()))?;
     encode_reply(&loaded(get_sketch(ctx.sketches, args.sketch_index)?))
+}
+
+fn ensure_replaceable(
+    ctx: &SketchWireContext<'_>,
+    sketch_index: i64,
+    name: &str,
+    replace_existing: bool,
+) -> Result<(), Error> {
+    let sketch = get_sketch(ctx.sketches, sketch_index)?;
+    let is_known = sketch
+        .drafting()
+        .line_types()
+        .any(|known| known.name == name);
+    if is_known && !replace_existing {
+        return Err(Error(format!(
+            "lineTypeName {name:?} is loaded already: expected another name, or replaceExisting true"
+        )));
+    }
+    Ok(())
 }
 
 fn pattern_of(file: &str, name: &str) -> Result<Vec<f64>, Error> {
@@ -104,24 +117,42 @@ fn standard_pattern(name: &str) -> Result<Vec<f64>, Error> {
 /// The pattern below the header line `*NAME,description`.
 fn pattern_in(content: &str, name: &str) -> Result<Option<Vec<f64>>, Error> {
     let mut lines = content.lines().map(str::trim);
-    let is_header = |line: &str| {
-        let header = line
-            .strip_prefix('*')
-            .and_then(|rest| rest.split(',').next());
-        header.is_some_and(|found| found.trim().eq_ignore_ascii_case(name))
-    };
-    if !lines.any(is_header) {
+    if !lines.any(|line| is_linetype_header(line, name)) {
         return Ok(None);
     }
-    let mut pattern = lines.filter(|line| !line.is_empty() && !line.starts_with(";;"));
-    let pattern = pattern.next().unwrap_or_default();
-    let lengths = pattern.strip_prefix("A,").or(pattern.strip_prefix("a,"));
-    let lengths = lengths.ok_or_else(|| not_a_pattern(name, pattern))?;
-    let lengths = lengths
+    let pattern = lines
+        .find(|line| !line.is_empty() && !line.starts_with(";;"))
+        .unwrap_or_default();
+    let lengths = pattern
+        .strip_prefix("A,")
+        .or_else(|| pattern.strip_prefix("a,"))
+        .ok_or_else(|| not_a_pattern(name, pattern))?;
+    lengths
         .split(',')
-        .map(|length| length.trim().parse::<f64>());
-    let lengths = lengths.collect::<Result<Vec<_>, _>>();
-    lengths.map(Some).map_err(|_| not_a_pattern(name, pattern))
+        .map(|length| length.trim().parse::<f64>())
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
+        .map_err(|_| not_a_pattern(name, pattern))
+}
+
+fn is_linetype_header(line: &str, name: &str) -> bool {
+    header_of(line).is_some_and(|(found, _)| found.eq_ignore_ascii_case(name))
+}
+
+/// The name and the description of a header line `*NAME,description`.
+fn header_of(line: &str) -> Option<(&str, &str)> {
+    let header = line.trim().strip_prefix('*')?;
+    let (name, description) = header.split_once(',').unwrap_or((header, ""));
+    Some((name.trim(), description.trim()))
+}
+
+/// The name and the description of each definition, in the sequence of the file.
+pub(super) fn headers(content: &str) -> Vec<(String, String)> {
+    let found = content.lines().filter_map(header_of);
+    let named = found.filter(|(name, _)| !name.is_empty());
+    named
+        .map(|(name, text)| (name.to_owned(), text.to_owned()))
+        .collect()
 }
 
 fn not_a_pattern(name: &str, line: &str) -> Error {

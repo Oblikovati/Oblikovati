@@ -6,7 +6,7 @@ use oblikovati_api::types::{
     SHADED_WITH_EDGES_RENDERING, UPDATE_CHANNEL_STABLE, UpdateChannel,
 };
 use oblikovati_foundation::{DocumentId, DomainError};
-use oblikovati_storage::SavedPicture;
+use oblikovati_storage::{SavedPicture, ViewOptics};
 use serde::{Deserialize, Serialize};
 use std::{
     collections::{BTreeMap, BTreeSet},
@@ -33,6 +33,8 @@ pub(crate) struct PendingSketchMovePlan {
     pub(crate) doc_generation: u64,
     pub(crate) sketch: oblikovati_sketch::DocumentSketchId,
     pub(crate) certified: oblikovati_sketch::Sketch2D,
+    /// The images that move, and how far in centimeters. No relation can hold an image.
+    pub(crate) moved_images: (Vec<oblikovati_sketch::SketchEntityId>, [f64; 2]),
     pub(crate) changed: bool,
     pub(crate) scope: CertifiedMoveScope,
     pub(crate) max_constraint_residual: f64,
@@ -43,6 +45,35 @@ pub(crate) struct PendingSketchMovePlan {
     pub(crate) geometric_changes: Vec<oblikovati_api::wire::SketchMoveGeometricChange>,
     pub(crate) requires_dim_approval: bool,
     pub(crate) requires_geom_approval: bool,
+}
+
+/// Auxiliary host, visual, and session state held inside [`crate::workspace_state::WorkspaceState`].
+#[derive(Default)]
+pub(crate) struct WorkspaceAuxState {
+    pub(crate) in_place: Option<crate::in_place_session::InPlaceSession>,
+    pub(crate) studio_lighting: crate::host::studio_lighting::StudioLightingState,
+    pub(crate) live_clipping: crate::host::live_clipping::LiveClippingState,
+    pub(crate) host_ext: crate::host::HostExtState,
+    pub(crate) addin_events: crate::addin_events::AddInEventQueue,
+    pub(crate) appearance_edit: Option<crate::appearance_editing::AppearanceEdit>,
+    /// The drawing as it was at Copy Sheet, with the index of the sheet.
+    pub(crate) copied_sheet: Option<(oblikovati_drawing::DrawingDocument, usize)>,
+    pub(crate) copied_geometry: Option<crate::workspace_sketch_clipboard::CopiedGeometry>,
+    /// A part with only the surfaces and curves of the last Copy or Cut.
+    pub(crate) copied_objects: Option<oblikovati_part::PartDocument>,
+    pub(crate) veiled: crate::workspace_simplify::VeiledComponents,
+    pub(crate) pickable: Option<crate::workspace_reference_layers::PickablePart>,
+    pub(crate) sketch_pictures: crate::sketch_pictures::SketchPictureStore,
+}
+
+/// Auxiliary sketch session maps held inside [`WorkspaceSessionScalars`].
+#[derive(Default)]
+pub(crate) struct SketchSessionScalars {
+    pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
+    pub(crate) next_move_token: u64,
+    pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, oblikovati_sketch::SketchWireSession>,
+    pub(crate) refused_dimension: Option<crate::workspace_sketch_choice::RefusedDimension>,
+    pub(crate) measure: Option<crate::workspace_sketch_measure::SketchMeasure>,
 }
 
 /// Scalar flags and auxiliary session maps held inside [`crate::workspace_state::WorkspaceState`].
@@ -65,11 +96,9 @@ pub(crate) struct WorkspaceSessionScalars {
     /// Open only for the assemblies that use them; see `workspace_background`.
     pub(crate) background_documents: BTreeSet<DocumentId>,
     pub(crate) producer_digest_provider: Option<ProducerDigestProvider>,
-    pub(crate) pending_sketch_moves: BTreeMap<String, PendingSketchMovePlan>,
-    pub(crate) next_move_token: u64,
-    pub(crate) sketch_wire_sessions: BTreeMap<DocumentId, oblikovati_sketch::SketchWireSession>,
-    pub(crate) refused_dimension: Option<crate::workspace_sketch_choice::RefusedDimension>,
-    pub(crate) sketch_measure: Option<crate::workspace_sketch_measure::SketchMeasure>,
+    pub(crate) sketch: SketchSessionScalars,
+    /// A changed parameter waits for an update by the user.
+    pub(crate) defers_updates: bool,
 }
 
 impl Default for WorkspaceSessionScalars {
@@ -89,16 +118,19 @@ impl Default for WorkspaceSessionScalars {
             express_documents: BTreeSet::new(),
             background_documents: BTreeSet::new(),
             producer_digest_provider: None,
-            pending_sketch_moves: BTreeMap::new(),
-            next_move_token: 0,
-            sketch_wire_sessions: BTreeMap::new(),
-            refused_dimension: None,
-            sketch_measure: None,
+            sketch: SketchSessionScalars::default(),
+            defers_updates: false,
         }
     }
 }
 
 impl WorkspaceSessionScalars {
+    pub(crate) fn forget_document(&mut self, id: DocumentId) {
+        self.document_cameras.remove(&id);
+        self.document_modes.remove(&id);
+        self.document_pictures.remove(&id);
+    }
+
     pub(crate) fn note_active(&mut self, id: DocumentId) {
         self.active_document = Some(id);
         self.background_documents.remove(&id);
@@ -124,7 +156,15 @@ pub struct CameraState {
     pub up: [f64; 3],
     pub fov_degrees: f64,
     pub orthographic: bool,
+    /// The scales and the clipping planes of the view. They are a part of the camera, thus the
+    /// history of the view, the windows of a document and its file keep them together (#4405).
+    #[serde(default)]
+    pub optics: ViewOptics,
 }
+
+/// The view angle of a document without a camera of its own, in degrees. The scenarios of the view
+/// tools show it (view-zoom-02, view-yaw-pitch-02). A file keeps the angle that it has.
+const NEW_VIEW_ANGLE: f64 = 44.0;
 
 impl Default for CameraState {
     fn default() -> Self {
@@ -132,8 +172,9 @@ impl Default for CameraState {
             eye: [10.0, 10.0, 10.0],
             target: [0.0, 0.0, 0.0],
             up: [0.0, 1.0, 0.0],
-            fov_degrees: 45.0,
+            fov_degrees: NEW_VIEW_ANGLE,
             orthographic: true,
+            optics: ViewOptics::default(),
         }
     }
 }

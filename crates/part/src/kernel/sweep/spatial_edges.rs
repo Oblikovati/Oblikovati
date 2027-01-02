@@ -19,7 +19,7 @@ use martensite_tktopalgo::brep_builder_api::{
 
 /// Build a validated single- or multi-segment 3D spine wire from `SpatialSketch` entities.
 /// Example: `build_spatial_spine(spatial, input.traversal)?`.
-pub(super) fn build_spatial_spine(
+pub(in crate::kernel) fn build_spatial_spine(
     spatial: &SpatialSketch,
     traversal: &[SketchDirectedCurve],
 ) -> Result<NativePath, EvaluationFailure> {
@@ -212,23 +212,55 @@ fn sample_derived_curve(
     spatial: &SpatialSketch,
     id: SketchEntityId,
 ) -> Result<Vec<[f64; 3]>, EvaluationFailure> {
-    if let Some(inc) = spatial.included_curve(id) {
-        let pts = spatial.included_curve_samples(inc);
-        return require_min_samples(id, pts.ok_or_else(|| invalid_curve(id, "missing"))?);
-    }
-    if let Some(proj) = spatial.projected_curves().iter().find(|c| c.id == id) {
-        return require_min_samples(id, proj.projected_points.clone());
-    }
-    if let Some(crossing) = spatial.intersection_curves().iter().find(|c| c.id == id) {
-        return require_min_samples(id, crossing.path.clone());
-    }
-    if let Some(on_face) = spatial.curve_on_face(id) {
-        let pts = spatial.curve_on_face_samples(on_face);
-        let missing = || invalid_curve(id, "curve on face: expected all fit points in the sketch");
-        return require_min_samples(id, pts.ok_or_else(missing)?);
+    if let Some(pts) = derived_curve_samples(spatial, id)? {
+        return require_min_samples(id, pts);
     }
     let msg = format!("unsupported curve {:?}", spatial.id());
     Err(invalid_curve(id, &msg))
+}
+
+fn derived_curve_samples(
+    spatial: &SpatialSketch,
+    id: SketchEntityId,
+) -> Result<Option<Vec<[f64; 3]>>, EvaluationFailure> {
+    if let Some(inc) = spatial.included_curve(id) {
+        return spatial
+            .included_curve_samples(inc)
+            .map(Some)
+            .ok_or_else(|| invalid_curve(id, "missing"));
+    }
+    if let Some(pts) = projected_or_crossing_samples(spatial, id) {
+        return Ok(Some(pts));
+    }
+    curve_on_face_samples_opt(spatial, id)
+}
+
+fn curve_on_face_samples_opt(
+    spatial: &SpatialSketch,
+    id: SketchEntityId,
+) -> Result<Option<Vec<[f64; 3]>>, EvaluationFailure> {
+    let Some(on_face) = spatial.curve_on_face(id) else {
+        return Ok(None);
+    };
+    let msg = "curve on face: expected all fit points in the sketch";
+    spatial
+        .curve_on_face_samples(on_face)
+        .map(Some)
+        .ok_or_else(|| invalid_curve(id, msg))
+}
+
+fn projected_or_crossing_samples(
+    spatial: &SpatialSketch,
+    id: SketchEntityId,
+) -> Option<Vec<[f64; 3]>> {
+    if let Some(proj) = spatial.projected_curves().iter().find(|c| c.id == id) {
+        return Some(proj.projected_points.clone());
+    }
+    spatial
+        .intersection_curves()
+        .iter()
+        .find(|c| c.id == id)
+        .map(|c| c.path.clone())
 }
 
 fn require_min_samples(

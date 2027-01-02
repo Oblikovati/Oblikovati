@@ -89,24 +89,28 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn project_templates(&mut self) -> (Vec<TemplateFile>, Vec<String>) {
         let roots = self.state.project.template_paths().to_vec();
         let (mut templates, mut issues) = (Vec::new(), Vec::new());
-        for (root, (folder, name)) in roots.iter().flat_map(|root| FOLDERS.map(|at| (root, at))) {
-            let files = match files_in_folder(&root.join(name)) {
-                Ok(files) => files,
-                // The folders for the units are optional.
-                Err(cause) if cause.kind() == ErrorKind::NotFound && !name.is_empty() => continue,
-                Err(cause) => {
-                    issues.push(format!("Template folder {}: {cause}", root.display()));
-                    continue;
-                }
-            };
-            for path in files.iter().filter(|path| file_kind(path).is_some()) {
-                match self.read_template(path, folder) {
-                    Ok(template) => templates.push(template),
-                    Err(cause) => issues.push(format!("Template {}: {cause}", path.display())),
-                }
-            }
+        for (root, target) in roots.iter().flat_map(|r| FOLDERS.map(|at| (r, at))) {
+            self.collect_folder_templates(root, target, &mut templates, &mut issues);
         }
         (templates, issues)
+    }
+
+    fn collect_folder_templates(
+        &mut self,
+        root: &Path,
+        (folder, name): (TemplateFolder, &str),
+        templates: &mut Vec<TemplateFile>,
+        issues: &mut Vec<String>,
+    ) {
+        let Some(files) = list_template_folder(root, name, issues) else {
+            return;
+        };
+        for path in files.iter().filter(|path| file_kind(path).is_some()) {
+            match self.read_template(path, folder) {
+                Ok(template) => templates.push(template),
+                Err(cause) => issues.push(format!("Template {}: {cause}", path.display())),
+            }
+        }
     }
 
     fn read_template(
@@ -118,20 +122,34 @@ impl<F: DocumentFiles> Workspace<F> {
         let package = template_package(&path, &bytes)?;
         let document = decode_new_document(DocumentId::MAX, &package, placeholder_identity(""), 1)?;
         let units = ParameterCodec::document_units(&package).map_err(codec_err)?;
-        let title = path.file_stem().unwrap_or_default().to_string_lossy();
-        let assets = document.as_part().map(|part| part.document().assets());
-        let drawing = document.as_drawing().map(|drawing| drawing.document());
-        Ok(TemplateFile {
-            title: title.into_owned(),
-            folder,
-            kind: document.kind(),
-            sheet_metal: package.manifest().sub_type == SUB_TYPE_SHEET_METAL_PART.0,
-            length_unit: units.preferred_name(Dimension::Length),
-            size: bytes.len() as u64,
-            material: assets.map(|assets| self.template_material(assets)),
-            drawing: drawing.map(|drawing| drawing.recipe().clone()),
-            path,
-        })
+        let length_unit = units.preferred_name(Dimension::Length);
+        let sheet_metal = package.manifest().sub_type == SUB_TYPE_SHEET_METAL_PART.0;
+        Ok(self.build_template_file(
+            (path, folder, bytes.len() as u64),
+            &document,
+            sheet_metal,
+            length_unit,
+        ))
+    }
+
+    fn build_template_file(
+        &self,
+        (path, folder, size): (PathBuf, TemplateFolder, u64),
+        document: &OpenDocument,
+        sheet_metal: bool,
+        length_unit: &'static str,
+    ) -> TemplateFile {
+        let title = path
+            .file_stem()
+            .unwrap_or_default()
+            .to_string_lossy()
+            .into_owned();
+        let material = document
+            .as_part()
+            .map(|p| self.template_material(p.document().assets()));
+        let drawing = document.as_drawing().map(|d| d.document().recipe().clone());
+        let meta = (document.kind(), sheet_metal, length_unit);
+        assemble_template_file((path, title, folder, size), meta, (material, drawing))
     }
 
     pub(crate) fn template_material(&self, assets: &DocumentAssets) -> TemplateMaterial {
@@ -212,12 +230,9 @@ impl<F: DocumentFiles> Workspace<F> {
         version: &str,
         guids: &mut dyn GuidSource,
     ) -> Result<DocumentId, WorkspaceError> {
-        let (path, bytes) = self.read_canonical(template)?;
-        let mut package = template_package(&path, &bytes)?;
-        package.manifest_mut().display_name = name.to_owned();
-        package.root_mut().insert("displayName".into(), name.into());
-        let identity = FileIdentity::new(version, guids);
-        let identity = identity.map_err(|cause| WorkspaceError::Identity(cause.to_string()))?;
+        let (path, package) = self.load_named_template(template, name)?;
+        let identity = FileIdentity::new(version, guids)
+            .map_err(|cause| WorkspaceError::Identity(cause.to_string()))?;
         let id = self.state.allocate_document_id()?;
         let undo = self.state.preferences.options.undo_depth;
         let mut document = decode_new_document(id, &package, identity, undo)?;
@@ -225,26 +240,52 @@ impl<F: DocumentFiles> Workspace<F> {
             let files = &mut self.files;
             part.sync_derived_in_place(|part| attach_derived_sources(part, &path, files));
         }
+        self.register_template_document(id, document);
+        Ok(id)
+    }
+
+    fn load_named_template(
+        &mut self,
+        template: &Path,
+        name: &str,
+    ) -> Result<(PathBuf, RawDocumentPackage), WorkspaceError> {
+        let (path, bytes) = self.read_canonical(template)?;
+        let mut package = template_package(&path, &bytes)?;
+        package.manifest_mut().display_name = name.to_owned();
+        package.root_mut().insert("displayName".into(), name.into());
+        Ok((path, package))
+    }
+
+    fn register_template_document(&mut self, id: DocumentId, document: OpenDocument) {
         let kind = document.kind();
         self.state
             .insert_opened_with_camera(id, kind, document, None);
         self.state.auto_link_references(id);
-        Ok(id)
+    }
+}
+
+/// The extension of the files of a document type, with its dot. Example: `.opd`.
+pub(crate) fn extension_of_kind(kind: DocumentKind) -> &'static str {
+    match kind {
+        DocumentKind::Part => PART_FILE_EXTENSION,
+        DocumentKind::Assembly => ASSEMBLY_FILE_EXTENSION,
+        DocumentKind::Drawing => DRAWING_FILE_EXTENSION,
+        DocumentKind::Presentation => PRESENTATION_FILE_EXTENSION,
     }
 }
 
 fn file_kind(path: &Path) -> Option<DocumentKind> {
     let extension = path.extension()?.to_str()?;
     let kinds = [
-        (PART_FILE_EXTENSION, DocumentKind::Part),
-        (ASSEMBLY_FILE_EXTENSION, DocumentKind::Assembly),
-        (DRAWING_FILE_EXTENSION, DocumentKind::Drawing),
-        (PRESENTATION_FILE_EXTENSION, DocumentKind::Presentation),
+        DocumentKind::Part,
+        DocumentKind::Assembly,
+        DocumentKind::Drawing,
+        DocumentKind::Presentation,
     ];
     let known = |suffix: &str| extension.eq_ignore_ascii_case(suffix.trim_start_matches('.'));
     kinds
         .into_iter()
-        .find_map(|(suffix, kind)| known(suffix).then_some(kind))
+        .find(|kind| known(extension_of_kind(*kind)))
 }
 
 fn template_package(path: &Path, bytes: &[u8]) -> Result<RawDocumentPackage, WorkspaceError> {
@@ -279,34 +320,101 @@ fn keep_names(package: &mut RawDocumentPackage) {
     }
 }
 
-fn decode_new_document(
+pub(crate) fn decode_new_document(
     id: DocumentId,
     package: &RawDocumentPackage,
     identity: FileIdentity,
     undo: usize,
 ) -> Result<OpenDocument, WorkspaceError> {
-    let kind = package.manifest().document_kind();
-    let kind = kind.map_err(|cause| WorkspaceError::Domain(cause.to_string()))?;
+    let kind = package
+        .manifest()
+        .document_kind()
+        .map_err(|cause| WorkspaceError::Domain(cause.to_string()))?;
     reject_legacy_unported_features(kind, package)?;
-    Ok(match kind {
-        DocumentKind::Part => {
-            let part = decode_new_part(id, package, &identity)?;
-            let session = DocumentSession::new(part, None, identity, undo, false);
-            OpenDocument::Part(Box::new(session))
+    decode_document_by_kind(id, kind, package, identity, undo)
+}
+
+fn list_template_folder(root: &Path, name: &str, issues: &mut Vec<String>) -> Option<Vec<PathBuf>> {
+    match files_in_folder(&root.join(name)) {
+        Ok(files) => Some(files),
+        Err(cause) if cause.kind() == ErrorKind::NotFound && !name.is_empty() => None,
+        Err(cause) => {
+            issues.push(format!("Template folder {}: {cause}", root.display()));
+            None
         }
-        DocumentKind::Assembly => {
-            let assembly = AssemblyCodec::decode(id, package).map_err(codec_err)?;
-            OpenDocument::Assembly(wrap_new(assembly, identity, undo))
-        }
-        DocumentKind::Drawing => {
-            let drawing = DrawingCodec::decode(id, package).map_err(codec_err)?;
-            OpenDocument::Drawing(wrap_new(drawing, identity, undo))
-        }
-        DocumentKind::Presentation => {
-            let presentation = PresentationDocument::from_package(id, package.clone());
-            OpenDocument::Presentation(wrap_new(presentation, identity, undo))
-        }
-    })
+    }
+}
+
+fn assemble_template_file(
+    (path, title, folder, size): (PathBuf, String, TemplateFolder, u64),
+    (kind, sheet_metal, length_unit): (DocumentKind, bool, &'static str),
+    (material, drawing): (
+        Option<TemplateMaterial>,
+        Option<oblikovati_drawing::DrawingRecipe>,
+    ),
+) -> TemplateFile {
+    TemplateFile {
+        path,
+        title,
+        folder,
+        kind,
+        sheet_metal,
+        length_unit,
+        size,
+        material,
+        drawing,
+    }
+}
+
+fn decode_document_by_kind(
+    id: DocumentId,
+    kind: DocumentKind,
+    package: &RawDocumentPackage,
+    identity: FileIdentity,
+    undo: usize,
+) -> Result<OpenDocument, WorkspaceError> {
+    match kind {
+        DocumentKind::Part => decode_new_part_session(id, package, identity, undo),
+        DocumentKind::Assembly => decode_new_assembly_session(id, package, identity, undo),
+        DocumentKind::Drawing => decode_new_drawing_session(id, package, identity, undo),
+        DocumentKind::Presentation => Ok(OpenDocument::Presentation(wrap_new(
+            PresentationDocument::from_package(id, package.clone()),
+            identity,
+            undo,
+        ))),
+    }
+}
+
+fn decode_new_assembly_session(
+    id: DocumentId,
+    package: &RawDocumentPackage,
+    identity: FileIdentity,
+    undo: usize,
+) -> Result<OpenDocument, WorkspaceError> {
+    let doc = AssemblyCodec::decode(id, package).map_err(codec_err)?;
+    Ok(OpenDocument::Assembly(wrap_new(doc, identity, undo)))
+}
+
+fn decode_new_drawing_session(
+    id: DocumentId,
+    package: &RawDocumentPackage,
+    identity: FileIdentity,
+    undo: usize,
+) -> Result<OpenDocument, WorkspaceError> {
+    let doc = DrawingCodec::decode(id, package).map_err(codec_err)?;
+    Ok(OpenDocument::Drawing(wrap_new(doc, identity, undo)))
+}
+
+fn decode_new_part_session(
+    id: DocumentId,
+    package: &RawDocumentPackage,
+    identity: FileIdentity,
+    undo: usize,
+) -> Result<OpenDocument, WorkspaceError> {
+    let part = decode_new_part(id, package, &identity)?;
+    Ok(OpenDocument::Part(Box::new(DocumentSession::new(
+        part, None, identity, undo, false,
+    ))))
 }
 
 /// A template without a naming identity gets the one of the new document.

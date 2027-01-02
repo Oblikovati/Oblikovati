@@ -8,7 +8,7 @@ use crate::router::{BindableOperation, BindingScope, KeyboardRouter, ShortcutCho
 pub use chord::{format_chord, parse_chord};
 pub use keyboard::PhysicalKey;
 use oblikovati_api::{
-    types::{SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
+    types::{BASE_ENVIRONMENT, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
     wire::{BindingInfo, KeymapExport},
 };
 use std::collections::{BTreeMap, BTreeSet};
@@ -31,6 +31,8 @@ pub struct KeymapAction {
     kind: String,
     default: String,
     context: KeymapContext,
+    /// The router does not use this action while a sketch is open.
+    stops_in_sketch: bool,
 }
 impl KeymapAction {
     /// Define a built-in action; example: `KeymapAction::builtin("edit.undo", "Undo", "Ctrl+Z")?`.
@@ -48,7 +50,9 @@ impl KeymapAction {
         let is_builtin = id != operation.operation_id;
         let kind = if is_builtin { "builtin" } else { "command" };
         let action = Self::new(id, &operation.display_name, kind, &default)?;
-        Ok(action.with_context(context_of(&operation.scope)))
+        let mut action = action.with_context(context_of(&operation.scope));
+        action.stops_in_sketch = operation.scope == BindingScope::Environment(BASE_ENVIRONMENT);
+        Ok(action)
     }
     /// Scope this action to a specific authoring context; example: `action.with_context(KeymapContext::Sketch2D)`.
     pub fn with_context(mut self, context: KeymapContext) -> Self {
@@ -72,6 +76,7 @@ impl KeymapAction {
             kind: kind.into(),
             default,
             context: KeymapContext::Global,
+            stops_in_sketch: false,
         })
     }
 }
@@ -82,7 +87,9 @@ fn context_of(scope: &BindingScope) -> KeymapContext {
         BindingScope::Environment(SKETCH_ENVIRONMENT) => KeymapContext::Sketch2D,
         BindingScope::Environment(SKETCH3_D_ENVIRONMENT) => KeymapContext::Sketch3D,
         BindingScope::Environment(_) => KeymapContext::Part,
-        BindingScope::Global | BindingScope::ActiveTool(_) => KeymapContext::Global,
+        BindingScope::Global | BindingScope::ActiveTool(_) | BindingScope::Dialog(_) => {
+            KeymapContext::Global
+        }
     }
 }
 

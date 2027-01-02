@@ -25,23 +25,44 @@ use oblikovati_foundation::DomainError;
 use serde::{Deserialize, Serialize};
 use serde_json::json;
 
+fn fill_body_mirror(
+    input: &mut PanelInput<'_>,
+    args: &mut serde_json::Value,
+    operation: &str,
+    remove_original: bool,
+) -> Result<(), DomainError> {
+    let keys: Vec<_> = input
+        .bodies("sources")?
+        .iter()
+        .map(|k| STANDARD.encode(k))
+        .collect();
+    args["bodyKeys"] = json!(keys);
+    args["operation"] = json!(operation);
+    args["removeOriginal"] = json!(remove_original);
+    args["includedSurfaceKeys"] = json!(input.body_keys(super::SURFACES)?);
+    Ok(())
+}
+
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let modes = [("Features", "features"), ("Solid", "body")];
-    let mode = input.choice_as("mode", &modes)?;
-    let operations = [(NEW_SOLID, "newBody"), ("Join", "join")];
-    let operation = input.choice_as("operation", &operations)?;
+    let mode = input.choice_as("mode", &[("Features", "features"), ("Solid", "body")])?;
+    let operation = input.choice_as("operation", &[(NEW_SOLID, "newBody"), ("Join", "join")])?;
     let remove_original = input.toggle("remove_original")?;
     let mut args = json!({ "mode": mode, "workPlaneRef": input.work_plane_ref("mirror_plane")? });
     input.not_applicable(&["creation_method"]);
     if mode == "body" {
-        let bodies = input.bodies("sources")?;
-        let keys: Vec<_> = bodies.iter().map(|key| STANDARD.encode(key)).collect();
-        args["bodyKeys"] = json!(keys);
-        args["operation"] = json!(operation);
-        args["removeOriginal"] = json!(remove_original);
-        args["includedSurfaceKeys"] = json!(input.body_keys(super::SURFACES)?);
+        fill_body_mirror(input, &mut args, operation, remove_original)?;
         return Ok(PanelRequest::feature(featureargs::KIND_MIRROR, args));
     }
+    fill_feature_mirror(input, &mut args, operation, remove_original)?;
+    Ok(PanelRequest::feature(featureargs::KIND_MIRROR, args))
+}
+
+fn fill_feature_mirror(
+    input: &mut PanelInput<'_>,
+    args: &mut serde_json::Value,
+    operation: &str,
+    remove_original: bool,
+) -> Result<(), DomainError> {
     input.not_applicable(&[super::SURFACES]);
     if operation == "join" {
         return Err(input.refuse("operation", "New Solid for a mirror of features"));
@@ -51,9 +72,9 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
     }
     args["sourceFeatureIds"] = input.source_features("sources")?;
     args[HOST_OPTIONS] = json!(MirrorOptions {
-        compute_method: compute_method(input)?,
+        compute_method: compute_method(input)?
     });
-    Ok(PanelRequest::feature(featureargs::KIND_MIRROR, args))
+    Ok(())
 }
 
 fn compute_method(input: &mut PanelInput<'_>) -> Result<Method, DomainError> {

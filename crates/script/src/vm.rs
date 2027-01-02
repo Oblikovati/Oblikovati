@@ -51,22 +51,31 @@ pub(super) fn execute(
     incoming: BufReader<Stdin>,
     outgoing: Stdout,
 ) -> Result<ScriptReport, String> {
-    let lua = sandbox(&program.limits).map_err(|error| error.to_string())?;
-    let instructions = quota::install(&lua, &program.limits).map_err(|error| error.to_string())?;
-    let pipe = Rc::new(RefCell::new(LuaHostPipe {
+    let lua = sandbox(&program.limits).map_err(|e| e.to_string())?;
+    let instructions = quota::install(&lua, &program.limits).map_err(|e| e.to_string())?;
+    let pipe = Rc::new(RefCell::new(LuaHostPipe::new(
         incoming,
         outgoing,
-        report: ScriptReport::default(),
-        limits: program.limits.clone(),
-    }));
+        program.limits.clone(),
+    )));
     if !program.parse_only {
-        bindings::install(&lua, pipe.clone(), &program.methods)
-            .map_err(|error| error.to_string())?;
+        bindings::install(&lua, pipe.clone(), &program.methods).map_err(|e| e.to_string())?;
     }
-    run_source(&lua, program).map_err(|error| error.to_string())?;
+    run_source(&lua, program).map_err(|e| e.to_string())?;
     let mut report = pipe.borrow().report.clone();
     report.instructions = instructions.get();
     Ok(report)
+}
+
+impl LuaHostPipe {
+    fn new(incoming: BufReader<Stdin>, outgoing: Stdout, limits: crate::ScriptLimits) -> Self {
+        Self {
+            incoming,
+            outgoing,
+            report: ScriptReport::default(),
+            limits,
+        }
+    }
 }
 fn run_source(lua: &Lua, program: &ScriptProgram) -> mlua::Result<()> {
     let chunk = lua

@@ -68,23 +68,27 @@ impl OwnedSketchGeometry<'_> {
         self,
         transform: super::SketchSelectionTransform,
     ) -> Result<Vec<SketchEntityId>, SketchError> {
-        if !matches!(transform, super::SketchSelectionTransform::Move(_))
-            && matches!(self, Self::Text(_))
-        {
-            return Err(SketchError::Definition(format!(
-                "text transform {transform:?} for {:?}: expected a translation",
-                self.id()
-            )));
-        }
-        if !matches!(transform, super::SketchSelectionTransform::Move(_))
-            && matches!(self, Self::OffsetSpline(_))
-        {
-            return Err(SketchError::Definition(format!(
-                "rotation or reflection entity {:?}: expected an independently owned curve; transform the offset spline parent instead",
-                self.id()
-            )));
+        if !matches!(transform, super::SketchSelectionTransform::Move(_)) {
+            self.require_non_translation_supported(transform)?;
         }
         Ok(self.points())
+    }
+
+    fn require_non_translation_supported(
+        self,
+        transform: super::SketchSelectionTransform,
+    ) -> Result<(), SketchError> {
+        match self {
+            Self::Text(_) => Err(SketchError::Definition(format!(
+                "text transform {transform:?} for {:?}: expected a translation",
+                self.id()
+            ))),
+            Self::OffsetSpline(_) => Err(SketchError::Definition(format!(
+                "rotation or reflection entity {:?}: expected an independently owned curve; transform the offset spline parent instead",
+                self.id()
+            ))),
+            _ => Ok(()),
+        }
     }
     /// Read defining points owned by this entity; example: `geometry.points()`.
     pub fn points(self) -> Vec<SketchEntityId> {
@@ -128,13 +132,17 @@ impl OwnedSketchGeometry<'_> {
 pub(super) fn catalogue(sketch: &Sketch2D) -> BTreeMap<SketchEntityId, OwnedSketchGeometry<'_>> {
     linear_shapes(sketch)
         .chain(circular_shapes(sketch))
-        .chain(
-            sketch
-                .ellipses()
-                .iter()
-                .copied()
-                .map(OwnedSketchGeometry::Ellipse),
-        )
+        .chain(extra_shapes(sketch))
+        .map(|shape| (shape.id(), shape))
+        .collect()
+}
+
+fn extra_shapes(sketch: &Sketch2D) -> impl Iterator<Item = OwnedSketchGeometry<'_>> + '_ {
+    sketch
+        .ellipses()
+        .iter()
+        .copied()
+        .map(OwnedSketchGeometry::Ellipse)
         .chain(spline_shapes(sketch))
         .chain(sketch.texts().iter().map(OwnedSketchGeometry::Text))
         .chain(
@@ -143,8 +151,6 @@ pub(super) fn catalogue(sketch: &Sketch2D) -> BTreeMap<SketchEntityId, OwnedSket
                 .iter()
                 .map(OwnedSketchGeometry::EquationCurve),
         )
-        .map(|shape| (shape.id(), shape))
-        .collect()
 }
 fn linear_shapes(sketch: &Sketch2D) -> impl Iterator<Item = OwnedSketchGeometry<'_>> + '_ {
     sketch

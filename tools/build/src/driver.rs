@@ -201,26 +201,24 @@ pub(crate) fn verify_release_for_platform(
 }
 
 pub(crate) fn release_request(root: &Path, runner: &dyn Runner, channel: &str) -> BuildResult<()> {
-    let gate = if channel == "nightly" {
-        PreflightGate::Preview
-    } else {
-        PreflightGate::Stable
+    let gate = match channel {
+        "nightly" => PreflightGate::Preview,
+        _ => PreflightGate::Stable,
     };
-    let config = preflight_gate(root, runner, gate)?;
+    let cfg = preflight_gate(root, runner, gate)?;
     verify_full_rust_checkout(root, runner)?;
+    let now = chrono::Utc::now();
     let version = crate::version::compute(
         root,
         runner,
-        config.product.major,
-        &config.api.version,
+        cfg.product.major,
+        &cfg.api.version,
         channel,
-        chrono::Utc::now(),
+        now,
     )?;
     let commit = runner.output(root, "git", &["rev-parse", "HEAD"])?;
-    write_text(
-        &root.join("target/release-request.json"),
-        &serde_json::json!({"version": version, "commit": commit.trim()}).to_string(),
-    )
+    let body = serde_json::json!({"version": version, "commit": commit.trim()}).to_string();
+    write_text(&root.join("target/release-request.json"), &body)
 }
 
 fn verify_full_rust_checkout(root: &Path, runner: &dyn Runner) -> BuildResult<()> {

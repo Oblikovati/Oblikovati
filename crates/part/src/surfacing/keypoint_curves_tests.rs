@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
+use std::f64::consts::FRAC_PI_2;
 
 #[test]
 fn keypoint_circle_has_exact_radius_and_curvature() {
@@ -21,6 +22,22 @@ fn keypoint_circle_has_exact_radius_and_curvature() {
     }
     let len_err = (circle.arc_length(32) - TAU * radius).abs();
     assert!(len_err < 1e-9, "circle circumference error {len_err}");
+}
+
+#[test]
+fn an_ellipse_is_exact_and_ends_at_its_sweep() {
+    let (center, major, minor) = ([1.0, 2.0, 3.0], [2.0, 0.0, 0.0], [0.0, 0.0, 1.0]);
+    for (turns, end) in [(1.0, [3.0, 2.0, 3.0]), (0.5, [-1.0, 2.0, 3.0])] {
+        let ellipse = keypoint_ellipse(center, major, minor, turns * TAU).unwrap();
+        assert!(vec3::dist(ellipse.eval(0.0), [3.0, 2.0, 3.0]) < 1e-12);
+        assert!(vec3::dist(ellipse.eval(1.0), end) < 1e-12);
+        for step in 0..=40 {
+            let [x, y, z] = vec3::sub(ellipse.eval(f64::from(step) / 40.0), center);
+            assert!(((x / 2.0).powi(2) + z * z - 1.0).abs() < 1e-12 && y.abs() < 1e-12);
+        }
+    }
+    let refused = keypoint_ellipse(center, major, [0.0; 3], TAU).unwrap_err();
+    assert!(refused.contains("minor half axis"), "{refused}");
 }
 
 #[test]
@@ -59,25 +76,6 @@ fn keypoint_arc_three_point_hits_all_points_and_exact_radius() {
     }
     let mid_err = vec3::dist(arc.eval(0.5 * (lo + hi)), mid);
     assert!(mid_err < 1e-12, "arc missed mid point: {mid_err}");
-}
-
-#[test]
-fn keypoint_ellipse_satisfies_exact_conic_equation() {
-    let center = [2.0, -1.0, 0.5];
-    let a = 6.0;
-    let b = 2.5;
-    let major = [a, 0.0, 0.0];
-    let minor = [0.0, b, 0.0];
-    let ellipse = keypoint_ellipse(center, major, minor).expect("ellipse");
-
-    for i in 0..=48 {
-        let t = i as f64 / 48.0;
-        let d = vec3::sub(ellipse.eval(t), center);
-        let conic = (d[0] / a).powi(2) + (d[1] / b).powi(2);
-        let err = (conic - 1.0).abs();
-        assert!(err < 1e-12, "ellipse conic error {err} at t={t}");
-        assert!(d[2].abs() < 1e-12);
-    }
 }
 
 #[test]

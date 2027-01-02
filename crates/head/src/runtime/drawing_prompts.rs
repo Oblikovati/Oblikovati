@@ -105,18 +105,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(());
         }
         match shown {
-            GuiDrawingPrompt::SaveSource { model } => {
-                let unsaved = self.workspace.unsaved_model_of_base_view();
-                let id =
-                    unsaved.ok_or_else(|| format!("{model}: expected a model without a file"))?;
-                self.save_or_prompt_save_as(id)
-            }
+            GuiDrawingPrompt::SaveSource { model } => self.save_base_view_source(&model),
             GuiDrawingPrompt::DependentViews { .. } => {
                 self.frame.drawing_prompt.approved = true;
                 self.commit_panel_tool(false);
                 Ok(())
             }
         }
+    }
+
+    fn save_base_view_source(&mut self, model: &str) -> Result<(), String> {
+        let id = self
+            .workspace
+            .unsaved_model_of_base_view()
+            .ok_or_else(|| format!("{model}: expected a model without a file"))?;
+        self.save_or_prompt_save_as(id)
     }
 
     /// The Browse button of a base view opens the file dialog; `false` for each other field.

@@ -37,8 +37,13 @@ impl super::GenericPropertyPanel {
 }
 
 impl PresetControls {
-    /// The menu of the panel itself; it brings a hidden row back.
-    pub(super) fn draw_advanced_menu(&self, ui: &Ui, events: &mut Vec<PropertyPanelEvent>) {
+    /// The menu of the panel itself; it brings a hidden row back and toggles single-Enter commit.
+    pub(super) fn draw_advanced_menu(
+        &self,
+        ui: &Ui,
+        disable_single_enter: &mut bool,
+        events: &mut Vec<PropertyPanelEvent>,
+    ) {
         let Some(row) = &self.row else {
             return;
         };
@@ -46,47 +51,75 @@ impl PresetControls {
         if ui.small_sign_button("=##panel-advanced-button", "Advanced Settings") {
             ui.open_popup(ADVANCED);
         }
-        let Some(_popup) = ui.popup_menu(ADVANCED) else {
-            return;
-        };
-        if ui
-            .menu_row_config("Hide Presets")
-            .selected(row.is_hidden)
-            .build()
-        {
-            push(events, PresetAction::Hide(!row.is_hidden));
+        if let Some(_popup) = ui.popup_menu(ADVANCED) {
+            draw_advanced_items(ui, row.is_hidden, disable_single_enter, events);
         }
     }
 
     /// `command` is the name of the feature in the title of the panel.
     pub(super) fn draw(&mut self, ui: &Ui, command: &str, events: &mut Vec<PropertyPanelEvent>) {
-        let Some(row) = self.row.as_ref().filter(|row| !row.is_hidden) else {
+        if self.row.as_ref().is_none_or(|row| row.is_hidden) {
+            return;
+        }
+        if self.draw_rename_input(ui, events) {
+            return;
+        }
+        let Some(row) = &self.row else {
             return;
         };
-        if let Some(name) = &mut self.new_name {
-            if std::mem::take(&mut self.takes_keys) {
-                ui.set_keyboard_focus_here();
-            }
-            if draw_name_field(ui, name, events) {
-                self.new_name = None;
-            }
-            return;
-        }
-        draw_list(ui, row, events);
-        ui.same_line();
-        if ui.small_sign_button("+##preset-add", "Add Preset") {
-            push(events, PresetAction::SaveNew);
-        }
-        ui.same_line();
-        if ui.small_sign_button("...##preset-menu", "Preset Settings") {
-            ui.open_popup(MENU);
-        }
+        draw_preset_toolbar(ui, row, events);
         if let Some(_popup) = ui.popup_menu(MENU)
             && draw_menu(ui, row, command, events)
         {
             self.new_name.clone_from(&row.current);
             self.takes_keys = true;
         }
+    }
+
+    fn draw_rename_input(&mut self, ui: &Ui, events: &mut Vec<PropertyPanelEvent>) -> bool {
+        let Some(name) = &mut self.new_name else {
+            return false;
+        };
+        if std::mem::take(&mut self.takes_keys) {
+            ui.set_keyboard_focus_here();
+        }
+        if draw_name_field(ui, name, events) {
+            self.new_name = None;
+        }
+        true
+    }
+}
+
+fn draw_advanced_items(
+    ui: &Ui,
+    is_hidden: bool,
+    disable_single_enter: &mut bool,
+    events: &mut Vec<PropertyPanelEvent>,
+) {
+    if ui
+        .menu_row_config("Hide Presets")
+        .selected(is_hidden)
+        .build()
+    {
+        push(events, PresetAction::Hide(!is_hidden));
+    }
+    let finish = ui
+        .menu_row_config("Single ENTER to finish command")
+        .selected(!*disable_single_enter);
+    if finish.build() {
+        *disable_single_enter = !*disable_single_enter;
+    }
+}
+
+fn draw_preset_toolbar(ui: &Ui, row: &PresetRow, events: &mut Vec<PropertyPanelEvent>) {
+    draw_list(ui, row, events);
+    ui.same_line();
+    if ui.small_sign_button("+##preset-add", "Add Preset") {
+        push(events, PresetAction::SaveNew);
+    }
+    ui.same_line();
+    if ui.small_sign_button("...##preset-menu", "Preset Settings") {
+        ui.open_popup(MENU);
     }
 }
 
@@ -130,7 +163,16 @@ fn draw_menu(
     command: &str,
     events: &mut Vec<PropertyPanelEvent>,
 ) -> bool {
-    let has_current = row.current.is_some();
+    let renames = draw_preset_actions(ui, row.current.is_some(), events);
+    ui.separator();
+    draw_orders(ui, row, events);
+    ui.separator();
+    ui.muted_text(format!("New {command} Default"));
+    draw_first_settings(ui, row, events);
+    renames
+}
+
+fn draw_preset_actions(ui: &Ui, has_current: bool, events: &mut Vec<PropertyPanelEvent>) -> bool {
     let action = |name: &str| ui.menu_row_config(name).enabled(has_current).build();
     if action("Save Current Preset") {
         push(events, PresetAction::SaveCurrent);
@@ -139,11 +181,6 @@ fn draw_menu(
     if action("Delete Current Preset") {
         push(events, PresetAction::DeleteCurrent);
     }
-    ui.separator();
-    draw_orders(ui, row, events);
-    ui.separator();
-    ui.muted_text(format!("New {command} Default"));
-    draw_first_settings(ui, row, events);
     renames
 }
 

@@ -62,12 +62,7 @@ impl DrawingLeaderTextDefinition {
                 self.points_mm.len()
             )));
         }
-        if self
-            .points_mm
-            .iter()
-            .flat_map(|p| p.iter())
-            .any(|v| !v.is_finite())
-        {
+        if self.points_mm.iter().flatten().any(|v| !v.is_finite()) {
             return Err(DrawingError(format!(
                 "leader text {:?}: expected finite sheet coordinates",
                 self.name
@@ -165,9 +160,7 @@ impl DrawingDocument {
         let slot = sheet_recipe
             .annotations
             .iter_mut()
-            .find(|ann| {
-                matches!(ann, DrawingAnnotationDefinition::LeaderText(existing) if existing.name == target)
-            })
+            .find(|a| matches!(a, DrawingAnnotationDefinition::LeaderText(e) if e.name == target))
             .ok_or_else(|| {
                 DrawingError(format!(
                     "leader text {target:?}: expected existing leader text annotation"

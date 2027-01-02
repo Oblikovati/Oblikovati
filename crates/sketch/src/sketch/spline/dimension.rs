@@ -33,17 +33,19 @@ pub(super) fn has_offset_dimension(recipe: &crate::sketch::SketchRecipe) -> bool
         )
     })
 }
+fn has_signed_offset_dimension(recipe: &crate::sketch::SketchRecipe) -> bool {
+    recipe.constraints.iter().any(|c| {
+        matches!(
+            c.relation,
+            PlanarConstraint::OffsetSplineDistance { signed: true, .. }
+        )
+    })
+}
+
 pub(super) fn require_offset_dimension_schema(
     recipe: &crate::sketch::SketchRecipe,
 ) -> Result<(), SketchError> {
-    if recipe.version < 18
-        && recipe.constraints.iter().any(|c| {
-            matches!(
-                c.relation,
-                PlanarConstraint::OffsetSplineDistance { signed: true, .. }
-            )
-        })
-    {
+    if recipe.version < 18 && has_signed_offset_dimension(recipe) {
         return Err(SketchError::Definition(format!(
             "signed offset-spline recipe version {}: expected version 18",
             recipe.version

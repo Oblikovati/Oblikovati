@@ -58,6 +58,12 @@ recovery via the `Create Fillet` modal while keeping v1 recipes byte-identical.
 The typed feature API exposes a Fillet radius as scalar zero. Radius edits
 accept a positive length or a named length parameter. A private candidate is
 replayed by the certified Fillet service before the edit enters history.
+
+## M50 Bounded-Context Update (#4424, #4425)
+
+- Added face `Fillet` support in `oblikovati-part` alongside edge-set variable
+  radius, G2 cross-section, conic `rho`, and corner setback options through the
+  declarative `Fillet` panel and `WorkspaceHost`.
 Invalid or unsupported input is refused without committing the candidate.
 The desktop opens the same Fillet panel from a selected browser feature. It
 previews an isolated candidate, cancels without an edit, and commits through

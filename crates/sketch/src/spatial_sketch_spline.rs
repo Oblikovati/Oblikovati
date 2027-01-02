@@ -4,6 +4,9 @@ use std::collections::BTreeSet;
 
 use super::SpatialSketch;
 use crate::sketch::SketchEntityId;
+#[path = "spatial_sketch_spline_eval.rs"]
+mod handle_eval;
+use handle_eval::{sample_bspline_with_handles, sample_interpolation_spline_with_handles};
 
 fn is_false(value: &bool) -> bool {
     !*value
@@ -92,10 +95,43 @@ impl SpatialSketchControlVertexSpline {
 
     /// Evaluate `segments + 1` points along the spline curve (open-uniform B-spline or Catmull-Rom interpolation).
     pub fn sample_points(&self, positions: &[[f64; 3]], segments: usize) -> Vec<[f64; 3]> {
+        self.sample_points_with_handles(positions, &[], segments)
+    }
+
+    /// Evaluate `segments + 1` points along the spline curve, applying any active tangent handles
+    /// attached to this spline.
+    ///
+    /// # Examples
+    /// ```ignore
+    /// let handle = SpatialSplineHandle {
+    ///     id: SketchEntityId(20),
+    ///     spline: spline.id,
+    ///     fit_point_index: 0,
+    ///     tangent: [0.0, 1.0, 0.0],
+    ///     weight: 1.0,
+    /// };
+    /// let pts = [[0.0, 0.0, 0.0], [5.0, 5.0, 0.0], [10.0, 0.0, 0.0]];
+    /// let sampled = spline.sample_points_with_handles(&pts, &[handle], 16);
+    /// assert!(sampled.len() >= 9);
+    /// ```
+    pub fn sample_points_with_handles(
+        &self,
+        positions: &[[f64; 3]],
+        handles: &[SpatialSplineHandle],
+        segments: usize,
+    ) -> Vec<[f64; 3]> {
+        let active: Vec<SpatialSplineHandle> = handles
+            .iter()
+            .copied()
+            .filter(|h| h.spline == self.id)
+            .collect();
         if self.kind == SpatialSplineKind::Interpolation {
-            return sample_interpolation_spline(positions, segments);
+            return sample_interpolation_spline_with_handles(positions, &active, segments);
         }
-        sample_bspline_curve(positions, segments)
+        if active.is_empty() {
+            return sample_bspline_curve(positions, segments);
+        }
+        sample_bspline_with_handles(positions, &active, segments)
     }
 
     /// Exact structural comparison for persistence and round-trip tests.
@@ -149,6 +185,26 @@ impl SpatialSketch {
             .collect()
     }
 
+    /// Evaluate `segments + 1` points along `spline`, incorporating any active tangent handles
+    /// stored in `extended.spline_handles`.
+    ///
+    /// # Examples
+    /// ```no_run
+    /// fn sample(sketch: &oblikovati_sketch::Sketch3D) {
+    ///     if let Some(spline) = sketch.splines().first() {
+    ///         let _ = sketch.sample_spline_points(spline, 24);
+    ///     }
+    /// }
+    /// ```
+    pub fn sample_spline_points(
+        &self,
+        spline: &SpatialSketchControlVertexSpline,
+        segments: usize,
+    ) -> Option<Vec<[f64; 3]>> {
+        let positions = self.spline_control_positions(spline)?;
+        Some(spline.sample_points_with_handles(&positions, &self.extended.spline_handles, segments))
+    }
+
     /// Return true when `point_id` is an interior vertex of a spline whose control polygon is hidden
     /// and is not exposed by any other visible curve endpoint or free point.
     pub fn is_hidden_spline_interior_vertex(&self, point_id: SketchEntityId) -> bool {
@@ -156,23 +212,22 @@ impl SpatialSketch {
             .splines
             .iter()
             .any(|s| !s.polygon_visible && s.interior_control_vertices().contains(&point_id));
-        if !is_hidden_interior {
-            return false;
-        }
-        let visible_elsewhere = self.splines.iter().any(|s| {
+        is_hidden_interior && !self.is_exposed_by_visible_geometry(point_id)
+    }
+
+    fn is_exposed_by_visible_geometry(&self, point_id: SketchEntityId) -> bool {
+        let on_spline = self.splines.iter().any(|s| {
             s.control_vertices.first() == Some(&point_id)
                 || s.control_vertices.last() == Some(&point_id)
                 || (s.polygon_visible && s.interior_control_vertices().contains(&point_id))
-        }) || self
-            .lines
-            .iter()
-            .any(|l| l.endpoints[0] == point_id || l.endpoints[1] == point_id)
+        });
+        on_spline
+            || self.lines.iter().any(|l| l.endpoints.contains(&point_id))
             || self
                 .arcs
                 .iter()
-                .any(|a| a.center == point_id || a.start == point_id || a.end == point_id)
-            || self.center_points.contains(&point_id);
-        !visible_elsewhere
+                .any(|a| [a.center, a.start, a.end].contains(&point_id))
+            || self.center_points.contains(&point_id)
     }
 }
 
@@ -191,29 +246,6 @@ pub fn sample_bspline_curve(positions: &[[f64; 3]], segments: usize) -> Vec<[f64
             evaluate_bspline(positions, degree, &knots, t)
         })
         .collect()
-}
-
-/// Evaluate a smooth Catmull-Rom interpolation spline passing through every point in `positions`.
-pub fn sample_interpolation_spline(positions: &[[f64; 3]], segments: usize) -> Vec<[f64; 3]> {
-    let n = positions.len();
-    if n < 2 {
-        return positions.to_vec();
-    }
-    let spans = n - 1;
-    let per_span = (segments / spans).max(4);
-    let mut out = Vec::with_capacity(spans * per_span + 1);
-    for i in 0..spans {
-        let p0 = positions[i.saturating_sub(1)];
-        let p1 = positions[i];
-        let p2 = positions[i + 1];
-        let p3 = positions[(i + 2).min(n - 1)];
-        let start = usize::from(i > 0);
-        for s in start..=per_span {
-            let t = s as f64 / per_span as f64;
-            out.push(catmull_rom(p0, p1, p2, p3, t));
-        }
-    }
-    out
 }
 
 pub(super) fn catmull_rom(
@@ -249,41 +281,37 @@ fn clamped_uniform_knots(n: usize, degree: usize) -> Vec<f64> {
 }
 
 fn evaluate_bspline(positions: &[[f64; 3]], degree: usize, knots: &[f64], t: f64) -> [f64; 3] {
-    let n = positions.len();
     if t <= 0.0 {
         return positions[0];
     }
     if t >= 1.0 {
-        return positions[n - 1];
+        return positions[positions.len() - 1];
     }
-    let mut span = degree;
-    for i in degree..n {
-        if t >= knots[i] && t < knots[i + 1] {
-            span = i;
-            break;
-        }
-    }
+    let span = find_knot_span(knots, positions.len(), degree, t);
     let mut d: Vec<[f64; 3]> = (0..=degree).map(|j| positions[span - degree + j]).collect();
     for r in 1..=degree {
-        for j in (r..=degree).rev() {
-            let left = knots[j + span - degree];
-            let right = knots[j + 1 + span - r];
-            let denom = right - left;
-            let alpha = if denom.abs() > crate::tolerances::PARAMETRIC_TOL {
-                (t - left) / denom
-            } else {
-                0.0
-            };
-            let prev = d[j - 1];
-            let curr = d[j];
-            d[j] = [
-                (1.0 - alpha) * prev[0] + alpha * curr[0],
-                (1.0 - alpha) * prev[1] + alpha * curr[1],
-                (1.0 - alpha) * prev[2] + alpha * curr[2],
-            ];
-        }
+        de_boor_step(&mut d, knots, span, degree, r, t);
     }
     d[degree]
+}
+
+fn find_knot_span(knots: &[f64], n: usize, degree: usize, t: f64) -> usize {
+    (degree..n)
+        .find(|&i| t >= knots[i] && t < knots[i + 1])
+        .unwrap_or(degree)
+}
+
+fn de_boor_step(d: &mut [[f64; 3]], knots: &[f64], span: usize, degree: usize, r: usize, t: f64) {
+    for j in (r..=degree).rev() {
+        let (left, right) = (knots[j + span - degree], knots[j + 1 + span - r]);
+        let denom = right - left;
+        let alpha = if denom.abs() > crate::tolerances::PARAMETRIC_TOL {
+            (t - left) / denom
+        } else {
+            0.0
+        };
+        d[j] = [0, 1, 2].map(|c| (1.0 - alpha) * d[j - 1][c] + alpha * d[j][c]);
+    }
 }
 
 fn validate_spline_handle(
@@ -305,15 +333,12 @@ fn validate_spline_handle_target(
     handle: &SpatialSplineHandle,
     splines: &[SpatialSketchControlVertexSpline],
 ) -> Result<(), String> {
-    let spline = splines
-        .iter()
-        .find(|s| s.id == handle.spline)
-        .ok_or_else(|| {
-            format!(
-                "spatial spline handle {:?} spline {:?}: expected an existing spline",
-                handle.id, handle.spline
-            )
-        })?;
+    let Some(spline) = splines.iter().find(|s| s.id == handle.spline) else {
+        return Err(format!(
+            "spatial spline handle {:?} spline {:?}: expected an existing spline",
+            handle.id, handle.spline
+        ));
+    };
     if handle.fit_point_index >= spline.control_vertices.len() {
         return Err(format!(
             "spatial spline handle {:?} fit_point_index {}: expected < {}",
@@ -342,3 +367,41 @@ fn validate_spline_handle_vector(handle: &SpatialSplineHandle) -> Result<(), Str
     }
     Ok(())
 }
+
+pub(super) fn align_handles_to_axis(
+    handles: &mut [SpatialSplineHandle],
+    entity: SketchEntityId,
+    axis: super::SpatialAxis,
+) -> f64 {
+    use super::SpatialAxis;
+    let target = match axis {
+        SpatialAxis::X => [1.0, 0.0, 0.0],
+        SpatialAxis::Y => [0.0, 1.0, 0.0],
+        SpatialAxis::Z => [0.0, 0.0, 1.0],
+        _ => return 0.0,
+    };
+    handles
+        .iter_mut()
+        .filter(|h| h.spline == entity || h.id == entity)
+        .map(|h| align_one_handle(h, target))
+        .fold(0.0, f64::max)
+}
+
+fn align_one_handle(handle: &mut SpatialSplineHandle, target: [f64; 3]) -> f64 {
+    let t = handle.tangent;
+    let sign = if t[0] * target[0] + t[1] * target[1] + t[2] * target[2] < 0.0 {
+        -1.0
+    } else {
+        1.0
+    };
+    let aligned = [target[0] * sign, target[1] * sign, target[2] * sign];
+    let err =
+        ((t[0] - aligned[0]).powi(2) + (t[1] - aligned[1]).powi(2) + (t[2] - aligned[2]).powi(2))
+            .sqrt();
+    handle.tangent = aligned;
+    err
+}
+
+#[cfg(test)]
+#[path = "spatial_sketch_spline_tests.rs"]
+mod tests;

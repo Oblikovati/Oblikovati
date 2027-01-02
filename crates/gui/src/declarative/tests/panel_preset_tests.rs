@@ -109,3 +109,22 @@ fn a_hidden_row_comes_back_with_the_menu_of_the_panel() {
     let shown = PresetAction::Hide(false);
     assert_eq!(events, [PropertyPanelEvent::Preset(shown)]);
 }
+
+#[test]
+fn advanced_settings_toggles_single_enter_to_finish_command() {
+    let (mut panel, mut ctx) = (panel_with(two_presets()), small_context());
+    draw_once(&mut panel, &mut ctx);
+    click(&mut panel, &mut ctx, "Advanced Settings");
+    let widgets = draw_once(&mut panel, &mut ctx);
+    assert_eq!(
+        widget(&widgets, "Single ENTER to finish command").checked,
+        Some(true)
+    );
+    click(&mut panel, &mut ctx, "Single ENTER to finish command");
+    click(&mut panel, &mut ctx, "Advanced Settings");
+    let widgets = draw_once(&mut panel, &mut ctx);
+    assert_eq!(
+        widget(&widgets, "Single ENTER to finish command").checked,
+        Some(false)
+    );
+}

@@ -32,21 +32,29 @@ pub(super) fn try_dispatch_command(
     method: &str,
     json: &str,
 ) -> Option<Reply> {
-    let kind = match method {
+    if let Some(kind) = add_joint_kind(method) {
+        return Some(handle_add(doc, components, method, kind, json));
+    }
+    Some(match method {
+        METHOD_ASSEMBLY_JOINTS_DELETE => handle_delete(doc, json),
+        METHOD_ASSEMBLY_JOINTS_SET_LIMITS => handle_limits(doc, components, json),
+        METHOD_ASSEMBLY_JOINTS_SET_FLIP => handle_flip(doc, components, json),
+        METHOD_ASSEMBLY_JOINTS_SET_ORIGIN => handle_origin(doc, components, json),
+        METHOD_ASSEMBLY_JOINTS_SET_STATE => handle_state(doc, components, json),
+        _ => return None,
+    })
+}
+
+fn add_joint_kind(method: &str) -> Option<[&'static str; 2]> {
+    Some(match method {
         METHOD_ASSEMBLY_JOINTS_ADD_RIGID => ["rigid", "Rigid"],
         METHOD_ASSEMBLY_JOINTS_ADD_ROTATIONAL => ["rotational", "Rotational"],
         METHOD_ASSEMBLY_JOINTS_ADD_SLIDER => ["slider", "Slider"],
         METHOD_ASSEMBLY_JOINTS_ADD_CYLINDRICAL => ["cylindrical", "Cylindrical"],
         METHOD_ASSEMBLY_JOINTS_ADD_PLANAR => ["planar", "Planar"],
         METHOD_ASSEMBLY_JOINTS_ADD_BALL => ["ball", "Ball"],
-        METHOD_ASSEMBLY_JOINTS_DELETE => return Some(handle_delete(doc, json)),
-        METHOD_ASSEMBLY_JOINTS_SET_LIMITS => return Some(handle_limits(doc, components, json)),
-        METHOD_ASSEMBLY_JOINTS_SET_FLIP => return Some(handle_flip(doc, components, json)),
-        METHOD_ASSEMBLY_JOINTS_SET_ORIGIN => return Some(handle_origin(doc, components, json)),
-        METHOD_ASSEMBLY_JOINTS_SET_STATE => return Some(handle_state(doc, components, json)),
         _ => return None,
-    };
-    Some(handle_add(doc, components, method, kind, json))
+    })
 }
 
 fn handle_add(
@@ -57,20 +65,24 @@ fn handle_add(
     json: &str,
 ) -> Reply {
     let args: AddJointArgs = decode_json(method, json)?;
-    let _ = finite(method, "gap", args.gap)?;
+    finite(method, "gap", args.gap)?;
     let joint = new_joint(doc.wire_state(), kind, args);
     let extras = JointExtras {
         sequence: doc.wire_state().next_sequence,
         ..JointExtras::default()
     };
-    let _ = JointModel::resolve(&GeometrySource::new(doc, components), &joint, &extras)?;
+    JointModel::resolve(&GeometrySource::new(doc, components), &joint, &extras)?;
+    store_joint(doc, joint.clone(), extras);
+    encode_json(&AssemblyJointResult { joint })
+}
+
+fn store_joint(doc: &mut AssemblyDocument, joint: JointInfo, extras: JointExtras) {
     doc.mutate_wire_state(|state| {
         state.next_joint_id = joint.id.saturating_add(1);
         state.next_sequence = extras.sequence.saturating_add(1);
-        let _ = state.joint_extras.insert(joint.id, extras);
-        state.joints.push(joint.clone());
+        state.joint_extras.insert(joint.id, extras);
+        state.joints.push(joint);
     });
-    encode_json(&AssemblyJointResult { joint })
 }
 
 fn new_joint(

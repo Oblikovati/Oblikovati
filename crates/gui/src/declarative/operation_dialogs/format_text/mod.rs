@@ -3,7 +3,19 @@
 //!
 //! The host owns the text. The window reports each change, thus the sheet shows it at once.
 
+mod draft;
+mod layout_tools;
+mod letter_tools;
+mod paragraphs;
+pub mod path_text;
+mod presets;
+mod result;
 mod rich_text;
+mod sketch_controls;
+#[cfg(test)]
+mod sketch_tests;
+mod value_field;
+
 /// The window starts in the lower corner that is away from the text.
 fn place_beside_text(ui: &Ui, is_text_at_left: bool) {
     let [width, height] = ui.io().display_size;
@@ -18,13 +30,17 @@ fn place_beside_text(ui: &Ui, is_text_at_left: bool) {
 #[cfg(test)]
 mod tests;
 
-pub use rich_text::{GuiRichText, GuiTextEmphasis, GuiTextRun};
+pub(crate) use result::style_name;
+pub use rich_text::{GuiRichText, GuiTextEmphasis, GuiTextField, GuiTextRun};
+pub use sketch_controls::{
+    GuiNewTextPreset, GuiSketchTextChoice, GuiSketchTextControls, GuiTextPresetOrder,
+    GuiTextPresets,
+};
 
 use crate::accessible_controls::AccessibleControls;
-use crate::{GuiAccessibleRole as Role, GuiCommandState, GuiShellAction};
-use imgui::{Condition, StyleColor, Ui};
-use rich_text::{letters_before, with_inserted};
-use std::ops::Range;
+use crate::{GuiCommandState, GuiShellAction};
+use draft::TextDraft;
+use imgui::{Condition, Ui};
 
 const TITLE: &str = "Format Text";
 const FIELD_WIDTH: f32 = 170.;
@@ -73,6 +89,8 @@ pub enum GuiTextEdit {
     Text(GuiRichText),
     /// A list, and the option that the user selected.
     Choose(&'static str, String),
+    /// Open the window for the text of the open sketch that has this identity.
+    Open(u64),
     Accept,
     Cancel,
 }
@@ -81,12 +99,22 @@ pub enum GuiTextEdit {
 #[derive(Default)]
 pub(crate) struct FormatTextUi {
     is_open: bool,
-    shown: GuiRichText,
-    buffer: String,
-    /// The selected letters; the button that uses them takes the focus from the text.
-    selection: Range<usize>,
+    draft: TextDraft,
+    /// The text of the host that the draft started with.
+    revision: u64,
+    letters: letter_tools::LetterToolsUi,
+    layout: layout_tools::LayoutToolsUi,
+    presets: presets::PresetUi,
     /// No list was open in the frame before: Escape closes an open list first.
     had_keyboard: bool,
+    veil: crate::widget_abi::ModalVeil,
+}
+
+/// The parts of the window for one frame.
+struct ShownText<'a> {
+    editor: &'a GuiTextEditor,
+    /// Only a text of a sketch has these controls.
+    sketch: Option<&'a GuiSketchTextControls>,
 }
 
 impl FormatTextUi {
@@ -96,121 +124,150 @@ impl FormatTextUi {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        let Some(editor) = &state.text_editor else {
-            self.is_open = false;
-            return;
-        };
-        if !self.is_open {
-            self.start(editor);
-            ui.open_popup(TITLE);
+        let sketch = state.sketch_text.as_ref();
+        let editor = state.text_editor.as_ref();
+        let shown = editor.map(|editor| ShownText { editor, sketch });
+        if let Some(shown) = &shown {
+            self.follow(ui, shown);
+            place_beside_text(ui, shown.editor.is_text_at_left);
         }
+        // The host can refuse an accepted text; the next frame then opens the window again.
+        let is_open = self.is_open && self.draw_modal_body(ui, shown.as_ref(), actions);
+        self.is_open = shown.is_some() && is_open;
         // The user reads the result on the sheet behind the window.
-        let _clear = crate::widget_abi::push_style_color(ui, StyleColor::ModalWindowDimBg, [0.; 4]);
-        place_beside_text(ui, editor.is_text_at_left);
-        let window = ui.modal_popup_config(TITLE).always_auto_resize(true);
-        let Some(_modal) = window.begin_popup() else {
-            return;
-        };
-        crate::accessibility::record_dialog(ui, TITLE);
-        let edit = self.escape(ui).or(self.contents(ui, editor));
-        if matches!(edit, Some(GuiTextEdit::Accept | GuiTextEdit::Cancel)) {
-            ui.close_current_popup();
-        }
-        actions.extend(edit.map(GuiShellAction::EditText));
+        self.veil.lift(ui, self.is_open);
     }
 
-    fn start(&mut self, editor: &GuiTextEditor) {
-        let end = editor.text.text().chars().count();
-        *self = Self {
-            is_open: true,
-            shown: editor.text.clone(),
-            buffer: editor.text.text(),
-            selection: end..end,
-            had_keyboard: false,
+    /// Open the window, or take a text that the host replaced.
+    fn follow(&mut self, ui: &Ui, shown: &ShownText<'_>) {
+        let revision = shown.sketch.map_or(0, |sketch| sketch.revision);
+        if !self.is_open {
+            ui.open_popup(TITLE);
+            self.had_keyboard = false;
+            self.presets.cancel_name();
+            self.layout.restart();
+        }
+        if !self.is_open || self.revision != revision {
+            self.draft = TextDraft::start(&shown.editor.text);
+        }
+        (self.is_open, self.revision) = (true, revision);
+    }
+
+    /// False when the user or the host ended the window.
+    fn draw_modal_body(
+        &mut self,
+        ui: &Ui,
+        shown: Option<&ShownText<'_>>,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        let window = ui.modal_popup_config(TITLE).always_auto_resize(true);
+        let Some(_modal) = window.begin_popup() else {
+            return false;
         };
+        let edit = shown.map_or(Some(GuiTextEdit::Cancel), |shown| self.edited(ui, shown));
+        let ends = matches!(edit, Some(GuiTextEdit::Accept | GuiTextEdit::Cancel));
+        // An open window takes the keys and the clicks of the user from the view.
+        ends.then(|| ui.close_current_popup());
+        let wanted = edit.filter(|_| shown.is_some());
+        actions.extend(wanted.map(GuiShellAction::EditText));
+        !ends
+    }
+
+    fn edited(&mut self, ui: &Ui, shown: &ShownText<'_>) -> Option<GuiTextEdit> {
+        crate::accessibility::record_dialog(ui, TITLE);
+        self.escape(ui).or(self.contents(ui, shown))
     }
 
     /// The host gives no key to a command while a window is in front, thus the window reads Escape.
     fn escape(&mut self, ui: &Ui) -> Option<GuiTextEdit> {
         let is_pressed = self.had_keyboard && ui.is_key_pressed_no_repeat(imgui::Key::Escape);
         self.had_keyboard = crate::widget_abi::focus::window_has_keyboard(ui);
-        is_pressed.then_some(GuiTextEdit::Cancel)
+        // The first Escape stops the name of a preset, and the window stays.
+        let closes = is_pressed && !self.presets.cancel_name();
+        closes.then_some(GuiTextEdit::Cancel)
     }
 
-    fn contents(&mut self, ui: &Ui, editor: &GuiTextEditor) -> Option<GuiTextEdit> {
-        let mut edit = choices(ui, &editor.format);
-        edit = self.emphasis(ui).or(edit);
-        edit = self.text_area(ui).or(edit);
-        // The size stays the same for a longer text, thus the buttons stay in the display.
+    fn formatted_rows(&self, ui: &Ui, sketch: Option<&GuiSketchTextControls>) {
+        let size = [TEXT_SIZE[0], RESULT_HEIGHT];
+        let row_pitch = sketch.map_or(1.0, |sketch| sketch.row_pitch);
         ui.child_window("##format-text-result")
-            .size([TEXT_SIZE[0], RESULT_HEIGHT])
-            .build(|| formatted(ui, &self.shown));
+            .size(size)
+            .build(|| result::formatted(ui, &self.draft.shown, row_pitch));
+    }
+
+    fn contents(&mut self, ui: &Ui, shown: &ShownText<'_>) -> Option<GuiTextEdit> {
+        let ShownText { editor, sketch } = *shown;
+        let mut edit = self.format_controls(ui, shown);
+        edit = text_area(ui, &mut self.draft, TEXT_SIZE).or(edit);
+        self.formatted_rows(ui, sketch);
         ui.separator();
         edit = choices(ui, &editor.property).or(edit);
-        edit = self.insert_button(ui, &editor.inserted).or(edit);
+        let source = sketch.map_or("", |sketch| &sketch.inserted_source);
+        edit = self.insert_button(ui, &editor.inserted, source).or(edit);
         ui.separator();
-        let accepted = ui.push_button("OK");
-        ui.same_line();
-        let cancelled = ui.push_button("Cancel");
-        match (accepted, cancelled) {
-            (true, _) => Some(GuiTextEdit::Accept),
-            (_, true) => Some(GuiTextEdit::Cancel),
-            _ => edit,
+        edit = draw_format_answers(ui).or(edit);
+        if sketch.is_some() {
+            edit = self.layout.questions(ui).or(edit);
+            edit = self.letters.questions(ui, &mut self.draft).or(edit);
         }
-    }
-
-    fn emphasis(&mut self, ui: &Ui) -> Option<GuiTextEdit> {
-        let mut edit = None;
-        for (label, style) in [
-            ("Bold", GuiTextEmphasis::Bold),
-            ("Italic", GuiTextEmphasis::Italic),
-        ] {
-            let mut on = self.shown.has_emphasis(self.selection.clone(), style);
-            let changed = ui.check_row(label, &mut on);
-            if changed {
-                let range = self.selection.clone();
-                self.shown = self.shown.with_emphasis(range, style, on);
-                edit = Some(GuiTextEdit::Text(self.shown.clone()));
-            }
-            ui.same_line();
-        }
-        ui.new_line();
         edit
     }
 
-    fn text_area(&mut self, ui: &Ui) -> Option<GuiTextEdit> {
-        let mut selected = None;
-        let label = "##format-text-area";
-        let changed = crate::widget_abi::input_text_multiline_always(
-            ui,
-            label,
-            &mut self.buffer,
-            TEXT_SIZE,
-            |typed| selected = Some(typed.selection()),
-        );
-        crate::accessibility::record_input(ui, "Text", &self.buffer, true);
-        if let Some(bytes) = selected {
-            let letter = |byte| letters_before(&self.buffer, byte);
-            self.selection = letter(bytes.start)..letter(bytes.end);
+    fn format_controls(&mut self, ui: &Ui, shown: &ShownText<'_>) -> Option<GuiTextEdit> {
+        let Some(sketch) = shown.sketch else {
+            let edit = choices(ui, &shown.editor.format);
+            let edit = self.emphasis(ui).or(edit);
+            ui.new_line();
+            return edit;
+        };
+        let draft = &mut self.draft;
+        let mut edit = self.presets.draw(ui, &sketch.presets, &draft.buffer);
+        edit = choices(ui, &shown.editor.format).or(edit);
+        if !shown.editor.format.is_empty() {
+            ui.same_line();
         }
-        changed.then(|| {
-            self.shown = self.shown.changed_to(&self.buffer);
-            GuiTextEdit::Text(self.shown.clone())
-        })
+        edit = self.letters.sizes(ui, sketch, draft).or(edit);
+        edit = self.emphasis(ui).or(edit);
+        edit = self.letters.styles(ui, sketch, &mut self.draft).or(edit);
+        edit = self.layout.draw(ui, sketch, &mut self.draft).or(edit);
+        self.letters.letters(ui, &mut self.draft).or(edit)
     }
 
-    fn insert_button(&mut self, ui: &Ui, inserted: &str) -> Option<GuiTextEdit> {
-        let label = "Insert";
+    fn emphasis(&mut self, ui: &Ui) -> Option<GuiTextEdit> {
+        let styles = [
+            ("Bold", GuiTextEmphasis::Bold),
+            ("Italic", GuiTextEmphasis::Italic),
+        ];
+        letter_tools::emphasis_boxes(ui, &styles, &mut self.draft)
+    }
+
+    fn insert_button(&mut self, ui: &Ui, inserted: &str, source: &str) -> Option<GuiTextEdit> {
         let _disabled = ui.begin_disabled(inserted.is_empty());
-        if !ui.push_button(label) {
+        if !ui.push_button("Insert") {
             return None;
         }
-        self.buffer = with_inserted(&self.buffer, self.selection.clone(), inserted);
-        let end = self.selection.start + inserted.chars().count();
-        self.selection = end..end;
-        self.shown = self.shown.changed_to(&self.buffer);
-        Some(GuiTextEdit::Text(self.shown.clone()))
+        self.draft.insert(inserted, source);
+        Some(GuiTextEdit::Text(self.draft.shown.clone()))
     }
+}
+
+fn text_area(ui: &Ui, draft: &mut TextDraft, size: [f32; 2]) -> Option<GuiTextEdit> {
+    let mut selected = None;
+    let changed = crate::widget_abi::input_text_multiline_always(
+        ui,
+        "##format-text-area",
+        &mut draft.buffer,
+        size,
+        |typed| selected = Some(typed.selection()),
+    );
+    crate::accessibility::record_input(ui, "Text", &draft.buffer, true);
+    if changed {
+        draft.take_typed();
+    }
+    if let Some(bytes) = selected {
+        draft.select_bytes(bytes);
+    }
+    changed.then(|| GuiTextEdit::Text(draft.shown.clone()))
 }
 
 /// The lists in two columns.
@@ -246,43 +303,13 @@ fn options(ui: &Ui, choice: &GuiTextChoice) -> Option<String> {
     chosen
 }
 
-/// The text with its styles. The field above can show only one style.
-fn formatted(ui: &Ui, text: &GuiRichText) {
-    let mut starts_line = true;
-    for run in &text.runs {
-        for (index, piece) in run.text.split('\n').enumerate() {
-            starts_line |= index > 0;
-            if piece.is_empty() {
-                continue;
-            }
-            if !std::mem::take(&mut starts_line) {
-                ui.same_line_with_spacing(0., 0.);
-            }
-            styled_piece(ui, piece, run);
-        }
-    }
-}
-
-fn styled_piece(ui: &Ui, piece: &str, run: &GuiTextRun) {
-    let face = crate::ui_scale::sketch_content_font(ui, run.bold, run.italic);
-    let _face = face.map(|face| ui.push_font(face));
-    ui.plain_text(piece);
-    let style = style_name(run.bold, run.italic);
-    crate::declarative::accessible_values::record_last_value(
-        ui,
-        Role::StaticText,
-        piece,
-        style,
-        true,
-    );
-}
-
-/// The name of a style for a reader that cannot see the letters.
-pub(crate) fn style_name(bold: bool, italic: bool) -> &'static str {
-    match (bold, italic) {
-        (true, true) => "bold italic",
-        (true, false) => "bold",
-        (false, true) => "italic",
-        (false, false) => "regular",
+fn draw_format_answers(ui: &Ui) -> Option<GuiTextEdit> {
+    let accepted = ui.push_button("OK");
+    ui.same_line();
+    let cancelled = ui.push_button("Cancel");
+    match (accepted, cancelled) {
+        (true, _) => Some(GuiTextEdit::Accept),
+        (_, true) => Some(GuiTextEdit::Cancel),
+        _ => None,
     }
 }

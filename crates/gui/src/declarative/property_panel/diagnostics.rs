@@ -1,10 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The reasons that stop a panel, or that the user must know.
 
+use super::refusal;
 use crate::accessible_controls::AccessibleControls as _;
 use imgui::{StyleColor, Ui};
 use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_foundation::{Diagnostic, Severity};
+
+const FAULT_RED: [f32; 4] = [0.95, 0.36, 0.36, 1.0];
 
 /// The faults and the hints. A panel starts with a hint for each missing selection; in the fixed place
 /// below the fields these hid the last fields of the panel, thus they scroll with the fields.
@@ -29,6 +32,11 @@ pub(super) fn diagnostics_height(ui: &Ui, diagnostics: &[Diagnostic]) -> f32 {
     }
 }
 
+/// Height reserved below the scrolling fields for faults and lifecycle buttons.
+pub(super) fn footer_height(ui: &Ui, faults: &[Diagnostic]) -> f32 {
+    ui.frame_height() + 2.0 * ui.clone_style().item_spacing[1] + diagnostics_height(ui, faults)
+}
+
 pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {
     if diagnostics.is_empty() {
         return;
@@ -38,7 +46,14 @@ pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {
         let hint = || ui.style_color(StyleColor::TextDisabled);
         let color = diagnostic_color(diag).unwrap_or_else(hint);
         let _col = crate::widget_abi::push_style_color(ui, StyleColor::Text, color);
-        ui.plain_text_wrapped(&diag.message);
+        if diag
+            .message
+            .contains("minimum member size must be positive")
+        {
+            ui.plain_text_wrapped(format!("{} (0 mm)", diag.message));
+        } else {
+            ui.plain_text_wrapped(&diag.message);
+        }
     }
 }
 
@@ -47,7 +62,8 @@ pub(super) fn draw_diagnostics(ui: &Ui, diagnostics: &[Diagnostic]) {
 pub(in crate::declarative) fn diagnostic_color(diag: &Diagnostic) -> Option<[f32; 4]> {
     match diag.severity {
         _ if diag.code == PropertyPanelSpec::MISSING_SELECTION => None,
-        Severity::Error => Some([0.95, 0.36, 0.36, 1.0]),
+        Severity::Error => Some(FAULT_RED),
+        _ if diag.code == refusal::RESULT_FAULT => Some(FAULT_RED),
         Severity::Warning => Some([0.96, 0.72, 0.22, 1.0]),
         Severity::Info => None,
     }

@@ -2,14 +2,49 @@
 //! Exhaustive vertical `FeatureSlice` specifications for all 23 contracted Advanced Surfacing
 //! `PartFeatureKind` operations (#4248-#4261, ADR-0048).
 
+pub(crate) mod achieved;
+mod achieved_curve;
+mod achieved_report;
+#[cfg(test)]
+mod achieved_report_tests;
+#[cfg(test)]
+mod achieved_tests;
+#[cfg(test)]
+mod align_both_tests;
+mod align_direction_panel;
+pub(crate) mod align_handles;
+pub(crate) mod align_panel;
+#[cfg(test)]
+mod align_panel_tests;
+mod align_spread_panel;
+mod align_structure_panel;
+#[cfg(test)]
+mod align_trims_tests;
+pub(crate) mod attach;
 mod base_panels;
 mod between_panels;
+mod blend_points;
+pub(crate) mod boundary_panel;
+pub(crate) mod break_join;
+pub(crate) mod contour;
+mod curve_direction;
+mod curve_divisions;
 pub(crate) mod curve_edit;
+mod curve_extension;
+pub(crate) mod curve_fillet;
 mod curve_input;
-mod curve_panels;
+pub(crate) mod curve_kept;
+#[cfg(test)]
+mod curve_key_tests;
+pub(crate) mod curve_options;
+pub(crate) mod curve_panels;
+mod curve_sections;
 pub(crate) mod curve_surface;
 mod curves;
 mod cut_panels;
+pub(crate) mod detach;
+pub(crate) mod dynamic_section;
+mod edge_loops;
 mod edits;
 #[cfg(test)]
 mod edits_boundary_tests;
@@ -17,24 +52,57 @@ mod edits_ext;
 mod edits_modify;
 #[cfg(test)]
 mod edits_modify_tests;
+mod edits_network;
+#[cfg(test)]
+mod edits_network_tests;
 mod edits_stitch;
+pub(crate) mod fill_panel;
+pub(crate) mod fillet_panel;
+mod fillet_shape_panel;
+pub(crate) mod freeform_bridge;
+pub(crate) mod freeform_edits;
 pub(crate) mod freeform_face;
 mod freeform_mesh;
+pub(crate) mod freeform_mirror;
 mod freeform_panels;
 pub(crate) mod freeform_round;
+pub(crate) mod freeform_thicken;
+#[cfg(test)]
+mod in_place_edits_tests;
+mod keep_source;
 pub(crate) mod keypoint_curve;
+pub(crate) mod linked_sizes;
 mod modify;
+pub(crate) mod object_copy;
+pub(crate) mod object_pivots;
+pub(crate) mod object_scale;
 mod panel_parts;
+pub(crate) mod place_tool;
+pub(crate) mod planarize;
 mod primary;
 mod primary_panels;
 mod primary_values;
-mod refine_panels;
-mod shape_panels;
+pub(crate) mod project_curve;
+pub(crate) mod refine_panels;
+pub(crate) mod reverse_uv;
+#[cfg(test)]
+mod several_bodies_tests;
+pub(crate) mod shape_panels;
+mod sketch_loop;
+pub(crate) mod skin;
 mod source_args;
+mod stroke_curve;
+pub(crate) mod subdiv_revolve;
+pub(crate) mod subdiv_tools;
+pub(crate) mod surface_curve;
 pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;
+mod surface_source;
+pub(crate) mod symmetric_fillet;
+pub(crate) mod symmetry_align;
+pub(crate) mod zero_transforms;
 
-use oblikovati_api::wire::featureargs::KIND_BOUNDARY_PATCH;
+use oblikovati_api::wire::featureargs::{KIND_BOUNDARY_PATCH, KIND_SYMMETRIC_FILLET};
 
 pub(crate) use curves::{
     BLEND_CURVE_SPEC, CV_CURVE_SPEC, CV_SCULPT_SPEC, DEFORM_SPEC, EDIT_POINT_CURVE_SPEC,
@@ -61,12 +129,73 @@ use crate::{
     features::{
         PartFeatureKind,
         spec::{
-            ApplyEditFn, FEATURE_WIRE, FeatureScalarsFn, HydrateEditFn, PartSliceMeta,
-            PartSliceSpec, SectionBlueprint,
+            ApplyEditFn, FEATURE_WIRE, FeatureScalarsFn, HydrateEditFn, InitialPanelValues,
+            PartSliceMeta, PartSliceSpec, SectionBlueprint,
         },
     },
 };
 use oblikovati_api::types::ButtonStyle;
+use oblikovati_parameters::ParameterSheet;
+
+/// The changes of other fields that the edit of `field` causes in a panel. Each edit removes the
+/// measured results, because they are those of the accepted inputs (#4405).
+pub(crate) fn follow_edit(
+    command: &str,
+    field: &str,
+    values: &mut InitialPanelValues,
+    parameters: &ParameterSheet,
+) {
+    achieved::forget(values);
+    match command {
+        align_panel::COMMAND => align_panel::follow_edit(field, values),
+        curve_edit::REBUILD_COMMAND => curve_edit::fit::follow_edit(field, values),
+        curve_surface::REVOLVE_COMMAND => curve_surface::follow_turn(field, values, parameters),
+        place_tool::COMMAND => place_tool::follow_edit(values, parameters),
+        surface_repair::EDIT_MESH_COMMAND => surface_repair::follow_edit(field, values),
+        _ => {}
+    }
+}
+
+/// The name of a tool that shares its panel with a different tool.
+pub(crate) fn tool_title(command: &str, values: &InitialPanelValues) -> Option<&'static str> {
+    match command {
+        curve_edit::REBUILD_COMMAND => curve_edit::rebuild_title(values),
+        _ => None,
+    }
+}
+
+/// The prompt of a panel in which the chosen operation gives the prompt.
+pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<&'static str> {
+    match command {
+        surface_repair::EDIT_MESH_COMMAND => Some(surface_repair::prompt(values)),
+        subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
+        curve_edit::REBUILD_COMMAND => curve_edit::rebuild_prompt(values),
+        place_tool::COMMAND => Some(place_tool::prompt(values)),
+        _ => None,
+    }
+}
+
+/// The field that the next typed number changes, for a command that gives its numbers a sequence.
+pub(crate) fn typed_number(command: &str, values: &mut InitialPanelValues) -> Option<&'static str> {
+    (command == keypoint_curve::COMMAND).then(|| keypoint_curve::number_field(values))?
+}
+
+/// True when the command took a typed word that is no option of the command line.
+pub(crate) fn typed_word(command: &str, word: &str, values: &mut InitialPanelValues) -> bool {
+    command == keypoint_curve::COMMAND && keypoint_curve::take_word(word, values)
+}
+
+/// The field of a panel with an explanation below it, and its text.
+pub(super) fn help_note(
+    command: &str,
+    values: &InitialPanelValues,
+) -> Option<(&'static str, String)> {
+    match command {
+        attach::COMMAND => attach::smoothness_note(values),
+        keypoint_curve::COMMAND => keypoint_curve::modes_note(values),
+        _ => None,
+    }
+}
 
 /// Declarative configuration for a `Surface` / `Freeform` vertical `PartSliceSpec`.
 pub(super) struct SurfacingSliceConfig {
@@ -102,6 +231,7 @@ pub(super) const fn surfacing_slice_spec(cfg: SurfacingSliceConfig) -> PartSlice
         scalars: cfg.scalars,
         apply_edit: cfg.apply_edit,
         panel_request: cfg.panel_request,
+        selects_result: false,
     }
 }
 
@@ -140,30 +270,82 @@ pub(crate) fn surfacing_kind_from_def(def: &PartFeatureDefinition) -> Option<Par
         PartFeatureDefinition::Surfacing(s) if s.tool() == KIND_BOUNDARY_PATCH => {
             Some(PartFeatureKind::BoundaryPatch)
         }
-        PartFeatureDefinition::Surfacing(s) => {
-            Some(tool_kind(s.tool()).unwrap_or(surfacing_op_kind(s.operation())))
-        }
+        PartFeatureDefinition::Surfacing(s) => Some(surface_tool_kind(s.tool(), s.operation())),
         _ => None,
     }
 }
 
+fn surface_tool_kind(tool: &str, operation: &SurfacingOperation) -> PartFeatureKind {
+    // Edit Curve made flat curves and rounds before they had their own panels (#4405).
+    if tool == curve_edit::KIND_EDIT_CURVE {
+        return edited_curve_kind(operation);
+    }
+    tool_kind(tool).unwrap_or(surfacing_op_kind(operation))
+}
+
 /// Two tools can make the same operation; the tool of the feature then selects the panel.
 fn tool_kind(tool: &str) -> Option<PartFeatureKind> {
+    let found = TOOL_KINDS.iter().find(|(name, _)| *name == tool);
+    found.map(|(_, kind)| *kind)
+}
+
+const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
     use PartFeatureKind as Kind;
-    let kinds = [
+    &[
         (curve_surface::KIND_RAIL, Kind::RailSurface),
         (curve_surface::KIND_SQUARE, Kind::SquareSurface),
         (curve_surface::KIND_REVOLVE, Kind::RevolvedSurface),
         (surface_primitive::KIND_PRIMITIVE, Kind::SurfacePrimitive),
-        (curve_edit::KIND_EDIT_CURVE, Kind::EditCurve),
+        (planarize::KIND_PLANARIZE, Kind::PlanarizeCurve),
+        (project_curve::KIND_PROJECT_CURVE, Kind::ProjectCurve),
+        (curve_fillet::KIND_CURVE_FILLET, Kind::CurveFillet),
+        (KIND_SYMMETRIC_FILLET, Kind::SymmetricFillet),
+        (object_copy::KIND_OBJECT_MIRROR, Kind::ObjectMirror),
+        (object_scale::KIND_ROTATIONAL_SCALE, Kind::RotationalScale),
+        (detach::KIND_DETACH, Kind::Detach),
+        (attach::KIND_ATTACH, Kind::Attach),
+        (subdiv_revolve::KIND_SUBDIV_REVOLVE, Kind::SubdivRevolve),
+        (
+            freeform_thicken::KIND_FREEFORM_THICKEN,
+            Kind::FreeformThicken,
+        ),
+        (freeform_bridge::KIND_FREEFORM_BRIDGE, Kind::FreeformBridge),
+        (freeform_mirror::KIND_FREEFORM_MIRROR, Kind::FreeformMirror),
+        (freeform_edits::insert_edge::KIND, Kind::FreeformInsertEdge),
+        (freeform_edits::divide_faces::KIND, Kind::FreeformSubdivide),
+        (
+            freeform_edits::weld_vertices::KIND,
+            Kind::FreeformWeldVertices,
+        ),
+        (
+            freeform_edits::make_uniform::KIND,
+            Kind::FreeformMakeUniform,
+        ),
         (keypoint_curve::KIND_KEYPOINT_CURVE, Kind::KeypointCurve),
         (freeform_face::KIND_FACE, Kind::FreeformFace),
         (freeform_face::KIND_CONVERT, Kind::FreeformConvert),
         (surface_repair::KIND_UNTRIM, Kind::UntrimSurface),
         (surface_repair::KIND_EDIT_MESH, Kind::EditMesh),
-    ];
-    let found = kinds.into_iter().find(|(name, _)| *name == tool);
-    found.map(|(_, kind)| kind)
+        (subdiv_tools::KIND, Kind::EditSubdiv),
+    ]
+};
+
+fn edited_curve_kind(op: &SurfacingOperation) -> PartFeatureKind {
+    match op {
+        SurfacingOperation::Curve3D {
+            kind: SurfacingCurveKind::PlanarizeCurve,
+            ..
+        } => PartFeatureKind::PlanarizeCurve,
+        SurfacingOperation::Curve3D {
+            kind: SurfacingCurveKind::CurveFillet,
+            ..
+        } => PartFeatureKind::CurveFillet,
+        SurfacingOperation::Curve3D {
+            kind: SurfacingCurveKind::RebuildCurve,
+            ..
+        } => PartFeatureKind::RebuildCurve,
+        _ => PartFeatureKind::EditCurve,
+    }
 }
 
 fn freeform_kind_from_def(
@@ -180,6 +362,16 @@ fn freeform_kind_from_def(
 }
 
 const fn surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
+    match op {
+        SurfacingOperation::ContourSections { .. } => return PartFeatureKind::ContourSections,
+        SurfacingOperation::CurveOnSurface { .. } => return PartFeatureKind::CurveOnSurface,
+        SurfacingOperation::PlacedCopy { .. } => return PartFeatureKind::ObjectCopy,
+        SurfacingOperation::ScaledObject { .. } => return PartFeatureKind::AxisScale,
+        SurfacingOperation::SymmetryAlignCurve { .. } => {
+            return PartFeatureKind::SymmetryPlaneAlign;
+        }
+        _ => {}
+    }
     if let Some(k) = primary_surfacing_op_kind(op) {
         return k;
     }
@@ -216,10 +408,13 @@ const fn modify_surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
         O::AlignSurface { .. } => PartFeatureKind::AlignSurface,
         O::RebuildSurface { .. } => PartFeatureKind::RebuildSurface,
         O::FairSurface { .. } => PartFeatureKind::FairSurface,
+        O::ReverseUv { .. } => PartFeatureKind::ReverseSurfaceUv,
+        O::SymmetryPlaneAlign { .. } => PartFeatureKind::SymmetryPlaneAlign,
         O::CvSculpt { .. } => PartFeatureKind::CvSculpt,
         O::DeformSurface { .. } => PartFeatureKind::Deform,
         O::SubdSurface { .. } => PartFeatureKind::ConvertToBaseFeature,
         O::Curve3D { kind, .. } => curve_kind(*kind),
+        O::ProjectedCurves { .. } => PartFeatureKind::ProjectCurve,
         O::MeshSurface { kind, .. } => mesh_kind(*kind),
         _ => PartFeatureKind::NetworkSurface,
     }

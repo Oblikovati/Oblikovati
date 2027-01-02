@@ -19,9 +19,9 @@ pub(super) fn line(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainErr
     };
     input.not_applicable(&CUSTOM);
     let origin = [
-        input.length_cm("origin_x")?,
-        input.length_cm("origin_y")?,
-        input.length_cm("origin_z")?,
+        input.expression("origin_x")?,
+        input.expression("origin_y")?,
+        input.expression("origin_z")?,
     ];
     let kind = WORK_AXIS_LINE.0.as_ref();
     let body = json!({ "kind": kind, "origin": origin, "direction": direction });
@@ -34,7 +34,7 @@ fn custom_direction(input: &mut PanelInput<'_>) -> Result<[f64; 3], DomainError>
 }
 
 pub(super) fn through_points(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let mut points = input.picks("points")?;
+    let mut points = input.point_links("points")?;
     if input.choice("direction")? == "Flip" {
         points.reverse();
     }

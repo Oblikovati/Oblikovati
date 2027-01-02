@@ -19,6 +19,17 @@ use oblikovati_viewport::{
 use oblikovati_workspace::MemoryDocumentFiles;
 use serde_json::{Value, json};
 
+#[path = "sketch3d_face_curve_menu_tests.rs"]
+mod face_curve_menu;
+#[path = "sketch3d_helix_axis_tests.rs"]
+mod helix_axis_tests;
+#[path = "sketch3d_helix_preview_tests.rs"]
+mod helix_preview_tests;
+#[path = "sketch3d_mirror_tests.rs"]
+mod mirror;
+#[path = "sketch3d_transform_tests.rs"]
+mod transform;
+
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
 /// A click has an error of less than one pixel, which is about 0.013 cm in this view.
 const PIXEL: f64 = 0.02;
@@ -147,15 +158,30 @@ fn include_geometry_copies_the_selected_edge_and_refuses_an_empty_selection() {
         rt.status_message()
     );
     click_at(&mut rt, [1.0, 0.0]);
-    assert!(picks(&rt, "geometry")[0].1.starts_with("edge:"));
+    assert_eq!(included_curves(&mut rt), 1, "{}", rt.status_message());
+    assert!(rt.active_sketch3d_panel().is_some(), "ready for more");
     press_ok(&mut rt);
     assert_eq!(rt.active_sketch3d_panel(), None, "{}", rt.status_message());
-    let reply = call_wire(
-        &mut rt,
-        METHOD_SKETCH3_D_ENTITIES,
-        json!({"sketchIndex": 0}),
-    );
-    assert!(!reply["entities"].as_array().unwrap().is_empty(), "{reply}");
+    assert_eq!(included_curves(&mut rt), 1);
+}
+
+#[test]
+fn escape_keeps_each_edge_that_include_geometry_copied() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Sketch3D.IncludeGeometry");
+    click_at(&mut rt, [1.0, 0.0]);
+    click_at(&mut rt, [1.0, 1.0]);
+    assert!(rt.cancel_sketch3d_panel());
+    assert_eq!(included_curves(&mut rt), 2, "{}", rt.status_message());
+    assert_eq!(rt.status_message(), "Ready");
+}
+
+fn included_curves(rt: &mut Runtime) -> usize {
+    let args = json!({"sketchIndex": 0});
+    let reply = call_wire(rt, METHOD_SKETCH3_D_ENTITIES, args);
+    let rows = reply["entities"].as_array().expect("entities").iter();
+    rows.filter(|row| row["kind"] == "includedCurve").count()
 }
 
 #[test]
@@ -182,6 +208,30 @@ fn a_curve_on_a_face_goes_through_the_clicked_positions() {
         let found = points.iter().any(|point| near(*point, at, PIXEL));
         assert!(found, "{at:?} in {reply}");
     }
+}
+
+#[test]
+fn a_double_click_ends_a_curve_on_a_face_and_the_command_stays_active() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    start(&mut rt, "Sketch3D.CurveOnFace");
+    let first = "Select first point on face or vertex on face";
+    assert_eq!(rt.status_message(), first);
+    click_at(&mut rt, [0.5, 0.25]);
+    assert_eq!(picks(&rt, "points").len(), 1, "the click on the face");
+    let next = "Select next point on face, snap vertex on face or double click to end spline.";
+    assert_eq!(rt.status_message(), next);
+    click_at(&mut rt, [1.0, 0.75]);
+    for _ in 0..2 {
+        click_at(&mut rt, [1.5, 0.25]);
+    }
+    let [curve] = &entities(&mut rt, "onFace")[..] else {
+        panic!("expected one curve: {}", rt.status_message());
+    };
+    assert_eq!(curve["points"].as_array().map(Vec::len), Some(3), "{curve}");
+    assert_eq!(rt.status_message(), first);
+    assert!(picks(&rt, "face").is_empty() && picks(&rt, "points").is_empty());
+    assert!(rt.active_sketch3d_panel().is_some());
 }
 
 /// Each position of three coordinates in a reply.

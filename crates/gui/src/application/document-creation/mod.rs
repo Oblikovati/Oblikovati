@@ -35,7 +35,7 @@ pub(crate) struct TemplateChooser {
     active_project_location: Option<String>,
     project_template_revision: u64,
     /// A drawing template offers previews, and one must be accepted before it can be created.
-    sheet_accepted: bool,
+    sheet_choice: template_previews::SheetChoice,
     view: TemplateView,
     ungrouped: bool,
     sort: TemplateSort,
@@ -43,8 +43,12 @@ pub(crate) struct TemplateChooser {
     gallery_scroll_target: Option<template_navigation::GalleryScrollTarget>,
     gallery_scroll_frames: u8,
     gallery_scroll_y: Option<f32>,
+    /// Folder row highlighted by keyboard navigation in the tree.
+    folder_focus: Option<TemplateFolder>,
     /// A double click on a tile asks for what Create does.
     create_requested: bool,
+    /// Native Projects dialog and wizard opened from the template chooser.
+    projects_dialog: crate::declarative::operation_dialogs::projects::ProjectsDialog,
 }
 fn size_text(bytes: Option<u64>) -> String {
     bytes.map_or_else(|| "-".to_string(), |bytes| format!("{bytes} B"))
@@ -128,34 +132,35 @@ impl TemplateChooser {
             imgui::WindowFlags::HORIZONTAL_SCROLLBAR,
             self.view != TemplateView::List,
         );
-        let region = crate::widget_abi::child_region(
-            ui,
-            "##template-gallery",
-            [0., GALLERY_HEIGHT],
-            self.gallery_width(ui, state, icons, layout),
-            flags,
-        );
+        let width = self.gallery_width(ui, state, icons, layout);
+        let size = [0., GALLERY_HEIGHT];
+        let region = crate::widget_abi::child_region(ui, "##template-gallery", size, width, flags);
         if region.visible {
             self.gallery(ui, state, layout, icons);
         }
     }
     fn folders(&mut self, ui: &Ui) {
+        self.navigate_folders(ui);
+        let highlighted = self.folder_focus.unwrap_or(self.folder);
         for folder in TemplateFolder::ALL {
-            let active = self.folder == folder;
-            if crate::widget_abi::dialog_selectable(ui, folder.label(), active) {
+            let shown = highlighted == folder;
+            if crate::widget_abi::dialog_selectable(ui, folder.label(), shown) {
                 self.go_to(folder);
+                self.folder_focus = Some(folder);
+                self.gallery_keyboard = false;
             }
             crate::accessibility::record_last_item_checked(
                 ui,
                 crate::GuiAccessibleRole::ListItem,
                 folder.label(),
                 true,
-                Some(active),
+                Some(shown),
             );
         }
     }
     /// Choosing a folder starts a new path: what Back had passed through is gone.
     fn go_to(&mut self, folder: TemplateFolder) {
+        self.folder_focus = None;
         if folder != self.folder {
             self.folders_behind.push(self.folder);
             self.folders_ahead.clear();
@@ -166,12 +171,14 @@ impl TemplateChooser {
         if let Some(folder) = self.folders_behind.pop() {
             self.folders_ahead.push(self.folder);
             self.folder = folder;
+            self.folder_focus = None;
         }
     }
     fn forward(&mut self) {
         if let Some(folder) = self.folders_ahead.pop() {
             self.folders_behind.push(self.folder);
             self.folder = folder;
+            self.folder_focus = None;
         }
     }
     fn navigation_bar(&mut self, ui: &Ui) {
@@ -198,20 +205,12 @@ impl TemplateChooser {
             return;
         };
         for view in TemplateView::ALL {
-            let chosen = ui
-                .menu_row_config(view.label())
-                .selected(self.view == view)
-                .build();
-            if chosen {
+            if menu_toggle(ui, view.label(), self.view == view) {
                 self.view = view;
             }
         }
         ui.separator();
-        if ui
-            .menu_row_config("Grouped by Type")
-            .selected(!self.ungrouped)
-            .build()
-        {
+        if menu_toggle(ui, "Grouped by Type", !self.ungrouped) {
             self.ungrouped = !self.ungrouped;
         }
     }
@@ -227,40 +226,35 @@ impl TemplateChooser {
             self.details_header(ui, layout);
         }
         if self.ungrouped {
-            let all: Vec<GuiTemplateKind> = TEMPLATE_GROUPS
-                .iter()
-                .flat_map(|(_, kinds)| kinds.iter().copied())
-                .collect();
-            self.tiles(ui, state, &all, layout, icons);
-            return;
+            return self.tiles(ui, state, &all_template_kinds(), layout, icons);
         }
-        // A collapsed group hides its tiles only: the selection and its details stay.
+        self.grouped_tiles(ui, state, layout, icons);
+    }
+    fn grouped_tiles(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        layout: DetailsLayout,
+        icons: &crate::icons::GuiRibbonIcons,
+    ) {
         for (group, kinds) in TEMPLATE_GROUPS {
             let open = ui.tree_node_config(group).default_open(true).push();
             crate::accessibility::record_tree_item(ui, group, true);
-            if let Some(_tiles) = open {
+            if open.is_some() {
                 self.tiles(ui, state, kinds, layout, icons);
             }
         }
     }
     fn details_header(&mut self, ui: &Ui, layout: DetailsLayout) {
-        if crate::widget_abi::gallery_selectable(
-            ui,
-            self.sort.name_heading(),
-            false,
-            ui.calc_text_size("Name v")[0],
-            false,
-        ) {
+        let name_w = ui.calc_text_size("Name v")[0];
+        if crate::widget_abi::gallery_selectable(ui, self.sort.name_heading(), false, name_w, false)
+        {
             self.sort = self.sort.toggle_name();
         }
         ui.same_line_with_pos(layout.size);
-        if crate::widget_abi::gallery_selectable(
-            ui,
-            size_heading(self.sort),
-            false,
-            ui.calc_text_size("Size v")[0],
-            false,
-        ) {
+        let size_w = ui.calc_text_size("Size v")[0];
+        if crate::widget_abi::gallery_selectable(ui, size_heading(self.sort), false, size_w, false)
+        {
             self.sort = self.sort.toggle_size();
         }
         ui.same_line_with_pos(layout.type_column);
@@ -297,12 +291,16 @@ impl TemplateChooser {
             ui.set_keyboard_focus_here();
         }
         if self.tile_row(ui, state, &template, layout, icons, width) {
-            if self.selected.as_ref() != Some(&template) {
-                self.selected = Some(template);
-                self.sheet_accepted = false;
-            }
-            self.gallery_keyboard = true;
+            self.select_clicked_tile(template);
         }
+    }
+    fn select_clicked_tile(&mut self, template: TemplateChoice) {
+        if self.selected.as_ref() != Some(&template) {
+            self.selected = Some(template);
+            self.sheet_choice = Default::default();
+        }
+        self.folder_focus = None;
+        self.gallery_keyboard = true;
     }
     fn tile_row(
         &mut self,
@@ -317,20 +315,36 @@ impl TemplateChooser {
             TemplateChoice::Project(entry) => Some(ui.push_id(entry.path.to_string_lossy())),
             TemplateChoice::BuiltIn(_) => None,
         };
+        let chosen = self.draw_tile_control(ui, template, icons, width);
+        let secondary = self.finish_tile_row(ui, state, template, layout);
+        chosen || secondary
+    }
+    fn draw_tile_control(
+        &self,
+        ui: &Ui,
+        template: &TemplateChoice,
+        icons: &crate::icons::GuiRibbonIcons,
+        width: f32,
+    ) -> bool {
         let selected = self.selected.as_ref() == Some(template);
         let chosen = if self.view.is_icon_view() {
             self.icon_tile(ui, icons, template, width, selected)
         } else {
             crate::widget_abi::gallery_selectable(ui, &template.title(), selected, 0., true)
         };
-        let a11y_label = template.accessible_label();
-        crate::accessibility::record_last_item_checked(
-            ui,
-            crate::GuiAccessibleRole::CheckBox,
-            &a11y_label,
-            true,
-            Some(selected || chosen),
-        );
+        let label = template.accessible_label();
+        let role = crate::GuiAccessibleRole::CheckBox;
+        let checked = Some(selected || chosen);
+        crate::accessibility::record_last_item_checked(ui, role, &label, true, checked);
+        chosen
+    }
+    fn finish_tile_row(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        template: &TemplateChoice,
+        layout: DetailsLayout,
+    ) -> bool {
         let secondary = ui.is_item_clicked_with_button(imgui::MouseButton::Right);
         self.remember_selected_tile_y(ui, template);
         self.scroll_selected_tile(ui, template);
@@ -342,7 +356,7 @@ impl TemplateChooser {
             ui.same_line_with_pos(layout.type_column);
             ui.muted_text(template.type_label());
         }
-        chosen || secondary
+        secondary
     }
     fn details(&mut self, ui: &Ui, state: &GuiCommandState) {
         ui.plain_text("Template details");
@@ -353,66 +367,74 @@ impl TemplateChooser {
             ui.plain_text_wrapped(cause);
         }
         let Some(selected) = self.selected.as_ref() else {
-            ui.plain_text_wrapped("Select a template.");
-            return;
+            return ui.plain_text_wrapped("Select a template.");
         };
-        ui.plain_text_wrapped(selected.title());
-        let doc_type = format!("Document type: {}", selected.type_label());
-        ui.plain_text(&doc_type);
-        let role = crate::GuiAccessibleRole::StaticText;
-        crate::accessibility::record_last_item(ui, role, &doc_type, true);
-        let units = selected.unit_label();
-        ui.plain_text(&units);
-        crate::accessibility::record_last_item(ui, role, &units, true);
-        template_material::material_detail(ui, state, selected);
-        if selected.kind() == GuiTemplateKind::Drawing {
-            template_previews::show(ui, selected, &mut self.sheet_accepted);
-        }
+        draw_selected_template_details(ui, state, selected, &mut self.sheet_choice);
     }
     fn can_create(&self, state: &GuiCommandState) -> bool {
         let accepted = self.selected.as_ref().is_some_and(|template| {
-            template.kind() != GuiTemplateKind::Drawing || self.sheet_accepted
+            template.kind() != GuiTemplateKind::Drawing || self.sheet_choice != Default::default()
         });
         accepted && !state.transaction_open
     }
     fn buttons(&mut self, ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
         ui.separator();
+        let keys_are_ours = !crate::widget_abi::nested_popup_open(ui);
+        self.draw_create_button(ui, state, keys_are_ours, actions);
+        ui.same_line();
+        let cancel_btn = crate::widget_abi::button(ui, "Cancel", [0.; 2]);
+        crate::accessibility::record_button(ui, "Cancel", true);
+        if cancel_btn || (keys_are_ours && ui.is_key_pressed(imgui::Key::Escape)) {
+            ui.close_current_popup();
+        }
+        if chooser_modal::draw_projects_button(ui, state, actions) {
+            self.projects_dialog.request_open();
+        }
+        draw_active_project_label(ui, state);
+    }
+    fn draw_create_button(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        keys_are_ours: bool,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         let can_create = self.can_create(state);
         let disabled = ui.begin_disabled(!can_create);
         let pressed = crate::widget_abi::button(ui, "Create", [0.; 2]);
         crate::accessibility::record_button(ui, "Create", can_create);
         drop(disabled);
-        // A list or dialog above the chooser keeps its own Enter and Escape.
-        let keys_are_ours = !crate::widget_abi::nested_popup_open(ui);
         let entered = keys_are_ours && ui.is_key_pressed_no_repeat(imgui::Key::Enter);
-        let doubled = std::mem::take(&mut self.create_requested);
-        if can_create
-            && (pressed || entered || doubled)
-            && let Some(template) = self.selected.as_ref()
-        {
-            actions.push(template.create_action());
+        let fire = can_create && (pressed || entered || std::mem::take(&mut self.create_requested));
+        if fire && let Some(template) = self.selected.as_ref() {
+            actions.push(template.create_action(self.sheet_choice));
             ui.close_current_popup();
-        }
-        ui.same_line();
-        let cancel_btn = crate::widget_abi::button(ui, "Cancel", [0.; 2]);
-        crate::accessibility::record_button(ui, "Cancel", true);
-        let cancelled = cancel_btn || (keys_are_ours && ui.is_key_pressed(imgui::Key::Escape));
-        if cancelled {
-            ui.close_current_popup();
-        }
-        if let Some(active) = state.projects.iter().find(|project| project.active) {
-            ui.same_line();
-            ui.plain_text(format!("Project File: {}", active.name));
-            let role = crate::GuiAccessibleRole::StaticText;
-            crate::declarative::accessible_values::record_last_value(
-                ui,
-                role,
-                "Project File",
-                &active.name,
-                true,
-            );
         }
     }
+}
+fn menu_toggle(ui: &Ui, label: &str, selected: bool) -> bool {
+    ui.menu_row_config(label).selected(selected).build()
+}
+fn all_template_kinds() -> Vec<GuiTemplateKind> {
+    TEMPLATE_GROUPS
+        .iter()
+        .flat_map(|(_, k)| k.iter().copied())
+        .collect()
+}
+fn draw_active_project_label(ui: &Ui, state: &GuiCommandState) {
+    let Some(active) = state.projects.iter().find(|project| project.active) else {
+        return;
+    };
+    ui.same_line();
+    ui.plain_text(format!("Project File: {}", active.name));
+    let role = crate::GuiAccessibleRole::StaticText;
+    crate::declarative::accessible_values::record_last_value(
+        ui,
+        role,
+        "Project File",
+        &active.name,
+        true,
+    );
 }
 const GALLERY_HEIGHT: f32 = 280.;
 const FOLDER_COLUMN_WIDTH: f32 = 130.;
@@ -437,6 +459,26 @@ impl DetailsLayout {
         }
     }
 }
+fn draw_selected_template_details(
+    ui: &Ui,
+    state: &GuiCommandState,
+    selected: &TemplateChoice,
+    sheet_choice: &mut template_previews::SheetChoice,
+) {
+    ui.plain_text_wrapped(selected.title());
+    let doc_type = format!("Document type: {}", selected.type_label());
+    let role = crate::GuiAccessibleRole::StaticText;
+    ui.plain_text(&doc_type);
+    crate::accessibility::record_last_item(ui, role, &doc_type, true);
+    let units = selected.unit_label();
+    ui.plain_text(&units);
+    crate::accessibility::record_last_item(ui, role, &units, true);
+    template_material::material_detail(ui, state, selected);
+    if selected.kind() == GuiTemplateKind::Drawing {
+        template_previews::show(ui, selected, sheet_choice);
+    }
+}
+
 const DISPLAY_MENU: &str = "##template-display";
 #[cfg(test)]
 mod tests;

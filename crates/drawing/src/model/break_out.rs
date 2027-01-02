@@ -88,8 +88,13 @@ impl DrawingBreakOutSpec {
                 self.name, self.depth_mm
             )));
         }
-        if let Some(pt) = self.depth_point_mm
-            && !(pt[0].is_finite() && pt[1].is_finite())
+        self.validate_optional_fields()
+    }
+
+    fn validate_optional_fields(&self) -> Result<(), DrawingError> {
+        if self
+            .depth_point_mm
+            .is_some_and(|pt| !pt[0].is_finite() || !pt[1].is_finite())
         {
             return Err(DrawingError(format!(
                 "break out {:?}: expected finite depth point coordinates",
@@ -113,6 +118,26 @@ pub fn next_break_out_name(view: &DrawingBaseViewDefinition) -> String {
         }
         index += 1;
     }
+}
+
+fn check_break_out_target(
+    view: &DrawingBaseViewDefinition,
+    view_name: &str,
+    spec: &DrawingBreakOutSpec,
+) -> Result<(), DrawingError> {
+    if !view.sketches.iter().any(|s| s.name == spec.source_sketch) {
+        return Err(DrawingError(format!(
+            "break out source sketch {:?}: not found on view {view_name:?}",
+            spec.source_sketch
+        )));
+    }
+    if view.break_outs.iter().any(|b| b.name == spec.name) {
+        return Err(DrawingError(format!(
+            "break out {:?}: already exists on view {view_name:?}",
+            spec.name
+        )));
+    }
+    Ok(())
 }
 
 pub(super) fn validate_break_outs(break_outs: &[DrawingBreakOutSpec]) -> Result<(), DrawingError> {
@@ -148,26 +173,7 @@ impl DrawingDocument {
             spec.name = next_break_out_name(&sheet.views[idx]);
         }
         let spec = spec.normalized()?;
-        if !sheet.views[idx]
-            .sketches
-            .iter()
-            .any(|s| s.name == spec.source_sketch)
-        {
-            return Err(DrawingError(format!(
-                "break out source sketch {:?}: not found on view {view_name:?}",
-                spec.source_sketch
-            )));
-        }
-        if sheet.views[idx]
-            .break_outs
-            .iter()
-            .any(|b| b.name == spec.name)
-        {
-            return Err(DrawingError(format!(
-                "break out {:?}: already exists on view {view_name:?}",
-                spec.name
-            )));
-        }
+        check_break_out_target(&sheet.views[idx], view_name, &spec)?;
         let name = spec.name.clone();
         sheet.views[idx].break_outs.push(spec);
         Ok(name)

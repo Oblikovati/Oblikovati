@@ -4,6 +4,7 @@ pub(super) struct SourceBuffer {
     pub lines: Vec<Vec<char>>,
 }
 impl SourceBuffer {
+    /// Create a line-split buffer from `source`, normalizing CRLF to LF.
     pub fn new(source: &str) -> Self {
         Self {
             lines: source
@@ -12,6 +13,7 @@ impl SourceBuffer {
                 .collect(),
         }
     }
+    /// Join all buffer lines with `\n`.
     pub fn text(&self) -> String {
         self.lines
             .iter()
@@ -19,12 +21,14 @@ impl SourceBuffer {
             .collect::<Vec<_>>()
             .join("\n")
     }
+    /// Return the position at the end of the last line.
     pub fn end(&self) -> EditorPosition {
         EditorPosition {
             line: self.lines.len() - 1,
             column: self.lines.last().expect("one editor line").len(),
         }
     }
+    /// Clamp `position` to valid line and column bounds in this buffer.
     pub fn clamp(&self, position: EditorPosition) -> EditorPosition {
         if position.line >= self.lines.len() {
             return self.end();
@@ -34,6 +38,7 @@ impl SourceBuffer {
             column: position.column.min(self.lines[position.line].len()),
         }
     }
+    /// Extract the text between `first` and `last`.
     pub fn range(&self, first: EditorPosition, last: EditorPosition) -> String {
         if first.line == last.line {
             return self.lines[first.line][first.column..last.column]
@@ -51,6 +56,7 @@ impl SourceBuffer {
         segments.push(self.lines[last.line][..last.column].iter().collect());
         segments.join("\n")
     }
+    /// Replace the span `first..last` with `source` and return the new caret position.
     pub fn replace(
         &mut self,
         first: EditorPosition,
@@ -71,6 +77,7 @@ impl SourceBuffer {
         self.lines.splice(first.line..=last.line, replacement);
         advance(first, source)
     }
+    /// Move one character to the left, wrapping to the previous line if needed.
     pub fn left(&self, caret: EditorPosition) -> EditorPosition {
         if caret.column > 0 {
             return EditorPosition {
@@ -86,6 +93,7 @@ impl SourceBuffer {
             column: self.lines[caret.line - 1].len(),
         }
     }
+    /// Move one character to the right, wrapping to the next line if needed.
     pub fn right(&self, caret: EditorPosition) -> EditorPosition {
         if caret.column < self.lines[caret.line].len() {
             return EditorPosition {

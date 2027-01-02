@@ -1,12 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod arc_radius;
 mod corner;
+mod equation;
 use super::{
     PlanarConstraint, Sketch2D, SketchConstraint, SketchError, SketchRelationId,
     residual::{PlanarEquation, PreparedConstraint},
 };
 use crate::{
-    parameter::ParameterCollection,
+    parameter::{ParameterCollection, ParameterError},
     quantity::{Dimension, Quantity},
 };
 use corner::{corner_tangent_source, corner_trimmed_first};
@@ -21,7 +22,6 @@ pub(super) fn prepare(
     sketch: &Sketch2D,
     parameters: &ParameterCollection<u64>,
 ) -> Result<PreparedSketch, SketchError> {
-    sketch.validate_pattern_parameters(parameters)?;
     let (sources, origins) = authored_sources(sketch, parameters)?;
     let mut prepared = PreparedSketch {
         origins,
@@ -60,26 +60,40 @@ fn append_arc_sources(
     parameters: &ParameterCollection<u64>,
     prepared: &mut PreparedSketch,
 ) -> Result<(), SketchError> {
+    let sides = sketch.slot_inner_sides();
     for arc in &sketch.arcs {
         if arc_radius::is_redundant_slot_centerline_arc(sketch, arc)
             || arc_radius::arc_fully_grounded(sketch, arc)
         {
             continue;
         }
-        let source = match arc_radius::collapsed_arc_source(sketch, parameters, arc)? {
-            Some(collapsed) => collapsed,
-            None => PreparedConstraint {
-                equation: PlanarEquation::ArcCircularity,
-                projection: None,
-                variables: sketch.arc_columns(arc)?,
-            },
-        };
+        let source = arc_radius::collapsed_arc_source(sketch, parameters, arc)?
+            .map_or_else(|| default_arc_source(sketch, arc, &sides), Ok)?;
         prepared.sources.push(source);
-        prepared
-            .origins
-            .push(SketchRelationId::ArcCircularity(arc.id));
+        let origin = SketchRelationId::ArcCircularity(arc.id);
+        prepared.origins.push(origin);
     }
     Ok(())
+}
+
+fn default_arc_source(
+    sketch: &Sketch2D,
+    arc: &super::SketchArc2D,
+    sides: &[super::slot_side::SlotInnerSide],
+) -> Result<PreparedConstraint, SketchError> {
+    // The caps of a slot are equal, thus its inner side is circular when the centers of the caps
+    // have one distance from the center. That is also true for the radius zero (#4430).
+    let side = sides.iter().find(|side| side.arc.id == arc.id);
+    let measured = side.map_or(*arc, |side| super::SketchArc2D {
+        start: side.cap_centers[0],
+        end: side.cap_centers[1],
+        ..*arc
+    });
+    Ok(PreparedConstraint {
+        equation: PlanarEquation::ArcCircularity,
+        projection: None,
+        variables: sketch.arc_columns(&measured)?,
+    })
 }
 
 fn append_pattern_point_sources(
@@ -89,17 +103,9 @@ fn append_pattern_point_sources(
 ) -> Result<(), SketchError> {
     for link in &sketch.pattern_point_links {
         let variables = pattern_point_columns(sketch, link)?;
+        let offset = resolved_pattern_point_offset(sketch, link, parameters)?;
         prepared.sources.push(PreparedConstraint {
-            equation: PlanarEquation::PatternPointLink(
-                match sketch
-                    .pattern_offsets
-                    .iter()
-                    .find(|offset| offset.member == link.member)
-                {
-                    Some(offset) => super::pattern_offset::resolve_offset(offset, parameters)?,
-                    None => link.offset,
-                },
-            ),
+            equation: PlanarEquation::PatternPointLink(offset),
             projection: None,
             variables,
         });
@@ -108,6 +114,21 @@ fn append_pattern_point_sources(
             .push(SketchRelationId::PatternPointLink(link.member));
     }
     Ok(())
+}
+
+fn resolved_pattern_point_offset(
+    sketch: &Sketch2D,
+    link: &super::SketchPatternPointLink,
+    parameters: &ParameterCollection<u64>,
+) -> Result<[f64; 2], SketchError> {
+    match sketch
+        .pattern_offsets
+        .iter()
+        .find(|o| o.member == link.member)
+    {
+        Some(offset) => super::pattern_offset::resolve_offset(offset, parameters),
+        None => Ok(link.offset),
+    }
 }
 
 fn append_pattern_radius_sources(
@@ -158,7 +179,7 @@ fn prepared_source(
     if let Some(source) = arc_radius::arc_radius_source(sketch, constraint, parameters)? {
         return Ok(source);
     }
-    let equation = equation(sketch, constraint, parameters)?;
+    let equation = equation::equation(sketch, constraint, parameters)?;
     super::circular_compile::prepare_relation(sketch, &constraint.relation, equation)
 }
 
@@ -169,149 +190,6 @@ pub(super) fn require_target(
     parameters: &ParameterCollection<u64>,
 ) -> Result<(), SketchError> {
     prepared_source(sketch, constraint, parameters).map(|_| ())
-}
-
-fn equation(
-    sketch: &Sketch2D,
-    constraint: &SketchConstraint,
-    parameters: &ParameterCollection<u64>,
-) -> Result<PlanarEquation, SketchError> {
-    Ok(match constraint.relation {
-        PlanarConstraint::Coincident { .. } | PlanarConstraint::Concentric { .. } => {
-            PlanarEquation::Coincident
-        }
-        PlanarConstraint::PointOnCircularCurve { .. } => PlanarEquation::PointOnCircle,
-        PlanarConstraint::LineTangent { curve, side, .. } if sketch.ellipse(curve).is_ok() => {
-            PlanarEquation::LineEllipseTangent(side)
-        }
-        PlanarConstraint::LineTangent { side, .. } => PlanarEquation::LineTangent(side),
-        PlanarConstraint::CircularTangent { contact, .. } => PlanarEquation::CircleTangent(contact),
-        PlanarConstraint::TangentDistance { .. } => {
-            super::tangent_distance_compile::prepare_distance(sketch, constraint, parameters)?
-        }
-        PlanarConstraint::Offset {
-            parameter,
-            side,
-            linear_diameter,
-            ..
-        } => PlanarEquation::Offset {
-            target: offset_target(constraint, parameter, parameters, linear_diameter)?,
-            side,
-        },
-        PlanarConstraint::CornerSetback { parameter, .. } => PlanarEquation::CornerSetback {
-            target: positive_length_target(constraint, parameter, parameters, "corner setback")?,
-        },
-        PlanarConstraint::OffsetSplineDistance {
-            parameter,
-            side,
-            signed,
-            ..
-        } => PlanarEquation::ScalarLength {
-            target: if signed {
-                signed_length_target(constraint, parameter, parameters)?
-            } else {
-                length_target(constraint, parameter, parameters)?
-            },
-            domain: super::scalar_length::LengthVariableDomain::Signed(if signed {
-                super::LineContactSide::Left
-            } else {
-                side
-            }),
-        },
-        PlanarConstraint::CircleOffset {
-            parameter, inward, ..
-        } => PlanarEquation::CircleOffset {
-            target: positive_length_target(constraint, parameter, parameters, "circle offset")?,
-            inward,
-        },
-        PlanarConstraint::EqualRadius { .. } => PlanarEquation::EqualRadius,
-        PlanarConstraint::Diameter { parameter, .. } => PlanarEquation::ScalarLength {
-            target: diameter_radius(constraint, parameter, parameters)?,
-            domain: super::scalar_length::LengthVariableDomain::Positive,
-        },
-        PlanarConstraint::ArcLength { arc, parameter } => PlanarEquation::ArcLength {
-            target: positive_length_target(constraint, parameter, parameters, "arc length")?,
-            counter_clockwise: sketch.arc(arc)?.counter_clockwise,
-        },
-        PlanarConstraint::ArcSweep { arc, parameter } => PlanarEquation::ArcSweep {
-            target: line_angle_target(constraint, parameter, parameters)?,
-            counter_clockwise: sketch.arc(arc)?.counter_clockwise,
-        },
-        PlanarConstraint::Radius { parameter, .. }
-        | PlanarConstraint::EllipseRadius { parameter, .. }
-        | PlanarConstraint::EllipseMinorRadius { parameter, .. } => PlanarEquation::ScalarLength {
-            target: positive_length_target(constraint, parameter, parameters, "radius")?,
-            domain: super::scalar_length::LengthVariableDomain::Positive,
-        },
-        PlanarConstraint::Horizontal { .. } | PlanarConstraint::LineHorizontal { .. } => {
-            PlanarEquation::Coordinate(1)
-        }
-        PlanarConstraint::Vertical { .. } | PlanarConstraint::LineVertical { .. } => {
-            PlanarEquation::Coordinate(0)
-        }
-        PlanarConstraint::EllipseAxisAlignment {
-            major_axis,
-            vertical,
-            ..
-        } => PlanarEquation::AxisAlignment {
-            quarter_turn: major_axis == vertical,
-        },
-        PlanarConstraint::Fix { position, .. } => PlanarEquation::Fix(position),
-        PlanarConstraint::FixCircle { center, radius, .. } => {
-            PlanarEquation::FixCircle { center, radius }
-        }
-        PlanarConstraint::Ground { ref points } => {
-            PlanarEquation::Ground(points.iter().map(|point| point.position).collect())
-        }
-        PlanarConstraint::ArcMidpoint { arc, .. } => {
-            PlanarEquation::ArcMidpoint(sketch.arc(arc)?.counter_clockwise)
-        }
-        PlanarConstraint::Midpoint { .. } => PlanarEquation::Midpoint,
-        PlanarConstraint::PointOnLine { line, .. } => {
-            match sketch.owned_relations.get(&constraint.id) {
-                Some(owner) => PlanarEquation::CornerLine {
-                    trimmed_first: corner_trimmed_first(sketch, line, *owner)?,
-                },
-                None => PlanarEquation::PointOnLine,
-            }
-        }
-        PlanarConstraint::Angle {
-            parameter, turn, ..
-        }
-        | PlanarConstraint::ThreePointAngle {
-            parameter, turn, ..
-        } => PlanarEquation::Angle {
-            target: angle_target(constraint, parameter, parameters)?,
-            turn,
-        },
-        PlanarConstraint::LineAngle { parameter, .. }
-        | PlanarConstraint::PointAngle { parameter, .. } => PlanarEquation::LineAngle {
-            target: line_angle_target(constraint, parameter, parameters)?,
-        },
-        PlanarConstraint::AxisCollinear { axes } => PlanarEquation::AxisCollinear {
-            layouts: axes.map(super::axis_operand::SketchAxisOperand::layout),
-        },
-        PlanarConstraint::AxisRelation {
-            axes,
-            perpendicular,
-        } => PlanarEquation::AxisRelation {
-            layouts: axes.map(super::axis_operand::SketchAxisOperand::layout),
-            perpendicular,
-        },
-        PlanarConstraint::Lines { lines, relation } => {
-            super::line_residual::line_equation(sketch, lines, relation)?
-        }
-        PlanarConstraint::Symmetric { elements, .. } => {
-            super::symmetric_residual::equation_for(sketch, elements)?
-        }
-        PlanarConstraint::Smooth { curves } => super::smooth::equation_for(sketch, curves)?,
-        PlanarConstraint::Distance {
-            measure, parameter, ..
-        } => PlanarEquation::Distance {
-            measure,
-            target: length_target(constraint, parameter, parameters)?,
-        },
-    })
 }
 fn signed_length_target(
     constraint: &SketchConstraint,
@@ -371,13 +249,25 @@ pub(super) fn parameter_quantity(
     parameter: u64,
     parameters: &ParameterCollection<u64>,
 ) -> Result<Quantity, SketchError> {
-    parameters
-        .model_value(parameter)
-        .map_err(|cause| SketchError::Parameter {
-            constraint: constraint.id,
-            parameter,
-            cause,
-        })
+    nominal_size(parameters, parameter).map_err(|cause| SketchError::Parameter {
+        constraint: constraint.id,
+        parameter,
+        cause,
+    })
+}
+
+/// The size that a dimension gives to its geometry. The evaluated size of the tolerance is for the
+/// features that read the parameter; the sketch stays at the nominal size (dimension-edit-16).
+///
+/// # Example
+/// `nominal_size(&parameters, 1)?.value` is 3.0 for "30 mm" with Upper selected.
+pub(crate) fn nominal_size(
+    parameters: &ParameterCollection<u64>,
+    parameter: u64,
+) -> Result<Quantity, ParameterError<u64>> {
+    let selected = parameters.model_value(parameter)?;
+    let nominal = parameters.get(parameter).and_then(|it| it.current_value());
+    Ok(nominal.unwrap_or(selected))
 }
 
 fn angle_target(

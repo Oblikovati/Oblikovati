@@ -7,6 +7,10 @@ use oblikovati_command_core::{
 };
 use oblikovati_foundation::Dimension;
 
+mod mirror_palette;
+mod surface_controls;
+pub mod transform_bar;
+
 /// Interactive 3D Sketch tool panels wired to `DesktopRuntime` and `GenericPropertyPanel`.
 #[derive(Clone, Copy, Debug, Eq, Hash, PartialEq)]
 pub enum Sketch3DPanelKind {
@@ -27,111 +31,99 @@ pub enum Sketch3DPanelKind {
     IncludeGeometry,
     Dimension,
     Transform,
+    /// Starts in a 2D sketch, and makes a new 3D sketch.
+    ProjectTo3DSketch,
+    Mirror,
 }
 
-const SKETCH3D_PANEL_META: &[(Sketch3DPanelKind, &str, &str, &str)] = &[
+const SKETCH3D_PANEL_META: &[(&str, &str, &str)] = &[
     (
-        Sketch3DPanelKind::Line,
         "Sketch3D.Line",
         "3D Line",
         "Pick start and end points for 3D line",
     ),
     (
-        Sketch3DPanelKind::Arc,
         "Sketch3D.Arc",
         "3D Arc",
         "Pick center, start, and end points for 3D arc",
     ),
     (
-        Sketch3DPanelKind::Circle,
         "Sketch3D.Circle",
         "3D Circle",
         "Pick center and radius for 3D circle",
     ),
+    ("Sketch3D.Point", "3D Point", "Pick 3D point coordinates"),
     (
-        Sketch3DPanelKind::Point,
-        "Sketch3D.Point",
-        "3D Point",
-        "Pick 3D point coordinates",
-    ),
-    (
-        Sketch3DPanelKind::Spline,
         "Sketch3D.Spline",
         "3D Spline",
         "Pick fit points for 3D interpolation spline",
     ),
     (
-        Sketch3DPanelKind::ControlPointSpline,
         "Sketch3D.ControlPointSpline",
         "3D CV Spline",
         "Pick control vertices for 3D CV spline",
     ),
     (
-        Sketch3DPanelKind::SmoothG2,
         "Sketch3D.SmoothG2",
         "Smooth (G2)",
         "Select 3D spline and connected curve for G2 continuity",
     ),
     (
-        Sketch3DPanelKind::Bend,
         "Sketch3D.Bend",
         "Bend",
         "Select two connected 3D lines and enter bend radius",
     ),
     (
-        Sketch3DPanelKind::HelicalCurve,
         "Sketch3D.HelicalCurve",
         "Helical Curve",
         "Pick axis and parameters for 3D helical curve",
     ),
     (
-        Sketch3DPanelKind::EquationCurve,
         "Sketch3D.EquationCurve",
         "Equation Curve",
         "Select a dimension to reference the parameter",
     ),
     (
-        Sketch3DPanelKind::IntersectionCurve,
         "Sketch3D.IntersectionCurve",
-        "Intersection Curve",
-        "Select two faces, surfaces, or planes to intersect",
+        "3D Intersection Curve",
+        "Select face, surface, or plane for 3D intersection curve.",
     ),
     (
-        Sketch3DPanelKind::ProjectToSurface,
         "Sketch3D.ProjectToSurface",
         "Project to Surface",
         "Select target face and 3D curve to project",
     ),
     (
-        Sketch3DPanelKind::CurveOnFace,
         "Sketch3D.CurveOnFace",
         "Curve on Face",
-        "Select face and pick UV points for curve on face",
+        "Select first point on face or vertex on face",
     ),
     (
-        Sketch3DPanelKind::SilhouetteCurve,
         "Sketch3D.SilhouetteCurve",
         "Silhouette Curve",
         "Select faces and pull direction for silhouette curve",
     ),
     (
-        Sketch3DPanelKind::IncludeGeometry,
         "Sketch3D.IncludeGeometry",
         "Include Geometry",
-        "Select model edges, vertices, or 2D sketch geometry to include",
+        "Select edge or sketch geometry to include",
     ),
     (
-        Sketch3DPanelKind::Dimension,
         "Sketch3D.Dimension",
         "3D Dimension",
-        "Select 3D sketch entity to dimension",
+        "Select geometry to dimension",
     ),
     (
-        Sketch3DPanelKind::Transform,
         "Sketch3D.Transform",
         "Transform 3D",
-        "Select 3D sketch entities and enter transform vector or angle",
+        "Select 3D sketch entities",
     ),
+    (
+        "Sketch.ProjectTo3DSketch",
+        "Project to 3D Sketch",
+        "Select faces or planes for the projection",
+    ),
+    ("Sketch3D.Mirror", "Mirror", "Select geometry to mirror"),
 ];
 
 const _: () = assert!(SKETCH3D_PANEL_META.len() == Sketch3DPanelKind::ALL.len());
@@ -156,6 +148,8 @@ impl Sketch3DPanelKind {
         Self::IncludeGeometry,
         Self::Dimension,
         Self::Transform,
+        Self::ProjectTo3DSketch,
+        Self::Mirror,
     ];
 
     /// Canonical command ID for this 3D Sketch panel.
@@ -166,7 +160,7 @@ impl Sketch3DPanelKind {
     /// assert_eq!(Sketch3DPanelKind::HelicalCurve.command_id(), "Sketch3D.HelicalCurve");
     /// ```
     pub const fn command_id(self) -> &'static str {
-        SKETCH3D_PANEL_META[self as usize].1
+        SKETCH3D_PANEL_META[self as usize].0
     }
 
     /// Resolve a canonical command ID or catalog alias into its [`Sketch3DPanelKind`].
@@ -199,7 +193,7 @@ impl Sketch3DPanelKind {
     /// assert_eq!(Sketch3DPanelKind::Bend.title(), "Bend");
     /// ```
     pub const fn title(self) -> &'static str {
-        SKETCH3D_PANEL_META[self as usize].2
+        SKETCH3D_PANEL_META[self as usize].1
     }
 
     /// Status-bar and AccessKit prompt shown while this 3D Sketch tool awaits viewport picks.
@@ -210,7 +204,7 @@ impl Sketch3DPanelKind {
     /// assert!(!Sketch3DPanelKind::Line.prompt().is_empty());
     /// ```
     pub const fn prompt(self) -> &'static str {
-        SKETCH3D_PANEL_META[self as usize].3
+        SKETCH3D_PANEL_META[self as usize].2
     }
 
     /// Build the declarative [`PropertyPanelSpec`] for this 3D Sketch tool panel.
@@ -229,18 +223,80 @@ impl Sketch3DPanelKind {
             ToolLaunchMode::Edit { .. } => format!("Edit {}", self.title()),
         };
         let mut spec = PropertyPanelSpec::new(self.command_id(), title);
+        spec.actions.can_apply = !matches!(mode, ToolLaunchMode::Edit { .. });
         spec.sections.push(panel_section_for(self));
+        attach_extra_sections(self, &mut spec);
         spec
     }
 }
 
-fn panel_section_for(kind: Sketch3DPanelKind) -> PanelSection {
-    PanelSection {
-        id: "sketch3d_inputs".into(),
-        title: "Input Geometry".into(),
-        collapsed: false,
-        controls: panel_controls_for(kind),
+fn attach_extra_sections(kind: Sketch3DPanelKind, spec: &mut PropertyPanelSpec) {
+    const HELIX_DISABLED: &[&str] = &[
+        "height",
+        "startTransitionAngle",
+        "startFlatAngle",
+        "endTransitionAngle",
+        "endFlatAngle",
+    ];
+    if kind == Sketch3DPanelKind::Mirror {
+        mirror_palette::finish(&mut spec.actions);
+    } else if kind == Sketch3DPanelKind::SilhouetteCurve {
+        spec.sections.push(silhouette_exclusion_section());
+    } else if kind == Sketch3DPanelKind::HelicalCurve {
+        spec.has_pages = true;
+        spec.sections.push(helix_ends_section());
+        spec.disabled_fields
+            .extend(HELIX_DISABLED.iter().map(|s| (*s).into()));
     }
+}
+
+fn section(
+    id: &str,
+    title: &str,
+    collapsed: bool,
+    controls: Vec<PanelControlSpec>,
+) -> PanelSection {
+    PanelSection {
+        id: id.into(),
+        title: title.into(),
+        collapsed,
+        controls,
+    }
+}
+
+fn panel_section_for(kind: Sketch3DPanelKind) -> PanelSection {
+    let (id, title) = match kind {
+        Sketch3DPanelKind::IntersectionCurve => ("sketch3d_inputs", "Define Intersecting Geometry"),
+        Sketch3DPanelKind::HelicalCurve => ("helical_shape", "Helical Shape"),
+        _ => ("sketch3d_inputs", "Input Geometry"),
+    };
+    section(id, title, false, panel_controls_for(kind))
+}
+
+fn helix_ends_section() -> PanelSection {
+    let mut controls = Vec::with_capacity(6);
+    for (p, label) in [("start", "Start"), ("end", "End")] {
+        let c = format!("{p}Condition");
+        let t = format!("{p}TransitionAngle");
+        let f = format!("{p}FlatAngle");
+        controls.push(enum_choice(&c, label, &["Natural", "Flat"]));
+        controls.push(qty(&t, "Transition Angle", Dimension::Angle, "90 deg"));
+        controls.push(qty(&f, "Flat Angle", Dimension::Angle, "90 deg"));
+    }
+    section("helix_ends", "Helix Ends", false, controls)
+}
+
+fn silhouette_exclusion_section() -> PanelSection {
+    section(
+        "silhouette_exclusion",
+        "Exclusion",
+        false,
+        vec![
+            selector("excludeFaces", "Faces", SelectorKind::Face, 0, None),
+            toggle("excludeStraightFaces", "Exclude straight faces", false),
+            toggle("excludeInternalFaces", "Exclude internal faces", false),
+        ],
+    )
 }
 
 fn panel_controls_for(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
@@ -250,7 +306,8 @@ fn panel_controls_for(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
         K::Spline | K::ControlPointSpline | K::SmoothG2 => spline_controls(kind),
         K::Bend | K::HelicalCurve | K::EquationCurve => parametric_curve_controls(kind),
         K::Dimension | K::Transform => dim_transform_controls(kind),
-        _ => surface_and_include_controls(kind),
+        K::Mirror => mirror_palette::controls(),
+        _ => surface_controls::surface_and_include_controls(kind),
     }
 }
 
@@ -299,7 +356,8 @@ fn parametric_curve_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
     match kind {
         Sketch3DPanelKind::Bend => vec![
             selector("lines", "Lines", SelectorKind::Edge, 2, Some(2)),
-            qty("radius", "Bend Radius", Dimension::Length, "5 mm"),
+            qty("radius", "Bend Radius", Dimension::Length, "5.000 mm"),
+            toggle("equal", "=", false),
         ],
         Sketch3DPanelKind::HelicalCurve => helical_controls(),
         _ => super::sketch3d_equation::controls(),
@@ -307,80 +365,22 @@ fn parametric_curve_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
 }
 
 fn helical_controls() -> Vec<PanelControlSpec> {
+    const MODES: &[&str] = &[
+        "Pitch and Revolution",
+        "Pitch and Height",
+        "Revolution and Height",
+        "Spiral",
+    ];
     vec![
-        selector("points", "Center", SelectorKind::Vertex, 1, Some(1)),
-        enum_choice(
-            "mode",
-            "Type",
-            &[
-                "Pitch and Revolution",
-                "Pitch and Height",
-                "Revolution and Height",
-                "Spiral",
-            ],
-        ),
-        qty("diameter", "Diameter", Dimension::Length, "20 mm"),
+        selector("points", "Center", SelectorKind::Vertex, 1, Some(3)),
+        choice_control("helixType", "Type", &["Constant", "Variable"], true),
+        enum_choice("mode", "Definition", MODES),
+        qty("diameter", "Diameter", Dimension::Length, "10 mm"),
+        qty("height", "Height", Dimension::Length, "10 mm"),
         qty("pitch", "Pitch", Dimension::Length, "10 mm"),
-        text_input("revolutions", "Revolutions", "3"),
+        text_input("revolutions", "Revolutions", "1.000"),
+        qty("taper", "Taper", Dimension::Angle, "0 deg"),
         toggle("clockwise", "Clockwise", false),
-    ]
-}
-
-fn surface_and_include_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
-    match kind {
-        Sketch3DPanelKind::IntersectionCurve => intersection_controls(),
-        Sketch3DPanelKind::ProjectToSurface => project_to_surface_controls(),
-        Sketch3DPanelKind::CurveOnFace => vec![
-            selector("face", "Target Face", SelectorKind::Face, 1, Some(1)),
-            selector("points", "Fit Points", SelectorKind::Vertex, 2, None),
-        ],
-        Sketch3DPanelKind::SilhouetteCurve => vec![
-            selector("faces", "Body / Faces", SelectorKind::Face, 1, None),
-            selector("direction", "Direction", SelectorKind::Axis, 1, Some(1)),
-        ],
-        _ => vec![selector(
-            "geometry",
-            "Edges / Vertices / Sketch",
-            SelectorKind::Edge,
-            1,
-            None,
-        )],
-    }
-}
-
-fn intersection_controls() -> Vec<PanelControlSpec> {
-    vec![
-        selector(
-            "firstSet",
-            "First Surface / Face",
-            SelectorKind::Face,
-            1,
-            None,
-        ),
-        selector(
-            "secondSet",
-            "Second Surface / Plane",
-            SelectorKind::Face,
-            1,
-            None,
-        ),
-    ]
-}
-
-fn project_to_surface_controls() -> Vec<PanelControlSpec> {
-    vec![
-        selector("faces", "Faces", SelectorKind::Face, 1, None),
-        selector("curves", "Curves", SelectorKind::Edge, 1, None),
-        selector("direction", "Direction", SelectorKind::Axis, 0, Some(1)),
-        enum_choice(
-            "output",
-            "Output",
-            &[
-                "Project Along Vector",
-                "Project to Closest Point",
-                "Wrap to Surface",
-            ],
-        ),
     ]
 }
 
@@ -392,11 +392,14 @@ fn dim_transform_controls(kind: Sketch3DPanelKind) -> Vec<PanelControlSpec> {
             toggle("driven", "Driven", false),
         ];
     }
-    vec![
-        selector("entities", "Entities", SelectorKind::Edge, 1, None),
-        enum_choice("op", "Operation", &["Move", "Copy", "Rotate", "Delete"]),
-        qty("angle", "Angle", Dimension::Angle, "0 deg"),
-    ]
+    // The toolbar in the view has the other controls of 3D Transform.
+    vec![selector(
+        "entities",
+        "Entities",
+        SelectorKind::Edge,
+        1,
+        None,
+    )]
 }
 
 fn selector(
@@ -406,50 +409,54 @@ fn selector(
     min_count: usize,
     max_count: Option<usize>,
 ) -> PanelControlSpec {
+    let (id, label, selected_count) = (id.into(), label.into(), 0);
     PanelControlSpec::Selector {
-        id: id.into(),
-        label: label.into(),
+        id,
+        label,
         kind,
         min_count,
         max_count,
-        selected_count: 0,
+        selected_count,
     }
 }
 
 fn qty(id: &str, label: &str, dimension: Dimension, expr: &str) -> PanelControlSpec {
+    let (id, label, expression, parameter_menu) = (id.into(), label.into(), expr.into(), true);
     PanelControlSpec::QuantityInput {
-        id: id.into(),
-        label: label.into(),
+        id,
+        label,
         dimension,
-        expression: expr.into(),
-        parameter_menu: true,
+        expression,
+        parameter_menu,
     }
 }
 
 fn toggle(id: &str, label: &str, checked: bool) -> PanelControlSpec {
-    PanelControlSpec::Toggle {
-        id: id.into(),
-        label: label.into(),
-        checked,
-    }
+    let (id, label) = (id.into(), label.into());
+    PanelControlSpec::Toggle { id, label, checked }
 }
 
 pub(super) fn text_input(id: &str, label: &str, value: &str) -> PanelControlSpec {
+    let (id, label, value, required) = (id.into(), label.into(), value.into(), true);
     PanelControlSpec::TextInput {
-        id: id.into(),
-        label: label.into(),
-        value: value.into(),
-        required: true,
+        id,
+        label,
+        value,
+        required,
     }
 }
 
 pub(super) fn enum_choice(id: &str, label: &str, options: &[&str]) -> PanelControlSpec {
+    choice_control(id, label, options, false)
+}
+
+fn choice_control(id: &str, label: &str, options: &[&str], radio: bool) -> PanelControlSpec {
     let selected = options.first().copied().unwrap_or_default().to_owned();
     PanelControlSpec::EnumChoice {
         id: id.into(),
         label: label.into(),
         options: options.iter().map(|s| (*s).to_owned()).collect(),
         selected,
-        radio: false,
+        radio,
     }
 }

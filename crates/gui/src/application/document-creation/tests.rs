@@ -116,7 +116,7 @@ fn a_drawing_cannot_be_created_until_its_template_preview_is_accepted() {
         ..Default::default()
     };
     assert!(!chooser.can_create(&state));
-    chooser.sheet_accepted = true;
+    chooser.sheet_choice = super::template_previews::SheetChoice::Sheet;
     assert!(chooser.can_create(&state));
 }
 #[test]
@@ -268,7 +268,7 @@ fn opening_the_chooser_does_not_create_a_document_and_escape_cancels() {
 fn selecting_a_file_menu_kind_preserves_units_and_clears_drawing_preview() {
     let mut chooser = TemplateChooser::default();
     chooser.go_to(TemplateFolder::Units(GuiTemplateUnits::Inch));
-    chooser.sheet_accepted = true;
+    chooser.sheet_choice = super::template_previews::SheetChoice::Sheet;
     chooser.request_kind(GuiTemplateKind::Drawing);
     assert_eq!(
         chooser.selected,
@@ -281,6 +281,6 @@ fn selecting_a_file_menu_kind_preserves_units_and_clears_drawing_preview() {
         )
     );
     assert!(chooser.requested);
-    assert!(!chooser.sheet_accepted);
+    assert_eq!(chooser.sheet_choice, Default::default());
     assert!(!chooser.can_create(&GuiCommandState::default()));
 }

@@ -76,7 +76,7 @@ impl Default for DrawingOrdinateSetOptions {
 }
 
 /// Persisted drawing ordinate dimension referencing a view origin.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase", deny_unknown_fields)]
 pub struct DrawingOrdinateDimension {
     pub name: String,
@@ -120,17 +120,23 @@ impl DrawingOrdinateDimension {
             name: name.into(),
             view_name: view_name.into(),
             origin_name: origin_name.into(),
+            ..Self::with_geometry(axis, target_mm, text_position_mm, model_value_mm)
+        }
+    }
+
+    fn with_geometry(
+        axis: DrawingOrdinateAxis,
+        target_mm: [f64; 2],
+        text_position_mm: [f64; 2],
+        model_value_mm: f64,
+    ) -> Self {
+        Self {
             axis,
             target_mm,
             text_position_mm,
             model_value_mm,
-            precision: None,
-            style_name: None,
             text_template: default_text_template(),
-            ordinate_set_id: None,
-            set_options: DrawingOrdinateSetOptions::default(),
-            signed_delta_mm: None,
-            on: None,
+            ..Self::default()
         }
     }
 
@@ -173,6 +179,25 @@ impl DrawingOrdinateDimension {
             nominal
         }
     }
+}
+
+fn find_ordinate_origin_mut<'a>(
+    annotations: &'a mut [DrawingAnnotationDefinition],
+    origin_name: &str,
+) -> Result<&'a mut DrawingOrdinateOrigin, DrawingError> {
+    annotations
+        .iter_mut()
+        .find_map(|ann| match ann {
+            DrawingAnnotationDefinition::OrdinateOrigin(o) if o.name == origin_name => {
+                Some(o.as_mut())
+            }
+            _ => None,
+        })
+        .ok_or_else(|| {
+            DrawingError(format!(
+                "ordinate origin {origin_name:?}: expected an existing origin on sheet"
+            ))
+        })
 }
 
 impl DrawingDocument {
@@ -261,18 +286,7 @@ impl DrawingDocument {
         visible: bool,
     ) -> Result<(), DrawingError> {
         let sheet = sheet_mut(self, sheet_index)?;
-        let slot = sheet
-            .annotations
-            .iter_mut()
-            .find_map(|ann| match ann {
-                DrawingAnnotationDefinition::OrdinateOrigin(o) if o.name == origin_name => Some(o),
-                _ => None,
-            })
-            .ok_or_else(|| {
-                DrawingError(format!(
-                    "ordinate origin {origin_name:?}: expected an existing origin on sheet"
-                ))
-            })?;
+        let slot = find_ordinate_origin_mut(&mut sheet.annotations, origin_name)?;
         slot.indicator_visible = visible;
         Ok(())
     }

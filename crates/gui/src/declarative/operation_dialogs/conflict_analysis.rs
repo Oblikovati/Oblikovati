@@ -71,16 +71,9 @@ impl ConflictAnalysisUi {
             return;
         };
         Self::fit_dockable(ui, TITLE, POSITION, SIZE);
-        let mut choices = analysis.choices;
-        let mut asked = Vec::new();
-        let mut open = true;
-        Self::dockable_window(ui, TITLE, &mut open).build(|| {
-            crate::accessibility::record_dialog(ui, TITLE);
-            result(ui, analysis.is_solved());
-            tree(ui, analysis);
-            options(ui, &mut choices);
-            footer(ui, analysis.is_solved(), &mut asked);
-        });
+        let (mut choices, mut asked, mut open) = (analysis.choices, Vec::new(), true);
+        Self::dockable_window(ui, TITLE, &mut open)
+            .build(|| draw_analysis_body(ui, analysis, &mut choices, &mut asked));
         if choices != analysis.choices {
             asked.insert(0, GuiAnalysisAction::Change(choices));
         }
@@ -89,6 +82,19 @@ impl ConflictAnalysisUi {
         }
         actions.extend(asked.into_iter().map(GuiShellAction::Analysis));
     }
+}
+
+fn draw_analysis_body(
+    ui: &Ui,
+    analysis: &GuiConflictAnalysis,
+    choices: &mut GuiAnalysisChoices,
+    asked: &mut Vec<GuiAnalysisAction>,
+) {
+    crate::accessibility::record_dialog(ui, TITLE);
+    result(ui, analysis.is_solved());
+    tree(ui, analysis);
+    options(ui, choices);
+    footer(ui, analysis.is_solved(), asked);
 }
 
 fn result(ui: &Ui, is_solved: bool) {
@@ -103,20 +109,24 @@ fn tree(ui: &Ui, analysis: &GuiConflictAnalysis) {
     ui.separator();
     let only_broken = analysis.choices.only_conflicting;
     for (index, component) in analysis.components.iter().enumerate() {
-        let rows = component.relationships.iter();
-        let rows: Vec<_> = rows.filter(|(_, broken)| *broken || !only_broken).collect();
-        if rows.is_empty() {
-            continue;
+        let rows: Vec<_> = component
+            .relationships
+            .iter()
+            .filter(|(_, broken)| *broken || !only_broken)
+            .collect();
+        if !rows.is_empty() {
+            draw_component_tree(ui, index, &component.name, &rows);
         }
-        let _id = ui.push_id(format!("analysis-{index}"));
-        let node = ui.tree_node_config(&component.name).default_open(true);
-        let token = node.push();
-        crate::accessibility::record_tree_item(ui, &component.name, true);
-        let Some(_open) = token else {
-            continue;
-        };
-        for (name, is_broken) in rows {
-            relationship(ui, name, *is_broken);
+    }
+}
+
+fn draw_component_tree(ui: &Ui, index: usize, name: &str, rows: &[&(String, bool)]) {
+    let _id = ui.push_id(format!("analysis-{index}"));
+    let token = ui.tree_node_config(name).default_open(true).push();
+    crate::accessibility::record_tree_item(ui, name, true);
+    if token.is_some() {
+        for (row_name, is_broken) in rows {
+            relationship(ui, row_name, *is_broken);
         }
     }
 }

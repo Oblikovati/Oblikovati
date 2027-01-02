@@ -61,6 +61,12 @@ pub(super) fn draft(
         METHOD_ASSEMBLY_CONSTRAINTS_ADD_INSERT => insert(method, json),
         METHOD_ASSEMBLY_CONSTRAINTS_ADD_SYMMETRY => symmetry(method, json),
         METHOD_ASSEMBLY_CONSTRAINTS_SNAP => snap(doc, components, method, json),
+        _ => return draft_motion_or_custom(method, json),
+    })
+}
+
+fn draft_motion_or_custom(method: &str, json: &str) -> Option<Draft> {
+    Some(match method {
         METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_ROTATE => rotate_rotate(method, json),
         METHOD_ASSEMBLY_CONSTRAINTS_ADD_ROTATE_TRANSLATE => rotate_translate(method, json),
         METHOD_ASSEMBLY_CONSTRAINTS_ADD_TRANSLATE_TRANSLATE => translate_translate(method, json),
@@ -110,30 +116,43 @@ fn angle(
     json: &str,
 ) -> Draft {
     let args: AddAngleArgs = decode_json(method, json)?;
-    let mut extras = ConstraintExtras::default();
-    let solution = match args.solution.as_str() {
-        "" | "undirected" => "",
-        "directed" => {
-            extras.about = Some(directed_axis(
-                &GeometrySource::new(doc, components),
-                [&args.a, &args.b],
-            )?);
-            "directed"
-        }
-        "reference-vector" => {
-            extras.third = Some(reference_vector(method, args.reference_vector)?);
-            "reference-vector"
-        }
-        other => {
-            let known = ["undirected", "directed", "reference-vector"];
-            return Err(wire_err(
-                method,
-                format!("solution in {known:?}, got {other:?}"),
-            ));
-        }
-    };
+    let (solution, extras) = angle_solution(doc, components, method, &args)?;
     let draft = ConstraintDraft::new("angle", "Angle", [args.a, args.b], args.angle, solution);
     Ok(ConstraintDraft { extras, ..draft })
+}
+
+fn angle_solution(
+    doc: &AssemblyDocument,
+    components: &ComponentSnapshotRegistry,
+    method: &str,
+    args: &AddAngleArgs,
+) -> Result<(&'static str, ConstraintExtras), DomainError> {
+    let mut extras = ConstraintExtras::default();
+    match args.solution.as_str() {
+        "" | "undirected" => Ok(("", extras)),
+        "directed" => {
+            extras.about = Some(directed_axis_for(doc, components, args)?);
+            Ok(("directed", extras))
+        }
+        "reference-vector" => {
+            extras.third = Some(reference_vector(method, args.reference_vector.clone())?);
+            Ok(("reference-vector", extras))
+        }
+        other => Err(invalid_angle_solution(method, other)),
+    }
+}
+
+fn directed_axis_for(
+    doc: &AssemblyDocument,
+    components: &ComponentSnapshotRegistry,
+    args: &AddAngleArgs,
+) -> Result<[f64; 3], DomainError> {
+    directed_axis(&GeometrySource::new(doc, components), [&args.a, &args.b])
+}
+
+fn invalid_angle_solution(method: &str, other: &str) -> DomainError {
+    let known = ["undirected", "directed", "reference-vector"];
+    wire_err(method, format!("solution in {known:?}, got {other:?}"))
 }
 
 fn reference_vector(
@@ -183,24 +202,25 @@ fn snap(
     json: &str,
 ) -> Draft {
     let args: SnapConstraintArgs = decode_json(method, json)?;
-    let kind = snapped_kind(
-        &GeometrySource::new(doc, components),
-        [&args.a, &args.b],
-        &args.prefer,
-    )?;
-    let (prefix, solution) = match kind {
-        "flush" => ("Flush", ""),
-        "insert" => ("Insert", "opposed"),
-        "tangent" => ("Tangent", "outside"),
-        _ => ("Mate", "opposed"),
-    };
+    let src = GeometrySource::new(doc, components);
+    let kind = snapped_kind(&src, [&args.a, &args.b], &args.prefer)?;
+    let (prefix, sol) = snap_defaults(kind);
     Ok(ConstraintDraft::new(
         kind,
         prefix,
         [args.a, args.b],
         0.0,
-        solution,
+        sol,
     ))
+}
+
+fn snap_defaults(kind: &str) -> (&'static str, &'static str) {
+    match kind {
+        "flush" => ("Flush", ""),
+        "insert" => ("Insert", "opposed"),
+        "tangent" => ("Tangent", "outside"),
+        _ => ("Mate", "opposed"),
+    }
 }
 
 fn rotate_rotate(method: &str, json: &str) -> Draft {

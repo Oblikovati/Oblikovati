@@ -9,7 +9,7 @@ use crate::{
 };
 use oblikovati_command_core::{SketchAnnotation, SketchOverlaySampler, WrappedCylinderFrame};
 use oblikovati_sketch::{DocumentSketchId, SketchPlane, SketchPoint2D};
-use std::sync::Arc;
+use std::{collections::BTreeMap, sync::Arc};
 
 type SketchFrame = (
     SketchPlane,
@@ -95,7 +95,39 @@ impl EvaluatedPart {
     ) -> Result<SketchPlane, String> {
         let snapshot = part.to_eval_snapshot();
         let datums = self.evaluation().datum_evaluation();
-        let (plane, _, wrapped) = self.sketch_frame(&snapshot, &datums, sketch)?;
+        self.planar_frame(&snapshot, &datums, sketch)
+    }
+
+    /// The current planes of all the planar sketches. A sketch without a plane is absent.
+    ///
+    /// One call is much faster than [`Self::sketch_plane`] for each sketch, which copies the
+    /// sketches of the part each time (#4430).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// assert!(evaluated.sketch_planes(&part).is_empty());
+    /// ```
+    pub fn sketch_planes(&self, part: &PartDocument) -> BTreeMap<DocumentSketchId, SketchPlane> {
+        let snapshot = part.to_eval_snapshot();
+        let datums = self.evaluation().datum_evaluation();
+        let ids = part.sketches().sketches().iter().map(|sketch| sketch.id());
+        let planes = ids.map(|id| (id, self.planar_frame(&snapshot, &datums, id)));
+        planes
+            .filter_map(|(id, plane)| Some((id, plane.ok()?)))
+            .collect()
+    }
+
+    fn planar_frame(
+        &self,
+        snapshot: &PartEvalSnapshot,
+        datums: &WorkGeometryEvaluation,
+        sketch: DocumentSketchId,
+    ) -> Result<SketchPlane, String> {
+        let (plane, _, wrapped) = self.sketch_frame(snapshot, datums, sketch)?;
         if wrapped.is_some() {
             return Err(format!(
                 "sketch {}: expected a planar sketch, got one on a cylinder",
@@ -140,16 +172,20 @@ impl EvaluatedPart {
             .map_err(|e| e.to_string())?;
         let (scope, guid, policy) = (self.scope(), self.document_guid(), default_part_policy());
         let angle = wrapped.seam_angle();
-        let info = inspect_named_cylinder_face_with_policy(body, scope, guid, key, angle, policy)?;
-        let info = info.ok_or_else(missing)?;
-        Ok(WrappedCylinderFrame {
-            origin: info.origin,
-            axis: info.axis,
-            radial: info.radial,
-            radius: info.radius,
-            seam_angle: info.seam_angle,
-            v_bounds: info.v_bounds,
-            outward_normal_forward: info.outward_normal_forward,
-        })
+        let info = inspect_named_cylinder_face_with_policy(body, scope, guid, key, angle, policy)?
+            .ok_or_else(missing)?;
+        Ok(cylinder_info_to_frame(info))
+    }
+}
+
+fn cylinder_info_to_frame(info: crate::kernel::WrappedCylinderSupportInfo) -> WrappedCylinderFrame {
+    WrappedCylinderFrame {
+        origin: info.origin,
+        axis: info.axis,
+        radial: info.radial,
+        radius: info.radius,
+        seam_angle: info.seam_angle,
+        v_bounds: info.v_bounds,
+        outward_normal_forward: info.outward_normal_forward,
     }
 }

@@ -159,45 +159,49 @@ impl RepairBodiesDefinition {
     }
 }
 
+fn validate_unstitch_indices(face_indices: &[usize]) -> Result<(), String> {
+    if face_indices.is_empty() {
+        return Err("repair bodies unstitch: expected at least one face index".into());
+    }
+    let unique: BTreeSet<_> = face_indices.iter().copied().collect();
+    if unique.len() != face_indices.len() {
+        return Err("repair bodies unstitch: expected distinct face indices".into());
+    }
+    Ok(())
+}
+
+fn validate_positive_distance(value: f64, label: &str) -> Result<(), String> {
+    if !value.is_finite() || value <= 0.0 {
+        return Err(format!(
+            "repair bodies {label} {value}: expected a positive finite distance"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_stitch_op(tolerance_cm: f64, result_name: &str) -> Result<(), String> {
+    validate_positive_distance(tolerance_cm, "stitch tolerance")?;
+    if result_name.trim().is_empty() || result_name.contains('\0') {
+        return Err("repair bodies stitch result_name: expected non-empty text".into());
+    }
+    Ok(())
+}
+
 fn validate_operation(op: &RepairBodyOperation) -> Result<(), String> {
     match op {
         RepairBodyOperation::UnstitchFaces { face_indices } => {
-            if face_indices.is_empty() {
-                return Err("repair bodies unstitch: expected at least one face index".into());
-            }
-            let unique: BTreeSet<_> = face_indices.iter().copied().collect();
-            if unique.len() != face_indices.len() {
-                return Err("repair bodies unstitch: expected distinct face indices".into());
-            }
-            Ok(())
+            validate_unstitch_indices(face_indices)
         }
         RepairBodyOperation::StitchBody {
             tolerance_cm,
             result_name,
-        } => {
-            if !tolerance_cm.is_finite() || *tolerance_cm <= 0.0 {
-                return Err(format!(
-                    "repair bodies stitch tolerance {tolerance_cm}: expected a positive finite distance"
-                ));
-            }
-            if result_name.trim().is_empty() || result_name.contains('\0') {
-                return Err("repair bodies stitch result_name: expected non-empty text".into());
-            }
-            Ok(())
-        }
+        } => validate_stitch_op(*tolerance_cm, result_name),
         RepairBodyOperation::ReverseNormalFace { .. } | RepairBodyOperation::ReverseNormalLump => {
             Ok(())
         }
         RepairBodyOperation::HealErrors {
             allowable_change_cm,
-        } => {
-            if !allowable_change_cm.is_finite() || *allowable_change_cm <= 0.0 {
-                return Err(format!(
-                    "repair bodies heal allowable_change {allowable_change_cm}: expected a positive finite distance"
-                ));
-            }
-            Ok(())
-        }
+        } => validate_positive_distance(*allowable_change_cm, "heal allowable_change"),
     }
 }
 

@@ -85,31 +85,40 @@ fn targets(
     row: usize,
     parameter: Option<u64>,
 ) -> Option<Vec<SketchResidualTarget>> {
-    let (value, source) = match equation {
-        PlanarEquation::Coincident | PlanarEquation::Coordinate(_) | PlanarEquation::Midpoint => {
-            return Some(vec![]);
-        }
-        PlanarEquation::Fix(position) => {
-            (*position.get(row)?, SketchTargetSource::AuthoredPosition)
-        }
-        PlanarEquation::FixCircle { center, radius } => {
-            let value = match row {
-                0 => center[0],
-                1 => center[1],
-                2 => *radius,
-                _ => return None,
-            };
-            (value, SketchTargetSource::AuthoredPosition)
-        }
-        PlanarEquation::Ground(positions) => (
-            *positions.get(row / 2)?.get(row % 2)?,
-            SketchTargetSource::AuthoredPosition,
-        ),
-        PlanarEquation::Distance { target, .. } | PlanarEquation::ScalarLength { target, .. } => (
-            *target,
-            parameter.map_or(SketchTargetSource::Unknown, SketchTargetSource::Parameter),
-        ),
-        _ => return None,
-    };
+    if matches!(
+        equation,
+        PlanarEquation::Coincident | PlanarEquation::Coordinate(_) | PlanarEquation::Midpoint
+    ) {
+        return Some(Vec::new());
+    }
+    let (value, source) = single_target(equation, row, parameter)?;
     Some(vec![SketchResidualTarget { value, source }])
+}
+
+fn single_target(
+    equation: &PlanarEquation,
+    row: usize,
+    parameter: Option<u64>,
+) -> Option<(f64, SketchTargetSource)> {
+    use SketchTargetSource as S;
+    if let Some(value) = authored_position_target(equation, row) {
+        return Some((value, S::AuthoredPosition));
+    }
+    match equation {
+        PlanarEquation::Distance { target, .. } | PlanarEquation::ScalarLength { target, .. } => {
+            Some((*target, parameter.map_or(S::Unknown, S::Parameter)))
+        }
+        _ => None,
+    }
+}
+
+fn authored_position_target(equation: &PlanarEquation, row: usize) -> Option<f64> {
+    match equation {
+        PlanarEquation::Fix(pos) => pos.get(row).copied(),
+        PlanarEquation::FixCircle { center, radius } => {
+            [center[0], center[1], *radius].get(row).copied()
+        }
+        PlanarEquation::Ground(pos) => pos.get(row / 2)?.get(row % 2).copied(),
+        _ => None,
+    }
 }

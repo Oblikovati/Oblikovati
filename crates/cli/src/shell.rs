@@ -107,16 +107,7 @@ fn register_user_shell(args: &[OsString], output: &mut dyn Write) -> Result<(), 
     let (explicit_data, bin_dir) = parse_shell_flags(args)?;
     #[cfg(windows)]
     if explicit_data.is_none() {
-        crate::shell_windows::register_windows_shell(
-            &bin_dir,
-            &oblikovati_updater::OsCommandExecutor,
-        )?;
-        return writeln!(
-            output,
-            "Registered Oblikovati Windows shell entries for {}",
-            bin_dir.display()
-        )
-        .map_err(|e| e.to_string());
+        return register_windows_only(&bin_dir, output);
     }
     let data_dir = resolve_xdg_data_dir(explicit_data)?;
     write_xdg_descriptors(&data_dir, &bin_dir)?;
@@ -126,6 +117,17 @@ fn register_user_shell(args: &[OsString], output: &mut dyn Write) -> Result<(), 
         output,
         "Registered Oblikovati MIME, desktop, and thumbnailer descriptors in {}",
         data_dir.display()
+    )
+    .map_err(|e| e.to_string())
+}
+
+#[cfg(windows)]
+fn register_windows_only(bin_dir: &Path, output: &mut dyn Write) -> Result<(), String> {
+    crate::shell_windows::register_windows_shell(bin_dir, &oblikovati_updater::OsCommandExecutor)?;
+    writeln!(
+        output,
+        "Registered Oblikovati Windows shell entries for {}",
+        bin_dir.display()
     )
     .map_err(|e| e.to_string())
 }
@@ -217,12 +219,7 @@ fn remove_xdg_descriptors(data_dir: &Path) -> Result<(), String> {
 fn install_cli_path(args: &[OsString], output: &mut dyn Write) -> Result<(), String> {
     let (target_dir, source_exe) = parse_install_path_args(args)?;
     fs::create_dir_all(&target_dir).map_err(|e| format!("{}: {e}", target_dir.display()))?;
-    let link_name = if cfg!(windows) {
-        "oblikovati-cli.exe"
-    } else {
-        "oblikovati-cli"
-    };
-    let dest = target_dir.join(link_name);
+    let dest = target_dir.join(cli_link_name());
     if dest.exists() || dest.symlink_metadata().is_ok() {
         fs::remove_file(&dest).map_err(|e| format!("{}: {e}", dest.display()))?;
     }
@@ -234,6 +231,14 @@ fn install_cli_path(args: &[OsString], output: &mut dyn Write) -> Result<(), Str
         source_exe.display()
     )
     .map_err(|e| e.to_string())
+}
+
+fn cli_link_name() -> &'static str {
+    if cfg!(windows) {
+        "oblikovati-cli.exe"
+    } else {
+        "oblikovati-cli"
+    }
 }
 
 fn parse_shell_flags(args: &[OsString]) -> Result<(Option<PathBuf>, PathBuf), String> {
@@ -270,14 +275,18 @@ fn parse_install_path_args(args: &[OsString]) -> Result<(PathBuf, PathBuf), Stri
         }
         idx += 2;
     }
-    let target = match target_dir {
-        Some(dir) => dir,
-        None => default_local_bin_dir()?,
-    };
-    let source = match source_exe {
-        Some(src) => src,
-        None => std::env::current_exe().map_err(|e| format!("current_exe: {e}"))?,
-    };
+    resolve_install_paths(target_dir, source_exe)
+}
+
+fn resolve_install_paths(
+    target_dir: Option<PathBuf>,
+    source_exe: Option<PathBuf>,
+) -> Result<(PathBuf, PathBuf), String> {
+    let target = target_dir.map_or_else(default_local_bin_dir, Ok)?;
+    let source = source_exe.map_or_else(
+        || std::env::current_exe().map_err(|e| format!("current_exe: {e}")),
+        Ok,
+    )?;
     Ok((target, source))
 }
 

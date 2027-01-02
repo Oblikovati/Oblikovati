@@ -12,7 +12,20 @@ pub(super) fn set_projected_view_alignment(
     mode: &str,
     base_view: Option<&str>,
 ) -> Result<(), DrawingError> {
-    let index = target
+    let index = find_view(target, view_name)?;
+    if target.views[index].kind != DRAWING_VIEW_PROJECTED {
+        return Err(DrawingError(format!(
+            "drawing view {view_name:?}: expected a projected view"
+        )));
+    }
+    if broken {
+        return break_alignment(target, index);
+    }
+    restore_alignment(target, index, view_name, mode, base_view)
+}
+
+fn find_view(target: &DrawingSheetRecipe, view_name: &str) -> Result<usize, DrawingError> {
+    target
         .views
         .iter()
         .position(|v| v.name == view_name)
@@ -21,25 +34,50 @@ pub(super) fn set_projected_view_alignment(
                 "drawing view {view_name:?}: expected a view on sheet {:?}",
                 target.name
             ))
-        })?;
-    if target.views[index].kind != DRAWING_VIEW_PROJECTED {
-        return Err(DrawingError(format!(
-            "drawing view {view_name:?}: expected a projected view"
-        )));
+        })
+}
+
+fn break_alignment(target: &mut DrawingSheetRecipe, index: usize) -> Result<(), DrawingError> {
+    let callout = target.views[index]
+        .alignment_callout
+        .clone()
+        .unwrap_or_else(|| next_alignment_callout(&target.views));
+    let view = &mut target.views[index];
+    view.alignment_broken = true;
+    view.alignment_callout = Some(callout);
+    view.set_label(DrawingViewLabelEdit {
+        show_label: Some(true),
+        ..Default::default()
+    })
+}
+
+fn restore_alignment(
+    target: &mut DrawingSheetRecipe,
+    index: usize,
+    view_name: &str,
+    mode: &str,
+    base_view: Option<&str>,
+) -> Result<(), DrawingError> {
+    let [px, py] = parent_center(target, index, view_name, base_view)?;
+    let view = &mut target.views[index];
+    view.alignment_broken = false;
+    match mode {
+        "vertical" => view.center_x_mm = px,
+        "horizontal" => view.center_y_mm = py,
+        _ => {}
     }
-    if broken {
-        let callout = target.views[index]
-            .alignment_callout
-            .clone()
-            .unwrap_or_else(|| next_alignment_callout(&target.views));
-        target.views[index].alignment_broken = true;
-        target.views[index].alignment_callout = Some(callout);
-        target.views[index].set_label(DrawingViewLabelEdit {
-            show_label: Some(true),
-            ..Default::default()
-        })?;
-        return Ok(());
-    }
+    view.set_label(DrawingViewLabelEdit {
+        show_label: Some(false),
+        ..Default::default()
+    })
+}
+
+fn parent_center(
+    target: &DrawingSheetRecipe,
+    index: usize,
+    view_name: &str,
+    base_view: Option<&str>,
+) -> Result<[f64; 2], DrawingError> {
     let parent_name = base_view
         .map(str::to_owned)
         .or_else(|| target.views[index].parent_view.clone())
@@ -48,31 +86,8 @@ pub(super) fn set_projected_view_alignment(
                 "drawing view {view_name:?}: expected a parent base view for alignment"
             ))
         })?;
-    let parent_idx = target
-        .views
-        .iter()
-        .position(|v| v.name == parent_name)
-        .ok_or_else(|| {
-            DrawingError(format!(
-                "drawing view {parent_name:?}: expected a view on sheet {:?}",
-                target.name
-            ))
-        })?;
-    let [px, py] = [
-        target.views[parent_idx].center_x_mm,
-        target.views[parent_idx].center_y_mm,
-    ];
-    target.views[index].alignment_broken = false;
-    match mode {
-        "vertical" => target.views[index].center_x_mm = px,
-        "horizontal" => target.views[index].center_y_mm = py,
-        _ => {}
-    }
-    target.views[index].set_label(DrawingViewLabelEdit {
-        show_label: Some(false),
-        ..Default::default()
-    })?;
-    Ok(())
+    let p = &target.views[find_view(target, &parent_name)?];
+    Ok([p.center_x_mm, p.center_y_mm])
 }
 
 fn next_alignment_callout(views: &[DrawingBaseViewDefinition]) -> String {

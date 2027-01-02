@@ -90,11 +90,16 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
             "SurfaceFillet1",
             SurfacingOperation::SurfaceFillet {
                 spec: Box::new(SurfaceFilletSpec {
+                    contact: None,
                     surface_a: sa,
                     surface_b: sb,
                     mode: SurfaceFilletMode::Circular,
                     radius: 1.0,
                     radius_law: None,
+                    size: Default::default(),
+                    curvature_side: Default::default(),
+                    crown: Default::default(),
+                    spans: Default::default(),
                     form_factor: 1.0,
                     continuity: ContinuityOrder::G1Tangent,
                     trim_type: FilletTrimType::Automatic,
@@ -137,7 +142,7 @@ fn m49_step7b_all_remaining_surfacing_features_evaluate_to_certified_named_surfa
                 distance: Some(2.0),
                 percent: None,
                 mode: ExtendMode::Linear,
-                merge: false,
+                merge: true,
             },
             23.9,
             24.1,
@@ -299,6 +304,7 @@ fn curve3d_evaluates_as_zero_face_wire_and_deform_mesh_evaluate_as_certified_sur
         mesh,
         iterations: 2,
         factor: 0.5,
+        inputs: Default::default(),
     })
     .unwrap();
 

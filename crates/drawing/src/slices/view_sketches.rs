@@ -125,7 +125,11 @@ fn entity(shape: SheetSketchShape, [a, b]: [[f64; 2]; 2]) -> Result<Entity, Doma
             format!("two different points, got {a:?} and {b:?}"),
         ));
     }
-    Ok(match shape {
+    Ok(build_sketch_entity(shape, [a, b], size))
+}
+
+fn build_sketch_entity(shape: SheetSketchShape, [a, b]: [[f64; 2]; 2], size: [f64; 2]) -> Entity {
+    match shape {
         SheetSketchShape::Line => Entity::Line {
             start_mm: a,
             end_mm: b,
@@ -138,5 +142,5 @@ fn entity(shape: SheetSketchShape, [a, b]: [[f64; 2]; 2]) -> Result<Entity, Doma
             min_mm: [0, 1].map(|k| a[k].min(b[k])),
             max_mm: [0, 1].map(|k| a[k].max(b[k])),
         },
-    })
+    }
 }

@@ -26,8 +26,8 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
             PartFeatureFailure::DerivedPartInput(format!("derive mirror plane: {cause}"))
         })?;
         let input = definition.resolve(plane);
-        let body = backend.evaluate_derived_part(feature, input)?;
-        self.register_single_body(feature, body)
+        let bodies = backend.evaluate_derived_part(feature, input)?;
+        self.register_bodies(feature, bodies)
     }
 
     /// Each solid and each free surface of the file is one body.

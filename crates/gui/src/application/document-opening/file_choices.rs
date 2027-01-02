@@ -62,25 +62,11 @@ impl FileChoices {
     }
     fn assembly_rows(&mut self, ui: &Ui, views: &[String]) {
         crate::accessibility::checkbox(ui, "Load in Express Mode", &mut self.express, true);
-        let state_label = format!("Model State: {PRIMARY}");
-        ui.plain_text(&state_label);
-        crate::accessibility::record_last_item(
-            ui,
-            crate::GuiAccessibleRole::StaticText,
-            &state_label,
-            true,
-        );
+        record_static_row(ui, &format!("Model State: {PRIMARY}"), true);
         let en = !self.express;
         let _express = ui.begin_disabled(self.express);
         self.design_view_row(ui, views, en);
-        let pos_label = format!("Position View: {PRIMARY}");
-        ui.plain_text(&pos_label);
-        crate::accessibility::record_last_item(
-            ui,
-            crate::GuiAccessibleRole::StaticText,
-            &pos_label,
-            en,
-        );
+        record_static_row(ui, &format!("Position View: {PRIMARY}"), en);
     }
     /// Deferring leaves nothing to resolve, so it takes the choice back as well.
     fn drawing_rows(&mut self, ui: &Ui) {
@@ -113,6 +99,16 @@ pub(super) fn quoted_names(names: &[String]) -> String {
         .map(|name| format!("\"{name}\""))
         .collect::<Vec<_>>()
         .join(" ")
+}
+
+fn record_static_row(ui: &Ui, label: &str, enabled: bool) {
+    ui.plain_text(label);
+    crate::accessibility::record_last_item(
+        ui,
+        crate::GuiAccessibleRole::StaticText,
+        label,
+        enabled,
+    );
 }
 
 #[cfg(test)]

@@ -6,7 +6,8 @@
 use crate::GuiAccessibleRole as Role;
 use crate::accessibility::{record_input, record_last_item, record_last_item_checked};
 use crate::declarative::accessible_values::{
-    ShownValue, record_menu, record_modal, record_tip, record_value,
+    ShownValue, record_last_value, record_menu, record_modal, record_tip, record_value,
+    record_value_checked,
 };
 use crate::widget_abi::window_draw_clip;
 use imgui::{
@@ -47,8 +48,14 @@ pub(crate) trait AccessibleControls {
     fn sub_menu(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>>;
     /// A menu row that can be unavailable; example: `ui.sub_menu_enabled("Save As", has_document)`.
     fn sub_menu_enabled(&self, label: impl AsRef<str>, enabled: bool) -> Option<MenuToken<'_>>;
+    /// A menu-bar tab that stays checked while its overlay is open; example: `ui.menu_tab("File")`.
+    fn menu_tab(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>>;
     /// Example: `ui.plain_text_wrapped("Save changes to Part1?")`.
     fn plain_text_wrapped(&self, text: impl AsRef<str>);
+    /// A bulleted line of text; example: `ui.bullet_line("d0 = 10 mm")`.
+    fn bullet_line(&self, text: impl AsRef<str>);
+    /// A collapsible section header; example: `ui.section_header("Parameter Groups", flags)`.
+    fn section_header(&self, label: impl AsRef<str>, flags: imgui::TreeNodeFlags) -> bool;
     /// Example: `if ui.push_button("OK") { … }`.
     fn push_button(&self, label: impl AsRef<str>) -> bool;
     /// A button without frame padding; example: `ui.small_push_button("Clear")`.
@@ -63,6 +70,8 @@ pub(crate) trait AccessibleControls {
     fn drop_list(&self, label: impl AsRef<str>, shown: impl AsRef<str>) -> DropList<'_>;
     /// Tell the text of the field that was drawn last; example: `ui.tell_field("Name", &name)`.
     fn tell_field(&self, name: &str, value: &str);
+    /// Tell the number of the slider that was drawn last; example: `ui.tell_slider("Tension", "50")`.
+    fn tell_slider(&self, name: &str, value: &str);
 }
 
 impl AccessibleControls for Ui {
@@ -107,6 +116,7 @@ impl AccessibleControls for Ui {
             flags: SelectableFlags::empty(),
             size: [0., 0.],
             role: Role::ListItem,
+            spoken: None,
         }
     }
 
@@ -182,9 +192,39 @@ impl AccessibleControls for Ui {
         menu
     }
 
+    fn menu_tab(&self, label: impl AsRef<str>) -> Option<MenuToken<'_>> {
+        let [x, y] = self.cursor_screen_pos();
+        let width = self.content_region_avail()[0].max(self.calc_text_size(label.as_ref())[0]);
+        let clip = window_draw_clip(self);
+        let menu = self.begin_menu_with_enabled(label.as_ref(), true);
+        let value = ShownValue {
+            role: Role::Tab,
+            label: label.as_ref(),
+            value: "",
+            bounds: [x, y, x + width, y + self.text_line_height()],
+            clip,
+        };
+        record_value_checked(self, value, true, Some(menu.is_some()));
+        if menu.is_some() {
+            record_menu(self);
+        }
+        menu
+    }
+
     fn plain_text_wrapped(&self, text: impl AsRef<str>) {
         self.text_wrapped(text.as_ref());
         record_last_item(self, Role::StaticText, text.as_ref(), true);
+    }
+
+    fn bullet_line(&self, text: impl AsRef<str>) {
+        self.bullet_text(text.as_ref());
+        record_last_item(self, Role::StaticText, text.as_ref(), true);
+    }
+
+    fn section_header(&self, label: impl AsRef<str>, flags: imgui::TreeNodeFlags) -> bool {
+        let open = self.collapsing_header(label.as_ref(), flags);
+        record_last_item_checked(self, Role::TreeItem, label.as_ref(), true, Some(open));
+        open
     }
 
     fn push_button(&self, label: impl AsRef<str>) -> bool {
@@ -230,6 +270,10 @@ impl AccessibleControls for Ui {
 
     fn tell_field(&self, name: &str, value: &str) {
         record_input(self, name, value, true);
+    }
+
+    fn tell_slider(&self, name: &str, value: &str) {
+        record_last_value(self, Role::Slider, name, value, true);
     }
 }
 
@@ -359,9 +403,17 @@ pub(crate) struct ChoiceRow<'ui> {
     flags: SelectableFlags,
     size: [f32; 2],
     role: Role,
+    spoken: Option<[String; 2]>,
 }
 
 impl ChoiceRow<'_> {
+    /// The name and the value for a screen reader, when the text of the row alone has no meaning,
+    /// as in the cell of a table.
+    pub(crate) fn spoken(mut self, name: &str, value: &str) -> Self {
+        self.spoken = Some([name, value].map(str::to_owned));
+        self
+    }
+
     pub(crate) fn selected(mut self, selected: bool) -> Self {
         self.selected = Some(selected);
         self
@@ -394,6 +446,10 @@ impl ChoiceRow<'_> {
         let chosen = self.selected.unwrap_or(false);
         let clicked = row.selected(chosen).size(self.size).build();
         let enabled = !self.flags.contains(SelectableFlags::DISABLED);
+        if let Some([name, value]) = &self.spoken {
+            record_last_value(self.ui, self.role, name, value, enabled);
+            return clicked;
+        }
         record_last_item_checked(self.ui, self.role, &self.label, enabled, self.selected);
         clicked
     }

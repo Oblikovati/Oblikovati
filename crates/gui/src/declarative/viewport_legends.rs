@@ -16,6 +16,27 @@ const CARD_ALPHA: f32 = 0.86;
 pub struct GuiViewportLegend {
     pub spec: ViewportLegendSpec,
     pub colors: Vec<[f32; 4]>,
+    /// Texts at places from 0 to 1 on the bar instead of the usual numbers. The first ones are the
+    /// most important: a text without room is not shown.
+    pub labels: Vec<(f64, String)>,
+}
+
+impl GuiViewportLegend {
+    /// A bar with the usual numbers of `spec`.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GuiViewportLegend;
+    /// let legend = GuiViewportLegend::with_numbers(Default::default(), vec![[1.0; 4]]);
+    /// assert!(legend.labels.is_empty());
+    /// ```
+    pub fn with_numbers(spec: ViewportLegendSpec, colors: Vec<[f32; 4]>) -> Self {
+        Self {
+            spec,
+            colors,
+            labels: Vec::new(),
+        }
+    }
 }
 
 /// The legends of one main window.
@@ -65,6 +86,15 @@ fn draw_content(ui: &Ui, legend: &GuiViewportLegend, ticks: &[f64], card: [f32; 
     // Half a line stays free at each end, because a label is centered on its tick.
     let bar = [top + line / 2., end - line / 2.];
     draw_bar(ui, &legend.colors, left, bar);
+    if legend.labels.is_empty() {
+        draw_ticks(ui, ticks, left, bar);
+    } else {
+        draw_labels(ui, &legend.labels, left, bar);
+    }
+}
+
+fn draw_ticks(ui: &Ui, ticks: &[f64], left: f32, bar: [f32; 2]) {
+    let line = ui.text_line_height();
     let steps = ticks.len().saturating_sub(1).max(1) as f32;
     let color = ui.style_color(imgui::StyleColor::Text);
     for (index, tick) in ticks.iter().enumerate() {
@@ -73,6 +103,30 @@ fn draw_content(ui: &Ui, legend: &GuiViewportLegend, ticks: &[f64], card: [f32; 
         let place = [left + BAR_WIDTH + TICK_GAP, y - line / 2.];
         widget_abi::literal_text(ui, place, color, &label);
     }
+}
+
+fn draw_labels(ui: &Ui, labels: &[(f64, String)], left: f32, bar: [f32; 2]) {
+    let line = ui.text_line_height();
+    for (y, label) in labels_with_room(labels, bar, line) {
+        ui.set_cursor_screen_pos([left + BAR_WIDTH + TICK_GAP, y - line / 2.]);
+        ui.plain_text(label);
+    }
+}
+
+/// The height of each label that covers no label before it.
+fn labels_with_room(
+    labels: &[(f64, String)],
+    [top, bottom]: [f32; 2],
+    line: f32,
+) -> Vec<(f32, &str)> {
+    let mut placed: Vec<(f32, &str)> = Vec::new();
+    for (at, label) in labels {
+        let y = bottom - (bottom - top) * *at as f32;
+        if placed.iter().all(|(other, _)| (other - y).abs() >= line) {
+            placed.push((y, label));
+        }
+    }
+    placed
 }
 
 /// The greatest value is at the top.

@@ -284,7 +284,17 @@ fn equation_curve_and_bridge_curve_author_enumerate_undo_and_roundtrip() {
         }),
     );
     assert_eq!(bridge["kind"], "bridgeCurve");
-    assert_eq!(bridge["pointIds"].as_array().unwrap().len(), 4);
+    // Two parallel lines with an offset need an inflection, thus a cubic with four vertices cannot
+    // continue the curvature of both.
+    assert_eq!(bridge["pointIds"].as_array().unwrap().len(), 6);
+    let listed = call(
+        &host,
+        METHOD_SKETCH_CONSTRAINTS,
+        json!({ "sketchIndex": sk }),
+    );
+    let relations = listed["constraints"].as_array().unwrap();
+    let smooth = relations.iter().filter(|row| row["kind"] == "smooth");
+    assert_eq!(smooth.count(), 2, "{relations:?}");
 
     // Enumerate entities: must list both equationCurves and the bridge control spline.
     let listed = call(&host, METHOD_SKETCH_ENTITIES, json!({ "sketchIndex": sk }));

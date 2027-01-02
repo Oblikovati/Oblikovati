@@ -1,14 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! AutoCAD DXF/DWG import/export and document sketch settings wire handlers (#4306).
 
-use super::{
-    SketchWireContext, alloc_entity, decode_args, encode_reply, geometry_ops::add_curve_points,
-};
+use super::{SketchWireContext, decode_args, encode_reply};
 use crate::{
     document_sketch::{DocumentSketchId, WorkPlaneOrigin},
-    sketch::Sketch2D,
+    sketch::{Sketch2D, SketchEntityId, SketchError},
+    slices::{
+        drawing_file::{DrawingCurve, read_curves, read_unit},
+        drawing_insert::insert_curves,
+    },
 };
 use oblikovati_api::{Error, wire::*};
+use oblikovati_foundation::{Dimension, UnitsOfMeasure, convert_value};
 use std::fmt::Write as _;
 
 pub(super) fn try_dispatch(
@@ -26,22 +29,11 @@ pub(super) fn try_dispatch(
     })
 }
 
-enum ParsedDxfEntity {
-    Line([f64; 2], [f64; 2]),
-    Circle([f64; 2], f64),
-    Arc {
-        center: [f64; 2],
-        start: [f64; 2],
-        end: [f64; 2],
-    },
-    Point([f64; 2]),
-}
-
 fn import_dxf(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: ImportDXFArgs = decode_args(METHOD_IMPORT_DXF, request)?;
     let raw = read_non_empty_file(METHOD_IMPORT_DXF, &args.path)?;
     let origin = parse_origin_plane(&args.plane, METHOD_IMPORT_DXF)?;
-    let (entities, is_3d) = parse_entities(METHOD_IMPORT_DXF, &args.path, &raw)?;
+    let (entities, is_3d) = parse_entities((METHOD_IMPORT_DXF, &args.path), &raw, &ctx.units)?;
     let count = create_imported_sketch(ctx, origin, &entities)?;
     encode_reply(&ImportDXFResult {
         is3_d: is_3d,
@@ -55,7 +47,7 @@ fn import_dwg(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>
     let raw = read_non_empty_file(METHOD_IMPORT_DWG, &args.path)?;
     reject_binary_dwg_header(&raw)?;
     let origin = parse_origin_plane(&args.plane, METHOD_IMPORT_DWG)?;
-    let (entities, is_3d) = parse_entities(METHOD_IMPORT_DWG, &args.path, &raw)?;
+    let (entities, is_3d) = parse_entities((METHOD_IMPORT_DWG, &args.path), &raw, &ctx.units)?;
     let count = create_imported_sketch(ctx, origin, &entities)?;
     encode_reply(&ImportDWGResult {
         is3_d: is_3d,
@@ -64,19 +56,32 @@ fn import_dwg(ctx: &mut SketchWireContext<'_>, request: &[u8]) -> Result<Vec<u8>
     })
 }
 
-/// A file without a known entity is refused, because an empty sketch would look like a success.
+/// The curves in centimeters. A file without a known entity is refused, because an empty sketch
+/// would look like a success.
 fn parse_entities(
-    method: &str,
-    path: &str,
+    (method, path): (&str, &str),
     raw: &[u8],
-) -> Result<(Vec<ParsedDxfEntity>, bool), Error> {
-    let (entities, is_3d) = parse_ascii_dxf(raw);
+    units: &UnitsOfMeasure,
+) -> Result<(Vec<DrawingCurve>, bool), Error> {
+    let (entities, is_3d) = read_curves(raw);
     if entities.is_empty() {
         return Err(Error(format!(
             "{method} file {path:?}: expected at least one LINE, CIRCLE, ARC, or POINT entity in an ASCII DXF stream"
         )));
     }
-    Ok((entities, is_3d))
+    let scale = drawing_scale(raw, units)?;
+    let entities = entities.into_iter().map(|curve| curve.scaled(scale));
+    Ok((entities.collect(), is_3d))
+}
+
+/// The centimeters of one unit of the drawing. A drawing without a unit has the length unit of the
+/// document, as in the window Import AutoCAD Drawing.
+fn drawing_scale(raw: &[u8], units: &UnitsOfMeasure) -> Result<f64, Error> {
+    match read_unit(raw) {
+        Some(unit) => convert_value(1.0, unit, "cm")
+            .map_err(|cause| Error(format!("drawing unit {unit:?}: {cause}"))),
+        None => Ok(units.from_preferred(1.0, Dimension::Length).value),
+    }
 }
 
 fn reject_binary_dwg_header(raw: &[u8]) -> Result<(), Error> {
@@ -160,7 +165,7 @@ fn parse_origin_plane(raw: &str, method: &str) -> Result<WorkPlaneOrigin, Error>
 fn create_imported_sketch(
     ctx: &mut SketchWireContext<'_>,
     origin: WorkPlaneOrigin,
-    entities: &[ParsedDxfEntity],
+    entities: &[DrawingCurve],
 ) -> Result<usize, Error> {
     let sk_id = DocumentSketchId(
         ctx.allocator
@@ -177,213 +182,23 @@ fn create_imported_sketch(
 
 fn build_imported_geometry(
     ctx: &mut SketchWireContext<'_>,
-    entities: &[ParsedDxfEntity],
+    entities: &[DrawingCurve],
 ) -> Result<Sketch2D, Error> {
     let mut geom = Sketch2D::default();
-    for entity in entities {
-        insert_dxf_entity(ctx, &mut geom, entity)?;
-    }
+    let mut next = || {
+        let id = ctx.allocator.allocate();
+        id.map(SketchEntityId)
+            .map_err(|cause| SketchError::Definition(format!("allocate entity id: {cause}")))
+    };
+    insert_curves(&mut geom, entities, false, &mut next).map_err(|e| Error(e.to_string()))?;
     Ok(geom)
 }
 
-fn insert_dxf_entity(
-    ctx: &mut SketchWireContext<'_>,
-    geom: &mut Sketch2D,
-    entity: &ParsedDxfEntity,
-) -> Result<(), Error> {
-    match *entity {
-        ParsedDxfEntity::Line(a, b) => insert_dxf_line(ctx, geom, a, b),
-        ParsedDxfEntity::Circle(c, r) => insert_dxf_circle(ctx, geom, c, r),
-        ParsedDxfEntity::Arc { center, start, end } => {
-            insert_dxf_arc(ctx, geom, center, start, end)
-        }
-        ParsedDxfEntity::Point(p) => {
-            let id = alloc_entity(ctx.allocator)?;
-            geom.add_point(id, p).map_err(|e| Error(e.to_string()))
-        }
-    }
-}
-
-fn insert_dxf_line(
-    ctx: &mut SketchWireContext<'_>,
-    geom: &mut Sketch2D,
-    a: [f64; 2],
-    b: [f64; 2],
-) -> Result<(), Error> {
-    let ends = add_curve_points(ctx, geom, &[a, b])?;
-    let lid = alloc_entity(ctx.allocator)?;
-    geom.add_line(lid, [ends[0], ends[1]])
-        .map_err(|e| Error(e.to_string()))
-}
-
-fn insert_dxf_circle(
-    ctx: &mut SketchWireContext<'_>,
-    geom: &mut Sketch2D,
-    c: [f64; 2],
-    r: f64,
-) -> Result<(), Error> {
-    let (cid, id) = (alloc_entity(ctx.allocator)?, alloc_entity(ctx.allocator)?);
-    geom.add_defining_point(cid, c)
-        .map_err(|e| Error(e.to_string()))?;
-    geom.add_circle(id, cid, r)
-        .map_err(|e| Error(e.to_string()))
-}
-
-fn insert_dxf_arc(
-    ctx: &mut SketchWireContext<'_>,
-    geom: &mut Sketch2D,
-    center: [f64; 2],
-    start: [f64; 2],
-    end: [f64; 2],
-) -> Result<(), Error> {
-    let ids = add_curve_points(ctx, geom, &[center, start, end])?;
-    let aid = alloc_entity(ctx.allocator)?;
-    geom.add_arc(aid, ids[0], [ids[1], ids[2]], true)
-        .map_err(|err| Error(err.to_string()))
-}
-
-fn parse_ascii_dxf(raw: &[u8]) -> (Vec<ParsedDxfEntity>, bool) {
-    let text = String::from_utf8_lossy(raw);
-    let lines: Vec<&str> = text.lines().map(str::trim).collect();
-    let mut out = Vec::new();
-    let mut is_3d = false;
-    let mut idx = 0;
-    while idx + 1 < lines.len() {
-        idx = step_dxf_cursor(&lines, idx, &mut out, &mut is_3d);
-    }
-    (out, is_3d)
-}
-
-fn step_dxf_cursor(
-    lines: &[&str],
-    idx: usize,
-    out: &mut Vec<ParsedDxfEntity>,
-    is_3d: &mut bool,
-) -> usize {
-    if lines[idx] != "0" {
-        return idx + 1;
-    }
-    match lines[idx + 1] {
-        "LWPOLYLINE" => parse_lwpolyline_record(lines, idx + 2, out),
-        k @ ("LINE" | "CIRCLE" | "ARC" | "POINT") => {
-            let (entity, has_z, next_idx) = parse_dxf_record(lines, idx + 2, k);
-            *is_3d |= has_z;
-            out.extend(entity);
-            next_idx
-        }
-        _ => idx + 2,
-    }
-}
-
-#[derive(Default)]
-struct DxfScalarFields {
-    x0: f64,
-    y0: f64,
-    x1: f64,
-    y1: f64,
-    radius: f64,
-    start_deg: f64,
-    end_deg: f64,
-    has_z: bool,
-}
-
-fn parse_dxf_record(
-    lines: &[&str],
-    mut idx: usize,
-    kind: &str,
-) -> (Option<ParsedDxfEntity>, bool, usize) {
-    let mut f = DxfScalarFields::default();
-    while idx + 1 < lines.len() && lines[idx] != "0" {
-        apply_dxf_group(&mut f, lines[idx], lines[idx + 1]);
-        idx += 2;
-    }
-    (build_dxf_entity(kind, &f), f.has_z, idx)
-}
-
-fn apply_dxf_group(f: &mut DxfScalarFields, code: &str, raw_val: &str) {
-    let val = raw_val.parse::<f64>().unwrap_or(0.0);
-    match code {
-        "10" => f.x0 = val,
-        "20" => f.y0 = val,
-        "11" => f.x1 = val,
-        "21" => f.y1 = val,
-        "40" => f.radius = val,
-        "50" => f.start_deg = val,
-        "51" => f.end_deg = val,
-        "30" | "31" if val != 0.0 => f.has_z = true,
-        _ => {}
-    }
-}
-
-fn build_dxf_entity(kind: &str, f: &DxfScalarFields) -> Option<ParsedDxfEntity> {
-    match kind {
-        "LINE" => Some(ParsedDxfEntity::Line([f.x0, f.y0], [f.x1, f.y1])),
-        "CIRCLE" if f.radius > 0.0 => Some(ParsedDxfEntity::Circle([f.x0, f.y0], f.radius)),
-        "ARC" if f.radius > 0.0 => Some(build_dxf_arc(
-            [f.x0, f.y0],
-            f.radius,
-            f.start_deg,
-            f.end_deg,
-        )),
-        "POINT" => Some(ParsedDxfEntity::Point([f.x0, f.y0])),
-        _ => None,
-    }
-}
-
-fn build_dxf_arc(center: [f64; 2], r: f64, start_deg: f64, end_deg: f64) -> ParsedDxfEntity {
-    let (a0, a1) = (start_deg.to_radians(), end_deg.to_radians());
-    ParsedDxfEntity::Arc {
-        center,
-        start: [center[0] + r * a0.cos(), center[1] + r * a0.sin()],
-        end: [center[0] + r * a1.cos(), center[1] + r * a1.sin()],
-    }
-}
-
-fn parse_lwpolyline_record(
-    lines: &[&str],
-    mut idx: usize,
-    out: &mut Vec<ParsedDxfEntity>,
-) -> usize {
-    let (mut verts, mut pending_x, mut closed) = (Vec::new(), None, false);
-    while idx + 1 < lines.len() && lines[idx] != "0" {
-        let (code, val) = (lines[idx], lines[idx + 1]);
-        step_lwpoly_group(code, val, &mut pending_x, &mut verts, &mut closed);
-        idx += 2;
-    }
-    emit_lwpoly_segments(&verts, closed, out);
-    idx
-}
-
-fn step_lwpoly_group(
-    code: &str,
-    raw: &str,
-    pending_x: &mut Option<f64>,
-    verts: &mut Vec<[f64; 2]>,
-    closed: &mut bool,
-) {
-    match code {
-        "70" => *closed = (raw.parse::<i64>().unwrap_or(0) & 1) != 0,
-        "10" => *pending_x = raw.parse::<f64>().ok(),
-        "20" => {
-            if let (Some(x), Ok(y)) = (pending_x.take(), raw.parse::<f64>()) {
-                verts.push([x, y]);
-            }
-        }
-        _ => {}
-    }
-}
-
-fn emit_lwpoly_segments(verts: &[[f64; 2]], closed: bool, out: &mut Vec<ParsedDxfEntity>) {
-    for pair in verts.windows(2) {
-        out.push(ParsedDxfEntity::Line(pair[0], pair[1]));
-    }
-    if closed && verts.len() >= 3 {
-        out.push(ParsedDxfEntity::Line(verts[verts.len() - 1], verts[0]));
-    }
-}
-
 fn build_ascii_dxf(ctx: &SketchWireContext<'_>) -> (String, usize) {
-    let mut out = String::from("0\nSECTION\n2\nENTITIES\n");
+    // The positions are in centimeters, which is unit 5 of a drawing.
+    let mut out = String::from(
+        "0\nSECTION\n2\nHEADER\n9\n$INSUNITS\n70\n5\n0\nENDSEC\n0\nSECTION\n2\nENTITIES\n",
+    );
     let mut count = 0;
     for placed in ctx.sketches.sketches() {
         count += write_sketch_dxf_entities(placed.geometry(), &mut out);

@@ -304,22 +304,30 @@ impl PanelStore {
         by: &str,
         (panel, control): (&str, &str),
     ) -> Result<&mut PanelControlSpec, Error> {
-        let specs = &mut self.specs;
-        let lists = if let Some(at) = position(&specs.windows, panel) {
-            vec![&mut specs.windows[at].controls]
-        } else if let Some(at) = position(&specs.task_panels, panel) {
-            vec![&mut specs.task_panels[at].controls]
-        } else {
-            modal_lists(named(&mut specs.modals, by, panel)?)
-        };
-        let mut lists = lists.into_iter().flatten();
+        let lists = panel_control_lists(&mut self.specs, by, panel)?;
         lists
+            .into_iter()
+            .flatten()
             .find_map(|controls| find_control(controls, control))
             .ok_or_else(|| {
                 Error(format!(
                     "{by}: control {control:?}: expected a control of the panel {panel:?}"
                 ))
             })
+    }
+}
+
+fn panel_control_lists<'a>(
+    specs: &'a mut AddInPanelSpecs,
+    by: &str,
+    panel: &str,
+) -> Result<Vec<&'a mut Option<Vec<PanelControlSpec>>>, Error> {
+    if let Some(at) = position(&specs.windows, panel) {
+        Ok(vec![&mut specs.windows[at].controls])
+    } else if let Some(at) = position(&specs.task_panels, panel) {
+        Ok(vec![&mut specs.task_panels[at].controls])
+    } else {
+        Ok(modal_lists(named(&mut specs.modals, by, panel)?))
     }
 }
 

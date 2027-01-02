@@ -168,6 +168,14 @@ pub struct BrepLoopModel {
     pub uses: Vec<BrepEdgeUseModel>,
 }
 
+/// The boundary of a face before one trim. No loops means the full natural surface.
+#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub struct BrepTrimStageModel {
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub loops: Vec<BrepLoopModel>,
+}
+
 /// Face definition: surface, optional loops (empty allowed for untrimmed NURBS), open COS, and sense.
 #[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
@@ -177,6 +185,9 @@ pub struct BrepFaceModel {
     pub param_reversed: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub loops: Vec<BrepLoopModel>,
+    /// One record for each trim, the oldest first. A face that is not from a trim tool has none.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub trim_stages: Vec<BrepTrimStageModel>,
     #[serde(
         default,
         skip_serializing_if = "Vec::is_empty",
@@ -185,6 +196,19 @@ pub struct BrepFaceModel {
     pub curves_on_surface: Vec<BsplineCurve2dModel>,
     #[serde(default, skip_serializing_if = "is_zero_i32")]
     pub associative_id: i32,
+}
+
+impl BrepFaceModel {
+    /// The record of trims for a face that a new trim makes from this one: the earlier stages, and
+    /// the present boundary as the stage that the new trim changes.
+    /// Example: `trimmed.trim_stages = face.stages_after_trim();`
+    pub(crate) fn stages_after_trim(&self) -> Vec<BrepTrimStageModel> {
+        let present = BrepTrimStageModel {
+            loops: self.loops.clone(),
+        };
+        let earlier = self.trim_stages.iter().cloned();
+        earlier.chain([present]).collect()
+    }
 }
 
 /// Shell grouping face indices.
@@ -354,6 +378,8 @@ fn convert_face(f: &oblikovati_api::types::BrepFaceDef) -> BrepFaceModel {
         surface: convert_surface(&f.surface),
         param_reversed: f.param_reversed,
         loops,
+        // The API has no field for the stages.
+        trim_stages: Vec::new(),
         curves_on_surface,
         associative_id: f.associative_id as i32,
     }
@@ -368,25 +394,22 @@ fn convert_i32_slice(raw: Option<&[i64]>) -> Vec<i32> {
 }
 
 fn convert_lump(lump: &oblikovati_api::types::BrepLumpDef) -> BrepLumpModel {
-    let shells = lump
-        .shells
-        .as_deref()
-        .unwrap_or(&[])
-        .iter()
-        .map(|sh| BrepShellModel {
-            faces: convert_i32_slice(sh.faces.as_deref()),
-        })
-        .collect();
-    let wires = lump
-        .wires
-        .as_deref()
-        .unwrap_or(&[])
-        .iter()
-        .map(|w| BrepWireModel {
-            edges: convert_i32_slice(w.edges.as_deref()),
-        })
-        .collect();
-    BrepLumpModel { shells, wires }
+    let shells = lump.shells.as_deref().unwrap_or(&[]);
+    let wires = lump.wires.as_deref().unwrap_or(&[]);
+    BrepLumpModel {
+        shells: shells
+            .iter()
+            .map(|sh| BrepShellModel {
+                faces: convert_i32_slice(sh.faces.as_deref()),
+            })
+            .collect(),
+        wires: wires
+            .iter()
+            .map(|w| BrepWireModel {
+                edges: convert_i32_slice(w.edges.as_deref()),
+            })
+            .collect(),
+    }
 }
 
 impl From<&oblikovati_api::types::BrepBodyDefinition> for BrepBodyModel {

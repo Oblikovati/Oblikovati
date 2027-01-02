@@ -122,21 +122,31 @@ pub(crate) fn definition(
     file_kind: ImportedFileKind,
     unit_scale: f64,
 ) -> Result<ImportedModelDefinition, DomainError> {
-    ImportedModelDefinition::from_recipe(&ImportedModelRecipe {
+    let mut recipe = base_import_recipe(path, source_name, file_kind);
+    recipe.source_file = source_file;
+    recipe.unit_scale = unit_scale;
+    ImportedModelDefinition::from_recipe(&recipe).map_err(|cause| wire_err(KIND_IMPORT, cause))
+}
+
+fn base_import_recipe(
+    path: &str,
+    source_name: String,
+    file_kind: ImportedFileKind,
+) -> ImportedModelRecipe {
+    ImportedModelRecipe {
         version: 1,
         source_path: path.to_owned(),
         source_name,
-        source_file,
+        source_file: None,
         file_kind,
         import_mode: ImportMode::ConvertModel,
         body_names: Vec::new(),
         link_suppressed: false,
         link_broken: false,
-        unit_scale,
+        unit_scale: 1.0,
         stl_options: None,
         step_options: None,
-    })
-    .map_err(|cause| wire_err(KIND_IMPORT, cause))
+    }
 }
 
 /// Without `fileKind` the extension selects the reader; an unknown one is not a guess.
@@ -155,6 +165,14 @@ fn file_kind(args: &Value, path: &str) -> Result<ImportedFileKind, DomainError> 
     }
 }
 
+fn explicit_unit_scale(scale: &Value) -> Result<f64, DomainError> {
+    let refusal = || wire_err(format!("import unitScale {scale}"), "a positive number");
+    scale
+        .as_f64()
+        .filter(|factor| *factor > 0.0)
+        .ok_or_else(refusal)
+}
+
 /// The factor from a number in the file to centimetres.
 fn unit_scale(
     doc: &PartDocument,
@@ -162,16 +180,13 @@ fn unit_scale(
     kind: ImportedFileKind,
 ) -> Result<f64, DomainError> {
     let is_step = kind == ImportedFileKind::Step;
-    let units = &args["stlUnits"];
-    let scale = &args["unitScale"];
+    let (units, scale) = (&args["stlUnits"], &args["unitScale"]);
     if !units.is_null() && (is_step || !scale.is_null()) {
         let expected = "no stlUnits for a STEP file or together with unitScale";
         return Err(wire_err(format!("import stlUnits {units}"), expected));
     }
     if !scale.is_null() {
-        let refusal = || wire_err(format!("import unitScale {scale}"), "a positive number");
-        let positive = scale.as_f64().filter(|factor| *factor > 0.0);
-        return positive.ok_or_else(refusal);
+        return explicit_unit_scale(scale);
     }
     if is_step {
         return Ok(MILLIMETRES_TO_CENTIMETRES);

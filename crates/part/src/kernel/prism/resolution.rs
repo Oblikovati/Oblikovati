@@ -64,11 +64,7 @@ impl PrismResolutionPolicy {
                 minimum_size,
             } => {
                 reference.validate()?;
-                if !reference_size.is_finite()
-                    || reference_size <= 0.
-                    || !minimum_size.is_finite()
-                    || minimum_size <= 0.
-                {
+                if !is_pos_finite(reference_size) || !is_pos_finite(minimum_size) {
                     return Err(format!(
                         "relative prism sizes reference={reference_size}, minimum={minimum_size}: expected finite positive lengths"
                     ));
@@ -82,36 +78,24 @@ impl PrismResolutionPolicy {
         sketch: &crate::history::ResolvedDocumentSketch<'_>,
     ) -> Result<PrismResolution, crate::kernel::EvaluationFailure> {
         let sketch_id = sketch.sketch.id();
-        let policy = self.validate().map_err(|cause| {
-            crate::kernel::EvaluationPhase::Input
-                .refused(
-                    crate::kernel::EvaluationFailureKind::InvalidInput,
-                    crate::kernel::EvaluationEntity::Body,
-                    cause,
-                )
-                .with_sketch_identity(sketch_id)
-        })?;
+        let policy = self
+            .validate()
+            .map_err(|c| resolution_input_err(sketch_id, c))?;
         match policy {
             Self::Fixed(resolution) => Ok(resolution),
             Self::ModelRelative { .. } => {
                 let extent =
                     crate::kernel::sketch_prism::profile_extent::resolved_profile_extent(sketch)?;
-                policy.for_size(extent.diagonal).map_err(|cause| {
-                    crate::kernel::EvaluationPhase::Input
-                        .refused(
-                            crate::kernel::EvaluationFailureKind::InvalidInput,
-                            crate::kernel::EvaluationEntity::Body,
-                            cause,
-                        )
-                        .with_sketch_identity(sketch_id)
-                })
+                policy
+                    .for_size(extent.diagonal)
+                    .map_err(|c| resolution_input_err(sketch_id, c))
             }
         }
     }
     /// Resolve a policy for a measured positive profile diagonal.
     /// Example: `policy.for_size(2.0)?` for a two-unit profile.
     pub fn for_size(self, size: f64) -> Result<PrismResolution, String> {
-        if !size.is_finite() || size <= 0. {
+        if !is_pos_finite(size) {
             return Err(format!(
                 "profile diagonal {size}: expected a finite positive length"
             ));
@@ -122,18 +106,36 @@ impl PrismResolutionPolicy {
                 reference,
                 reference_size,
                 minimum_size,
-            } => {
-                let factor = size.max(minimum_size) / reference_size;
-                PrismResolution {
-                    weld: reference.weld * factor,
-                    sew: reference.sew * factor,
-                    maximum_tolerance: reference.maximum_tolerance * factor,
-                    ..reference
-                }
-                .validate()
-            }
+            } => scale_resolution(reference, size.max(minimum_size) / reference_size),
         }
     }
+}
+
+fn scale_resolution(reference: PrismResolution, factor: f64) -> Result<PrismResolution, String> {
+    PrismResolution {
+        weld: reference.weld * factor,
+        sew: reference.sew * factor,
+        maximum_tolerance: reference.maximum_tolerance * factor,
+        ..reference
+    }
+    .validate()
+}
+
+fn is_pos_finite(v: f64) -> bool {
+    v.is_finite() && v > 0.0
+}
+
+fn resolution_input_err(
+    sketch_id: crate::document_sketch::DocumentSketchId,
+    cause: String,
+) -> crate::kernel::EvaluationFailure {
+    crate::kernel::EvaluationPhase::Input
+        .refused(
+            crate::kernel::EvaluationFailureKind::InvalidInput,
+            crate::kernel::EvaluationEntity::Body,
+            cause,
+        )
+        .with_sketch_identity(sketch_id)
 }
 
 #[cfg(test)]

@@ -41,15 +41,9 @@ objc2-quartz-core = { version = "=0.3.2", default-features = false, features = [
 smithay-client-toolkit = { version = "=0.21.1", default-features = false, features = ["xkbcommon"] }
 wayland-client = { version = "=0.31.15", features = ["system", "dlopen"] }
 x11-dl = "=2.21.0"
-x11rb = "=0.14.0"
+x11rb = { version = "=0.14.0", features = ["randr"] }
 libc = "=0.2.192"
 rustix = { version = "=1.1.7", features = ["event", "fs", "pipe"] }
-
-[features]
-test-support = []
-
-[dev-dependencies]
-oblikovati-viewport = { path = ".", features = ["test-support"] }
 
 [lints.rust]
 unsafe_code = "deny"

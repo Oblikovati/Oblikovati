@@ -49,7 +49,7 @@ fn template_previews_render_builtin_and_project_sheets_for_every_title_block() {
             material: None,
             sheet_preview: Some(Arc::new(preview)),
         };
-        let mut selection = true;
+        let mut selection = SheetChoice::Sheet;
         let ui = ctx.frame();
         ui.window("Template Previews").build(|| {
             show(ui, &TemplateChoice::Project(project), &mut selection);
@@ -64,4 +64,27 @@ fn template_previews_render_builtin_and_project_sheets_for_every_title_block() {
         });
         ctx.render();
     }
+}
+
+#[test]
+fn a_layout_asks_for_its_component_and_a_sheet_does_not() {
+    let project = GuiProjectTemplate {
+        path: "/tmp/layout.odd".into(),
+        title: "Layout".into(),
+        folder: GuiTemplateFolder::Root,
+        kind: GuiTemplateKind::Drawing,
+        length_unit: "in",
+        size: 1024,
+        material: None,
+        sheet_preview: None,
+    };
+    let choice = TemplateChoice::Project(project.clone());
+    assert_eq!(
+        choice.create_action(SheetChoice::Layout),
+        crate::GuiShellAction::ChooseLayoutComponent(project.clone())
+    );
+    assert_eq!(
+        choice.create_action(SheetChoice::Sheet),
+        crate::GuiShellAction::CreateProjectTemplate(project)
+    );
 }

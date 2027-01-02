@@ -33,35 +33,43 @@ fn surface_tag(surface: &HoleTerminationSurface) -> String {
 }
 
 pub(super) fn bore(options: &HoleOptions) -> InitialPanelValues {
-    let kind = match options.kind {
-        HoleKind::Simple => fields::SIMPLE,
-        HoleKind::Clearance => fields::CLEARANCE,
-        HoleKind::Tapped => fields::TAPPED,
-        HoleKind::TaperTapped => fields::TAPER_TAPPED,
-    };
     let mut values = panel_map([
-        ("hole_type", choice_value(kind)),
+        ("hole_type", choice_value(hole_kind_label(options.kind))),
         ("extend_start", PanelValue::Toggle(options.extend_start)),
     ]);
     if let Some(fastener) = &options.fastener {
-        let fit = match fastener.fit {
-            HoleFastenerFit::Close => "Close",
-            HoleFastenerFit::Normal => "Normal",
-            HoleFastenerFit::Loose => "Loose",
-        };
-        values.insert("fastener".into(), choice_value(&fastener.size));
-        values.insert("fit".into(), choice_value(fit));
+        insert_fastener_values(&mut values, fastener);
     }
     if let Some(thread) = &options.thread {
         values.extend(shown_thread(thread, options.kind));
     }
-    let tip = match options.drill_point {
-        HoleDrillPoint::Flat => return values,
-        HoleDrillPoint::Angle(degrees) => expr_val(degrees, "deg"),
-    };
-    values.insert("drill_point".into(), choice_value("Angle"));
-    values.insert("tip_angle".into(), tip);
+    if let HoleDrillPoint::Angle(degrees) = options.drill_point {
+        values.insert("drill_point".into(), choice_value("Angle"));
+        values.insert("tip_angle".into(), expr_val(degrees, "deg"));
+    }
     values
+}
+
+fn hole_kind_label(kind: HoleKind) -> &'static str {
+    match kind {
+        HoleKind::Simple => fields::SIMPLE,
+        HoleKind::Clearance => fields::CLEARANCE,
+        HoleKind::Tapped => fields::TAPPED,
+        HoleKind::TaperTapped => fields::TAPER_TAPPED,
+    }
+}
+
+fn insert_fastener_values(
+    values: &mut InitialPanelValues,
+    fastener: &crate::feature::hole::HoleFastenerSpec,
+) {
+    let fit = match fastener.fit {
+        HoleFastenerFit::Close => "Close",
+        HoleFastenerFit::Normal => "Normal",
+        HoleFastenerFit::Loose => "Loose",
+    };
+    values.insert("fastener".into(), choice_value(&fastener.size));
+    values.insert("fit".into(), choice_value(fit));
 }
 
 fn shown_thread(thread: &HoleThreadSpec, kind: HoleKind) -> InitialPanelValues {
@@ -81,31 +89,44 @@ fn shown_thread(thread: &HoleThreadSpec, kind: HoleKind) -> InitialPanelValues {
     ])
 }
 
+fn seat_pair(
+    kind: &'static str,
+    diameter: PanelValue,
+    size: (&'static str, PanelValue),
+) -> InitialPanelValues {
+    panel_map([
+        ("seat", choice_value(kind)),
+        ("seat_diameter", diameter),
+        size,
+    ])
+}
+
 pub(crate) fn seat(seat: &HoleSeat, doc: &PartDocument) -> InitialPanelValues {
-    let (kind, diameter, size) = match seat {
-        HoleSeat::None => return panel_map([("seat", choice_value("None"))]),
-        HoleSeat::Counterbore { diameter, depth } => (
-            "Counterbore",
-            diameter,
-            ("seat_depth", length_value(depth, doc)),
-        ),
-        HoleSeat::Spotface { diameter, depth } => (
-            "Spotface",
-            diameter,
-            ("seat_depth", length_value(depth, doc)),
-        ),
+    match seat {
+        HoleSeat::None => panel_map([("seat", choice_value("None"))]),
+        HoleSeat::Counterbore { diameter, depth } => {
+            seat_with_depth("Counterbore", diameter, depth, doc)
+        }
+        HoleSeat::Spotface { diameter, depth } => seat_with_depth("Spotface", diameter, depth, doc),
         HoleSeat::Countersink {
             diameter,
             angle_deg,
-        } => (
-            "Countersink",
-            diameter,
-            ("seat_angle", expr_val(*angle_deg, "deg")),
-        ),
-    };
-    panel_map([
-        ("seat", choice_value(kind)),
-        ("seat_diameter", length_value(diameter, doc)),
-        size,
-    ])
+        } => {
+            let field = ("seat_angle", expr_val(*angle_deg, "deg"));
+            seat_pair("Countersink", length_value(diameter, doc), field)
+        }
+    }
+}
+
+fn seat_with_depth(
+    kind: &'static str,
+    diameter: &crate::feature::work_geometry::DatumLength,
+    depth: &crate::feature::work_geometry::DatumLength,
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    seat_pair(
+        kind,
+        length_value(diameter, doc),
+        ("seat_depth", length_value(depth, doc)),
+    )
 }

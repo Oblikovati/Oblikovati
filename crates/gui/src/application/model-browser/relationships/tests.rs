@@ -21,7 +21,7 @@ fn browser() -> GuiModelBrowser {
             suppressed: false,
             extended: None,
             kind: "Extrusion",
-            perf_summary: None,
+            problem: None,
         }],
         ..Default::default()
     }
@@ -80,4 +80,16 @@ fn document_change_closes_relationships_before_docking() {
     dialog.sync_before_docking(&state, false);
     assert!(dialog.shown.is_none());
     assert!(!dialog.dock_state.is_requested());
+}
+
+#[test]
+fn selecting_origin_row_emits_origin_browser_choice() {
+    let action = browser_choice_action(42, origin("XY Plane"));
+    assert_eq!(
+        action,
+        GuiShellAction::BrowserChoice {
+            document: 42,
+            choice: crate::GuiBrowserChoice::Origin(oblikovati_command_core::OriginItem::XyPlane),
+        }
+    );
 }

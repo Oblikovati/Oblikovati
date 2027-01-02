@@ -14,16 +14,20 @@ pub(super) fn add(
     request: ParameterSetArgs,
 ) -> Result<ParameterInfo, Error> {
     let id = allocate()?;
-    let result = match request.value_type.trim().to_lowercase().as_str() {
-        "" | "numeric" => {
-            require_expression(&request)?;
-            let kind = if request.kind.trim().eq_ignore_ascii_case("model") {
-                MODEL_PARAM
-            } else {
-                USER_PARAM
-            };
-            parameters.insert_expression(id, &request.name, kind, &request.expression)
-        }
+    // The reference refuses an equation with an unknown name, a cycle, or a wrong unit (#4430).
+    parameters
+        .edit_healthy(|sheet| insert_typed(sheet, id, &request).map_err(|cause| cause.0))
+        .map_err(Error)?;
+    parameters::information(parameters, id)
+}
+
+fn insert_typed(
+    parameters: &mut ParameterCollection<u64>,
+    id: u64,
+    request: &ParameterSetArgs,
+) -> Result<(), Error> {
+    let res = match request.value_type.trim().to_lowercase().as_str() {
+        "" | "numeric" => return insert_numeric(parameters, id, request),
         "text" => parameters.insert_text(id, &request.name, &request.expression),
         "boolean" | "bool" => {
             parameters.insert_boolean(id, &request.name, boolean_literal(&request.expression)?)
@@ -35,8 +39,23 @@ pub(super) fn add(
             )));
         }
     };
-    result.map_err(|error| Error(error.to_string()))?;
-    parameters::information(parameters, id)
+    res.map_err(|error| Error(error.to_string()))
+}
+
+fn insert_numeric(
+    parameters: &mut ParameterCollection<u64>,
+    id: u64,
+    request: &ParameterSetArgs,
+) -> Result<(), Error> {
+    require_expression(request)?;
+    let kind = if request.kind.trim().eq_ignore_ascii_case("model") {
+        MODEL_PARAM
+    } else {
+        USER_PARAM
+    };
+    parameters
+        .insert_expression(id, &request.name, kind, &request.expression)
+        .map_err(|error| Error(error.to_string()))
 }
 
 pub(super) fn set(
@@ -45,18 +64,18 @@ pub(super) fn set(
 ) -> Result<ParameterInfo, Error> {
     let id = parameters::resolve(parameters, &request.name)?;
     let stored = match &parameters::state(parameters, id)?.last_good_value {
+        Some(crate::parameter::ParameterValue::Boolean(_)) => parameters
+            .set_boolean(id, boolean_literal(&request.expression)?)
+            .map_err(|cause| cause.to_string()),
         Some(crate::parameter::ParameterValue::Text(_)) => {
-            parameters.set_source(id, &request.expression)
-        }
-        Some(crate::parameter::ParameterValue::Boolean(_)) => {
-            parameters.set_boolean(id, boolean_literal(&request.expression)?)
+            parameters.edit_source(id, &request.expression)
         }
         _ => {
             require_expression(&request)?;
-            parameters.set_source(id, &request.expression)
+            parameters.edit_source(id, &request.expression)
         }
     };
-    stored.map_err(|error| Error(error.to_string()))?;
+    stored.map_err(Error)?;
     parameters::information(parameters, id)
 }
 

@@ -11,6 +11,9 @@ use crate::{
     sketch::SketchPlane,
 };
 
+pub(super) type TargetSpanFn<'a> =
+    &'a mut dyn FnMut(SketchPlane, super::ThroughAllDirection) -> Result<(f64, f64), String>;
+
 /// Independent end condition for one direction of an extrusion (#4228).
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(rename_all = "kebab-case", deny_unknown_fields)]
@@ -46,18 +49,9 @@ impl ExtrudeEndCondition {
             (Self::Blind { distance: a }, Self::Blind { distance: b }) => a.same_recipe(*b),
             (Self::ThroughAll, Self::ThroughAll) | (Self::UpToNext, Self::UpToNext) => true,
             (Self::UpToSurface { target: a }, Self::UpToSurface { target: b }) => a == b,
-            (
-                Self::OffsetFromSurface {
-                    target: ta,
-                    offset: oa,
-                    reverse_offset: ra,
-                },
-                Self::OffsetFromSurface {
-                    target: tb,
-                    offset: ob,
-                    reverse_offset: rb,
-                },
-            ) => ta == tb && oa.same_recipe(*ob) && ra == rb,
+            (Self::OffsetFromSurface { .. }, Self::OffsetFromSurface { .. }) => {
+                same_offset_surface(self, other)
+            }
             (Self::UpToVertex { point: a }, Self::UpToVertex { point: b }) => {
                 a.iter().zip(b).all(|(x, y)| x.to_bits() == y.to_bits())
             }
@@ -71,22 +65,12 @@ impl ExtrudeEndCondition {
         let mut keys = Vec::new();
         match self {
             Self::Blind { distance } => {
-                if let Some(id) = distance.parameter() {
-                    keys.push(FeatureReadKey::Parameter(id));
-                }
+                keys.extend(distance.parameter().map(FeatureReadKey::Parameter))
             }
-            Self::UpToSurface { target } => {
-                if let Some(key) = plane_key(target) {
-                    keys.push(key);
-                }
-            }
+            Self::UpToSurface { target } => keys.extend(plane_key(target)),
             Self::OffsetFromSurface { target, offset, .. } => {
-                if let Some(key) = plane_key(target) {
-                    keys.push(key);
-                }
-                if let Some(id) = offset.parameter() {
-                    keys.push(FeatureReadKey::Parameter(id));
-                }
+                keys.extend(plane_key(target));
+                keys.extend(offset.parameter().map(FeatureReadKey::Parameter));
             }
             Self::ThroughAll | Self::UpToNext | Self::UpToVertex { .. } | Self::UpToBody { .. } => {
             }
@@ -101,19 +85,12 @@ impl ExtrudeEndCondition {
             Self::OffsetFromSurface { offset, .. } => {
                 validate_finite_length(*offset, "surface offset")
             }
-            Self::UpToVertex { point } => {
-                if point.iter().all(|v| v.is_finite()) {
-                    Ok(())
-                } else {
-                    Err(SketchPrismCause::Definition(format!(
-                        "up-to-vertex point {point:?}: expected three finite coordinates"
-                    )))
-                }
+            Self::UpToVertex { point } if !point.iter().all(|v| v.is_finite()) => {
+                Err(SketchPrismCause::Definition(format!(
+                    "up-to-vertex point {point:?}: expected three finite coordinates"
+                )))
             }
-            Self::ThroughAll
-            | Self::UpToNext
-            | Self::UpToSurface { .. }
-            | Self::UpToBody { .. } => Ok(()),
+            _ => Ok(()),
         }
     }
 
@@ -125,66 +102,36 @@ impl ExtrudeEndCondition {
         sign: f64,
         parameters: &ParameterCollection<u64>,
         resolver: &impl WorkPlaneResolver,
-        target_span: &mut dyn FnMut(
-            SketchPlane,
-            super::ThroughAllDirection,
-        ) -> Result<(f64, f64), String>,
+        target_span: TargetSpanFn<'_>,
     ) -> Result<Option<f64>, SketchPrismCause> {
         match self {
-            Self::Blind { distance } => {
-                let d = resolve_length(*distance, parameters, "blind distance")?;
-                if !d.is_finite() || d <= 0.0 {
-                    return Err(SketchPrismCause::Definition(format!(
-                        "extrude blind distance {d:?}: expected a finite positive length"
-                    )));
-                }
-                Ok(Some(sign * d))
+            Self::Blind { distance } => resolve_blind_offset(*distance, sign, parameters),
+            Self::ThroughAll => resolve_through_all_offset(sketch, sign, target_span),
+            Self::UpToVertex { point } => resolve_vertex_offset(sketch, *point),
+            Self::UpToSurface { .. } | Self::OffsetFromSurface { .. } => {
+                self.resolve_surface_planar_offset((sketch, sign), parameters, resolver)
             }
-            Self::ThroughAll => {
-                let dir = if sign >= 0.0 {
-                    super::ThroughAllDirection::Positive
-                } else {
-                    super::ThroughAllDirection::Negative
-                };
-                let (start, depth) =
-                    target_span(sketch, dir).map_err(SketchPrismCause::Definition)?;
-                Ok(Some(start + depth))
-            }
-            Self::UpToVertex { point } => {
-                let origin = sketch.recipe().origin;
-                let normal = sketch.normal();
-                let z: f64 = (0..3).map(|i| (point[i] - origin[i]) * normal[i]).sum();
-                if !z.is_finite() {
-                    return Err(SketchPrismCause::Definition(format!(
-                        "up-to-vertex point {point:?}: expected finite projection"
-                    )));
-                }
-                Ok(Some(z))
-            }
-            Self::UpToSurface { target } => match extent::plane_offset(sketch, target, resolver) {
-                Ok(z) => Ok(Some(z)),
-                Err(_) => Ok(None),
-            },
+            Self::UpToNext | Self::UpToBody { .. } => Ok(None),
+        }
+    }
+
+    fn resolve_surface_planar_offset(
+        &self,
+        (sketch, sign): (SketchPlane, f64),
+        parameters: &ParameterCollection<u64>,
+        resolver: &impl WorkPlaneResolver,
+    ) -> Result<Option<f64>, SketchPrismCause> {
+        match self {
+            Self::UpToSurface { target } => Ok(extent::plane_offset(sketch, target, resolver).ok()),
             Self::OffsetFromSurface {
                 target,
                 offset,
                 reverse_offset,
             } => {
-                let d = resolve_length(*offset, parameters, "surface offset")?;
-                if !d.is_finite() {
-                    return Err(SketchPrismCause::Definition(format!(
-                        "extrude surface offset {d:?}: expected a finite length"
-                    )));
-                }
-                match extent::plane_offset(sketch, target, resolver) {
-                    Ok(z) => {
-                        let delta = if *reverse_offset { sign * d } else { -sign * d };
-                        Ok(Some(z + delta))
-                    }
-                    Err(_) => Ok(None),
-                }
+                let args = (*offset, *reverse_offset, sign);
+                resolve_surface_offset(sketch, target, args, parameters, resolver)
             }
-            Self::UpToNext | Self::UpToBody { .. } => Ok(None),
+            _ => Ok(None),
         }
     }
 
@@ -237,4 +184,88 @@ fn resolve_length(
     source
         .resolve(parameters)
         .map_err(|cause| SketchPrismCause::Definition(format!("extrude {label}: {cause}")))
+}
+
+fn resolve_blind_offset(
+    distance: DatumLength,
+    sign: f64,
+    parameters: &ParameterCollection<u64>,
+) -> Result<Option<f64>, SketchPrismCause> {
+    let d = resolve_length(distance, parameters, "blind distance")?;
+    if !d.is_finite() || d <= 0.0 {
+        return Err(SketchPrismCause::Definition(format!(
+            "extrude blind distance {d:?}: expected a finite positive length"
+        )));
+    }
+    Ok(Some(sign * d))
+}
+
+fn resolve_through_all_offset(
+    sketch: SketchPlane,
+    sign: f64,
+    target_span: &mut dyn FnMut(
+        SketchPlane,
+        super::ThroughAllDirection,
+    ) -> Result<(f64, f64), String>,
+) -> Result<Option<f64>, SketchPrismCause> {
+    let dir = if sign >= 0.0 {
+        super::ThroughAllDirection::Positive
+    } else {
+        super::ThroughAllDirection::Negative
+    };
+    let (start, depth) = target_span(sketch, dir).map_err(SketchPrismCause::Definition)?;
+    Ok(Some(start + depth))
+}
+
+fn resolve_vertex_offset(
+    sketch: SketchPlane,
+    point: [f64; 3],
+) -> Result<Option<f64>, SketchPrismCause> {
+    let origin = sketch.recipe().origin;
+    let normal = sketch.normal();
+    let z: f64 = (0..3).map(|i| (point[i] - origin[i]) * normal[i]).sum();
+    if !z.is_finite() {
+        return Err(SketchPrismCause::Definition(format!(
+            "up-to-vertex point {point:?}: expected finite projection"
+        )));
+    }
+    Ok(Some(z))
+}
+
+fn same_offset_surface(a: &ExtrudeEndCondition, b: &ExtrudeEndCondition) -> bool {
+    let (
+        ExtrudeEndCondition::OffsetFromSurface {
+            target: ta,
+            offset: oa,
+            reverse_offset: ra,
+        },
+        ExtrudeEndCondition::OffsetFromSurface {
+            target: tb,
+            offset: ob,
+            reverse_offset: rb,
+        },
+    ) = (a, b)
+    else {
+        return false;
+    };
+    ta == tb && oa.same_recipe(*ob) && ra == rb
+}
+
+fn resolve_surface_offset(
+    sketch: SketchPlane,
+    target: &WorkPlaneReference,
+    (offset, reverse_offset, sign): (DatumLength, bool, f64),
+    parameters: &ParameterCollection<u64>,
+    resolver: &impl WorkPlaneResolver,
+) -> Result<Option<f64>, SketchPrismCause> {
+    let d = resolve_length(offset, parameters, "surface offset")?;
+    if !d.is_finite() {
+        let msg = format!("extrude surface offset {d:?}: expected a finite length");
+        return Err(SketchPrismCause::Definition(msg));
+    }
+    let Ok(z) = extent::plane_offset(sketch, target, resolver) else {
+        return Ok(None);
+    };
+    let delta = if reverse_offset { sign * d } else { -sign * d };
+    Ok(Some(z + delta))
 }

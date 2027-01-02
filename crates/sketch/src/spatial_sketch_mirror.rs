@@ -1,167 +1,152 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! 3D spatial sketch geometry mirroring across origin or work planes.
-use super::{SpatialSketch, SpatialSketchLine, SpatialSketchPoint};
-use crate::sketch::SketchEntityId;
-use std::collections::{BTreeMap, BTreeSet};
+//! Copies of points and curves of a 3D sketch: across a plane, or at a distance (#4430, #4405).
 
-const NORMAL_LEN_EPS: f64 = 1e-12;
-const COINCIDENT_EPS: f64 = 1e-6;
+#[path = "spatial_sketch_mirror_copies.rs"]
+mod copies;
+#[path = "spatial_sketch_mirror_equation.rs"]
+mod equation;
 
-/// Mirror plane in model space defined by an origin point and a surface normal.
-#[derive(Clone, Copy, Debug, PartialEq)]
-pub struct SpatialMirrorPlane {
-    pub origin: [f64; 3],
-    pub normal: [f64; 3],
+use super::{SpatialSketch, SpatialSketchRecipe, delete_entities::curve_points};
+use crate::{SketchError, sketch::SketchEntityId, vec3, vec3::Vec3};
+use oblikovati_foundation::RecipeIdAllocator;
+use std::collections::BTreeSet;
+
+type Ids = BTreeSet<SketchEntityId>;
+
+/// The plane of the mirror: a position on it and its unit normal.
+#[derive(Clone, Copy, Debug)]
+struct MirrorPlane {
+    origin: [f64; 3],
+    normal: [f64; 3],
 }
 
-impl SpatialMirrorPlane {
-    /// Model-space XY origin plane (`z = 0`).
-    /// Example: `SpatialMirrorPlane::xy()`.
-    pub const fn xy() -> Self {
-        Self {
-            origin: [0.0, 0.0, 0.0],
-            normal: [0.0, 0.0, 1.0],
-        }
+impl MirrorPlane {
+    fn new([origin, normal]: [[f64; 3]; 2]) -> Result<Self, SketchError> {
+        let unit = Vec3::normalize(normal, crate::tolerances::DIRECTION_TOL)
+            .filter(|unit| unit.iter().chain(&origin).all(|value| value.is_finite()));
+        let normal = unit.ok_or_else(|| {
+            SketchError::Definition(format!(
+                "mirror plane at {origin:?} with normal {normal:?}: \
+                 expected a finite position and a nonzero normal"
+            ))
+        })?;
+        Ok(Self { origin, normal })
     }
 
-    /// Model-space XZ origin plane (`y = 0`).
-    /// Example: `SpatialMirrorPlane::xz()`.
-    pub const fn xz() -> Self {
-        Self {
-            origin: [0.0, 0.0, 0.0],
-            normal: [0.0, 1.0, 0.0],
-        }
+    fn point(self, at: [f64; 3]) -> [f64; 3] {
+        let distance = vec3::dot(vec3::sub(at, self.origin), self.normal);
+        vec3::sub(at, vec3::scale(self.normal, 2.0 * distance))
     }
 
-    /// Model-space YZ origin plane (`x = 0`).
-    /// Example: `SpatialMirrorPlane::yz()`.
-    pub const fn yz() -> Self {
-        Self {
-            origin: [0.0, 0.0, 0.0],
-            normal: [1.0, 0.0, 0.0],
-        }
+    fn direction(self, along: [f64; 3]) -> [f64; 3] {
+        let distance = vec3::dot(along, self.normal);
+        vec3::sub(along, vec3::scale(self.normal, 2.0 * distance))
+    }
+
+    /// A mirror changes the hand of a turn, thus the axis of the same turn points the other way.
+    fn turn_axis(self, axis: [f64; 3]) -> [f64; 3] {
+        vec3::scale(self.direction(axis), -1.0)
     }
 }
 
-/// Reflect a 3D point across `plane`.
-///
-/// Returns `None` when `plane.normal` is degenerate (zero-length or non-finite).
-/// Example: `mirror_point_across_plane([-5.0, -2.0, 8.0], SpatialMirrorPlane::yz())`.
-pub fn mirror_point_across_plane(point: [f64; 3], plane: SpatialMirrorPlane) -> Option<[f64; 3]> {
-    let n = plane.normal;
-    let len_sq = n[0] * n[0] + n[1] * n[1] + n[2] * n[2];
-    if !len_sq.is_finite() || len_sq <= NORMAL_LEN_EPS {
-        return None;
+/// The place of the copies. Each kind of curve has one copy function for the two places.
+#[derive(Clone, Copy, Debug)]
+enum CopyPlace {
+    Across(MirrorPlane),
+    At([f64; 3]),
+}
+
+impl CopyPlace {
+    fn at([x, y, z]: [f64; 3]) -> Result<Self, SketchError> {
+        if [x, y, z].iter().all(|value| value.is_finite()) {
+            return Ok(Self::At([x, y, z]));
+        }
+        Err(SketchError::Definition(format!(
+            "copy at {:?}: expected 3 finite distances",
+            [x, y, z]
+        )))
     }
-    let inv_len = 1.0 / len_sq.sqrt();
-    let unit = [n[0] * inv_len, n[1] * inv_len, n[2] * inv_len];
-    let delta = [
-        point[0] - plane.origin[0],
-        point[1] - plane.origin[1],
-        point[2] - plane.origin[2],
-    ];
-    let signed_dist = delta[0] * unit[0] + delta[1] * unit[1] + delta[2] * unit[2];
-    Some([
-        point[0] - 2.0 * signed_dist * unit[0],
-        point[1] - 2.0 * signed_dist * unit[1],
-        point[2] - 2.0 * signed_dist * unit[2],
-    ])
+
+    fn point(self, at: [f64; 3]) -> [f64; 3] {
+        match self {
+            Self::Across(plane) => plane.point(at),
+            Self::At(distance) => vec3::add(at, distance),
+        }
+    }
+
+    fn direction(self, along: [f64; 3]) -> [f64; 3] {
+        match self {
+            Self::Across(plane) => plane.direction(along),
+            Self::At(_) => along,
+        }
+    }
+
+    fn turn_axis(self, axis: [f64; 3]) -> [f64; 3] {
+        match self {
+            Self::Across(plane) => plane.turn_axis(axis),
+            Self::At(_) => axis,
+        }
+    }
+
+    const fn changes_hand(self) -> bool {
+        matches!(self, Self::Across(_))
+    }
 }
 
 impl SpatialSketch {
-    /// Mirror the selected 3D sketch lines across `plane`, adding mirrored copies to the sketch.
-    ///
-    /// Returns `Ok(None)` if `line_ids` contains no valid lines in this sketch or if `plane` is degenerate.
-    /// Shared endpoints among selected lines remain shared in the mirrored output.
-    /// Example: `sketch.mirror_lines(&[line_id], SpatialMirrorPlane::yz(), || Ok(next_id()))`.
-    pub fn mirror_lines<F>(
+    /// This sketch with mirrored copies of the points and curves `ids`, and the identities of the
+    /// new ones. `plane` is a position on the plane and its normal. Curves that share a point also
+    /// share its copy. The copy of a curve that follows the model does not follow it, because the
+    /// model has no edge there.
+    pub(crate) fn with_mirrored_entities(
         &self,
-        line_ids: &[SketchEntityId],
-        plane: SpatialMirrorPlane,
-        mut alloc_id: F,
-    ) -> Result<Option<(Self, Vec<SketchEntityId>)>, String>
-    where
-        F: FnMut() -> Result<SketchEntityId, String>,
-    {
-        if line_ids.is_empty() {
-            return Ok(None);
-        }
-        let mut seen = BTreeSet::new();
-        let mut selected_lines = Vec::new();
-        for &id in line_ids {
-            if seen.insert(id)
-                && let Some(line) = self.line(id)
-            {
-                selected_lines.push(*line);
-            }
-        }
-        if selected_lines.is_empty() {
-            return Ok(None);
-        }
+        ids: &BTreeSet<u64>,
+        plane: [[f64; 3]; 2],
+        allocator: &mut RecipeIdAllocator,
+    ) -> Result<(Self, Vec<u64>), SketchError> {
+        let place = CopyPlace::Across(MirrorPlane::new(plane)?);
+        self.with_copies(ids, place, allocator)
+    }
 
-        let mut points = self.points.clone();
-        let mut lines = self.lines.clone();
-        let mut mirrored_point_map: BTreeMap<SketchEntityId, SketchEntityId> = BTreeMap::new();
-        let mut created_line_ids = Vec::new();
+    /// This sketch with copies of the points and curves `ids` at the `distance`, and the
+    /// identities of the new ones. The rules for shared points and for curves of the model are
+    /// those of [`Self::with_mirrored_entities`].
+    pub(crate) fn with_entities_copied_at(
+        &self,
+        ids: &BTreeSet<u64>,
+        distance: [f64; 3],
+        allocator: &mut RecipeIdAllocator,
+    ) -> Result<(Self, Vec<u64>), SketchError> {
+        self.with_copies(ids, CopyPlace::at(distance)?, allocator)
+    }
 
-        for src in selected_lines {
-            let Some(p0) = self.point(src.endpoints[0]) else {
-                continue;
-            };
-            let Some(p1) = self.point(src.endpoints[1]) else {
-                continue;
-            };
-            let Some(m0) = mirror_point_across_plane(p0.position, plane) else {
-                return Ok(None);
-            };
-            let Some(m1) = mirror_point_across_plane(p1.position, plane) else {
-                return Ok(None);
-            };
-            if dist_sq3(m0, m1) <= COINCIDENT_EPS * COINCIDENT_EPS {
-                continue;
-            }
-            let id0 = match mirrored_point_map.get(&src.endpoints[0]).copied() {
-                Some(existing) => existing,
-                None => {
-                    let id = alloc_id()?;
-                    points.push(SpatialSketchPoint { id, position: m0 });
-                    mirrored_point_map.insert(src.endpoints[0], id);
-                    id
-                }
-            };
-            let id1 = match mirrored_point_map.get(&src.endpoints[1]).copied() {
-                Some(existing) => existing,
-                None => {
-                    let id = alloc_id()?;
-                    points.push(SpatialSketchPoint { id, position: m1 });
-                    mirrored_point_map.insert(src.endpoints[1], id);
-                    id
-                }
-            };
-            let line_id = alloc_id()?;
-            lines.push(SpatialSketchLine {
-                id: line_id,
-                endpoints: [id0, id1],
-                construction: src.construction,
-            });
-            created_line_ids.push(line_id);
-        }
-
-        if created_line_ids.is_empty() {
-            return Ok(None);
-        }
-
-        let mut next = self.clone();
-        next.points = points;
-        next.lines = lines;
-        let updated = next.rebuild_core_validated()?;
-        Ok(Some((updated, created_line_ids)))
+    fn with_copies(
+        &self,
+        ids: &BTreeSet<u64>,
+        place: CopyPlace,
+        allocator: &mut RecipeIdAllocator,
+    ) -> Result<(Self, Vec<u64>), SketchError> {
+        let selected: Ids = ids.iter().copied().map(SketchEntityId).collect();
+        require_geometry(&self.recipe(), &selected)?;
+        let (recipe, created) = copies::copied(self, &selected, place, allocator)?;
+        let updated = Self::from_recipe(&recipe).map_err(SketchError::Definition)?;
+        Ok((updated, created))
     }
 }
 
-fn dist_sq3(a: [f64; 3], b: [f64; 3]) -> f64 {
-    let dx = a[0] - b[0];
-    let dy = a[1] - b[1];
-    let dz = a[2] - b[2];
-    dx * dx + dy * dy + dz * dz
+fn require_geometry(recipe: &SpatialSketchRecipe, selected: &Ids) -> Result<(), SketchError> {
+    let mut known: Ids = curve_points(recipe).into_iter().map(|(id, _)| id).collect();
+    known.extend(recipe.points.iter().map(|row| row.id));
+    let unknown = selected.difference(&known).next().map(|id| id.0);
+    if selected.is_empty() || unknown.is_some() {
+        return Err(SketchError::Definition(format!(
+            "copy of {selected:?}: expected points or curves of the 3D sketch, \
+             got {unknown:?}"
+        )));
+    }
+    Ok(())
 }
+
+#[cfg(test)]
+#[path = "spatial_sketch_mirror_tests.rs"]
+mod tests;

@@ -6,7 +6,7 @@
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService, to_wire_edge_geometry},
-    feature::{FeatureEvaluationStatus, FeatureHealthRecord, part::PartFeatureFailure},
+    feature::FeatureId,
     features::{
         wire::build_feature_info,
         wire_continuity::handle_continuity,
@@ -15,7 +15,7 @@ use crate::{
         wire_measure::handle_measure,
         wire_surfacing_inspect::resolve_body,
     },
-    kernel::{EvaluationFailure, NamedSolid},
+    kernel::NamedSolid,
 };
 use oblikovati_api::wire::{
     BodyEdgeGeometryArgs, BodyRangeBoxArgs, FeatureHealth, FeatureInfo, FindUsingRayArgs,
@@ -135,7 +135,7 @@ fn handle_model_health(
     let evaluated = eval.evaluate(doc)?;
     let mut unhealthy = Vec::new();
     for rec in evaluated.health() {
-        if let Some(item) = to_unhealthy_feature(doc, rec) {
+        if let Some(item) = to_unhealthy_feature(doc, &evaluated, rec.feature) {
             unhealthy.push(item);
         }
     }
@@ -188,10 +188,14 @@ fn collect_tree_features(
 
 fn to_unhealthy_feature(
     doc: &PartDocument,
-    rec: &FeatureHealthRecord<PartFeatureFailure<EvaluationFailure>>,
+    evaluated: &EvaluatedPart,
+    feature: FeatureId,
 ) -> Option<FeatureHealth> {
-    let reason = health_failure_reason(&rec.status)?;
-    let name = feature_display_name(doc, rec.feature);
+    let reason = evaluated.feature_health_summary(feature);
+    if reason.is_empty() {
+        return None;
+    }
+    let name = feature_display_name(doc, feature);
     Some(FeatureHealth {
         name,
         status: "sick".to_owned(),
@@ -199,18 +203,7 @@ fn to_unhealthy_feature(
     })
 }
 
-fn health_failure_reason(
-    status: &FeatureEvaluationStatus<PartFeatureFailure<EvaluationFailure>>,
-) -> Option<String> {
-    match status {
-        FeatureEvaluationStatus::Healthy | FeatureEvaluationStatus::Suppressed => None,
-        FeatureEvaluationStatus::Failed(err) => Some(err.to_string()),
-        FeatureEvaluationStatus::ConditionFailed(err) => Some(err.to_string()),
-        FeatureEvaluationStatus::Blocked { drivers } => Some(format!("blocked by {drivers:?}")),
-    }
-}
-
-fn feature_display_name(doc: &PartDocument, id: crate::feature::FeatureId) -> String {
+fn feature_display_name(doc: &PartDocument, id: FeatureId) -> String {
     doc.features()
         .features()
         .iter()

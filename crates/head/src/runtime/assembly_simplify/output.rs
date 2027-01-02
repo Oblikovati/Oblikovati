@@ -37,16 +37,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let made: DocumentInfo = self.assembly_reply(METHOD_DOCUMENTS_CREATE, &args)?;
         let made = DocumentId::new(made.id).map_err(|cause| cause.to_string())?;
-        let filled = self.as_one_step("Simplify", |runtime| runtime.fill_simplified(window));
-        if filled.is_err() {
-            let closed = self.workspace.close_document(made, true);
-            let _ = closed.map_err(|cause| cause.to_string())?;
-            let shown = self.workspace.set_active_document(window.assembly);
-            shown.map_err(|cause| cause.to_string())?;
-            return filled;
+        if let Err(err) = self.as_one_step("Simplify", |rt| rt.fill_simplified(window)) {
+            self.rollback_simplified_doc(made, window.assembly)?;
+            return Err(err);
         }
         let _ = self.frame.simplify_memory.files.insert(made, file);
         Ok(())
+    }
+
+    fn rollback_simplified_doc(
+        &mut self,
+        made: DocumentId,
+        assembly: DocumentId,
+    ) -> Result<(), String> {
+        self.workspace
+            .close_document(made, true)
+            .map_err(|e| e.to_string())?;
+        self.workspace
+            .set_active_document(assembly)
+            .map_err(|e| e.to_string())
     }
 
     /// The first save of a new part writes the file from the window; false for other documents.
@@ -130,13 +139,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         window: &SimplifyWindow,
         kept: &[&SourcePart],
     ) -> Result<(), String> {
-        // One body has no other one that can hide it.
-        let removes_internal = window.draft.remove_internal && kept.len() > 1;
         let scope = window.draft.envelope;
         let shape = shape_word(window.draft.shape);
-        if removes_internal && scope != GuiEnvelopeScope::Top {
-            let args = json!({ "removeInternal": true });
-            let _ = self.add_simplified_feature("simplify", args)?;
+        if window.draft.remove_internal && kept.len() > 1 && scope != GuiEnvelopeScope::Top {
+            let _ = self.add_simplified_feature("simplify", json!({ "removeInternal": true }))?;
         }
         let envelope = match scope {
             GuiEnvelopeScope::None => return Ok(()),
@@ -175,28 +181,16 @@ fn removed_details(window: &SimplifyWindow) -> Vec<Value> {
     removed.collect()
 }
 
-fn derive_args(
-    window: &SimplifyWindow,
-    part: &SourcePart,
-    removed: &[Value],
-) -> Result<Value, String> {
-    let file = part.file.as_ref();
-    let file = file.ok_or_else(|| format!("{}: expected a saved part", part.name))?;
-    let assembly = window
+fn derive_args(w: &SimplifyWindow, part: &SourcePart, removed: &[Value]) -> Result<Value, String> {
+    let file = part
         .file
-        .file_name()
-        .unwrap_or_default()
-        .to_string_lossy();
-    Ok(json!({
-        "sourcePath": file,
-        // The browser shows from which assembly and component the body comes.
-        "name": format!("{assembly}: {}", part.name),
-        "component": {
-            "assembly": window.file,
-            "occurrence": part.name,
-            "placement": part.placement,
-            "removed": removed,
-            "fill_voids": window.draft.fill_voids,
-        },
-    }))
+        .as_ref()
+        .ok_or_else(|| format!("{}: expected a saved part", part.name))?;
+    let assembly = w.file.file_name().unwrap_or_default().to_string_lossy();
+    let component = json!({
+        "assembly": w.file, "occurrence": part.name, "placement": part.placement,
+        "removed": removed, "fill_voids": w.draft.fill_voids,
+    });
+    let name = format!("{assembly}: {}", part.name);
+    Ok(json!({ "sourcePath": file, "name": name, "component": component }))
 }

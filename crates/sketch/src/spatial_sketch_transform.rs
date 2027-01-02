@@ -56,29 +56,22 @@ pub struct SpatialTransformSpec {
 /// Transform a 3D point by local-frame rotations (X, Y, Z in degrees) and local translation.
 pub fn transform_point_3d(point: [f64; 3], spec: &SpatialTransformSpec) -> [f64; 3] {
     let origin = spec.frame.origin;
-    let mut rel = [
-        point[0] - origin[0],
-        point[1] - origin[1],
-        point[2] - origin[2],
-    ];
+    let mut rel = crate::vec3::sub(point, origin);
     for (axis_idx, &deg) in spec.rotation_deg_local.iter().enumerate() {
         if deg.abs() > crate::tolerances::PARAMETRIC_TOL {
             rel = rotate_around_unit_axis(rel, spec.frame.axes[axis_idx], deg.to_radians());
         }
     }
-    let tx = spec.translation_local[0];
-    let ty = spec.translation_local[1];
-    let tz = spec.translation_local[2];
+    crate::vec3::add(crate::vec3::add(origin, rel), local_translation_delta(spec))
+}
+
+fn local_translation_delta(spec: &SpatialTransformSpec) -> [f64; 3] {
+    let [tx, ty, tz] = spec.translation_local;
     let [ax, ay, az] = spec.frame.axes;
-    let delta = [
+    [
         ax[0] * tx + ay[0] * ty + az[0] * tz,
         ax[1] * tx + ay[1] * ty + az[1] * tz,
         ax[2] * tx + ay[2] * ty + az[2] * tz,
-    ];
-    [
-        origin[0] + rel[0] + delta[0],
-        origin[1] + rel[1] + delta[1],
-        origin[2] + rel[2] + delta[2],
     ]
 }
 
@@ -90,32 +83,44 @@ impl SpatialSketch {
         point_ids: &[SketchEntityId],
         spec: &SpatialTransformSpec,
     ) -> Result<Self, String> {
-        let mut target_points = BTreeSet::new();
-        for &pid in point_ids {
-            if self.point(pid).is_some() {
-                target_points.insert(pid);
-            }
-        }
-        for &lid in line_ids {
-            if let Some(line) = self.line(lid) {
-                target_points.insert(line.endpoints[0]);
-                target_points.insert(line.endpoints[1]);
-            }
-        }
-        if target_points.is_empty() {
+        let targets = self.collect_transform_points(line_ids, point_ids);
+        if targets.is_empty() {
             return Ok(self.clone());
         }
         let mut updated = self.clone();
         for pt in &mut updated.points {
-            if target_points.contains(&pt.id) {
-                let next = transform_point_3d(pt.position, spec);
-                if !next.iter().all(|c| c.is_finite()) {
-                    return Err("3D Transform produced non-finite coordinates".to_owned());
-                }
-                pt.position = next;
+            if targets.contains(&pt.id) {
+                pt.position = Self::checked_transform_point(pt.position, spec)?;
             }
         }
         Ok(updated)
+    }
+
+    fn checked_transform_point(
+        pos: [f64; 3],
+        spec: &SpatialTransformSpec,
+    ) -> Result<[f64; 3], String> {
+        let next = transform_point_3d(pos, spec);
+        if !next.iter().all(|c| c.is_finite()) {
+            return Err("3D Transform produced non-finite coordinates".to_owned());
+        }
+        Ok(next)
+    }
+
+    fn collect_transform_points(
+        &self,
+        line_ids: &[SketchEntityId],
+        point_ids: &[SketchEntityId],
+    ) -> BTreeSet<SketchEntityId> {
+        let mut targets: BTreeSet<_> = point_ids
+            .iter()
+            .copied()
+            .filter(|&p| self.point(p).is_some())
+            .collect();
+        for line in line_ids.iter().filter_map(|&lid| self.line(lid)) {
+            targets.extend(line.endpoints);
+        }
+        targets
     }
 }
 

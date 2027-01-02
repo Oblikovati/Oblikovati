@@ -11,17 +11,18 @@ use crate::{
         part::PartFeatureDefinition,
         surfacing_feature::{
             MeshFeatureOptions, SquareBoundaryOptions, SurfacingEvalOptions, SurfacingGeometryRef,
-            SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation, patch_to_triangle_mesh,
+            SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation, offset_operation,
+            patch_to_triangle_mesh,
         },
     },
     features::{
         wire_helpers::wire_err,
-        wire_surfacing_boundary_patch::{BoundaryLoopEdge, loop_edges_to_square},
+        wire_surfacing_boundary_patch::{BoundaryLoopEdge, close_loop_edges, loop_edges_to_square},
         wire_surfacing_refs::{
             AdjacentSurface, ResolvedSurfaceInput, collect_refs, eval_length_expr,
             finalize_with_eval_options, finalize_with_mesh_options, finalize_with_refs,
-            locate_named_body_feature, parse_continuity_str, resolve_canonical_surface,
-            single_body_refs,
+            live_sources, locate_named_body_feature, parse_continuity_str,
+            resolve_canonical_surface, single_body_refs,
         },
         wire_surfacing_selected::selected_surfaces,
     },
@@ -29,7 +30,7 @@ use crate::{
         ContinuityOrder, NurbsCurve3D,
         fillets_blends::{FreeformBlendSpec, SurfaceEdgeSide, extract_edge_curve},
         mesh::TriangleMesh,
-        primary_surfaces::{NurbsSurfacePatch, coons::COONS_CORNER_TOLERANCE},
+        primary_surfaces::NurbsSurfacePatch,
         symmetry::SurfaceBoundaryEdge,
     },
     vec3,
@@ -52,13 +53,37 @@ pub(crate) fn wire_add_fill_surface(
     let cont = parse_continuity_str(&args.continuity, "fillSurface.continuity")?;
     let n = validate_fill_sides(args.sides)?;
     let surfaces = selected_surfaces(doc, eval, p, n, KIND_FILL_SURFACE)?;
-    let (op, b_opts) = build_n_sided_fill_op(&surfaces, cont)?;
+    let orders = edge_orders(p, &vec![cont; surfaces.len()])?;
+    let (op, b_opts) = build_n_sided_fill_op(&surfaces, &orders)?;
     let refs = fill_surface_refs(surfaces);
     let opts = SurfacingEvalOptions {
         mesh_options: None,
         boundary_options: Some(b_opts),
     };
     finalize_with_eval_options(doc, KIND_FILL_SURFACE, op, refs, opts)
+}
+
+/// The continuity at each surface, in the order of the surfaces. The contract has this list for a
+/// boundary patch (#4405).
+fn edge_orders(
+    args: &Value,
+    all_equal: &[ContinuityOrder],
+) -> Result<Vec<ContinuityOrder>, DomainError> {
+    const LABEL: &str = "fillSurface.boundaryContinuities";
+    let Some(given) = args.get("boundaryContinuities").filter(|it| !it.is_null()) else {
+        return Ok(all_equal.to_vec());
+    };
+    let names: Vec<String> =
+        serde_json::from_value(given.clone()).map_err(|e| wire_err(LABEL, e))?;
+    if names.len() != all_equal.len() {
+        let expected = format!(
+            "{} names, one for each surface, got {names:?}",
+            all_equal.len()
+        );
+        return Err(wire_err(LABEL, expected));
+    }
+    let named = names.iter().map(|name| parse_continuity_str(name, LABEL));
+    named.collect()
 }
 
 fn fill_surface_refs(surfaces: Vec<ResolvedSurfaceInput>) -> SurfacingInputRefs {
@@ -98,12 +123,13 @@ fn points_centroid(pts: impl Iterator<Item = [f64; 3]>) -> [f64; 3] {
 
 fn build_n_sided_fill_op(
     surfaces: &[ResolvedSurfaceInput],
-    cont: ContinuityOrder,
+    orders: &[ContinuityOrder],
 ) -> Result<(SurfacingOperation, SquareBoundaryOptions), DomainError> {
     let center = points_centroid(surfaces.iter().map(|s| s.patch.eval(0.5, 0.5)));
     let raw = surfaces
         .iter()
-        .map(|s| facing_boundary_edge(s, center, cont))
+        .zip(orders)
+        .map(|(s, &order)| facing_boundary_edge(s, center, order))
         .collect::<Result<Vec<_>, _>>()?;
     let ordered = order_boundary_loop(raw);
     let closed = close_loop_edges(ordered, KIND_FILL_SURFACE)?;
@@ -221,79 +247,6 @@ pub(super) fn reverse_nurbs_curve(curve: &NurbsCurve3D) -> NurbsCurve3D {
     }
 }
 
-/// Close small endpoint gaps along an ordered boundary loop without disturbing exact curves.
-pub(super) fn close_loop_edges(
-    edges: Vec<BoundaryLoopEdge>,
-    label: &str,
-) -> Result<Vec<BoundaryLoopEdge>, DomainError> {
-    let n = edges.len();
-    if n < 3 {
-        return Ok(edges);
-    }
-    let starts = loop_corner_midpoints(&edges);
-    edges
-        .into_iter()
-        .enumerate()
-        .map(|(k, e)| close_single_edge(e, starts[k], starts[(k + 1) % n], label))
-        .collect()
-}
-
-fn close_single_edge(
-    mut edge: BoundaryLoopEdge,
-    start: [f64; 3],
-    end: [f64; 3],
-    label: &str,
-) -> Result<BoundaryLoopEdge, DomainError> {
-    let (curve, shifted) = blend_curve_endpoints(&edge.curve, start, end, label)?;
-    edge.curve = curve;
-    if shifted {
-        if let Some(adj) = edge.adjacent.as_mut() {
-            adj.geom_ref = None;
-        }
-        edge.geom_ref = None;
-    }
-    Ok(edge)
-}
-
-fn loop_corner_midpoints(edges: &[BoundaryLoopEdge]) -> Vec<[f64; 3]> {
-    let n = edges.len();
-    (0..n)
-        .map(|k| {
-            let prev_end = edges[(k + n - 1) % n].curve.eval(1.0);
-            vec3::lerp(prev_end, edges[k].curve.eval(0.0), 0.5)
-        })
-        .collect()
-}
-
-fn blend_curve_endpoints(
-    curve: &NurbsCurve3D,
-    target_start: [f64; 3],
-    target_end: [f64; 3],
-    label: &str,
-) -> Result<(NurbsCurve3D, bool), DomainError> {
-    let ds = vec3::sub(target_start, curve.eval(0.0));
-    let de = vec3::sub(target_end, curve.eval(1.0));
-    if vec3::norm(ds) <= COONS_CORNER_TOLERANCE && vec3::norm(de) <= COONS_CORNER_TOLERANCE {
-        return Ok((curve.clone(), false));
-    }
-    let pts = linear_shift_cvs(&curve.control_points, ds, de);
-    let (w, k) = (curve.weights.clone(), curve.knots.clone());
-    let blended =
-        NurbsCurve3D::from_explicit(curve.degree, pts, w, k).map_err(|e| wire_err(label, e))?;
-    Ok((blended, true))
-}
-
-fn linear_shift_cvs(cvs: &[[f64; 3]], ds: [f64; 3], de: [f64; 3]) -> Vec<[f64; 3]> {
-    let last = cvs.len().saturating_sub(1).max(1) as f64;
-    cvs.iter()
-        .enumerate()
-        .map(|(i, &p)| {
-            let t = (i as f64) / last;
-            vec3::add(p, vec3::add(vec3::scale(ds, 1.0 - t), vec3::scale(de, t)))
-        })
-        .collect()
-}
-
 /// Parse `features.add` for canonical `fitSurface`.
 pub(crate) fn wire_add_fit_surface(
     doc: &mut PartDocument,
@@ -319,6 +272,7 @@ fn fit_surface_mesh_op(
         mesh,
         iterations: deg,
         factor: f64::from(deg),
+        inputs: Default::default(),
     };
     let opts = MeshFeatureOptions {
         solid: false,
@@ -475,11 +429,16 @@ pub(crate) fn wire_add_surface_offset(
     let args: SurfaceOffset =
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_SURFACE_OFFSET, e))?;
     let distance = eval_length_expr(doc, &args.distance, "surfaceOffset.distance")?;
-    let resolved = selected_surfaces(doc, eval, p, 1, KIND_SURFACE_OFFSET)?.remove(0);
-    let op = SurfacingOperation::SurfaceOffset {
-        base_surface: resolved.patch,
-        distance,
-    };
-    let refs = single_body_refs(resolved.geom_ref);
-    finalize_with_refs(doc, KIND_SURFACE_OFFSET, op, refs)
+    let source = selected_surfaces(doc, eval, p, 1, KIND_SURFACE_OFFSET)?
+        .remove(0)
+        .geom_ref;
+    let source = source.ok_or_else(|| wire_err(KIND_SURFACE_OFFSET, "a referenced surface"))?;
+    let (snap, before) = (live_sources(doc, eval)?, doc.first_rolled_back());
+    let op = offset_operation(&snap, &source, before, distance);
+    let op = op.map_err(|e| wire_err(KIND_SURFACE_OFFSET, e))?;
+    finalize_with_refs(doc, KIND_SURFACE_OFFSET, op, single_body_refs(Some(source)))
 }
+
+#[cfg(test)]
+#[path = "surface_offset_tests.rs"]
+mod offset_tests;

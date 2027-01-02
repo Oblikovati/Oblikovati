@@ -183,22 +183,30 @@ fn add_submenu(mtm: MainThreadMarker, bar: &NSMenu, title: &str, submenu: Retain
 
 fn build_app_menu(mtm: MainThreadMarker, target: &AnyObject) -> Retained<NSMenu> {
     let menu = NSMenu::initWithTitle(mtm.alloc(), &NSString::from_str("Oblikovati"));
-    menu.addItem(&menu_item(
+    let none = NSEventModifierFlags::empty();
+    let updates = menu_item(
         mtm,
         "Check for Updates...",
         sel!(oblikovatiCheckForUpdates:),
         "",
         Some(target),
-        NSEventModifierFlags::empty(),
-    ));
+        none,
+    );
+    menu.addItem(&updates);
     menu.addItem(&NSMenuItem::separatorItem(mtm));
+    append_app_lifecycle_items(&menu, mtm, target);
+    menu
+}
+
+fn append_app_lifecycle_items(menu: &NSMenu, mtm: MainThreadMarker, target: &AnyObject) {
+    let cmd = NSEventModifierFlags::Command;
     menu.addItem(&menu_item(
         mtm,
         "Hide Oblikovati",
         sel!(hide:),
         "h",
         None,
-        NSEventModifierFlags::Command,
+        cmd,
     ));
     menu.addItem(&NSMenuItem::separatorItem(mtm));
     menu.addItem(&menu_item(
@@ -207,9 +215,8 @@ fn build_app_menu(mtm: MainThreadMarker, target: &AnyObject) -> Retained<NSMenu>
         sel!(oblikovatiQuit:),
         "q",
         Some(target),
-        NSEventModifierFlags::Command,
+        cmd,
     ));
-    menu
 }
 
 fn build_file_menu(mtm: MainThreadMarker, target: &AnyObject) -> Retained<NSMenu> {
@@ -296,16 +303,21 @@ fn menu_item(
     target: Option<&AnyObject>,
     modifiers: NSEventModifierFlags,
 ) -> Retained<NSMenuItem> {
-    // SAFETY: `initWithTitle:action:keyEquivalent:` is the designated NSMenuItem initializer,
-    // and `action` is a valid selector on either `target` or the AppKit responder chain.
+    let (title, key_eq) = (NSString::from_str(title), NSString::from_str(key));
+    // SAFETY: `initWithTitle:action:keyEquivalent:` is the designated NSMenuItem initializer.
     let item = unsafe {
-        NSMenuItem::initWithTitle_action_keyEquivalent(
-            mtm.alloc(),
-            &NSString::from_str(title),
-            Some(action),
-            &NSString::from_str(key),
-        )
+        NSMenuItem::initWithTitle_action_keyEquivalent(mtm.alloc(), &title, Some(action), &key_eq)
     };
+    configure_menu_item(&item, key, target, modifiers);
+    item
+}
+
+fn configure_menu_item(
+    item: &NSMenuItem,
+    key: &str,
+    target: Option<&AnyObject>,
+    modifiers: NSEventModifierFlags,
+) {
     if let Some(target) = target {
         // SAFETY: `target` is the retained `OblikovatiAppDelegate` living for the app lifetime.
         unsafe { item.setTarget(Some(target)) };
@@ -313,5 +325,4 @@ fn menu_item(
     if !key.is_empty() {
         item.setKeyEquivalentModifierMask(modifiers);
     }
-    item
 }

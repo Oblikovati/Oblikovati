@@ -10,8 +10,6 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         let expected = "SingleBody; a delete that keeps consumed bodies is not available";
         return Err(input.refuse("scope", expected));
     }
-    Ok(PanelRequest {
-        method: METHOD_BODY_DELETE,
-        body: json!({ "bodyIndex": input.body_index("bodies")? }),
-    })
+    let body = json!({ "bodyIndex": input.body_index("bodies")? });
+    Ok(PanelRequest::call(METHOD_BODY_DELETE, body))
 }

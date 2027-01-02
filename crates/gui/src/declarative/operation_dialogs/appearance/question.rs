@@ -16,20 +16,29 @@ pub(super) struct SaveQuestion {
 impl SaveQuestion {
     /// `name` is the appearance with open changes; it is empty when nothing waits.
     pub(super) fn draw(&mut self, ui: &Ui, name: &str, asked: &mut Vec<GuiAppearanceAction>) {
+        if let Some(answer) = self.draw_prompt(ui, name) {
+            asked.push(GuiAppearanceAction::AnswerSave(answer));
+        }
+    }
+
+    /// Draw the Save Edits modal for `name` (empty when closed) and return any chosen answer.
+    pub(super) fn draw_prompt(&mut self, ui: &Ui, name: &str) -> Option<GuiSaveAnswer> {
         if !name.is_empty() && !self.is_open {
             ui.open_popup(QUESTION);
         }
         self.is_open = !name.is_empty();
-        let Some(_question) = ui.modal_dialog(QUESTION) else {
-            return;
-        };
+        let _question = ui.modal_dialog(QUESTION)?;
         if !self.is_open {
-            return ui.close_current_popup();
+            ui.close_current_popup();
+            return None;
         }
         ui.plain_text(format!("Do you want to save the edits of \"{name}\"?"));
-        if let Some(answer) = answer(ui) {
-            asked.push(GuiAppearanceAction::AnswerSave(answer));
+        let chosen = answer(ui);
+        if chosen.is_some() {
+            ui.close_current_popup();
+            self.is_open = false;
         }
+        chosen
     }
 }
 

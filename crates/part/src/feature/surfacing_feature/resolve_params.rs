@@ -2,11 +2,20 @@
 //! Parametric expression evaluation and scalar application onto `SurfacingOperation`
 //! (#4248, #4249, #4251, #4252, #4253, #4261).
 
-use super::SurfacingOperation;
+use super::{SurfacingOperation, mesh_sizes::apply_mesh_size};
 use crate::parameter::ParameterCollection;
 use crate::quantity::{Dimension, Quantity};
+use crate::surfacing::fillets_blends::{FilletSize, SurfaceFilletMode, SurfaceFilletSpec};
 use crate::surfacing::primary_surfaces::{SkinCrownMode, SkinOptions};
 use std::collections::BTreeMap;
+
+/// The angle arguments of a square surface, in the order of its boundaries.
+const TANGENT_ANGLES: [&str; 4] = [
+    "c0TangentAngle",
+    "c1TangentAngle",
+    "d0TangentAngle",
+    "d1TangentAngle",
+];
 
 /// Evaluate `parameter_expressions` against `parameters` and apply each scalar onto `op`.
 ///
@@ -49,15 +58,19 @@ fn quantity_to_deg(qty: Quantity) -> f64 {
     }
 }
 
-fn apply_single_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity, scale: f64) {
+/// `false` when the operation has no size with this name.
+pub(super) fn apply_single_parameter(
+    op: &mut SurfacingOperation,
+    key: &str,
+    qty: Quantity,
+    scale: f64,
+) -> bool {
     let cm = quantity_to_cm(qty, scale);
-    if apply_primary_parameter(op, key, qty, cm) {
-        return;
-    }
-    if apply_blend_or_modify_parameter(op, key, qty, cm) {
-        return;
-    }
-    apply_primitive_parameter(op, key, cm);
+    apply_primary_parameter(op, key, qty, cm)
+        || apply_square_parameter(op, key, qty, cm)
+        || apply_blend_or_modify_parameter(op, key, qty, cm)
+        || apply_primitive_parameter(op, key, cm)
+        || apply_mesh_size(op, key, cm)
 }
 
 fn apply_skin_crown(options: &mut Option<SkinOptions>, qty: Quantity, cm: f64) {
@@ -69,14 +82,48 @@ fn apply_skin_crown(options: &mut Option<SkinOptions>, qty: Quantity, cm: f64) {
 }
 
 fn apply_primary_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity, cm: f64) -> bool {
-    match (op, key) {
-        (SurfacingOperation::Skin { options, .. }, "crown") => apply_skin_crown(options, qty, cm),
-        (SurfacingOperation::Rail { crown, .. }, "crown")
-        | (SurfacingOperation::Network { crown, .. }, "crown")
-        | (SurfacingOperation::Square { crown, .. }, "crown") => *crown = cm,
-        (SurfacingOperation::Revolve { angle_rad, .. }, "angle" | "angleRad") => {
-            *angle_rad = qty.value;
+    match (&mut *op, key) {
+        (SurfacingOperation::Skin { options, .. }, "crown" | "crownValue") => {
+            apply_skin_crown(options, qty, cm);
         }
+        (SurfacingOperation::Rail { crown, .. }, "crown")
+        | (SurfacingOperation::Network { crown, .. }, "crown") => *crown = cm,
+        (SurfacingOperation::Rail { shape, .. }, "rotation") => {
+            shape.single.rotation_rad = qty.value;
+        }
+        (SurfacingOperation::ContourSections { planes, .. }, _) => return planes.set_size(key, cm),
+        (SurfacingOperation::Revolve { .. }, _) => {
+            return apply_revolve_parameter(op, key, qty, cm);
+        }
+        _ => return false,
+    }
+    true
+}
+
+fn apply_square_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity, cm: f64) -> bool {
+    let SurfacingOperation::Square { crown, fill, .. } = op else {
+        return false;
+    };
+    let side = TANGENT_ANGLES.iter().position(|name| *name == key);
+    match side {
+        Some(side) => fill.tangent_angles[side] = qty.value,
+        None if key == "crown" => *crown = cm,
+        None => return false,
+    }
+    true
+}
+
+fn apply_revolve_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity, cm: f64) -> bool {
+    let SurfacingOperation::Revolve {
+        angle_rad, turn, ..
+    } = op
+    else {
+        return false;
+    };
+    match (key, turn) {
+        ("angle" | "angleRad", _) => *angle_rad = qty.value,
+        ("startAngle", Some(turn)) => turn.start_rad = qty.value,
+        ("pitch", Some(turn)) => turn.pitch = cm,
         _ => return false,
     }
     true
@@ -124,9 +171,54 @@ fn apply_flange_or_fillet_parameter(
         (SurfacingOperation::Flange { spec }, "angle" | "draftAngleDeg" | "draftAngle") => {
             spec.draft_angle_deg = quantity_to_deg(qty);
         }
-        (SurfacingOperation::SurfaceFillet { spec }, "radius") => spec.radius = cm,
         (SurfacingOperation::SurfaceFillet { spec }, "formFactor") => spec.form_factor = qty.value,
+        (SurfacingOperation::SurfaceFillet { spec }, _) => {
+            return apply_crown(spec, key, qty, cm) || apply_fillet_size(spec, key, cm);
+        }
         _ => return false,
+    }
+    true
+}
+
+fn apply_crown(spec: &mut SurfaceFilletSpec, key: &str, qty: Quantity, cm: f64) -> bool {
+    let is_crown = key == "crownValue";
+    if is_crown {
+        spec.crown.follow(qty.value, cm);
+    }
+    is_crown
+}
+
+/// Only the size that the fillet uses follows its parameter.
+fn apply_fillet_size(spec: &mut SurfaceFilletSpec, key: &str, cm: f64) -> bool {
+    let is_section_chord = spec.mode == SurfaceFilletMode::Chordal;
+    let is_used = match key {
+        "radius" => spec.size == FilletSize::Radius && spec.radius_law.is_none(),
+        "contactWidth" => spec.size == FilletSize::ContactWidth,
+        "chordalWidth" => {
+            let is_chord = [FilletSize::ChordalDistance, FilletSize::TangentLength];
+            is_section_chord || is_chord.contains(&spec.size)
+        }
+        _ => return apply_station_radius(spec, key, cm),
+    };
+    if is_used {
+        spec.radius = cm;
+    }
+    is_used
+}
+
+/// `key` is the place of a station in the arguments: `radiusStations/1/radius`.
+fn apply_station_radius(spec: &mut SurfaceFilletSpec, key: &str, cm: f64) -> bool {
+    let index = key
+        .strip_prefix("radiusStations/")
+        .and_then(|rest| rest.strip_suffix("/radius"))
+        .and_then(|index| index.parse().ok());
+    let law = spec.radius_law.as_mut();
+    let Some(radius) = index.and_then(|index| law?.station_radius_mut(index)) else {
+        return false;
+    };
+    *radius = cm;
+    if index == Some(0) {
+        spec.radius = cm;
     }
     true
 }
@@ -182,30 +274,33 @@ fn apply_extend_parameter(op: &mut SurfacingOperation, key: &str, qty: Quantity,
     true
 }
 
-fn apply_primitive_parameter(op: &mut SurfacingOperation, key: &str, cm: f64) {
+fn apply_primitive_parameter(op: &mut SurfacingOperation, key: &str, cm: f64) -> bool {
     if apply_radial_primitive_param(op, key, cm) {
-        return;
+        return true;
     }
     match (op, key) {
         (SurfacingOperation::PrimitivePlane { width, .. }, "width") => *width = cm,
-        (SurfacingOperation::PrimitivePlane { height, .. }, "height")
+        (SurfacingOperation::PrimitivePlane { height, .. }, "height" | "depth")
         | (SurfacingOperation::PrimitiveCylinder { height, .. }, "height")
         | (SurfacingOperation::PrimitiveCone { height, .. }, "height") => *height = cm,
         (SurfacingOperation::PrimitiveCube { size_x, .. }, "sizeX" | "width") => *size_x = cm,
         (SurfacingOperation::PrimitiveCube { size_y, .. }, "sizeY" | "depth") => *size_y = cm,
         (SurfacingOperation::PrimitiveCube { size_z, .. }, "sizeZ" | "height") => *size_z = cm,
-        _ => {}
+        _ => return false,
     }
+    true
 }
 
 fn apply_radial_primitive_param(op: &mut SurfacingOperation, key: &str, cm: f64) -> bool {
     match (op, key) {
         (SurfacingOperation::PrimitiveCylinder { radius, .. }, "radius")
         | (SurfacingOperation::PrimitiveSphere { radius, .. }, "radius") => *radius = cm,
-        (SurfacingOperation::PrimitiveCone { bottom_radius, .. }, "bottomRadius") => {
+        (SurfacingOperation::PrimitiveCone { bottom_radius, .. }, "bottomRadius" | "radius") => {
             *bottom_radius = cm;
         }
-        (SurfacingOperation::PrimitiveCone { top_radius, .. }, "topRadius") => *top_radius = cm,
+        (SurfacingOperation::PrimitiveCone { top_radius, .. }, "topRadius" | "secondRadius") => {
+            *top_radius = cm;
+        }
         (SurfacingOperation::PrimitiveTorus { major_radius, .. }, "majorRadius") => {
             *major_radius = cm;
         }

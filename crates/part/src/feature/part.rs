@@ -12,6 +12,8 @@ mod bend_part_evaluation;
 mod blend_evaluation;
 mod body_dependencies;
 mod body_lineage;
+mod body_outputs;
+mod body_placements;
 mod body_resolution;
 mod boundary_patch_evaluation;
 mod builders;
@@ -34,6 +36,7 @@ mod hole_evaluation;
 mod incremental;
 mod mark_evaluation;
 mod mirror_evaluation;
+mod mirror_evaluation_sources;
 mod mirror_solid_evaluation;
 mod move_body_evaluation;
 pub use checkpoints::PartReplayCheckpoints;
@@ -42,16 +45,22 @@ mod delete;
 mod error;
 pub use delete::DeleteBodyDefinition;
 mod evaluate;
+mod evaluate_dispatch;
+mod incremental_dirty;
 mod perf;
+mod projection_evaluation;
 pub use evaluate::{PartBlendKind, PartFeatureEvaluation, PartFeatureFailure};
 pub use perf::FeaturePerfRecord;
 mod extrusion_pattern;
+mod extrusion_pattern_sources;
+mod pattern_tool_mirror;
 mod pattern_tool_sources;
 mod pattern_trace;
 pub(crate) use pattern_trace::PatternTrace;
 mod prefix_replay;
 mod prism_multibody_replacement;
 mod prism_replacement;
+mod prism_surface_bounds;
 mod reads;
 mod replace_face_evaluation;
 mod resolver;
@@ -61,8 +70,10 @@ pub use prefix_replay::BorrowedPartReplay;
 mod checkpoint_suffix;
 mod mirror_surfacing;
 mod non_parametric_base_evaluation;
+mod renamed;
 mod replay_boundary;
 mod replay_observer;
+pub(crate) use replay_observer::feature_referenced_sketches;
 mod ruled_surface_evaluation;
 mod sculpt_evaluation;
 mod shell_evaluation;
@@ -75,10 +86,8 @@ mod surface_trim_evaluation;
 mod surfacing_evaluation;
 mod thicken_offset_evaluation;
 mod work_plane_evaluation;
-pub use super::work_plane::{
-    WorkPlaneProgramRecipe as PartFeatureProgramRecipe,
-    WorkPlaneProgramRecipeError as PartFeatureProgramRecipeError,
-};
+mod zero_transforms_evaluation;
+pub use super::work_plane::{PartFeatureProgramRecipe, PartFeatureProgramRecipeError};
 pub use error::PartFeatureProgramError;
 /// One owned datum or body input in the common ordered feature program.
 #[derive(Clone, Debug, PartialEq)]
@@ -112,6 +121,7 @@ pub enum PartFeatureDefinition {
     NonParametricBase(Box<super::non_parametric_base::NonParametricBaseDefinition>),
     Surfacing(Box<super::surfacing_feature::SurfacingFeatureDefinition>),
     RepairBodies(Box<super::repair_bodies::RepairBodiesDefinition>),
+    ZeroTransforms(Box<super::zero_transforms::ZeroTransformsDefinition>),
     Simplify(Box<super::simplify::SimplifyDefinition>),
     MoveBody(Box<super::move_body::MoveBodyDefinition>),
     Shell(Box<super::shell::ShellDefinition>),
@@ -153,7 +163,13 @@ pub enum PartFeatureDefinition {
 impl PartFeatureDefinition {
     /// Return the stable feature vocabulary reported by diagnostics; example: `definition.kind() == "extrude"`.
     pub fn kind(&self) -> &'static str {
-        match self {
+        self.sketch_or_body_kind()
+            .or_else(|| self.surface_or_pattern_kind())
+            .unwrap_or_else(|| self.datum_kind())
+    }
+
+    fn sketch_or_body_kind(&self) -> Option<&'static str> {
+        Some(match self {
             Self::SketchPrism(_) => "extrude",
             Self::SketchCoil(_) => "coil",
             Self::SketchEmboss(_) => "emboss",
@@ -168,6 +184,12 @@ impl PartFeatureDefinition {
             Self::DeleteBody(_) => "delete-body",
             Self::Chamfer(_) => "chamfer",
             Self::Fillet(_) => "fillet",
+            _ => return None,
+        })
+    }
+
+    fn surface_or_pattern_kind(&self) -> Option<&'static str> {
+        Some(match self {
             Self::Hole(_) => "hole",
             Self::Slot(_) => "slot",
             Self::Combine(_) => "combine",
@@ -181,6 +203,12 @@ impl PartFeatureDefinition {
             Self::Stitch(_) => "stitch",
             Self::Sculpt(_) => "sculpt",
             Self::Split(_) => "split",
+            _ => return self.surface_and_dressup_kind(),
+        })
+    }
+
+    fn surface_and_dressup_kind(&self) -> Option<&'static str> {
+        Some(match self {
             Self::SurfaceTrim(_) => "surface-trim",
             Self::Mark(_) => "mark",
             Self::Finish(_) => "finish",
@@ -192,8 +220,16 @@ impl PartFeatureDefinition {
             Self::BendPart(_) => "bend-part",
             Self::Freeform(_) => "freeform",
             Self::NonParametricBase(_) => "non-parametric-base",
+            Self::Surfacing(copy) if copy.is_instance() => "instance",
             Self::Surfacing(_) => "surfacing",
+            _ => return self.extra_body_kind(),
+        })
+    }
+
+    fn extra_body_kind(&self) -> Option<&'static str> {
+        Some(match self {
             Self::RepairBodies(_) => "repair-bodies",
+            Self::ZeroTransforms(_) => "zero-transforms",
             Self::Simplify(_) => "simplify",
             Self::MoveBody(_) => "move-body",
             Self::Shell(_) => "shell",
@@ -201,6 +237,12 @@ impl PartFeatureDefinition {
             Self::CircularPattern(_) => "circular-pattern",
             Self::RectangularPattern(_) => "rectangular-pattern",
             Self::SketchDrivenPattern(_) => "sketch-driven-pattern",
+            _ => return None,
+        })
+    }
+
+    fn datum_kind(&self) -> &'static str {
+        match self {
             Self::Axis(_) | Self::AxisThroughPoints(_) | Self::WorkAxis(_) => "work-axis",
             Self::Point(_) | Self::PointAtReference(_) | Self::WorkPoint(_) => "work-point",
             Self::Ucs(_) => "ucs",
@@ -210,56 +252,32 @@ impl PartFeatureDefinition {
 
     /// True when this feature must carry plain plane metadata instead of datum-plane flags.
     pub fn requires_plain_plane_metadata(&self) -> bool {
-        matches!(
-            self,
-            Self::SketchPrism(_)
-                | Self::SketchSweep(_)
-                | Self::SketchLoft(_)
-                | Self::SketchRevolve(_)
-                | Self::SketchCoil(_)
-                | Self::SketchEmboss(_)
-                | Self::SketchRib(_)
-                | Self::SketchDecal(_)
-                | Self::DerivedPart(_)
-                | Self::ImportedModel(_)
-                | Self::Unwrap(_)
-                | Self::DeleteBody(_)
-                | Self::Fillet(_)
-                | Self::Chamfer(_)
-                | Self::Hole(_)
-                | Self::Slot(_)
-                | Self::Combine(_)
-                | Self::CopyObject(_)
-                | Self::DirectEdit(_)
-                | Self::Draft(_)
-                | Self::Thread(_)
-                | Self::DeleteFace(_)
-                | Self::ReplaceFace(_)
-                | Self::ThickenOffset(_)
-                | Self::Stitch(_)
-                | Self::Sculpt(_)
-                | Self::Split(_)
-                | Self::SurfaceTrim(_)
-                | Self::Mark(_)
-                | Self::Finish(_)
-                | Self::IMate(_)
-                | Self::ExtendSurface(_)
-                | Self::BoundaryPatch(_)
-                | Self::RuledSurface(_)
-                | Self::FitMeshFace(_)
-                | Self::BendPart(_)
-                | Self::Freeform(_)
-                | Self::NonParametricBase(_)
-                | Self::Surfacing(_)
-                | Self::RepairBodies(_)
-                | Self::Simplify(_)
-                | Self::Shell(_)
-                | Self::MoveBody(_)
-                | Self::Mirror(_)
-                | Self::CircularPattern(_)
-                | Self::RectangularPattern(_)
-                | Self::SketchDrivenPattern(_)
-        )
+        self.sketch_or_body_kind().is_some() || self.surface_or_pattern_kind().is_some()
+    }
+
+    /// Resolve the `(origin, normal)` of a Mirror feature's reflection plane for viewport previews.
+    ///
+    /// # Example
+    /// `if let Some((origin, normal)) = def.mirror_plane_frame(&evaluated) { /* draw quad */ }`
+    pub fn mirror_plane_frame(
+        &self,
+        evaluated: &crate::eval::EvaluatedPart,
+    ) -> Option<([f64; 3], [f64; 3])> {
+        let Self::Mirror(mirror) = self else {
+            return None;
+        };
+        let recipe = mirror.recipe();
+        match recipe.plane_ref {
+            Some(super::mirror::MirrorPlaneRef::Origin(plane)) => Some(([0.0; 3], plane.normal())),
+            Some(super::mirror::MirrorPlaneRef::Custom { origin, normal }) => {
+                Some((origin, normal))
+            }
+            Some(super::mirror::MirrorPlaneRef::WorkPlane(id)) => {
+                let plane = evaluated.datum_plane(id).ok()?;
+                Some((plane.recipe().origin, plane.normal()))
+            }
+            None => Some((recipe.origin, recipe.normal)),
+        }
     }
 }
 impl super::AuthoredFeature<PartFeatureDefinition> {

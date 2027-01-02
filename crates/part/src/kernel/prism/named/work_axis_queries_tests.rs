@@ -58,3 +58,34 @@ fn circular_edge_and_cylindrical_face_resolve_exact_center_axes() {
     assert_eq!(revolved_count, 1);
     assert_eq!(planar_count, 2);
 }
+
+#[test]
+fn a_straight_spline_gives_its_line_and_a_bent_spline_gives_no_axis() {
+    let edge_of = |points: Vec<[f64; 3]>| -> Shape {
+        let curve = crate::surfacing::NurbsCurve3D::from_cvs(3, points, None).unwrap();
+        let model = curve.to_brep_body_model();
+        let (shape, _, _) =
+            crate::kernel::transient_brep::build_model_definition_shape(&model).unwrap();
+        Explorer::new(&shape, ShapeEnum::Edge, ShapeEnum::Shape)
+            .unwrap()
+            .current()
+            .to_shape()
+    };
+    let straight = edge_of(vec![
+        [0.0; 3],
+        [1.0, 0.0, 1.0],
+        [2.0, 0.0, 2.0],
+        [4.0, 0.0, 4.0],
+    ]);
+    let axis = analytic_edge_axis(&straight).unwrap().unwrap();
+    assert_eq!(axis.kind, AnalyticEdgeAxisKind::Straight);
+    let [x, y, z] = axis.line.direction();
+    assert!((x - z).abs() < 1e-9 && y.abs() < 1e-9, "{x} {y} {z}");
+    let bent = edge_of(vec![
+        [0.0; 3],
+        [1.0, 0.0, 1.0],
+        [2.0, 0.1, 2.0],
+        [4.0, 0.0, 4.0],
+    ]);
+    assert!(analytic_edge_axis(&bent).unwrap().is_none());
+}

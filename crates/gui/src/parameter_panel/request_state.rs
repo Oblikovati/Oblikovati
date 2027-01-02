@@ -96,12 +96,16 @@ macro_rules! impl_parameter_modal_methods {
                 }
             }
 
-            fn close(&mut self) {
+            pub(super) fn close(&mut self) {
                 self.target = None;
                 self.dock_state.set_open(false);
                 self.request.retire();
                 let $s_clr = self;
                 $clear_extra;
+            }
+
+            pub(super) fn is_shown(&self) -> bool {
+                self.target.is_some()
             }
 
             pub(super) fn acknowledge(
@@ -136,9 +140,7 @@ macro_rules! impl_parameter_modal_methods {
             }
 
             fn draw_body(&mut self, ui: &imgui::Ui, actions: &mut Vec<super::GuiParameterAction>) {
-                let Some(target) = self.target else {
-                    return;
-                };
+                let Some(target) = self.target else { return };
                 let _identity = super::parameter_controls_identity(
                     ui,
                     Some(target.document),
@@ -150,6 +152,14 @@ macro_rules! impl_parameter_modal_methods {
                     let $ui = ui;
                     $draw_fields;
                 }
+                self.draw_body_footer(ui, actions);
+            }
+
+            fn draw_body_footer(
+                &mut self,
+                ui: &imgui::Ui,
+                actions: &mut Vec<super::GuiParameterAction>,
+            ) {
                 if crate::widget_abi::button(ui, "OK", [0.; 2]) {
                     self.enqueue(actions);
                 }

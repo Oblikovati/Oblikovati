@@ -100,20 +100,16 @@ impl IpartNamingOptions {
         if self.member_name_increment == 0 {
             return Err("member_name_increment 0: expected positive increment".into());
         }
-        if self.part_number_digits == 0 || self.part_number_digits > 8 {
-            return Err(format!(
-                "part_number_digits {}: expected 1..=8",
-                self.part_number_digits
-            ));
-        }
-        if self.member_name_digits == 0 || self.member_name_digits > 8 {
-            return Err(format!(
-                "member_name_digits {}: expected 1..=8",
-                self.member_name_digits
-            ));
-        }
-        Ok(())
+        validate_digits("part_number_digits", self.part_number_digits)?;
+        validate_digits("member_name_digits", self.member_name_digits)
     }
+}
+
+fn validate_digits(field: &str, digits: u8) -> Result<(), String> {
+    if digits == 0 || digits > 8 {
+        return Err(format!("{field} {digits}: expected 1..=8"));
+    }
+    Ok(())
 }
 
 impl Default for IpartNamingOptions {
@@ -326,16 +322,26 @@ impl IpartFactory {
     /// Insert a new member row copying cell values from `source_member_id` (or the last member).
     /// Example: `let id = factory.insert_row(Some(1));`.
     pub fn insert_row(&mut self, source_member_id: Option<u64>) -> u64 {
-        let copied_values = source_member_id
+        let values = source_member_id
             .and_then(|id| self.members.iter().find(|member| member.id == id))
             .or_else(|| self.members.last())
             .map(|member| member.values.clone())
             .unwrap_or_default();
-        let row_index = self.members.len();
         let id = self.next_member_id.max(1);
         self.next_member_id = id.saturating_add(1);
-        let mut member_name = self.naming.format_member_name(row_index);
-        let mut suffix = row_index;
+        let (member_name, part_number) = self.next_unique_member_labels();
+        self.members.push(IpartMember {
+            id,
+            member_name,
+            part_number,
+            values,
+        });
+        id
+    }
+
+    fn next_unique_member_labels(&self) -> (String, String) {
+        let mut suffix = self.members.len();
+        let mut member_name = self.naming.format_member_name(suffix);
         while self
             .members
             .iter()
@@ -344,14 +350,7 @@ impl IpartFactory {
             suffix += 1;
             member_name = self.naming.format_member_name(suffix);
         }
-        let part_number = self.naming.format_part_number(suffix);
-        self.members.push(IpartMember {
-            id,
-            member_name,
-            part_number,
-            values: copied_values,
-        });
-        id
+        (member_name, self.naming.format_part_number(suffix))
     }
 
     /// Delete a member row when more than one member exists.

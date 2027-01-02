@@ -64,12 +64,58 @@ fn the_options_of_the_api_reach_the_colors_or_are_refused() {
             "bodyKeys, minValue",
         ),
         (json!({"mode": "minRadius"}), "minRadius"),
+        (
+            json!({"mode": "meanCurvature", "minValue": 3.5, "maxValue": 1.25}),
+            "[Some(3.5), Some(1.25)]",
+        ),
+        (
+            json!({"mode": "gaussianCurvature", "minValue": 2.0, "maxValue": 2.0}),
+            "[Some(2.0), Some(2.0)]",
+        ),
+        (
+            json!({"mode": "gaussianCurvature", "maxValue": 2.0}),
+            "[None, Some(2.0)]",
+        ),
     ] {
         let args = serde_json::to_vec(&args).unwrap();
         let mut picture = || Err("no picture".to_owned());
         let refused = rt.dispatch_wire(METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, &args, &mut picture);
         let cause = refused.unwrap_err().0;
         assert!(cause.contains(name), "{cause}");
+    }
+}
+
+fn shown_labels(rt: &mut Runtime) -> Vec<String> {
+    let mut output = rt.step_frame([1280, 800], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    for _ in 0..2 {
+        output = rt.step_frame([1280, 800], [1.0, 1.0], 1.0 / 60.0).unwrap();
+    }
+    let widgets = output.accessible_widgets.into_iter();
+    widgets.map(|widget| widget.label).collect()
+}
+
+#[test]
+fn a_curvature_map_with_a_range_has_a_legend_until_the_shading_ends() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let range = json!({"mode": "gaussianCurvature", "minValue": -0.5, "maxValue": 1.5});
+    call_wire(&mut rt, METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, range);
+    let shader = rt.surface_shader().unwrap();
+    assert_eq!(shader.curvature.value_range, Some([-0.5, 1.5]));
+    let legend = rt.shading_legend().unwrap();
+    assert_eq!((legend.spec.min, legend.spec.max), (-0.5, 1.5));
+    // At 3/8 of the range the blue light is a half. The view shows it as 188 of 255.
+    for (step, color) in [(0, [0, 0, 255]), (12, [0, 255, 188]), (32, [255, 0, 0])] {
+        let [red, green, blue, _] = legend.colors[step].map(|it| (it * 255.0).round() as u8);
+        assert_eq!([red, green, blue], color, "step {step}");
+    }
+    let title = "Gaussian Curvature [1/cm^2]".to_owned();
+    let labels = shown_labels(&mut rt);
+    assert!(labels.contains(&title), "{labels:?}");
+    for args in [json!({"mode": "gaussianCurvature"}), json!({"mode": "off"})] {
+        call_wire(&mut rt, METHOD_INSPECT_SET_DIAGNOSTIC_SHADING, args);
+        assert!(rt.shading_legend().is_none());
+        assert!(!shown_labels(&mut rt).contains(&title));
     }
 }
 
@@ -101,4 +147,26 @@ fn each_surface_command_opens_its_own_panel() {
         cause.contains("expected a selected sketch curve"),
         "{cause}"
     );
+}
+
+#[test]
+fn symmetry_show_zebra_activates_live_zebra_shader() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    assert!(rt.surface_shader().is_none());
+    call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_SYMMETRY_SET,
+        json!({"enabled": true, "workPlaneRef": "origin/plane/xz", "showZebra": true}),
+    );
+    assert_eq!(
+        rt.surface_shader().map(|it| it.mode),
+        Some(DiagnosticShaderMode::Zebra)
+    );
+    call_wire(
+        &mut rt,
+        oblikovati_api::wire::METHOD_SYMMETRY_SET,
+        json!({"enabled": false, "workPlaneRef": "origin/plane/xz", "showZebra": true}),
+    );
+    assert!(rt.surface_shader().is_none());
 }

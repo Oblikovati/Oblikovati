@@ -9,6 +9,7 @@ use crate::{
     guid::DocumentGuid,
     ids::{DocumentId, ParameterId},
     interest::DocumentInterests,
+    named_view::NamedViews,
     property::DocumentProperties,
     resource::DocumentResource,
 };
@@ -61,6 +62,8 @@ pub struct DocumentMetadata {
     pub attributes: DocumentAttributes,
     pub attachments: DocumentAttachments,
     pub interests: DocumentInterests,
+    /// The cameras that the user keeps under a name.
+    pub named_views: NamedViews,
     pub resources: BTreeMap<String, DocumentResource>,
 }
 
@@ -105,6 +108,7 @@ impl DocumentBase {
         }
     }
 
+    /// Return the document's session-scoped identifier.
     pub const fn id(&self) -> DocumentId {
         self.id
     }
@@ -122,39 +126,48 @@ impl DocumentBase {
         self.id = id;
     }
 
+    /// Return the document's persistent GUID, if one has been assigned.
     pub const fn guid(&self) -> Option<DocumentGuid> {
         self.guid
     }
 
+    /// Assign the document's persistent GUID.
     pub fn set_guid(&mut self, guid: DocumentGuid) {
         self.guid = Some(guid);
     }
 
+    /// Borrow the document's generic metadata.
     pub fn metadata(&self) -> &DocumentMetadata {
         &self.metadata
     }
 
+    /// Borrow the document's generic metadata mutably and mark the document dirty.
     pub fn metadata_mut(&mut self) -> &mut DocumentMetadata {
         self.dirty = true;
         &mut self.metadata
     }
 
+    /// Report whether the document has unsaved modifications.
     pub const fn is_dirty(&self) -> bool {
         self.dirty
     }
 
+    /// Mark the document as having unsaved modifications.
     pub fn mark_dirty(&mut self) {
         self.dirty = true;
     }
 
+    /// Clear the document's unsaved-modifications flag.
     pub fn mark_clean(&mut self) {
         self.dirty = false;
     }
 
+    /// Borrow the monotonic recipe ID allocator for this document.
     pub fn reservations(&self) -> &RecipeIdAllocator {
         &self.reservations
     }
 
+    /// Borrow the monotonic recipe ID allocator mutably.
     pub fn reservations_mut(&mut self) -> &mut RecipeIdAllocator {
         &mut self.reservations
     }
@@ -166,6 +179,14 @@ pub trait Document: Clone + Sized {
     fn base(&self) -> &DocumentBase;
     fn base_mut(&mut self) -> &mut DocumentBase;
     fn on_parameters_changed(&mut self, changed: &[ParameterId]) -> Result<(), DomainError>;
+
+    /// Keep the names and numbers that `live` already gave, when the history puts this snapshot
+    /// in its place. The recipe ids of [`DocumentBase`] are kept already; a document with more
+    /// reservations adds them here.
+    ///
+    /// # Example
+    /// `snapshot.keep_reservations_of(&live);`
+    fn keep_reservations_of(&mut self, _live: &Self) {}
 }
 
 /// Opaque identifier of a named rollback checkpoint inside [`EditHistory`].
@@ -201,20 +222,58 @@ impl<D: Document> EditHistory<D> {
         }
     }
 
+    /// Borrow the current document snapshot.
     pub fn current(&self) -> &D {
         &self.current
     }
 
+    /// Return the monotonically increasing committed edit generation.
     pub const fn generation(&self) -> u64 {
         self.generation
     }
 
+    /// Change how many transactions can be undone. The oldest ones go away first.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{Document, EditHistory};
+    /// fn keep_ten<D: Document>(history: &mut EditHistory<D>) {
+    ///     history.set_max_depth(10);
+    ///     assert!(history.undo_count() <= 10);
+    /// }
+    /// ```
+    pub fn set_max_depth(&mut self, max_depth: usize) {
+        self.max_depth = max_depth.max(1);
+        self.drop_oldest();
+    }
+
+    /// The number of committed transactions that can be undone.
+    pub fn undo_count(&self) -> usize {
+        self.undo_stack.len()
+    }
+
+    /// Report whether at least one committed transaction can be undone.
     pub fn can_undo(&self) -> bool {
         !self.undo_stack.is_empty()
     }
 
+    /// Report whether at least one undone transaction can be redone.
     pub fn can_redo(&self) -> bool {
         !self.redo_stack.is_empty()
+    }
+
+    /// Drop the undone transactions, because the user started different work after the undo.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::{Document, EditHistory};
+    /// fn start_other_work<D: Document>(history: &mut EditHistory<D>) {
+    ///     history.forget_redo();
+    ///     assert!(!history.can_redo());
+    /// }
+    /// ```
+    pub fn forget_redo(&mut self) {
+        self.redo_stack.clear();
     }
 
     /// Begin a mutable edit transaction; nested transactions are refused explicitly.
@@ -332,10 +391,13 @@ impl<D: Document> EditHistory<D> {
     }
 
     fn push_undo(&mut self, snapshot: D) {
-        if self.undo_stack.len() == self.max_depth {
-            self.undo_stack.remove(0);
-        }
         self.undo_stack.push(snapshot);
+        self.drop_oldest();
+    }
+
+    fn drop_oldest(&mut self) {
+        let extra = self.undo_stack.len().saturating_sub(self.max_depth);
+        self.undo_stack.drain(..extra);
     }
 
     fn ensure_no_open_transaction(&self, op: &'static str) -> Result<(), DomainError> {
@@ -355,4 +417,5 @@ fn preserve_high_water<D: Document>(live: &D, target: &mut D) {
     let max_hw = live_hw.max(target_hw);
     *target.base_mut().reservations_mut() =
         RecipeIdAllocator::restore(Some(max_hw), &[]).expect("high-water mark restores cleanly");
+    target.keep_reservations_of(live);
 }

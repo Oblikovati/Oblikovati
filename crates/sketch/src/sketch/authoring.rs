@@ -43,6 +43,7 @@ pub enum SketchPrimitiveCreation {
     },
 }
 impl SketchPrimitiveCreation {
+    /// Return the defining point inputs required to create this sketch primitive.
     pub fn defining_points(&self) -> Vec<SketchPointInput> {
         match self {
             Self::Line { endpoints, .. } => endpoints.to_vec(),
@@ -53,6 +54,7 @@ impl SketchPrimitiveCreation {
             Self::Spline { points, .. } => points.clone(),
         }
     }
+    /// Validate defining points and curve-specific parameters against `geometry`.
     pub fn validate(&self, geometry: &Sketch2D) -> Result<(), SketchError> {
         self.validate_defining_points(geometry)?;
         self.validate_curve_inputs()
@@ -83,6 +85,7 @@ impl SketchPrimitiveCreation {
         }
         Ok(())
     }
+    /// Append the created curve entity and its construction/centerline flags to `geometry`.
     pub fn append_curve(
         &self,
         geometry: &mut Sketch2D,
@@ -103,25 +106,44 @@ impl SketchPrimitiveCreation {
         points: &[SketchEntityId],
     ) -> Result<(), SketchError> {
         match self {
-            Self::Line { .. } => geometry.add_line(id, [points[0], points[1]])?,
+            Self::Line { .. } => geometry.add_line(id, [points[0], points[1]]),
+            Self::Circle { radius, .. } => geometry.add_circle(id, points[0], *radius),
+            _ => self.append_curved_geometry(geometry, id, points),
+        }
+    }
+
+    fn append_curved_geometry(
+        &self,
+        geometry: &mut Sketch2D,
+        id: SketchEntityId,
+        points: &[SketchEntityId],
+    ) -> Result<(), SketchError> {
+        match self {
             Self::Ellipse {
                 major_axis, radii, ..
-            } => geometry.add_ellipse(super::SketchEllipse2D::new(
-                id,
-                points[0],
-                *major_axis,
-                *radii,
-            )?)?,
-            Self::Circle { radius, .. } => geometry.add_circle(id, points[0], *radius)?,
+            } => append_ellipse(geometry, id, points[0], *major_axis, *radii),
             Self::Arc {
                 counter_clockwise, ..
-            } => geometry.add_arc(id, points[0], [points[1], points[2]], *counter_clockwise)?,
+            } => geometry.add_arc(id, points[0], [points[1], points[2]], *counter_clockwise),
             Self::Spline { kind, closed, .. } => {
-                geometry.add_spline(SketchSpline2D::new(id, points.to_vec(), *closed, *kind)?)?
+                geometry.add_spline(SketchSpline2D::new(id, points.to_vec(), *closed, *kind)?)
             }
+            _ => Ok(()),
         }
-        Ok(())
     }
+}
+
+fn append_ellipse(
+    geometry: &mut Sketch2D,
+    id: SketchEntityId,
+    center: SketchEntityId,
+    major_axis: [f64; 2],
+    radii: [f64; 2],
+) -> Result<(), SketchError> {
+    geometry.add_ellipse(super::SketchEllipse2D::new(id, center, major_axis, radii)?)
+}
+
+impl SketchPrimitiveCreation {
     fn construction(&self) -> bool {
         match self {
             Self::Line { construction, .. }

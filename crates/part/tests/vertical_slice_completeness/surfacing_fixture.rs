@@ -2,7 +2,7 @@
 //! Surfacing vertical-slice fixtures for `vertical_slice_completeness` covering all 23
 //! contracted `oblikovati_api::wire::featureargs::KIND_*` surfacing operations.
 
-use crate::slice_fixture::PartFixture;
+use crate::{mesh_sample::SAMPLE_ASCII_STL, slice_fixture::PartFixture};
 use oblikovati_api::wire::{
     BodyListResult, EditFeatureArgs, METHOD_BODY_LIST, ScalarEdit,
     featureargs::{
@@ -14,39 +14,6 @@ use oblikovati_api::wire::{
 };
 use oblikovati_part::{PartFeatureKind, PartFeatureSlice};
 use serde::Serialize;
-
-const SAMPLE_ASCII_STL: &str = "\
-solid tetra
-  facet normal 0 0 -1
-    outer loop
-      vertex 0 0 0
-      vertex 0 4 0
-      vertex 4 0 0
-    endloop
-  endfacet
-  facet normal 0 -1 0
-    outer loop
-      vertex 0 0 0
-      vertex 4 0 0
-      vertex 0 0 4
-    endloop
-  endfacet
-  facet normal 1 1 1
-    outer loop
-      vertex 4 0 0
-      vertex 0 4 0
-      vertex 0 0 4
-    endloop
-  endfacet
-  facet normal -1 0 0
-    outer loop
-      vertex 0 4 0
-      vertex 0 0 0
-      vertex 0 0 4
-    endloop
-  endfacet
-endsolid tetra
-";
 
 const SURFACING_EDIT_SCALARS: &[(PartFeatureKind, &str)] = &[
     (PartFeatureKind::BoundaryPatch, "2.0"),
@@ -134,6 +101,7 @@ impl PartFixture {
             size_y: "4 cm".into(),
             size_z: "3 cm".into(),
             level: 2,
+            ..Default::default()
         })
     }
 
@@ -142,6 +110,7 @@ impl PartFixture {
             size_x: "7 cm".into(),
             size_y: "5 cm".into(),
             level: 2,
+            ..Default::default()
         })
     }
 
@@ -149,6 +118,7 @@ impl PartFixture {
         self.add_dto(&FreeformQuadBall {
             radius: "4 cm".into(),
             level: 2,
+            ..Default::default()
         })
     }
 
@@ -193,7 +163,7 @@ impl PartFixture {
                 make_row(4.0),
                 make_row(6.0),
             ]),
-            v_curves: None,
+            ..Default::default()
         })
     }
 
@@ -213,7 +183,7 @@ impl PartFixture {
                 make_row(4.0),
                 make_row(6.0),
             ]),
-            v_curves: None,
+            ..Default::default()
         })
     }
 
@@ -245,6 +215,7 @@ impl PartFixture {
         self.add_dto(&FillSurface {
             continuity: "g1".into(),
             sides: 4,
+            ..Default::default()
         })
     }
 
@@ -264,6 +235,7 @@ impl PartFixture {
             degree: 3,
             nu: 4,
             nv: 4,
+            ..Default::default()
         })
     }
 
@@ -273,6 +245,7 @@ impl PartFixture {
         self.add_dto(&BridgeSurface {
             continuity_a: "g2".into(),
             continuity_b: "g2".into(),
+            ..Default::default()
         })
     }
 
@@ -280,6 +253,7 @@ impl PartFixture {
         let _ = self.create_network_surface(0.0, 0.0);
         self.add_dto(&SurfaceOffset {
             distance: "1.0 cm".into(),
+            ..Default::default()
         })
     }
 
@@ -345,6 +319,7 @@ impl PartFixture {
             modify_mode: "project".into(),
             tangent_scale: "1.0".into(),
             curvature_scale: "1.0".into(),
+            ..Default::default()
         })
     }
 
@@ -456,6 +431,7 @@ impl PartFixture {
             range_min: "0.0".into(),
             range_max: "1.0".into(),
             lattice_counts: [0, 0, 0],
+            ..Default::default()
         })
     }
 
@@ -474,6 +450,7 @@ impl PartFixture {
             size_x: "4 cm".into(),
             size_y: "4 cm".into(),
             level: 1,
+            ..Default::default()
         };
         let _ = self.add_dto(&plane);
         let _ = self.add_dto(&plane);

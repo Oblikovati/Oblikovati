@@ -59,11 +59,13 @@ fn recipe_round_trips_for_all_primary_operations() {
         },
         SurfacingOperation::Rail {
             profile: NurbsCurve3D::line([0.0, 0.0, 0.0], [0.0, 2.0, 0.0]),
+            more_profiles: Vec::new(),
             rail_1: NurbsCurve3D::line([0.0, 0.0, 0.0], [5.0, 0.0, 0.0]),
             rail_2: None,
             crown: 0.0,
             continuity: None,
             parallel: false,
+            shape: Default::default(),
         },
         SurfacingOperation::Square {
             c0: NurbsCurve3D::line([0.0, 0.0, 0.0], [2.0, 0.0, 0.0]),
@@ -72,12 +74,14 @@ fn recipe_round_trips_for_all_primary_operations() {
             d1: NurbsCurve3D::line([2.0, 0.0, 0.0], [2.0, 2.0, 0.0]),
             crown: 0.0,
             boundary_continuity: None,
+            fill: Default::default(),
         },
         SurfacingOperation::Revolve {
             profile: NurbsCurve3D::line([2.0, 0.0, 0.0], [2.0, 0.0, 3.0]),
             axis_origin: [0.0, 0.0, 0.0],
             axis_dir: [0.0, 0.0, 1.0],
             angle_rad: std::f64::consts::PI,
+            turn: None,
         },
         SurfacingOperation::PrimitivePlane {
             origin: [0.0, 0.0, 0.0],
@@ -104,6 +108,7 @@ fn recipe_round_trips_for_all_primary_operations() {
             degree: None,
             spans: None,
             sweep: None,
+            no_poles: false,
         },
         SurfacingOperation::PrimitiveCone {
             origin: [0.0, 0.0, 0.0],
@@ -134,12 +139,18 @@ fn recipe_round_trips_for_all_primary_operations() {
             spans: None,
         },
         SurfacingOperation::SetPlanar {
-            boundary: crate::surfacing::keypoint_circle([0.0; 3], [0.0, 0.0, 1.0], 2.0)
-                .expect("circle"),
+            boundary: crate::surfacing::keypoint_curves::keypoint_circle(
+                [0.0; 3],
+                [0.0, 0.0, 1.0],
+                2.0,
+            )
+            .expect("circle"),
+            more_loops: Vec::new(),
             planarity_tol: 1e-4,
         },
         SurfacingOperation::SurfaceOffset {
             base_surface: base_plane(),
+            base_body: None,
             distance: 1.25,
         },
         SurfacingOperation::FreeformBlend {
@@ -179,6 +190,7 @@ fn recipe_round_trips_for_all_primary_operations() {
                 length: 2.0,
                 crown: 0.0,
                 flip: false,
+                iso_at: None,
             }),
         },
     ];
@@ -202,11 +214,16 @@ fn recipe_round_trips_for_step7b_remaining_surfacing_operations() {
     let ops = vec![
         SurfacingOperation::SurfaceFillet {
             spec: Box::new(SurfaceFilletSpec {
+                contact: None,
                 surface_a: sa,
                 surface_b: sb,
                 mode: SurfaceFilletMode::Circular,
                 radius: 1.0,
                 radius_law: None,
+                size: Default::default(),
+                curvature_side: Default::default(),
+                crown: Default::default(),
+                spans: Default::default(),
                 form_factor: 1.0,
                 continuity: ContinuityOrder::G1Tangent,
                 trim_type: FilletTrimType::Automatic,
@@ -308,6 +325,9 @@ fn recipe_rejects_unknown_fields_and_invalid_version() {
 
     let bad_version = SurfacingFeatureRecipe {
         tool: String::new(),
+        keeps_source: false,
+        detach: None,
+        attach: None,
         version: 2,
         operation: SurfacingOperation::PrimitiveSphere {
             center: [0.0; 3],
@@ -315,6 +335,7 @@ fn recipe_rejects_unknown_fields_and_invalid_version() {
             degree: None,
             spans: None,
             sweep: None,
+            no_poles: false,
         },
         input_refs: SurfacingInputRefs::default(),
         curve_edit_recipe: None,
@@ -336,6 +357,7 @@ fn invalid_geometry_is_rejected_at_construction() {
         degree: None,
         spans: None,
         sweep: None,
+        no_poles: false,
     })
     .unwrap_err();
     assert!(err.contains("surfacing feature validation"));

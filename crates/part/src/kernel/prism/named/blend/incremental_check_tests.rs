@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use martensite_tkbo::brep_algo_api::BRepAlgoAPICut;
+use martensite_tkmath::gp::Point3;
 use martensite_tkprim::brep_prim_api::{BRepPrimAPIMakeBox, BRepPrimAPIMakeCylinder};
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 
@@ -50,5 +51,9 @@ fn incremental_per_face_volume_matches_full_analytic_properties() {
             full_cut.centroid[i]
         );
     }
-    validate_boolean_geometry(&target_snapshot, &cut_shape, "cut geom").expect("valid cut");
+    for is_target_checked in [true, false] {
+        let checked =
+            validate_boolean_geometry(&target_snapshot, &cut_shape, is_target_checked, "cut geom");
+        checked.expect("valid cut");
+    }
 }

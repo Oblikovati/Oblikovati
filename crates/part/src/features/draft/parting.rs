@@ -42,13 +42,9 @@ fn parting_tool(
             ResolvedPlaneRef::WorkPlane(id) => DraftPartingTool::WorkPlane(id),
         });
     }
-    let refuse = |_| {
-        wire_err(
-            format!("{PARTING_PLANE} {raw:?}"),
-            "a plane or a planar face",
-        )
-    };
-    let face = decode_wire_ref(raw, PARTING_PLANE).map_err(refuse)?;
+    let subject = format!("{PARTING_PLANE} {raw:?}");
+    let face = decode_wire_ref(raw, PARTING_PLANE)
+        .map_err(|_| wire_err(subject, "a plane or a planar face"))?;
     ctx.face_normal(&face, PARTING_PLANE)?;
     Ok(DraftPartingTool::Face(face))
 }

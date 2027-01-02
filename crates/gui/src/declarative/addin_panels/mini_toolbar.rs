@@ -23,6 +23,15 @@ pub(super) fn draft_name(toolbar: &str) -> String {
     format!("toolbar/{toolbar}")
 }
 
+const TOOLBAR_FLAGS: WindowFlags = WindowFlags::from_bits_truncate(
+    WindowFlags::NO_TITLE_BAR.bits()
+        | WindowFlags::NO_DOCKING.bits()
+        | WindowFlags::NO_MOVE.bits()
+        | WindowFlags::NO_SAVED_SETTINGS.bits()
+        | WindowFlags::NO_FOCUS_ON_APPEARING.bits()
+        | WindowFlags::ALWAYS_AUTO_RESIZE.bits(),
+);
+
 /// Draw the toolbar with its corner at `place`.
 pub(super) fn draw(
     ui: &Ui,
@@ -31,26 +40,28 @@ pub(super) fn draw(
     drafts: &mut TextDrafts,
     out: &mut Vec<DeclarativeGuiEvent>,
 ) {
-    let flags = WindowFlags::NO_TITLE_BAR
-        | WindowFlags::NO_DOCKING
-        | WindowFlags::NO_MOVE
-        | WindowFlags::NO_SAVED_SETTINGS
-        | WindowFlags::NO_FOCUS_ON_APPEARING
-        | WindowFlags::ALWAYS_AUTO_RESIZE;
     let panel = draft_name(&spec.id);
     crate::widget_abi::window_position(ui, place, Condition::Always);
-    let window = ui.window(format!("##addin-{panel}")).flags(flags);
-    window.build(|| {
-        crate::accessibility::record_current_window(ui, Role::Toolbar, &spec.id);
-        let mut pen = PanelPen {
-            ui,
-            panel: &panel,
-            width: FIELD_WIDTH,
-            drafts,
-            out,
-        };
-        draw_contents(&mut pen, spec);
-    });
+    let window = ui.window(format!("##addin-{panel}")).flags(TOOLBAR_FLAGS);
+    window.build(|| draw_toolbar_window(ui, spec, &panel, drafts, out));
+}
+
+fn draw_toolbar_window(
+    ui: &Ui,
+    spec: &MiniToolbarSpec,
+    panel: &str,
+    drafts: &mut TextDrafts,
+    out: &mut Vec<DeclarativeGuiEvent>,
+) {
+    crate::accessibility::record_current_window(ui, Role::Toolbar, &spec.id);
+    let mut pen = PanelPen {
+        ui,
+        panel,
+        width: FIELD_WIDTH,
+        drafts,
+        out,
+    };
+    draw_contents(&mut pen, spec);
 }
 
 fn draw_contents(pen: &mut PanelPen, spec: &MiniToolbarSpec) {
@@ -121,16 +132,7 @@ fn field(pen: &mut PanelPen, control: &MiniToolbarControlSpec) -> Option<String>
 }
 
 pub(super) fn panel_control(control: &MiniToolbarControlSpec) -> PanelControlSpec {
-    let options = control.options.as_deref().unwrap_or_default();
-    let chosen = usize::try_from(control.selected).ok();
-    let chosen = chosen.and_then(|index| options.get(index));
-    let (kind, value) = match control.kind {
-        MINI_TOOLBAR_CHECKBOX => (PANEL_CHECK_BOX, control.checked.to_string()),
-        MINI_TOOLBAR_SLIDER => (PANEL_SLIDER, control.number.to_string()),
-        MINI_TOOLBAR_COMBO => (PANEL_DROPDOWN, chosen.cloned().unwrap_or_default()),
-        MINI_TOOLBAR_VALUE_EDITOR => (PANEL_VALUE_EDITOR, control.value.clone()),
-        _ => (PANEL_TEXT_BOX, control.value.clone()),
-    };
+    let (kind, value) = control_kind_value(control);
     PanelControlSpec {
         id: control.id.clone(),
         kind,
@@ -140,6 +142,22 @@ pub(super) fn panel_control(control: &MiniToolbarControlSpec) -> PanelControlSpe
         max: control.max,
         options: control.options.clone(),
         ..Default::default()
+    }
+}
+
+fn control_kind_value(
+    control: &MiniToolbarControlSpec,
+) -> (oblikovati_api::types::PanelControlKind, String) {
+    let options = control.options.as_deref().unwrap_or_default();
+    let chosen = usize::try_from(control.selected)
+        .ok()
+        .and_then(|i| options.get(i));
+    match control.kind {
+        MINI_TOOLBAR_CHECKBOX => (PANEL_CHECK_BOX, control.checked.to_string()),
+        MINI_TOOLBAR_SLIDER => (PANEL_SLIDER, control.number.to_string()),
+        MINI_TOOLBAR_COMBO => (PANEL_DROPDOWN, chosen.cloned().unwrap_or_default()),
+        MINI_TOOLBAR_VALUE_EDITOR => (PANEL_VALUE_EDITOR, control.value.clone()),
+        _ => (PANEL_TEXT_BOX, control.value.clone()),
     }
 }
 

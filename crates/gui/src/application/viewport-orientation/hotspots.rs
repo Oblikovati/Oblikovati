@@ -10,17 +10,7 @@ pub(super) struct CubeHit {
 
 impl CubeHit {
     pub(super) fn outline(&self) -> Vec<[f32; 2]> {
-        let mut edges = Vec::new();
-        for region in &self.regions {
-            for index in 0..4 {
-                let edge = [region[index], region[(index + 1) % 4]];
-                if let Some(shared) = edges.iter().position(|other| *other == [edge[1], edge[0]]) {
-                    edges.swap_remove(shared);
-                } else {
-                    edges.push(edge);
-                }
-            }
-        }
+        let mut edges = boundary_edges(&self.regions);
         let first = edges.swap_remove(0);
         let mut outline = Vec::with_capacity(edges.len() + 2);
         outline.extend(first);
@@ -35,6 +25,21 @@ impl CubeHit {
     }
 }
 
+fn boundary_edges(regions: &[[[f32; 2]; 4]]) -> Vec<[[f32; 2]; 2]> {
+    let mut edges = Vec::new();
+    for region in regions {
+        for index in 0..4 {
+            let edge = [region[index], region[(index + 1) % 4]];
+            if let Some(shared) = edges.iter().position(|other| *other == [edge[1], edge[0]]) {
+                edges.swap_remove(shared);
+            } else {
+                edges.push(edge);
+            }
+        }
+    }
+    edges
+}
+
 const BEVEL_BOUNDARY: f32 = 0.84;
 
 pub(super) fn cube_hit(
@@ -45,38 +50,58 @@ pub(super) fn cube_hit(
     origin: [f32; 2],
 ) -> Option<CubeHit> {
     let shown = faces.iter().find(|face| inside(point, &face.corners))?;
-    let [[rx, ry], [dx, dy]] = shown.label_basis(layout.half);
-    let [left, bottom] = shown.corners[0];
-    let [x, y] = [point[0] - left, point[1] - bottom];
-    let det = (rx * dy - ry * dx) * layout.half;
-    let across = (x * dy - y * dx) / det - 1.;
-    let down = (rx * y - ry * x) / det + 1.;
+    let (across, down) = face_local_coords(point, shown, layout.half);
     let face_on = shown.facing > FACE_ON;
     let boundary = if face_on { 0.6 } else { BEVEL_BOUNDARY };
-    let (horizontal, vertical) = (strip(across, boundary), strip(down, boundary));
-    let command = hit_command(shown.face, axes, face_on, horizontal, vertical);
-    let project_region = |face, horizontal, vertical| {
-        region(face, horizontal, vertical, boundary)
-            .map(|point| cube::project(point, axes, layout, origin))
-    };
-    let regions = if let GuiOrientCommand::Bevel(direction) = command {
-        let direction = direction.map(f32::from);
-        faces
-            .iter()
-            .filter(|shown| shown.facing <= FACE_ON && dot(direction, shown.face.normal()) == 1.)
-            .map(|shown| {
-                let face = shown.face;
-                project_region(
-                    face,
-                    dot(direction, face.reading()) as i8,
-                    -dot(direction, cross(face.normal(), face.reading())) as i8,
-                )
-            })
-            .collect()
-    } else {
-        vec![project_region(shown.face, horizontal, vertical)]
-    };
+    let (h, v) = (strip(across, boundary), strip(down, boundary));
+    let command = hit_command(shown.face, axes, face_on, h, v);
+    let hit = (shown.face, h, v, boundary);
+    let regions = hit_regions(faces, hit, command, (axes, layout, origin));
     Some(CubeHit { regions, command })
+}
+
+fn face_local_coords(point: [f32; 2], shown: &ShownFace, half: f32) -> (f32, f32) {
+    let [[rx, ry], [dx, dy]] = shown.label_basis(half);
+    let [left, bottom] = shown.corners[0];
+    let [x, y] = [point[0] - left, point[1] - bottom];
+    let det = (rx * dy - ry * dx) * half;
+    ((x * dy - y * dx) / det - 1., (rx * y - ry * x) / det + 1.)
+}
+
+fn hit_regions(
+    faces: &[ShownFace],
+    (face, h, v, boundary): (GuiCubeFace, i8, i8, f32),
+    command: GuiOrientCommand,
+    view: (&GuiViewAxes, &GuiOrientationLayout, [f32; 2]),
+) -> Vec<[[f32; 2]; 4]> {
+    let proj = |f, hh, vv| project_region(f, (hh, vv, boundary), view);
+    let GuiOrientCommand::Bevel(dir) = command else {
+        return vec![proj(face, h, v)];
+    };
+    let dir = dir.map(f32::from);
+    faces
+        .iter()
+        .filter(|s| s.facing <= FACE_ON && dot(dir, s.face.normal()) == 1.)
+        .map(|s| bevel_region(s.face, dir, &proj))
+        .collect()
+}
+
+fn project_region(
+    f: GuiCubeFace,
+    (hh, vv, boundary): (i8, i8, f32),
+    (axes, layout, origin): (&GuiViewAxes, &GuiOrientationLayout, [f32; 2]),
+) -> [[f32; 2]; 4] {
+    region(f, hh, vv, boundary).map(|p| cube::project(p, axes, layout, origin))
+}
+
+fn bevel_region(
+    f: GuiCubeFace,
+    dir: [f32; 3],
+    proj: &impl Fn(GuiCubeFace, i8, i8) -> [[f32; 2]; 4],
+) -> [[f32; 2]; 4] {
+    let u = dot(dir, f.reading()) as i8;
+    let v = -dot(dir, cross(f.normal(), f.reading())) as i8;
+    proj(f, u, v)
 }
 
 fn region(face: GuiCubeFace, horizontal: i8, vertical: i8, boundary: f32) -> [[f32; 3]; 4] {

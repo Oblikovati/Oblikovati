@@ -15,7 +15,7 @@ impl<F: DocumentFiles> Workspace<F> {
     ///
     /// An Assembly gives the face of a component: the point and the normal are in the frame of the
     /// assembly, the UV stays that of the face, and each key names the component first, as in
-    /// `occurrence/2/face:<key>` (#4378).
+    /// `occurrence/2/face:<key>` (#4378). A body on a reference layer is not picked (#4430).
     ///
     /// # Example
     /// ```
@@ -33,8 +33,48 @@ impl<F: DocumentFiles> Workspace<F> {
             return self.pick_component_surface(line, spans);
         }
         let id = self.active_part("a Part or an Assembly")?;
-        let (evaluated, part) = self.part_with_result(id)?;
+        let (evaluated, part) = self.state.pickable_part(id)?;
         Ok(evaluated.pick_surface(part, line, spans)?)
+    }
+
+    /// The different points of the active Part under a view line, the nearest one first. The
+    /// arguments are as in [`Self::pick_active_item`].
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// let line = [[0.0, 0.0, 10.0], [0.0, 0.0, -1.0]];
+    /// assert!(ws.points_at(line, &[], [0.1, 0.0]).is_err(), "no part is open");
+    /// ```
+    pub fn points_at(
+        &mut self,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Vec<String>, WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, part) = self.state.pickable_part(id)?;
+        Ok(evaluated.points_at(part, line, spans, aperture)?)
+    }
+
+    /// The reference of the isoparametric curve that is nearest to the place `hit` on a spline
+    /// surface of the active Part, or `None` for another surface (#4405).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_api::wire::ViewportPickedEvent;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.iso_curve_near(&ViewportPickedEvent::default()).is_err(), "no part is open");
+    /// ```
+    pub fn iso_curve_near(
+        &mut self,
+        hit: &ViewportPickedEvent,
+    ) -> Result<Option<String>, WorkspaceError> {
+        let id = self.picked_part()?;
+        let (evaluated, _) = self.part_with_result(id)?;
+        Ok(evaluated.iso_curve_near(hit)?)
     }
 
     /// Return the item of `kind` that the active Part shows at the cursor, in the text that a
@@ -81,23 +121,35 @@ impl<F: DocumentFiles> Workspace<F> {
         aperture: [f64; 2],
     ) -> Result<Option<String>, WorkspaceError> {
         if self.active_assembly().is_some() {
-            let spans = spans.to_vec();
-            return self.pick_component_item(
-                kind,
-                &ViewSight {
-                    line,
-                    spans,
-                    aperture,
-                },
-                other,
-            );
+            let sight = ViewSight {
+                line,
+                spans: spans.to_vec(),
+                aperture,
+            };
+            return self.pick_component_item(kind, &sight, other);
         }
+        self.pick_part_or_occurrence(kind, line, spans, aperture)
+    }
+
+    fn pick_part_or_occurrence(
+        &mut self,
+        kind: SelectorKind,
+        line: [[f64; 3]; 2],
+        spans: &[([f64; 2], bool)],
+        aperture: [f64; 2],
+    ) -> Result<Option<String>, WorkspaceError> {
         if kind == SelectorKind::Occurrence {
             return self.pick_occurrence(line, spans);
         }
+        // A plain click on a keypoint selects its curve.
+        let takes_keypoints = kind == SelectorKind::Vertex && self.repl().active_tool().is_some();
         let id = self.picked_part()?;
-        let (evaluated, part) = self.part_with_result(id)?;
-        Ok(evaluated.pick_item(part, kind, line, spans, aperture)?)
+        let (evaluated, part) = self.state.pickable_part(id)?;
+        let item = match takes_keypoints {
+            true => evaluated.pick_point_or_keypoint(part, line, spans, aperture),
+            false => evaluated.pick_item(part, kind, line, spans, aperture),
+        };
+        Ok(item?)
     }
 
     /// Return the item of `kind` at the cursor for a 3D sketch tool, and the position where the

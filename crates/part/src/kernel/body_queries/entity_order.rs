@@ -51,22 +51,33 @@ impl NamedSolid {
     ) -> Result<Vec<Option<Vec<u8>>>, String> {
         let mut entities = IndexedMapOfShape::default();
         let body = self.native_shape(history, document)?;
-        topexp::map_shapes_of_type(body, kind, &mut entities).map_err(|cause| cause.to_string())?;
+        topexp::map_shapes_of_type(body, kind, &mut entities).map_err(|c| c.to_string())?;
         let mut slots = vec![None; entities.extent()];
         for key in keys {
-            let entity = match kind {
-                ShapeEnum::Face => self.native_face(history, document, &key)?,
-                _ => self.native_edge(history, document, &key)?,
-            };
-            let position = entities.find_index(entity).checked_sub(1).ok_or_else(|| {
-                format!(
-                    "{kind:?} key {}: expected an entity of the body",
-                    hex_key(&key)
-                )
-            })?;
-            slots[position].get_or_insert(key);
+            let pos = self.entity_slot_index(history, document, kind, &key, &entities)?;
+            slots[pos].get_or_insert(key);
         }
         Ok(slots)
+    }
+
+    fn entity_slot_index(
+        &self,
+        history: &DocumentEditHistory,
+        document: DocumentGuid,
+        kind: ShapeEnum,
+        key: &[u8],
+        entities: &IndexedMapOfShape,
+    ) -> Result<usize, String> {
+        let entity = match kind {
+            ShapeEnum::Face => self.native_face(history, document, key)?,
+            _ => self.native_edge(history, document, key)?,
+        };
+        entities.find_index(entity).checked_sub(1).ok_or_else(|| {
+            format!(
+                "{kind:?} key {}: expected an entity of the body",
+                hex_key(key)
+            )
+        })
     }
 
     /// Give the named face with the orientation of its use in the body.

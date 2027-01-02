@@ -4,6 +4,8 @@ use super::*;
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 use crate::native::WindowHandle;
 
+type NewViewportParts = (u64, RenderView, ViewTarget, [u32; 2]);
+
 impl ViewportRuntime {
     /// Set Vulkan swapchain synchronization for native Linux windows.
     /// Example: `runtime.set_vertical_sync(false);` before opening a window.
@@ -177,15 +179,18 @@ impl ViewportRuntime {
         let layers = self.state.edge_layers.clone();
         let render = RenderView::new(&self.state.driver, &target.window(), extent, layers)?;
         self.state.next_view.set(next);
-        Ok(Viewport {
-            render: Some(render),
-            target: Some(target),
+        Ok(self.new_viewport((id, render, target, extent)))
+    }
+    fn new_viewport(&self, parts: NewViewportParts) -> Viewport {
+        Viewport {
+            render: Some(parts.1),
+            target: Some(parts.2),
             _runtime: self.state.clone(),
-            id,
+            id: parts.0,
             scene: 0,
             camera: 0,
             surface: 0,
-            extent,
+            extent: parts.3,
             completed: None,
             overlay: 0,
             gui_surface: None,
@@ -194,11 +199,18 @@ impl ViewportRuntime {
             projection_cache: RefCell::new(projection_cache::ProjectionCache::default()),
             #[cfg(target_os = "linux")]
             preview_rgb: Default::default(),
-        })
+        }
     }
     /// Name the selected device; example: `runtime.device_name()` for diagnostics.
     pub fn device_name(&self) -> String {
         self.state.driver.device_name()
+    }
+    /// Name the driver of the selected device with its version; `None` for a renderer without one.
+    /// Example: `runtime.driver_name()` for diagnostics.
+    pub fn driver_name(&self) -> Option<String> {
+        let found = self.state.driver.driver_identity()?;
+        let name = format!("{} {}", found.driver_name, found.driver_info);
+        Some(name.trim().to_owned())
     }
     /// Read complete kernel Vulkan validation observations; example: `runtime.validation_errors()?` after viewport acceptance.
     pub fn validation_errors(&self) -> Result<Vec<String>, String> {

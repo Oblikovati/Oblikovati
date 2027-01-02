@@ -1,6 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The kinds of Part features and datums that have a vertical slice.
-use super::registry::{datum_kind_from_def, solid_kind_from_def, spec_for};
+use super::{
+    definition_kind::{datum_kind_from_def, solid_kind_from_def},
+    registry::spec_for,
+};
 use super::{surfacing_slices, wire_kinds};
 use crate::feature::part::PartFeatureDefinition;
 use serde::{Deserialize, Serialize};
@@ -100,6 +103,36 @@ pub enum PartFeatureKind {
     EditMesh,
     FreeformFace,
     FreeformConvert,
+    Decal,
+    PlanarizeCurve,
+    ProjectCurve,
+    CurveFillet,
+    SubdivRevolve,
+    Detach,
+    FreeformThicken,
+    FreeformBridge,
+    FreeformMirror,
+    FreeformInsertEdge,
+    FreeformSubdivide,
+    FreeformWeldVertices,
+    FreeformMakeUniform,
+    Attach,
+    WorkPlaneFromGeometry,
+    WorkPointFromGeometry,
+    ContourSections,
+    CurveOnSurface,
+    SymmetricFillet,
+    ReverseSurfaceUv,
+    SymmetryPlaneAlign,
+    ZeroTransforms,
+    ObjectCopy,
+    ObjectMirror,
+    RebuildCurve,
+    AxisScale,
+    RotationalScale,
+    BreakJoin,
+    EditSubdiv,
+    PlaceTool,
 }
 
 impl PartFeatureKind {
@@ -197,6 +230,36 @@ impl PartFeatureKind {
         Self::EditMesh,
         Self::FreeformFace,
         Self::FreeformConvert,
+        Self::Decal,
+        Self::PlanarizeCurve,
+        Self::ProjectCurve,
+        Self::CurveFillet,
+        Self::SubdivRevolve,
+        Self::Detach,
+        Self::FreeformThicken,
+        Self::FreeformBridge,
+        Self::FreeformMirror,
+        Self::FreeformInsertEdge,
+        Self::FreeformSubdivide,
+        Self::FreeformWeldVertices,
+        Self::FreeformMakeUniform,
+        Self::Attach,
+        Self::WorkPlaneFromGeometry,
+        Self::WorkPointFromGeometry,
+        Self::ContourSections,
+        Self::CurveOnSurface,
+        Self::SymmetricFillet,
+        Self::ReverseSurfaceUv,
+        Self::SymmetryPlaneAlign,
+        Self::ZeroTransforms,
+        Self::ObjectCopy,
+        Self::ObjectMirror,
+        Self::RebuildCurve,
+        Self::AxisScale,
+        Self::RotationalScale,
+        Self::BreakJoin,
+        Self::EditSubdiv,
+        Self::PlaceTool,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).
@@ -234,26 +297,35 @@ impl PartFeatureKind {
     /// assert!(!PartFeatureKind::BoundaryPatch.is_datum());
     /// ```
     pub const fn is_datum(self) -> bool {
+        self.is_work_plane()
+            || matches!(
+                self,
+                Self::DeleteBody
+                    | Self::WorkAxisLine
+                    | Self::WorkAxisThroughPoints
+                    | Self::WorkAxisFromGeometry
+                    | Self::WorkPointCoordinates
+                    | Self::WorkPointAtReference
+                    | Self::WorkPointIntersection
+                    | Self::WorkPointFromGeometry
+            )
+    }
+
+    const fn is_work_plane(self) -> bool {
         matches!(
             self,
-            Self::DeleteBody
-                | Self::WorkPlaneOffset
+            Self::WorkPlaneOffset
                 | Self::WorkPlaneParallelThroughPoint
                 | Self::WorkPlaneThroughThreePoints
                 | Self::WorkPlaneLineThroughPoint
                 | Self::WorkPlaneNormalToAxis
                 | Self::WorkPlaneAtAngleAboutAxis
                 | Self::WorkPlaneThroughTwoAxes
-                | Self::WorkAxisLine
-                | Self::WorkAxisThroughPoints
-                | Self::WorkPointCoordinates
-                | Self::WorkPointAtReference
                 | Self::WorkPlaneMidplane
                 | Self::WorkPlaneTangent
                 | Self::WorkPlaneTwoEdges
                 | Self::WorkPlaneNormalToEdge
-                | Self::WorkAxisFromGeometry
-                | Self::WorkPointIntersection
+                | Self::WorkPlaneFromGeometry
         )
     }
 

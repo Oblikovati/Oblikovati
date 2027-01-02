@@ -19,7 +19,7 @@ pub mod web_host;
     test,
     any(target_os = "linux", target_os = "windows", target_os = "macos")
 ))]
-pub(crate) use oblikovati_gui::test_context_lease as test_context;
+pub(crate) mod test_context;
 
 pub use arguments::{HeadCommand, HeadOptions, HeadSummary, parse_arguments};
 #[cfg(any(unix, windows, target_arch = "wasm32"))]
@@ -37,16 +37,7 @@ const USAGE: &str = "usage: oblikovati [--frames N] [--] [FILE ...]\n       obli
 pub fn run(arguments: &[OsString], output: &mut dyn Write) -> Result<(), String> {
     match parse_arguments(arguments)? {
         HeadCommand::Help => write_output(output, USAGE),
-        HeadCommand::Version => {
-            let identity = oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)?;
-            write_output(
-                output,
-                &format!(
-                    "oblikovati {} (commit {})",
-                    identity.version, identity.application_commit
-                ),
-            )
-        }
+        HeadCommand::Version => write_version(output),
         HeadCommand::Window(options) => launch_documents(options, &[]),
         HeadCommand::OpenDocuments { options, documents } => launch_documents(options, &documents),
         HeadCommand::WireStdio { documents } => launch_wire_stdio(&documents),
@@ -56,6 +47,17 @@ pub fn run(arguments: &[OsString], output: &mut dyn Write) -> Result<(), String>
             documents,
         } => launch_automation_window(options, &listen, &documents),
     }
+}
+
+fn write_version(output: &mut dyn Write) -> Result<(), String> {
+    let id = oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)?;
+    write_output(
+        output,
+        &format!(
+            "oblikovati {} (commit {})",
+            id.version, id.application_commit
+        ),
+    )
 }
 
 #[cfg(any(unix, windows))]

@@ -226,9 +226,23 @@ fn decode_rgb_payload(extent: [u32; 2], text: &str) -> Result<SavedPicture, Pack
 
 fn decode_png_payload(extent: [u32; 2], text: &str) -> Result<SavedPicture, PackageCodecError> {
     let raw_png = decode_base64(SECTION, text)?;
+    let mut reader = open_png_reader(raw_png, extent)?;
+    let buf_size = checked_png_buf_size(&reader)?;
+    let mut buf = vec![0u8; buf_size];
+    let frame = reader
+        .next_frame(&mut buf)
+        .map_err(|err| PackageCodecError(format!("{SECTION} png decode: {err}")))?;
+    let rgb = convert_png_frame_to_rgb(&buf[..frame.buffer_size()], frame.color_type)?;
+    Ok(SavedPicture { extent, rgb })
+}
+
+fn open_png_reader(
+    raw_png: Vec<u8>,
+    extent: [u32; 2],
+) -> Result<png::Reader<Cursor<Vec<u8>>>, PackageCodecError> {
     let mut decoder = png::Decoder::new(Cursor::new(raw_png));
     decoder.set_transformations(png::Transformations::EXPAND | png::Transformations::STRIP_16);
-    let mut reader = decoder
+    let reader = decoder
         .read_info()
         .map_err(|err| PackageCodecError(format!("{SECTION} png header: {err}")))?;
     let info = reader.info();
@@ -238,6 +252,10 @@ fn decode_png_payload(extent: [u32; 2], text: &str) -> Result<SavedPicture, Pack
             info.width, info.height
         )));
     }
+    Ok(reader)
+}
+
+fn checked_png_buf_size(reader: &png::Reader<Cursor<Vec<u8>>>) -> Result<usize, PackageCodecError> {
     let buf_size = reader
         .output_buffer_size()
         .ok_or_else(|| PackageCodecError(format!("{SECTION} png: output size overflow")))?;
@@ -246,37 +264,38 @@ fn decode_png_payload(extent: [u32; 2], text: &str) -> Result<SavedPicture, Pack
             "{SECTION} png: decoded size {buf_size} exceeds limit"
         )));
     }
-    let mut buf = vec![0u8; buf_size];
-    let frame = reader
-        .next_frame(&mut buf)
-        .map_err(|err| PackageCodecError(format!("{SECTION} png decode: {err}")))?;
-    let rgb = convert_png_frame_to_rgb(&buf[..frame.buffer_size()], frame.color_type)?;
-    Ok(SavedPicture { extent, rgb })
+    Ok(buf_size)
 }
 
 fn convert_png_frame_to_rgb(
     bytes: &[u8],
     color_type: png::ColorType,
 ) -> Result<Vec<[u8; 3]>, PackageCodecError> {
-    match color_type {
-        png::ColorType::Rgb => Ok(bytes.as_chunks::<3>().0.to_vec()),
-        png::ColorType::Rgba => Ok(bytes
-            .as_chunks::<4>()
-            .0
-            .iter()
-            .map(|px| [px[0], px[1], px[2]])
-            .collect()),
-        png::ColorType::Grayscale => Ok(bytes.iter().map(|&g| [g, g, g]).collect()),
-        png::ColorType::GrayscaleAlpha => Ok(bytes
-            .as_chunks::<2>()
-            .0
-            .iter()
-            .map(|px| [px[0], px[0], px[0]])
-            .collect()),
-        other => Err(PackageCodecError(format!(
-            "{SECTION} png color type {other:?}: unsupported"
-        ))),
-    }
+    let rgb = match color_type {
+        png::ColorType::Rgb => bytes.as_chunks::<3>().0.to_vec(),
+        png::ColorType::Rgba => rgba_to_rgb(bytes),
+        png::ColorType::Grayscale => bytes.iter().map(|&g| [g, g, g]).collect(),
+        png::ColorType::GrayscaleAlpha => gray_alpha_to_rgb(bytes),
+        other => {
+            return Err(PackageCodecError(format!(
+                "{SECTION} png color type {other:?}: unsupported"
+            )));
+        }
+    };
+    Ok(rgb)
+}
+
+fn rgba_to_rgb(bytes: &[u8]) -> Vec<[u8; 3]> {
+    bytes
+        .as_chunks::<4>()
+        .0
+        .iter()
+        .map(|p| [p[0], p[1], p[2]])
+        .collect()
+}
+
+fn gray_alpha_to_rgb(bytes: &[u8]) -> Vec<[u8; 3]> {
+    bytes.as_chunks::<2>().0.iter().map(|p| [p[0]; 3]).collect()
 }
 
 fn write_rgb_png(extent: [u32; 2], rgb: &[u8], out: &mut Vec<u8>) -> Result<(), PackageCodecError> {

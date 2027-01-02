@@ -35,22 +35,12 @@ impl DrawingSheetRecipe {
             name: name.into(),
             size: SHEET_SIZE_A3,
             orientation: SHEET_LANDSCAPE,
-            width_mm: 0.,
-            height_mm: 0.,
             border: true,
-            border_h_zones: 0,
-            border_v_zones: 0,
             border_h_label: ALPHABETICAL_BORDER_LABEL,
             border_v_label: ALPHABETICAL_BORDER_LABEL,
             title_block: "Default".into(),
             title_block_at: BOTTOM_RIGHT_TITLE_BLOCK,
-            revision: String::new(),
-            size_preset: String::new(),
-            exclude_from_count: false,
-            exclude_from_printing: false,
-            views: Vec::new(),
-            annotations: Vec::new(),
-            sketches: Vec::new(),
+            ..Self::default()
         }
     }
     /// Return the human-readable sheet size label shown in Edit Sheet and the title block.
@@ -90,22 +80,8 @@ impl DrawingSheetRecipe {
         dimensions: [f64; 2],
     ) -> Result<Self, DrawingError> {
         let mut sheet = Self::a3_landscape(name);
-        sheet.size =
-            sheet_size::parse(if size.is_empty() { "custom" } else { size }).ok_or_else(|| {
-                DrawingError(format!(
-                    "sheet size {size:?}: expected a standard size or custom"
-                ))
-            })?;
-        sheet.orientation = sheet_orientation::parse(if orientation.is_empty() {
-            "portrait"
-        } else {
-            orientation
-        })
-        .ok_or_else(|| {
-            DrawingError(format!(
-                "sheet orientation {orientation:?}: expected portrait or landscape"
-            ))
-        })?;
+        sheet.size = parse_sheet_size(size)?;
+        sheet.orientation = parse_sheet_orientation(orientation)?;
         if sheet.size == SHEET_SIZE_CUSTOM {
             [sheet.width_mm, sheet.height_mm] = dimensions;
         }
@@ -208,4 +184,26 @@ impl DrawingSheetRecipe {
         }
         Ok(dimensions)
     }
+}
+
+fn parse_sheet_size(size: &str) -> Result<SheetSize, DrawingError> {
+    let token = if size.is_empty() { "custom" } else { size };
+    sheet_size::parse(token).ok_or_else(|| {
+        DrawingError(format!(
+            "sheet size {size:?}: expected a standard size or custom"
+        ))
+    })
+}
+
+fn parse_sheet_orientation(orientation: &str) -> Result<SheetOrientation, DrawingError> {
+    let token = if orientation.is_empty() {
+        "portrait"
+    } else {
+        orientation
+    };
+    sheet_orientation::parse(token).ok_or_else(|| {
+        DrawingError(format!(
+            "sheet orientation {orientation:?}: expected portrait or landscape"
+        ))
+    })
 }

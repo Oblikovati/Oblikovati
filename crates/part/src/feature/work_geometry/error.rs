@@ -35,23 +35,31 @@ impl Display for WorkGeometryError {
         use WorkGeometryError::*;
         match self {
             BodyReference(cause) => f.write_str(cause),
-            Angle(error) => Display::fmt(error, f),
             DisplayCorners(corners) => write_display_corners(*corners, f),
-            Frame(error) => Display::fmt(error, f),
-            Kind(error) => Display::fmt(error, f),
-            Coordinate(error) => Display::fmt(error, f),
-            Axis(error) => Display::fmt(error, f),
             NonPlane(definition) => write_non_plane(definition, f),
-            Sweep(cause) => Display::fmt(cause, f),
-            Prism(cause) => Display::fmt(cause, f),
-            Parameter(error) => Display::fmt(error, f),
             Unavailable { feature, expected } => write_unavailable(*feature, expected, f),
             Offset {
                 parameter,
                 quantity,
             } => write_offset(*parameter, *quantity, f),
             RecipeVersion(version) => write_recipe_version(*version, f),
+            other => fmt_inner_error(other, f),
         }
+    }
+}
+
+fn fmt_inner_error(err: &WorkGeometryError, f: &mut Formatter<'_>) -> std::fmt::Result {
+    use WorkGeometryError::*;
+    match err {
+        Angle(e) => Display::fmt(e, f),
+        Frame(e) => Display::fmt(e, f),
+        Kind(e) => Display::fmt(e, f),
+        Coordinate(e) => Display::fmt(e, f),
+        Axis(e) => Display::fmt(e, f),
+        Sweep(e) => Display::fmt(e, f),
+        Prism(e) => Display::fmt(e, f),
+        Parameter(e) => Display::fmt(e, f),
+        _ => unreachable!(),
     }
 }
 /// A typed kind decline names the selected feature and the expected current view.

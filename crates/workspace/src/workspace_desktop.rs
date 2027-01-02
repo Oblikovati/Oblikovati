@@ -6,16 +6,17 @@
 #[path = "workspace_desktop_helpers.rs"]
 mod helpers;
 
-use crate::workspace_face_mesh::{WorkspaceBrowserItem, WorkspaceFaceMesh};
+use crate::sketch_pictures::SketchPictureStore;
+use crate::workspace_face_mesh::{ResultNotes, WorkspaceBrowserItem, WorkspaceFaceMesh};
 use crate::{
-    project_file::decode_project,
     types::{CameraState, WorkspaceError},
     workspace::Workspace,
     workspace_catalog::start_slice_tool,
+    workspace_sketch_annotations::with_shown_sketch,
     workspace_state::WorkspaceState,
 };
-use helpers::{collect_part_browser_items, non_part_browser_items};
-pub(crate) use helpers::{collect_part_face_meshes, display_mesh_options};
+use helpers::non_part_browser_items;
+pub(crate) use helpers::{collect_part_browser_items, collect_part_face_meshes};
 use oblikovati_api::{
     types::{DisplayModeEnum, Environment},
     wire::{CommandInfo, CommandLineResult, SearchCommandsArgs, SubmitCommandLineArgs},
@@ -26,9 +27,9 @@ use oblikovati_command_core::{
     RouterContext, SketchOverlaySampler, ToolLaunchMode,
 };
 use oblikovati_foundation::{DocumentId, DocumentKind, FeatureId};
-use oblikovati_part::PartFeatureSlice;
+use oblikovati_part::{PartFeatureSlice, ShownLocator};
 use oblikovati_storage::DocumentFiles;
-use std::{path::Path, sync::Arc};
+use std::sync::Arc;
 
 type SketchStrokes = Option<Arc<dyn SketchOverlaySampler>>;
 type DisplaySnapshotPayload = (
@@ -52,6 +53,10 @@ pub struct WorkspaceDisplaySnapshot {
     pub browser_features: Vec<WorkspaceBrowserItem>,
     pub camera: CameraState,
     pub display_mode: DisplayModeEnum,
+    /// What the user must know of the feature that a preview shows.
+    pub result_notes: ResultNotes,
+    /// What a preview draws beside its feature. Nothing keeps it after the preview.
+    pub result_display: Option<ShownLocator>,
 }
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -97,6 +102,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// let _ = ws.escape_command_line();
     /// ```
     pub fn escape_command_line(&mut self) -> CommandLineResult {
+        self.leave_corner_tool();
         let ended = self.state.repl.escape();
         self.commit_finished_tool(ended)
     }
@@ -187,6 +193,9 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn active_display_snapshot(
         &mut self,
     ) -> Result<Option<WorkspaceDisplaySnapshot>, WorkspaceError> {
+        if let Some(document) = self.active_document_id() {
+            self.read_linked_pictures(document)?;
+        }
         self.state.active_display_snapshot()
     }
 
@@ -205,6 +214,7 @@ impl<F: DocumentFiles> Workspace<F> {
         let (camera, display_mode, _) = self.window_view(id)?;
         let (document, _) = self.state.window_place(id)?;
         let kind = self.state.require_document(document)?.kind();
+        self.read_linked_pictures(document)?;
         let payload = self.state.display_data_for_kind(document, kind)?;
         let mut shown = self.state.display_snapshot_with(document, payload)?;
         if self.active_document_id() != Some(document) {
@@ -214,19 +224,6 @@ impl<F: DocumentFiles> Workspace<F> {
         shown.camera = camera;
         shown.display_mode = display_mode;
         Ok(shown)
-    }
-
-    /// Load a `.opj` design project file from `self.files` and make it active on the workspace.
-    ///
-    /// # Example
-    /// ```no_run
-    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
-    /// let _ = ws.load_project_file(std::path::Path::new("project.opj"));
-    /// ```
-    pub fn load_project_file(&mut self, path: &Path) -> Result<(), WorkspaceError> {
-        let (canonical, bytes) = self.read_canonical(path)?;
-        self.state.project = decode_project(&canonical, &bytes)?;
-        Ok(())
     }
 
     /// Create or activate `state_name` on the active Part document and optionally suppress its latest feature.
@@ -374,25 +371,18 @@ impl WorkspaceState {
     fn display_snapshot_with(
         &mut self,
         id: DocumentId,
-        (faces, sketches, browser_features): DisplaySnapshotPayload,
+        payload: DisplaySnapshotPayload,
     ) -> Result<WorkspaceDisplaySnapshot, WorkspaceError> {
-        let (kind, title, generation) = {
-            let doc = self.require_document(id)?;
-            (doc.kind(), doc.display_name().to_owned(), doc.generation())
-        };
-        let surroundings = self.in_place_surroundings(display_mesh_options())?;
-        Ok(WorkspaceDisplaySnapshot {
-            document_id: id,
-            document_kind: kind,
-            title,
-            generation,
-            faces,
-            surroundings,
-            sketches,
-            browser_features,
-            camera: self.camera().clone(),
-            display_mode: self.display_mode(),
-        })
+        let doc = self.require_document(id)?;
+        let meta = (
+            id,
+            doc.kind(),
+            doc.display_name().to_owned(),
+            doc.generation(),
+        );
+        let surroundings = self.in_place_surroundings(self.display_detail())?;
+        let view = (surroundings, self.camera().clone(), self.display_mode());
+        Ok(build_display_snapshot(meta, payload, view))
     }
 
     /// The picture of an open assembly with the content of `copy`; the assembly does not change.
@@ -402,7 +392,7 @@ impl WorkspaceState {
         copy: &AssemblyDocument,
     ) -> Result<WorkspaceDisplaySnapshot, WorkspaceError> {
         let evaluated = self.dependencies.evaluate_assembly_copy(id, copy)?;
-        let faces = self.component_meshes(id, &evaluated, display_mesh_options())?;
+        let faces = self.component_meshes(id, &evaluated, self.display_detail())?;
         let browser = non_part_browser_items(self.documents.get(&id));
         let sketches = self.assembly_sketches(id)?;
         self.display_snapshot_with(id, (faces, sketches, browser))
@@ -427,22 +417,27 @@ impl WorkspaceState {
         &mut self,
         id: DocumentId,
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
+        let mut pictures = std::mem::take(&mut self.aux.sketch_pictures);
+        let shown = self.part_display_with(id, &mut pictures);
+        self.aux.sketch_pictures = pictures;
+        shown
+    }
+
+    fn part_display_with(
+        &mut self,
+        id: DocumentId,
+        pictures: &mut SketchPictureStore,
+    ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         let evaluated = self.evaluate_part(id)?;
-        let open = self.require_document(id)?;
-        let part = open.as_part().ok_or_else(|| {
-            WorkspaceError::Invalid(format!("document {}: expected a Part", id.raw()))
-        })?;
-        let part = part.document();
+        let part = self.require_part(id)?.document();
         let prefs = self.preferences();
-        let faces = helpers::collect_part_face_meshes_with_assets(
-            part,
-            &evaluated,
-            Some((&prefs.project_assets, &prefs.builtin_assets)),
-        )?;
-        let saved_name = open.path().and_then(std::path::Path::file_name);
-        let file_name = saved_name.map(|name| name.to_string_lossy().into_owned());
-        let file_name = file_name.unwrap_or_else(|| open.display_name().to_owned());
-        let sketches = evaluated.sketch_overlay_sampler(part, &file_name);
+        let assets = Some((&prefs.project_assets, &prefs.builtin_assets));
+        let (model, detail) = ((part, &*evaluated), self.display_detail());
+        let faces = helpers::collect_part_face_meshes_with_assets(model, assets, detail)?;
+        let file_name = display_file_name(self.require_document(id)?);
+        let shown = with_shown_sketch(part, self.sketch_view(id))?;
+        let strokes = evaluated.sketch_overlay_sampler(&shown, &file_name);
+        let sketches = pictures.with_sketch_images((&evaluated, &shown), strokes);
         let browser = collect_part_browser_items(part, &evaluated);
         Ok((faces, Some(sketches), browser))
     }
@@ -452,7 +447,7 @@ impl WorkspaceState {
         id: DocumentId,
     ) -> Result<DisplaySnapshotPayload, WorkspaceError> {
         let evaluated = self.evaluate_assembly(id)?;
-        let faces = self.component_meshes(id, &evaluated, display_mesh_options())?;
+        let faces = self.component_meshes(id, &evaluated, self.display_detail())?;
         let browser = non_part_browser_items(self.documents.get(&id));
         Ok((faces, self.assembly_sketches(id)?, browser))
     }
@@ -464,8 +459,38 @@ impl WorkspaceState {
             return Ok(None);
         }
         let name = self.require_document(id)?.display_name().to_owned();
+        let view = self.sketch_view(id);
         self.read_sketch_owner(id, |evaluated, part| {
-            Ok(Some(evaluated.sketch_overlay_sampler(part, &name)))
+            let shown = with_shown_sketch(part, view)?;
+            Ok(Some(evaluated.sketch_overlay_sampler(&shown, &name)))
         })
+    }
+}
+
+fn display_file_name(open: &crate::session::OpenDocument) -> String {
+    open.path()
+        .and_then(std::path::Path::file_name)
+        .map(|n| n.to_string_lossy().into_owned())
+        .unwrap_or_else(|| open.display_name().to_owned())
+}
+
+fn build_display_snapshot(
+    (document_id, document_kind, title, generation): (DocumentId, DocumentKind, String, u64),
+    (faces, sketches, browser_features): DisplaySnapshotPayload,
+    (surroundings, camera, display_mode): (Vec<[[f64; 3]; 3]>, CameraState, DisplayModeEnum),
+) -> WorkspaceDisplaySnapshot {
+    WorkspaceDisplaySnapshot {
+        document_id,
+        document_kind,
+        title,
+        generation,
+        faces,
+        surroundings,
+        sketches,
+        browser_features,
+        camera,
+        display_mode,
+        result_notes: ResultNotes::default(),
+        result_display: None,
     }
 }

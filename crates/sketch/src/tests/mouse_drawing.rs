@@ -4,8 +4,10 @@
 use super::shape_fixture::no_parameters;
 use crate::sketch::{
     LineRelation, PlanarConstraint, Sketch2D, SketchConstraintId, SketchEntityId as Id,
+    SketchSpline2D, SketchSplineKind,
 };
 use crate::{SketchKernelService, SketchToolKind as Kind, SketchToolSlice, SketchWireSession};
+use oblikovati_api::types::SPLINE_FIT_SMOOTH;
 use oblikovati_command_core::{
     CommandSlice, PanelValue, SketchRenderBatch, SketchRenderPlane, SketchRenderPrimitive, ToolPick,
 };
@@ -113,7 +115,12 @@ fn a_typed_length_keeps_its_size_in_the_aligned_direction() {
 
 #[test]
 fn a_line_is_parallel_or_perpendicular_to_a_near_line() {
-    let session = SketchWireSession::default();
+    let mut session = SketchWireSession::default();
+    session.set_inference_scope(
+        1,
+        oblikovati_api::types::INFERENCE_SCOPE_ALL_GEOMETRY,
+        Vec::new(),
+    );
     for (end, relation) in [
         ("*13.01,3.99", LineRelation::Parallel),
         ("*6.01,2.99", LineRelation::Perpendicular),
@@ -208,9 +215,8 @@ fn preview(kind: Kind, values: &Values, pick: ToolPick, sketch: &Sketch2D) -> Sk
     let id = command(kind);
     let session = SketchWireSession::default();
     let strokes = SketchKernelService::preview_click(
-        Some((id.as_str(), values)),
-        Some(&pick),
-        (&[], &[]),
+        (Some((id.as_str(), values)), Some(&pick)),
+        (&[], &[], &[]),
         (sketch, SketchRenderPlane::XY),
         &no_parameters(),
         (&session, 1),
@@ -257,6 +263,20 @@ fn a_tool_that_needs_more_points_shows_a_guide_line() {
         &Sketch2D::default(),
     );
     assert!(none.items.is_empty());
+}
+
+/// Spline-interpolation-02 and -17: after a click, the pointer is on the point of that click.
+#[test]
+fn a_spline_preview_does_not_use_the_last_point_two_times() {
+    let sketch = Sketch2D::default();
+    let shown = |clicks: &[&str], pointer| {
+        let pointer = ToolPick::Point2D(pointer);
+        paths(&preview(Kind::Spline, &points(clicks), pointer, &sketch))
+    };
+    assert!(shown(&["0,0"], [0., 0.]).is_empty());
+    let after_click = shown(&["0,0", "4,1"], [4., 1.]);
+    assert_eq!(after_click, shown(&["0,0"], [4., 1.]));
+    assert_eq!(after_click.len(), 1);
 }
 
 #[test]
@@ -306,9 +326,8 @@ fn the_cursor_shows_the_entity_and_the_selection_without_a_command() {
         role: "curve".into(),
     };
     let strokes = SketchKernelService::preview_click(
-        None,
-        Some(&pick),
-        (&[5], &[]),
+        (None, Some(&pick)),
+        (&[5], &[], &[]),
         (&sketch, SketchRenderPlane::XY),
         &no_parameters(),
         (&SketchWireSession::default(), 1),
@@ -338,9 +357,8 @@ fn a_selected_relation_of_an_ellipse_shows_its_axis() {
         .unwrap();
     for (chosen, expected) in [(vec![3], vec![vec![[1., 1.], [5., 1.]]]), (vec![], vec![])] {
         let strokes = SketchKernelService::preview_click(
-            None,
-            None,
-            (&[], &chosen),
+            (None, None),
+            (&[], &chosen, &[]),
             (&sketch, SketchRenderPlane::XY),
             &no_parameters(),
             (&SketchWireSession::default(), 1),
@@ -348,4 +366,133 @@ fn a_selected_relation_of_an_ellipse_shows_its_axis() {
         let batch = strokes.sample(0.01, &Default::default()).expect("strokes");
         assert_eq!(paths(&batch), expected);
     }
+}
+
+/// Constraint-glyph-hover: the geometry of the relation below the pointer is green, also when the
+/// relation is selected.
+#[test]
+fn a_pointed_out_curve_is_above_its_selection_color() {
+    let mut sketch = Sketch2D::default();
+    for (id, at) in [(1, [0., 0.]), (2, [2., 0.])] {
+        sketch.add_point(Id(id), at).unwrap();
+    }
+    sketch.add_line(Id(3), [Id(1), Id(2)]).unwrap();
+    let strokes = SketchKernelService::preview_click(
+        (None, None),
+        (&[3], &[], &[]),
+        (&sketch, SketchRenderPlane::XY),
+        &no_parameters(),
+        (&SketchWireSession::default(), 1),
+    );
+    let gone = 99;
+    let strokes =
+        SketchKernelService::point_out(strokes, SketchRenderPlane::XY, &sketch, &[3, gone]);
+    let palette = oblikovati_command_core::SketchOverlayPalette::default();
+    let batch = strokes.sample(0.01, &palette).expect("strokes");
+    let colors: Vec<_> = batch
+        .items
+        .iter()
+        .filter_map(|item| match &item.primitive {
+            SketchRenderPrimitive::Paths2D { color, .. } => Some(color.clone()),
+            _ => None,
+        })
+        .collect();
+    let [selected, pointed] = &colors[..] else {
+        panic!("expected two strokes of the line, got {colors:?}");
+    };
+    assert_eq!(*selected, palette.selected);
+    assert!(
+        pointed.g > 0.8 && pointed.r < 0.3 && pointed.b < 0.5,
+        "{pointed:?}"
+    );
+}
+
+/// A selected handle has its line and a marker at each end; a segment of a polygon has only its
+/// line, because the vertices are there already (#4430).
+#[test]
+fn a_selected_part_of_a_spline_shows_without_its_curve() {
+    let fit = SketchSplineKind::Fit {
+        method: SPLINE_FIT_SMOOTH,
+    };
+    for (kind, marks) in [(SketchSplineKind::Control, 0), (fit, 2)] {
+        let mut sketch = Sketch2D::default();
+        for (id, at) in [(1, [0., 0.]), (2, [2., 2.]), (3, [4., 0.])] {
+            sketch.add_defining_point(Id(id), at).unwrap();
+        }
+        let points = vec![Id(1), Id(2), Id(3)];
+        let spline = SketchSpline2D::new(Id(9), points, false, kind).unwrap();
+        sketch.add_spline(spline).unwrap();
+        let line = sketch.spline_part_line((Id(9), 0)).expect("a line");
+        let strokes = SketchKernelService::preview_click(
+            (None, None),
+            (&[], &[], &[(Id(9), 0)]),
+            (&sketch, SketchRenderPlane::XY),
+            &no_parameters(),
+            (&SketchWireSession::default(), 1),
+        );
+        let batch = strokes.sample(0.01, &Default::default()).expect("strokes");
+        assert_eq!(paths(&batch), [line.to_vec()]);
+        assert_eq!(batch.items.len(), 1 + marks);
+    }
+}
+
+/// The factor zero removes the circle, thus its preview has no stroke of the circle (scale-10). The
+/// refused factor -1 shows the circle again (scale-11).
+#[test]
+fn the_preview_of_scale_replaces_the_selected_circle() {
+    let mut sketch = Sketch2D::default();
+    sketch.add_defining_point(Id(1), [2., 1.]).unwrap();
+    sketch.add_circle(Id(2), Id(1), 1.).unwrap();
+    let strokes_at = |factor: &str| {
+        let values = Values::from([
+            ("entities".into(), PanelValue::Selection(vec!["2".into()])),
+            (
+                "points".into(),
+                PanelValue::Selection(vec!["2 cm,1 cm".into()]),
+            ),
+            ("base_point".into(), PanelValue::Toggle(true)),
+            ("primary".into(), PanelValue::Expression(factor.into())),
+        ]);
+        let strokes = SketchKernelService::preview_click(
+            (Some(("Sketch.Scale", &values)), None),
+            (&[], &[], &[]),
+            (&sketch, SketchRenderPlane::XY),
+            &no_parameters(),
+            (&SketchWireSession::default(), 1),
+        );
+        let batch = strokes.sample(0.01, &Default::default()).expect("strokes");
+        paths(&batch).len()
+    };
+    assert_eq!(strokes_at("0"), 0);
+    assert_eq!(strokes_at("-1"), 1);
+}
+
+/// Viewport-entity-interaction:32: a click selects the line, and the line stays green below the
+/// pointer until the pointer goes away.
+#[test]
+fn a_selected_line_below_the_pointer_is_green() {
+    let sketch = tilted_line();
+    let last_color = |pick: Option<&ToolPick>| {
+        let strokes = SketchKernelService::preview_click(
+            (None, pick),
+            (&[3], &[], &[]),
+            (&sketch, SketchRenderPlane::XY),
+            &no_parameters(),
+            (&SketchWireSession::default(), 1),
+        );
+        let batch = strokes.sample(0.01, &Default::default()).expect("strokes");
+        let mut colors = batch.items.iter().filter_map(|item| match &item.primitive {
+            SketchRenderPrimitive::Paths2D { color, .. } => Some(color.clone()),
+            _ => None,
+        });
+        colors.next_back().expect("a stroke of the line")
+    };
+    let selected = oblikovati_command_core::SketchOverlayPalette::default().selected;
+    assert_eq!(last_color(None), selected);
+    let below = ToolPick::Entity {
+        id: "3".into(),
+        role: "curve".into(),
+    };
+    let color = last_color(Some(&below));
+    assert!(color.g > 0.8 && color.r < 0.3, "{color:?}");
 }

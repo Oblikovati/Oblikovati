@@ -2,10 +2,10 @@
 //! Typed operation kind enums for first-class `Curve3D`, `DeformSurface`, and `MeshSurface`
 //! surfacing features (#4250, #4258, #4259, #4261).
 
-use super::{KeypointShape, SurfacingGeometryRef};
+use super::{MeshFeatureOptions, SurfacingGeometryRef};
 use crate::surfacing::{
-    ContinuityOrder, KnotSpacing, NurbsCurve3D, blend_curve::BlendBetweenCurvesOptions,
-    primary_surfaces::NurbsSurfacePatch, symmetry::SurfaceBoundaryEdge,
+    ContinuityOrder, NurbsCurve3D, primary_surfaces::NurbsSurfacePatch,
+    symmetry::SurfaceBoundaryEdge,
 };
 use serde::{Deserialize, Serialize};
 
@@ -65,6 +65,12 @@ pub struct SquareBoundaryCurveSegment {
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub source_param_range: Option<[f64; 2]>,
     pub curve_ref: SurfacingGeometryRef,
+    /// The continuity with the mirror image, for a curve on the symmetry plane (#4405).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub implied: Option<ContinuityOrder>,
+    /// The tangent weight of the implied continuity.
+    #[serde(default = "default_one_f64")]
+    pub implied_scale: f64,
 }
 
 /// Persisted adjacent-surface continuity constraints, associative curve-segment references, and
@@ -80,6 +86,9 @@ pub struct SquareBoundaryOptions {
     pub guide_rail_refs: Vec<SurfacingGeometryRef>,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
     pub side_curve_refs: Vec<SquareBoundaryCurveSegment>,
+    /// The chosen continuity at each input edge, in the order of the input references (#4405).
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub edge_orders: Vec<ContinuityOrder>,
 }
 
 impl SquareBoundaryOptions {
@@ -94,6 +103,19 @@ impl SquareBoundaryOptions {
         self.constraints.is_empty()
             && self.guide_rails.is_empty()
             && self.side_curve_refs.is_empty()
+    }
+
+    /// Bind the references of the boundary to the identities in `snapshot`.
+    pub(super) fn bind_ids(&mut self, snapshot: &crate::history::DocumentSnapshot) {
+        let masters = self.constraints.iter_mut();
+        let masters = masters.filter_map(|side| side.master_ref.as_mut());
+        let sides = self
+            .side_curve_refs
+            .iter_mut()
+            .map(|side| &mut side.curve_ref);
+        for reference in masters.chain(&mut self.guide_rail_refs).chain(sides) {
+            reference.bind_ids(snapshot);
+        }
     }
 
     /// Return `true` when adjacent-surface continuity constraints or guide rails require
@@ -124,136 +146,6 @@ impl SurfacingEvalOptions {
         Self {
             mesh_options,
             boundary_options: None,
-        }
-    }
-}
-
-/// Associative recompute recipe persisted alongside `SurfacingOperation::Curve3D` so
-/// `resolve_with_snapshot` recomputes `blendCurve`, `rebuildCurve`, `fairCurve`,
-/// `planarizeCurve`, and `sectionCurve` from live upstream parent geometry (#4250, #4254).
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(
-    tag = "op",
-    content = "params",
-    rename_all = "camelCase",
-    rename_all_fields = "camelCase",
-    deny_unknown_fields
-)]
-pub enum CurveEditRecipe {
-    Blend {
-        options: BlendBetweenCurvesOptions,
-    },
-    Rebuild {
-        degree: usize,
-        spans: usize,
-    },
-    Fair {
-        smoothing_factor: f64,
-        iterations: usize,
-        lock_end_tangents: bool,
-    },
-    Planarize {
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        plane_origin: Option<[f64; 3]>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        plane_normal: Option<[f64; 3]>,
-    },
-    Section {
-        plane_origin: [f64; 3],
-        plane_normal: [f64; 3],
-        degree: usize,
-        samples: usize,
-    },
-    /// A parallel curve in the work plane of the feature.
-    Offset {
-        distance: f64,
-    },
-    /// An arc that is tangent to two curves.
-    Fillet {
-        radius: f64,
-    },
-    /// A curve on a surface; no direction projects along the normals of the surface.
-    Project {
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        direction: Option<[f64; 3]>,
-    },
-    Keypoint {
-        shape: KeypointShape,
-    },
-    /// A freeform cage with this number of faces along the length and the width of its source.
-    FreeformGrid {
-        faces: [usize; 2],
-    },
-    Snapped {
-        is_edit_point: bool,
-        base_points: Vec<[f64; 3]>,
-        degree: usize,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        weights: Option<Vec<f64>>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        knots: Option<Vec<f64>>,
-        spacing: KnotSpacing,
-        #[serde(default)]
-        progressive_degree: bool,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        start_snap: Option<CurveSnapRecipe>,
-        #[serde(default, skip_serializing_if = "Option::is_none")]
-        end_snap: Option<CurveSnapRecipe>,
-    },
-}
-
-/// Curve authoring / editing tool kind stored on `SurfacingOperation::Curve3D`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum SurfacingCurveKind {
-    CvCurve,
-    EditPointCurve,
-    BlendCurve,
-    KeypointCurve,
-    CurveFillet,
-    ReverseCurve,
-    RebuildCurve,
-    FairCurve,
-    PlanarizeCurve,
-    OffsetCurve,
-    SectionCurve,
-    ProjectedCurve,
-}
-
-impl SurfacingCurveKind {
-    /// Default Model Browser feature name prefix for this curve kind.
-    pub fn default_feature_prefix(self) -> &'static str {
-        match self {
-            Self::CvCurve => "CvCurve",
-            Self::EditPointCurve => "EditPointCurve",
-            Self::BlendCurve => "BlendCurve",
-            Self::KeypointCurve => "KeypointCurve",
-            Self::CurveFillet => "CurveFillet",
-            Self::ReverseCurve => "ReverseCurve",
-            Self::RebuildCurve => "RebuildCurve",
-            Self::FairCurve => "FairCurve",
-            Self::PlanarizeCurve => "PlanarizeCurve",
-            Self::OffsetCurve => "OffsetCurve",
-            Self::SectionCurve => "SectionCurve",
-            Self::ProjectedCurve => "ProjectedCurve",
-        }
-    }
-
-    /// Model Browser display kind label for this curve kind.
-    pub fn browser_kind_name(self) -> &'static str {
-        match self {
-            Self::CvCurve => "CV Curve",
-            Self::EditPointCurve => "Edit-Point Curve",
-            Self::BlendCurve => "Blend Curve",
-            Self::KeypointCurve => "Keypoint Curve",
-            Self::CurveFillet => "Curve Fillet",
-            Self::ReverseCurve => "Reverse Curve",
-            Self::RebuildCurve => "Rebuild Curve",
-            Self::FairCurve => "Fair Curve",
-            Self::PlanarizeCurve => "Planarize Curve",
-            Self::OffsetCurve => "Offset Curve",
-            Self::SectionCurve => "Section Curve",
-            Self::ProjectedCurve => "Projected Curve",
         }
     }
 }
@@ -324,118 +216,90 @@ pub(super) fn is_zero_u8(v: &u8) -> bool {
     *v == 0
 }
 
-/// Persisted mesh/fit surfacing options (`solid` body mode and explicit `fitSurface` UV counts).
-#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct MeshFeatureOptions {
-    #[serde(default)]
-    pub solid: bool,
-    #[serde(default, skip_serializing_if = "Option::is_none")]
-    pub target_spans: Option<[usize; 2]>,
-}
-
-/// Mesh processing / reverse-engineering tool kind stored on `SurfacingOperation::MeshSurface`.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub enum SurfacingMeshKind {
-    NurbsToMesh,
-    MeshSmooth,
-    MeshReduce,
-    MeshHoleFill,
-    MeshOffset,
-    FitNurbsFromMesh,
-}
-
-impl SurfacingMeshKind {
-    /// Default Model Browser feature name prefix for this mesh kind.
-    pub fn default_feature_prefix(self) -> &'static str {
-        match self {
-            Self::NurbsToMesh => "NurbsToMesh",
-            Self::MeshSmooth => "MeshSmooth",
-            Self::MeshReduce => "MeshReduce",
-            Self::MeshHoleFill => "MeshHoleFill",
-            Self::MeshOffset => "MeshOffset",
-            Self::FitNurbsFromMesh => "FitNurbsFromMesh",
-        }
-    }
-
-    /// Model Browser display kind label for this mesh kind.
-    pub fn browser_kind_name(self) -> &'static str {
-        match self {
-            Self::NurbsToMesh => "NURBS to Mesh",
-            Self::MeshSmooth => "Mesh Smooth",
-            Self::MeshReduce => "Mesh Reduce",
-            Self::MeshHoleFill => "Mesh Hole Fill",
-            Self::MeshOffset => "Mesh Offset",
-            Self::FitNurbsFromMesh => "Fit NURBS from Mesh",
-        }
-    }
-}
+/// The labels of the alignment of a surface and of a curve.
+const SYMMETRY_ALIGN: (&str, &str) = ("SymmetryPlaneAlign", "Symmetry Plane Align");
 
 impl super::SurfacingOperation {
-    /// Default Model Browser feature name prefix (e.g. `Skin1`, `SurfaceFillet1`, `SubdSurface1`).
-    pub fn default_feature_prefix(&self) -> &'static str {
-        match self {
-            Self::Skin { .. } => "Skin",
-            Self::Network { .. } => "NetworkSurface",
-            Self::Rail { .. } => "Rail",
-            Self::Square { .. } => "Square",
-            Self::Revolve { .. } => "Revolve",
+    fn primary_labels(&self) -> Option<(&'static str, &'static str)> {
+        Some(match self {
+            Self::Skin { .. } => ("Skin", "Skin"),
+            Self::Network { .. } => ("NetworkSurface", "Network Surface"),
+            Self::Rail { .. } => ("Rail", "Rail"),
+            Self::Square { .. } => ("Square", "Square"),
+            Self::Revolve { .. } => ("Revolve", "Surface Revolve"),
             Self::PrimitivePlane { .. }
             | Self::PrimitiveCylinder { .. }
             | Self::PrimitiveSphere { .. }
             | Self::PrimitiveCone { .. }
             | Self::PrimitiveTorus { .. }
-            | Self::PrimitiveCube { .. } => "SurfacePrimitive",
-            Self::SetPlanar { .. } => "SetPlanar",
-            Self::SurfaceOffset { .. } => "SurfaceOffset",
-            Self::FreeformBlend { .. } => "FreeformBlend",
-            Self::Flange { .. } => "Flange",
-            Self::SurfaceFillet { .. } => "SurfaceFillet",
-            Self::TrimSurface { .. } => "TrimSurface",
-            Self::UntrimSurface { .. } => "UntrimSurface",
-            Self::ExtendSurface { .. } => "ExtendSurface",
-            Self::AlignSurface { .. } => "AlignSurface",
-            Self::RebuildSurface { .. } => "RebuildSurface",
-            Self::FairSurface { .. } => "FairSurface",
-            Self::SubdSurface { .. } => "SubdSurface",
-            Self::Curve3D { kind, .. } => kind.default_feature_prefix(),
-            Self::DeformSurface { kind, .. } => kind.default_feature_prefix(),
-            Self::MeshSurface { kind, .. } => kind.default_feature_prefix(),
-            Self::CvSculpt { .. } => "CvSculpt",
+            | Self::PrimitiveCube { .. } => ("SurfacePrimitive", "Surface Primitive"),
+            Self::SetPlanar { .. } => ("SetPlanar", "Set Planar"),
+            Self::SurfaceOffset { .. } => ("SurfaceOffset", "Surface Offset"),
+            Self::FreeformBlend { .. } => ("FreeformBlend", "Freeform Blend"),
+            _ => return None,
+        })
+    }
+
+    fn delegated_labels(&self) -> Option<(&'static str, &'static str)> {
+        match self {
+            Self::Curve3D { kind, .. } => {
+                Some((kind.default_feature_prefix(), kind.browser_kind_name()))
+            }
+            Self::ProjectedCurves { on_surface, .. } => Some(match on_surface {
+                true => ("CurveOnSurface", "Curve on Surface"),
+                false => ("ProjectedCurve", "Projected Curve"),
+            }),
+            Self::DeformSurface { kind, .. } => {
+                Some((kind.default_feature_prefix(), kind.browser_kind_name()))
+            }
+            Self::MeshSurface { kind, .. } => {
+                Some((kind.default_feature_prefix(), kind.browser_kind_name()))
+            }
+            Self::CurveOnSurface { .. } => Some(("CurveOnSurface", "Curve on Surface")),
+            Self::ContourSections { .. } => Some(("Contour", "Contour")),
+            _ => self.object_labels(),
         }
+    }
+
+    fn object_labels(&self) -> Option<(&'static str, &'static str)> {
+        match self {
+            Self::PlacedCopy { .. } => Some(("Copy", "Copy")),
+            Self::ScaledObject { .. } => Some(("Scale", "Scale")),
+            _ => None,
+        }
+    }
+
+    fn secondary_labels(&self) -> (&'static str, &'static str) {
+        if let Some(pair) = self.delegated_labels() {
+            return pair;
+        }
+        match self {
+            Self::Flange { .. } => ("Flange", "Flange"),
+            Self::SurfaceFillet { .. } => ("SurfaceFillet", "Surface Fillet"),
+            Self::TrimSurface { .. } => ("TrimSurface", "Trim Surface"),
+            Self::UntrimSurface { .. } => ("UntrimSurface", "Untrim Surface"),
+            Self::ExtendSurface { .. } => ("ExtendSurface", "Extend Surface"),
+            Self::AlignSurface { .. } => ("AlignSurface", "Align Surface"),
+            Self::RebuildSurface { .. } => ("RebuildSurface", "Rebuild Surface"),
+            Self::FairSurface { .. } => ("FairSurface", "Fair Surface"),
+            Self::SymmetryPlaneAlign { .. } | Self::SymmetryAlignCurve { .. } => SYMMETRY_ALIGN,
+            Self::ReverseUv { .. } => ("ReverseSurfaceUv", "Reverse Surface UV"),
+            Self::SubdSurface { .. } => ("SubdSurface", "SubD Surface"),
+            _ => ("CV Sculpt", "CV Sculpt"),
+        }
+    }
+
+    /// Default Model Browser feature name prefix (e.g. `Skin1`, `SurfaceFillet1`, `SubdSurface1`).
+    pub fn default_feature_prefix(&self) -> &'static str {
+        self.primary_labels()
+            .unwrap_or_else(|| self.secondary_labels())
+            .0
     }
 
     /// Model Browser display kind label for this surfacing operation.
     pub fn browser_kind_name(&self) -> &'static str {
-        match self {
-            Self::Skin { .. } => "Skin",
-            Self::Network { .. } => "Network Surface",
-            Self::Rail { .. } => "Rail",
-            Self::Square { .. } => "Square",
-            Self::Revolve { .. } => "Surface Revolve",
-            Self::PrimitivePlane { .. }
-            | Self::PrimitiveCylinder { .. }
-            | Self::PrimitiveSphere { .. }
-            | Self::PrimitiveCone { .. }
-            | Self::PrimitiveTorus { .. }
-            | Self::PrimitiveCube { .. } => "Surface Primitive",
-            Self::SetPlanar { .. } => "Set Planar",
-            Self::SurfaceOffset { .. } => "Surface Offset",
-            Self::FreeformBlend { .. } => "Freeform Blend",
-            Self::Flange { .. } => "Flange",
-            Self::SurfaceFillet { .. } => "Surface Fillet",
-            Self::TrimSurface { .. } => "Trim Surface",
-            Self::UntrimSurface { .. } => "Untrim Surface",
-            Self::ExtendSurface { .. } => "Extend Surface",
-            Self::AlignSurface { .. } => "Align Surface",
-            Self::RebuildSurface { .. } => "Rebuild Surface",
-            Self::FairSurface { .. } => "Fair Surface",
-            Self::SubdSurface { .. } => "SubD Surface",
-            Self::Curve3D { kind, .. } => kind.browser_kind_name(),
-            Self::DeformSurface { kind, .. } => kind.browser_kind_name(),
-            Self::MeshSurface { kind, .. } => kind.browser_kind_name(),
-            Self::CvSculpt { .. } => "CV Sculpt",
-        }
+        self.primary_labels()
+            .unwrap_or_else(|| self.secondary_labels())
+            .1
     }
 }

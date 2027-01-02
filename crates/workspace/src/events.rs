@@ -53,6 +53,7 @@ pub struct EventSubscription {
 }
 
 impl EventSubscription {
+    /// Return the current event cursor position for this subscription.
     pub const fn cursor(self) -> usize {
         self.cursor
     }
@@ -67,6 +68,7 @@ pub struct DomainEventBus {
 }
 
 impl DomainEventBus {
+    /// Create an empty synchronous domain event bus.
     pub fn new() -> Self {
         Self::default()
     }

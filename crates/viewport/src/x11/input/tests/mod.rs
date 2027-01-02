@@ -89,6 +89,26 @@ fn mouse_buttons_copy_positions_and_modifiers_and_ignore_auxiliary_releases() {
         assert!(translate_native_pointer(fixture.window.pointer(), event).is_none());
     }
 }
+#[test]
+fn a_press_tells_if_it_came_fast_after_the_last_one() {
+    let fixture = NativeInputFixture::new();
+    let copy = |kind, number, time| {
+        let mut event = fixture.event(kind);
+        event.button.button = number;
+        event.button.time = time;
+        // The edge of the window takes a press for itself, to change the size.
+        (event.button.x, event.button.y) = (32, 24);
+        let events = fixture.window.copy_event(event).unwrap();
+        match events.first() {
+            Some(ViewportEvent::Input(ViewportInput::RepeatedPress(repeated))) => Some(*repeated),
+            _ => None,
+        }
+    };
+    assert_eq!(copy(xlib::ButtonPress, 1, 1000), Some(false));
+    assert_eq!(copy(xlib::ButtonRelease, 1, 1040), None);
+    assert_eq!(copy(xlib::ButtonPress, 4, 1050), None);
+    assert_eq!(copy(xlib::ButtonPress, 1, 1110), Some(true));
+}
 fn check_native_button(
     fixture: &NativeInputFixture,
     number: u32,

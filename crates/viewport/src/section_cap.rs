@@ -32,14 +32,23 @@ pub(crate) fn build_cap_triangles(
     let flat = |chain: Vec<Crossing>| chain.iter().map(|at| plane.project_2d(at.point)).collect();
     let (regions, alone) = PlanarRegion::from_loops(closed.into_iter().map(flat).collect());
     defects.extend(alone.iter().map(|hole| hole_alone(hole, plane)));
+    let caps = triangulate_regions(&regions, plane, &mut defects);
+    (caps, defects)
+}
+
+fn triangulate_regions(
+    regions: &[PlanarRegion],
+    plane: SectionClipPlane,
+    defects: &mut Vec<Defect>,
+) -> Vec<ViewportTriangle> {
     let mut caps = Vec::new();
-    for region in &regions {
+    for region in regions {
         match region.triangles() {
             Ok(found) => caps.extend(lift(region, &found, plane)),
             Err(cause) => defects.push(cap_defect(cause.to_string(), "a border that is simple")),
         }
     }
-    (caps, defects)
+    caps
 }
 
 fn cap_defect(offending: String, expected: &str) -> Defect {
@@ -110,28 +119,39 @@ fn cross_edge(ends: [[f32; 3]; 2], plane: SectionClipPlane) -> Crossing {
 
 /// Follow the cuts from edge to edge. A chain that comes back ends with its first crossing.
 fn chain_cuts(cuts: Vec<[Crossing; 2]>) -> Vec<Vec<Crossing>> {
+    let (mut from, arrivals) = index_cuts(&cuts);
+    // An open chain must start at its first cut, thus those cuts come before the others.
+    let is_first = |cut: &[Crossing; 2]| {
+        from[&cut[0].edge].len() > arrivals.get(&cut[0].edge).copied().unwrap_or(0)
+    };
+    let (first, others): (Vec<&[Crossing; 2]>, Vec<_>) = cuts.iter().partition(|cut| is_first(cut));
+    first
+        .into_iter()
+        .chain(others)
+        .filter_map(|start| trace_chain(start[0], &cuts, &mut from))
+        .collect()
+}
+
+fn index_cuts(cuts: &[[Crossing; 2]]) -> (HashMap<EdgeKey, Vec<usize>>, HashMap<EdgeKey, usize>) {
     let mut from: HashMap<EdgeKey, Vec<usize>> = HashMap::new();
     let mut arrivals: HashMap<EdgeKey, usize> = HashMap::new();
     for (at, [start, end]) in cuts.iter().enumerate() {
         from.entry(start.edge).or_default().push(at);
         *arrivals.entry(end.edge).or_default() += 1;
     }
-    // An open chain must start at its first cut, thus those cuts come before the others.
-    let is_first = |cut: &[Crossing; 2]| {
-        from[&cut[0].edge].len() > arrivals.get(&cut[0].edge).copied().unwrap_or(0)
-    };
-    let (first, others): (Vec<&[Crossing; 2]>, Vec<_>) = cuts.iter().partition(|cut| is_first(cut));
-    let mut chains = Vec::new();
-    for start in first.into_iter().chain(others) {
-        let mut chain = vec![start[0]];
-        while let Some(at) = next_cut(&chain, &mut from) {
-            chain.push(cuts[at][1]);
-        }
-        if chain.len() > 1 {
-            chains.push(chain);
-        }
+    (from, arrivals)
+}
+
+fn trace_chain(
+    start: Crossing,
+    cuts: &[[Crossing; 2]],
+    from: &mut HashMap<EdgeKey, Vec<usize>>,
+) -> Option<Vec<Crossing>> {
+    let mut chain = vec![start];
+    while let Some(at) = next_cut(&chain, from) {
+        chain.push(cuts[at][1]);
     }
-    chains
+    (chain.len() > 1).then_some(chain)
 }
 
 fn next_cut(chain: &[Crossing], from: &mut HashMap<EdgeKey, Vec<usize>>) -> Option<usize> {

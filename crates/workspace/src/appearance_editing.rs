@@ -3,9 +3,9 @@
 //! open edit, thus a host needs only the neutral form of it.
 
 use crate::{host::commit_document_assets, workspace::Workspace, workspace_state::WorkspaceState};
-use oblikovati_assets::{AppearanceDraft, DocumentAssets, SurfaceDefinition};
+use oblikovati_assets::{AppearanceDraft, AssignmentReference, DocumentAssets, SurfaceDefinition};
 use oblikovati_command_core::{AppearanceEditing, AppearanceRow};
-use oblikovati_foundation::DocumentId;
+use oblikovati_foundation::{DocumentId, ReferenceEnvelope};
 use oblikovati_storage::DocumentFiles;
 
 /// The open edit and the document that owns the appearance.
@@ -27,7 +27,8 @@ impl WorkspaceState {
         Ok((document.id(), assets.clone()))
     }
 
-    fn change_appearances<R>(
+    /// Change the assets of the active document as one undo step.
+    pub(crate) fn change_appearances<R>(
         &mut self,
         label: &str,
         change: impl FnOnce(&mut DocumentAssets) -> Result<R, String>,
@@ -111,7 +112,7 @@ impl<F: DocumentFiles> Workspace<F> {
     pub fn open_appearance_edit(&mut self, id: &str) -> Result<(), String> {
         let (document, assets) = self.state.appearance_assets()?;
         let draft = AppearanceDraft::open(&assets, id)?;
-        self.state.appearance_edit = Some(AppearanceEdit { document, draft });
+        self.state.aux.appearance_edit = Some(AppearanceEdit { document, draft });
         Ok(())
     }
 
@@ -124,7 +125,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn appearance_edit(&self) -> Option<(&str, &dyn AppearanceEditing)> {
         let active = self.active_document_id();
-        let edit = self.state.appearance_edit.as_ref();
+        let edit = self.state.aux.appearance_edit.as_ref();
         let edit = edit.filter(|edit| Some(edit.document) == active)?;
         Some((edit.draft.id(), &edit.draft))
     }
@@ -138,7 +139,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn appearance_edit_mut(&mut self) -> Result<&mut dyn AppearanceEditing, String> {
         let active = self.active_document_id();
-        let edit = self.state.appearance_edit.as_mut();
+        let edit = self.state.aux.appearance_edit.as_mut();
         let edit = edit.filter(|edit| Some(edit.document) == active);
         let edit = edit.ok_or("appearance: expected an open edit in the active document")?;
         Ok(&mut edit.draft)
@@ -152,11 +153,11 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.apply_appearance_edit().is_err());
     /// ```
     pub fn apply_appearance_edit(&mut self) -> Result<(), String> {
-        let edit = self.state.appearance_edit.take();
+        let edit = self.state.aux.appearance_edit.take();
         let mut edit = edit.ok_or("appearance: expected an open edit, got none")?;
         let change = |assets: &mut DocumentAssets| edit.draft.apply(assets);
         let done = self.state.change_appearances("Edit Appearance", change);
-        self.state.appearance_edit = Some(edit);
+        self.state.aux.appearance_edit = Some(edit);
         done
     }
 
@@ -168,6 +169,39 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ws.close_appearance_edit();
     /// ```
     pub fn close_appearance_edit(&mut self) {
-        self.state.appearance_edit = None;
+        self.state.aux.appearance_edit = None;
     }
+
+    /// Clear a body's appearance override so it inherits the part appearance (`As Part`).
+    ///
+    /// # Example
+    /// ```
+    /// let mut ws = oblikovati_workspace::Workspace::new(oblikovati_workspace::MemoryDocumentFiles::default());
+    /// assert!(ws.clear_body_appearance("00").is_err(), "no document is open");
+    /// ```
+    pub fn clear_body_appearance(&mut self, body_key: &str) -> Result<(), String> {
+        let reference = canonical_body_reference(body_key)?;
+        self.state
+            .change_appearances("Clear Body Appearance", |assets| {
+                assets.assignments.set_body_appearance(&reference, "")
+            })
+    }
+}
+
+pub(crate) fn canonical_body_reference(key: &str) -> Result<AssignmentReference, String> {
+    if !key.len().is_multiple_of(2) || !key.is_ascii() {
+        return Err(format!("body key {key:?}: expected even ASCII hex"));
+    }
+    let bytes: Vec<u8> = (0..key.len())
+        .step_by(2)
+        .map(|i| {
+            u8::from_str_radix(&key[i..i + 2], 16)
+                .map_err(|_| format!("body key {key:?}: invalid hex byte"))
+        })
+        .collect::<Result<_, _>>()?;
+    let canonical = ReferenceEnvelope::decode(&bytes)
+        .and_then(|env| env.encode_current())
+        .map_err(|cause| cause.to_string())?;
+    let encoded: String = canonical.iter().map(|b| format!("{b:02x}")).collect();
+    AssignmentReference::new(&encoded, vec![])
 }

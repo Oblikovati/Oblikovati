@@ -3,8 +3,12 @@
 //!
 //! Each control is a setting that the document has. A page without such a setting says so.
 
-use super::sketch_options_panel::{
-    Switch, document_sketch_controls, read_document_sketch_control, section, set_switch, switches,
+use super::{
+    sketch_options_panel::{
+        Switch, document_sketch_controls, read_document_sketch_control, section, set_switch,
+        switches,
+    },
+    snap_spacing::LengthFormat,
 };
 use oblikovati_api::{
     types::{
@@ -92,28 +96,20 @@ pub struct GuiDocumentSettings {
 /// assert_eq!(pages[0].title, "Standard");
 /// ```
 pub fn document_settings_pages(settings: &GuiDocumentSettings) -> Vec<PanelSection> {
-    let sketch = settings.sketch.as_ref().map(document_sketch_controls);
+    let lengths = LengthFormat::of(&settings.units);
+    let sketch = settings.sketch.as_ref();
+    let sketch = sketch.map(|sketch| document_sketch_controls(sketch, &lengths));
     let tolerance = settings.tolerances.as_ref().map(tolerance_controls);
-    let recompute = PanelControlSpec::Toggle {
-        id: RECOMPUTE.into(),
-        label: "Auto Recompute Downstream".into(),
-        checked: settings.recompute,
-    };
+    let recompute = toggle(RECOMPUTE, "Auto Recompute Downstream", settings.recompute);
+    let bill = or_note(None, "bill of materials");
+    let tol_controls = or_note(tolerance, "tolerance");
     vec![
         section("standard", "Standard", standard_controls(settings)),
         section("units", "Units", unit_controls(&settings.units)),
         section("sketch", "Sketch", or_note(sketch, "sketch")),
         section("modeling", "Modeling", vec![recompute]),
-        section(
-            "bill",
-            "Bill of Materials",
-            or_note(None, "bill of materials"),
-        ),
-        section(
-            "tolerance",
-            "Default Tolerance",
-            or_note(tolerance, "tolerance"),
-        ),
+        section("bill", "Bill of Materials", bill),
+        section("tolerance", "Default Tolerance", tol_controls),
     ]
 }
 
@@ -136,7 +132,7 @@ pub fn read_document_settings(
     for control in panel.sections.iter().flat_map(|page| &page.controls) {
         read_control(control, &mut settings)?;
         if let Some(sketch) = settings.sketch.as_mut() {
-            read_document_sketch_control(control, sketch)?;
+            read_document_sketch_control(control, sketch, &LengthFormat::of(&settings.units))?;
         }
     }
     Ok(settings)
@@ -300,16 +296,14 @@ fn read_choice(id: &str, selected: &str, settings: &mut GuiDocumentSettings) {
         LENGTH => selected.clone_into(&mut settings.units.length_unit),
         ANGLE => selected.clone_into(&mut settings.units.angle_unit),
         PROJECTION => {
-            let is_parallel = selected == ORTHOGRAPHIC;
-            settings.display.new_window_projection = if is_parallel {
+            settings.display.new_window_projection = if selected == ORTHOGRAPHIC {
                 ORTHOGRAPHIC_PROJECTION
             } else {
                 PERSPECTIVE_PROJECTION
             };
         }
         DISPLAY_MODE => {
-            let mut modes = settings.display_modes.iter();
-            if let Some((_, mode)) = modes.find(|(name, _)| *name == selected) {
+            if let Some((_, mode)) = settings.display_modes.iter().find(|(n, _)| *n == selected) {
                 settings.display.new_window_display_mode = *mode;
             }
         }

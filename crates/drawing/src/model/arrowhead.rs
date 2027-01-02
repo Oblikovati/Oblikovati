@@ -72,6 +72,12 @@ impl DrawingArrowheadStyle {
             Self::FlaredHalf2 => "Flared Half 2",
             Self::Circle => "Circle",
             Self::None => "None",
+            _ => self.secondary_label(),
+        }
+    }
+
+    const fn secondary_label(self) -> &'static str {
+        match self {
             Self::SmallDot => "Small Dot",
             Self::LargeDot => "Large Dot",
             Self::Oblique => "Oblique",
@@ -81,6 +87,7 @@ impl DrawingArrowheadStyle {
             Self::Datum60Filled => "Datum 60 Filled",
             Self::Datum45Blank => "Datum 45 Blank",
             Self::Datum45Filled => "Datum 45 Filled",
+            _ => "",
         }
     }
 }

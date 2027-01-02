@@ -147,8 +147,15 @@ fn verify_single_kernel_entry(
     let ver = locked
         .get(name)
         .ok_or_else(|| format!("Cargo.lock: missing {name}"))?;
-    let expected = format!("={ver}");
-    if entry.get("version").and_then(Value::as_str) != Some(expected.as_str()) {
+    check_entry_version(name, entry, &format!("={ver}"))
+}
+
+fn check_entry_version(
+    name: &str,
+    entry: &toml::map::Map<String, Value>,
+    expected: &str,
+) -> BuildResult<()> {
+    if entry.get("version").and_then(Value::as_str) != Some(expected) {
         return Err(format!(
             "Cargo.toml [workspace.dependencies] {name}: expected {expected:?}"
         ));

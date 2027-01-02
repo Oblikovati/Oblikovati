@@ -5,8 +5,13 @@ use super::requests::WireRequest;
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::wire::{METHOD_PARAMETERS_SET, ParameterInfo, ParameterSetArgs};
 use oblikovati_command_core::SketchAnnotation;
+use oblikovati_foundation::DocumentSketchId;
 use oblikovati_gui::GuiDimensionValue;
 use oblikovati_workspace::DocumentFiles;
+
+fn refused_size(change: &ParameterSetArgs, cause: &str) -> String {
+    format!("{} = {}: {cause}", change.name, change.expression)
+}
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Give a new value to the parameter of a dimension label.
@@ -20,9 +25,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             expression: value.expression.clone(),
             ..Default::default()
         };
-        self.in_one_step("Edit Dimension", |rt| rt.set_evaluated_size(&change))?;
+        let sketch = DocumentSketchId(value.sketch);
+        self.in_one_step("Edit Dimension", |rt| rt.set_solvable_size(sketch, &change))?;
         self.status_message = format!("{} = {}", change.name, change.expression);
         Ok(())
+    }
+
+    /// Refuse a size that takes the solution of the sketch away. A sketch that had no solution
+    /// before can need more than one new size, thus it accepts each size.
+    fn set_solvable_size(
+        &mut self,
+        sketch: DocumentSketchId,
+        change: &ParameterSetArgs,
+    ) -> Result<(), String> {
+        let was_solved = self.failed_solve(sketch).is_none();
+        self.set_evaluated_size(change)?;
+        let failed = self.failed_solve(sketch).filter(|_| was_solved);
+        failed.map_or(Ok(()), |cause| Err(refused_size(change, &cause)))
+    }
+
+    /// Why the open part has no geometry for the sizes of `sketch` (slot-arc-22).
+    fn failed_solve(&self, sketch: DocumentSketchId) -> Option<String> {
+        let part = self.workspace.active_document()?.as_part()?;
+        part.document().failed_sketch_solve(sketch)
     }
 
     /// The parameter behind the label that the user edits.
@@ -56,10 +81,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if set.health.is_empty() {
             return Ok(());
         }
-        let ParameterSetArgs {
-            name, expression, ..
-        } = change;
-        Err(format!("{name} = {expression}: {}", set.health))
+        Err(refused_size(change, &set.health))
     }
 
     /// The warning window tells the reason of a refused size. The Dimension tool still waits for

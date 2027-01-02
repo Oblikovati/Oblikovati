@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{
     CircleContact, LineContactSide, circle_residual::positive_radius,
-    line_residual::unit_direction, residual::point,
+    coincident_snap::is_same_place, line_residual::unit_direction, residual::point,
 };
 use oblikovati_solve::{ad::DualNumber, residual::ResidualError};
 
@@ -23,24 +23,28 @@ pub(super) fn line_ellipse_tangent(
 ) -> Result<Vec<DualNumber>, ResidualError> {
     positive_radius(&variables[6])?;
     positive_radius(&variables[7])?;
-    let direction = unit_direction(&point(variables, 2)?.minus(&point(variables, 0)?)?)?;
-    let dx = &direction.components()[0];
-    let dy = &direction.components()[1];
-    let neg_dy = dy.scaled(-1.0)?;
-    let cos_t = variables[8].cos()?;
-    let sin_t = variables[8].sin()?;
-    // Unit left normal n = (-dy, dx); ellipse major u = (cos_t, sin_t), minor v = (-sin_t, cos_t).
-    let n_dot_u = neg_dy.product(&cos_t)?.plus(&dx.product(&sin_t)?)?;
-    let n_dot_v = dy.product(&sin_t)?.plus(&dx.product(&cos_t)?)?;
-    let major_term = variables[6].product(&n_dot_u)?;
-    let minor_term = variables[7].product(&n_dot_v)?;
-    let support = major_term.hypot(&minor_term)?;
+    let support = ellipse_support_radius(variables)?;
     let signed_distance = signed_line_distance(variables)?;
     let sign = match side {
         LineContactSide::Left => 1.0,
         LineContactSide::Right => -1.0,
     };
     Ok(vec![signed_distance.scaled(sign)?.minus(&support)?])
+}
+
+fn ellipse_support_radius(variables: &[DualNumber]) -> Result<DualNumber, ResidualError> {
+    let dir = unit_direction(&point(variables, 2)?.minus(&point(variables, 0)?)?)?;
+    let (dx, dy) = (&dir.components()[0], &dir.components()[1]);
+    let (cos_t, sin_t) = (variables[8].cos()?, variables[8].sin()?);
+    // Unit left normal n = (-dy, dx); ellipse major u = (cos_t, sin_t), minor v = (-sin_t, cos_t).
+    let n_dot_u = dy
+        .scaled(-1.0)?
+        .product(&cos_t)?
+        .plus(&dx.product(&sin_t)?)?;
+    let n_dot_v = dy.product(&sin_t)?.plus(&dx.product(&cos_t)?)?;
+    let major_term = variables[6].product(&n_dot_u)?;
+    let minor_term = variables[7].product(&n_dot_v)?;
+    Ok(major_term.hypot(&minor_term)?)
 }
 pub(super) fn signed_line_distance(variables: &[DualNumber]) -> Result<DualNumber, ResidualError> {
     super::line_residual::signed_offset(variables, 0, 4)
@@ -114,11 +118,27 @@ pub(super) fn pinned_circular_tangent(
     variables: &[DualNumber],
     contact: CircleContact,
 ) -> Result<Vec<DualNumber>, ResidualError> {
-    require_shared_circular_branch(variables, contact)?;
+    let is_collapsed = has_collapsed_curve(variables);
+    if !is_collapsed {
+        require_shared_circular_branch(variables, contact)?;
+    }
+    // The first curve gives the direction, as in each older file. One of radius zero has none, thus
+    // the wider curve replaces it (#4430).
+    let wide = usize::from(is_collapsed && variables[5].value() > variables[4].value());
     let touch = point(variables, 6)?;
-    let direction = unit_direction(&touch.minus(&point(variables, 0)?)?)?;
+    let direction = unit_direction(&touch.minus(&point(variables, 2 * wide)?)?)?;
+    let center = point(variables, 2 * (1 - wide))?;
     // Shared-point collinearity has a simple root and contributes rank at exact contact (#2014).
-    Ok(vec![direction.cross(&point(variables, 2)?.minus(&touch)?)?])
+    Ok(vec![direction.cross(&center.minus(&touch)?)?])
+}
+
+/// One of the curves has no size at the resolution of a joint, thus it has no side.
+fn has_collapsed_curve(variables: &[DualNumber]) -> bool {
+    let touch = [variables[6].value(), variables[7].value()];
+    [0, 2].into_iter().any(|column| {
+        let center = [column, column + 1].map(|at: usize| variables[at].value());
+        is_same_place(touch, center)
+    })
 }
 
 fn require_shared_line_side(

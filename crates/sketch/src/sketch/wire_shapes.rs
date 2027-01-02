@@ -1,12 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! High-level inherent shape constructors on [`Sketch2D`] for polygons, all five slot variants,
-//! parametric/explicit equation curves, G2 bridge curves, rectangles, and polylines (#3908).
+//! parametric/explicit equation curves, rectangles, and polylines (#3908).
 
 use super::{
     Sketch2D, SketchEntityId, SketchError, SketchPathMember, SketchPolygonSeed, SketchSlotLayout,
-    SketchSpline2D, SketchSplineKind,
     chain_layout::{line_chain_indices, require_chain_vertices},
-    evaluate_sketch_equation_curve, pick_bridge_curve_end, plan_bridge_curve,
+    evaluate_sketch_equation_curve,
     wire_shapes_helpers::{
         build_equation_curve, build_equation_input, prepend_id, rectangle_seed,
         resolve_slot_placement, validate_equation_eval,
@@ -58,10 +57,21 @@ impl Sketch2D {
             inscribed,
         };
         let (vertices, radius) = seed.boundary()?;
-        let center_id = self.push_point(center, &mut alloc)?;
-        let vertex_ids = self.push_points(&vertices, &mut alloc)?;
-        let circle_id = self.push_construction_circle(center_id, radius, &mut alloc)?;
-        let mut entities = self.push_closed_edges(&vertex_ids, construction, &mut alloc)?;
+        self.materialize_polygon(center, &vertices, radius, construction, &mut alloc)
+    }
+
+    fn materialize_polygon(
+        &mut self,
+        center: [f64; 2],
+        vertices: &[[f64; 2]],
+        radius: f64,
+        construction: bool,
+        alloc: &mut impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<CreatedShapeIds, SketchError> {
+        let center_id = self.push_point(center, alloc)?;
+        let vertex_ids = self.push_points(vertices, alloc)?;
+        let circle_id = self.push_construction_circle(center_id, radius, alloc)?;
+        let mut entities = self.push_closed_edges(&vertex_ids, construction, alloc)?;
         entities.push(circle_id);
         Ok((prepend_id(center_id, vertex_ids), entities))
     }
@@ -110,79 +120,53 @@ impl Sketch2D {
     pub fn insert_equation_curve(
         &mut self,
         variant: &str,
-        exprs: (&str, &str),
-        range: [f64; 2],
+        (x_expr, y_expr): (&str, &str),
+        [t0, t1]: [f64; 2],
         construction: bool,
         parameters: &ParameterCollection<u64>,
         alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
     ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
         let spec = EquationCurveInsertSpec {
             variant,
-            x_expr: exprs.0,
-            y_expr: exprs.1,
-            t0: range[0],
-            t1: range[1],
+            x_expr,
+            y_expr,
+            t0,
+            t1,
             construction,
         };
-        let input = build_equation_input(spec)?;
-        let eval = evaluate_sketch_equation_curve(&input, parameters);
-        validate_equation_eval(spec, &eval)?;
-        self.register_equation_curve(input, eval, spec.construction, alloc)
+        self.insert_equation_curve_spec(spec, parameters, alloc)
     }
 
-    fn register_equation_curve(
+    fn insert_equation_curve_spec(
+        &mut self,
+        spec: EquationCurveInsertSpec<'_>,
+        parameters: &ParameterCollection<u64>,
+        alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
+        let input = build_equation_input(spec)?;
+        self.insert_equation_input(input, spec.construction, parameters, alloc)
+    }
+
+    /// Add the curve of `input`, and its two ends when it is open.
+    pub(crate) fn insert_equation_input(
         &mut self,
         input: super::equation_curve::SketchEquationCurveInput,
-        eval: super::equation_curve::SketchEquationCurveEvaluation,
         construction: bool,
+        parameters: &ParameterCollection<u64>,
         mut alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
     ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
+        let eval = evaluate_sketch_equation_curve(&input, parameters);
+        validate_equation_eval(&input, &eval)?;
         let (endpoints, pt_ids) =
             self.equation_endpoints(&eval.samples, eval.closed, &mut alloc)?;
         let id = alloc()?;
         let ordinal = self.next_equation_curve_ordinal();
-        let curve = build_equation_curve(id, ordinal, input, endpoints, eval.samples);
+        let curve = build_equation_curve((id, ordinal), input, (endpoints, eval.samples));
         self.add_equation_curve(curve)?;
         if construction {
             self.set_curve_construction(&[id], true)?;
         }
         Ok((id, pt_ids))
-    }
-
-    /// Insert a G2 cubic bridge spline connecting the picked ends of `curve_a` and `curve_b`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// use oblikovati_sketch::{Sketch2D, SketchEntityId};
-    /// let mut sketch = Sketch2D::default();
-    /// let mut next = 10u64;
-    /// let _ = sketch.insert_bridge_curve(
-    ///     SketchEntityId(1), SketchEntityId(2), [1.0, 0.0], [2.0, 1.0], false,
-    ///     || { let id = SketchEntityId(next); next += 1; Ok(id) },
-    /// );
-    /// ```
-    pub fn insert_bridge_curve(
-        &mut self,
-        curve_a: SketchEntityId,
-        curve_b: SketchEntityId,
-        pick_a: [f64; 2],
-        pick_b: [f64; 2],
-        construction: bool,
-        mut alloc: impl FnMut() -> Result<SketchEntityId, SketchError>,
-    ) -> Result<(SketchEntityId, Vec<SketchEntityId>), SketchError> {
-        let e0 = pick_bridge_curve_end(self, curve_a, pick_a)?;
-        let e1 = pick_bridge_curve_end(self, curve_b, pick_b)?;
-        let plan = plan_bridge_curve(self, e0, e1)?;
-        let c1 = self.push_point(plan.control_points[1], &mut alloc)?;
-        let c2 = self.push_point(plan.control_points[2], &mut alloc)?;
-        let sid = alloc()?;
-        let pts = vec![e0.endpoint, c1, c2, e1.endpoint];
-        let spline = SketchSpline2D::new(sid, pts.clone(), false, SketchSplineKind::Control)?;
-        self.add_spline(spline)?;
-        if construction {
-            self.set_curve_construction(&[sid], true)?;
-        }
-        Ok((sid, pts))
     }
 
     /// Insert a rectangle (`corners`, `center`, or `threePoint`) as four shared-vertex lines.
@@ -235,7 +219,7 @@ impl Sketch2D {
         Ok((pt_ids, edges))
     }
 
-    fn equation_endpoints(
+    pub(super) fn equation_endpoints(
         &mut self,
         samples: &[[f64; 2]],
         closed: bool,
@@ -275,18 +259,27 @@ impl Sketch2D {
             SketchPathMember::Line([a, b]) => {
                 self.push_line(pt_ids[a], pt_ids[b], construction, alloc)
             }
-            SketchPathMember::Arc {
-                center,
-                endpoints: [a, b],
-                counter_clockwise,
-            } => self.push_arc(
-                pt_ids[center],
-                [pt_ids[a], pt_ids[b]],
-                counter_clockwise,
-                construction,
-                alloc,
-            ),
+            arc => self.push_slot_arc_member(arc, pt_ids, construction, alloc),
         }
+    }
+
+    fn push_slot_arc_member(
+        &mut self,
+        member: SketchPathMember,
+        pt_ids: &[SketchEntityId],
+        construction: bool,
+        alloc: &mut impl FnMut() -> Result<SketchEntityId, SketchError>,
+    ) -> Result<SketchEntityId, SketchError> {
+        let SketchPathMember::Arc {
+            center,
+            endpoints: [a, b],
+            counter_clockwise,
+        } = member
+        else {
+            unreachable!()
+        };
+        let ends = [pt_ids[a], pt_ids[b]];
+        self.push_arc(pt_ids[center], ends, counter_clockwise, construction, alloc)
     }
 
     fn push_construction_circle(

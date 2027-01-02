@@ -117,6 +117,63 @@ impl ResolvedFinish {
     }
 }
 
+fn validate_one_finish_face<'a>(
+    face: &'a Vec<u8>,
+    document: oblikovati_foundation::DocumentGuid,
+    label: &str,
+    unique: &mut BTreeSet<&'a Vec<u8>>,
+) -> Result<FeatureId, String> {
+    if !unique.insert(face) {
+        return Err(format!(
+            "finish {label} faces: expected unique face references"
+        ));
+    }
+    let (face_doc, source) = reference_identity(face, 1, &format!("finish {label} face"))?;
+    if face_doc != document {
+        return Err(format!(
+            "finish {label} face document {face_doc:?}: expected body document {document:?}"
+        ));
+    }
+    Ok(source)
+}
+
+fn validate_finish_face_list<'a>(
+    faces: &'a [Vec<u8>],
+    document: oblikovati_foundation::DocumentGuid,
+    label: &str,
+    out_sources: &mut Vec<FeatureId>,
+) -> Result<BTreeSet<&'a Vec<u8>>, String> {
+    let mut unique = BTreeSet::new();
+    for face in faces {
+        out_sources.push(validate_one_finish_face(
+            face,
+            document,
+            label,
+            &mut unique,
+        )?);
+    }
+    Ok(unique)
+}
+
+fn validate_finish_faces(
+    recipe: &FinishRecipe,
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<Vec<FeatureId>, String> {
+    if recipe.included_faces.is_empty() {
+        return Err("finish included faces: expected at least one included face".into());
+    }
+    let mut sources = Vec::new();
+    validate_finish_face_list(&recipe.included_faces, document, "included", &mut sources)?;
+    let excluded =
+        validate_finish_face_list(&recipe.excluded_faces, document, "excluded", &mut sources)?;
+    if recipe.included_faces.iter().all(|f| excluded.contains(f)) {
+        return Err(
+            "finish faces: expected at least one included face remaining after exclusion".into(),
+        );
+    }
+    Ok(sources)
+}
+
 impl FinishDefinition {
     /// Validate and construct a Finish definition from its serialized recipe.
     /// Example: `FinishDefinition::from_recipe(recipe)?`.
@@ -128,47 +185,7 @@ impl FinishDefinition {
             ));
         }
         let (document, body_source) = reference_identity(&recipe.body, 4, "finish body")?;
-        if recipe.included_faces.is_empty() {
-            return Err("finish included faces: expected at least one included face".into());
-        }
-        let mut face_sources = Vec::new();
-        let mut unique_included = BTreeSet::new();
-        for face in &recipe.included_faces {
-            if !unique_included.insert(face) {
-                return Err("finish included faces: expected unique face references".into());
-            }
-            let (face_doc, source) = reference_identity(face, 1, "finish included face")?;
-            if face_doc != document {
-                return Err(format!(
-                    "finish included face document {face_doc:?}: expected body document {document:?}"
-                ));
-            }
-            face_sources.push(source);
-        }
-        let mut unique_excluded = BTreeSet::new();
-        for face in &recipe.excluded_faces {
-            if !unique_excluded.insert(face) {
-                return Err("finish excluded faces: expected unique face references".into());
-            }
-            let (face_doc, source) = reference_identity(face, 1, "finish excluded face")?;
-            if face_doc != document {
-                return Err(format!(
-                    "finish excluded face document {face_doc:?}: expected body document {document:?}"
-                ));
-            }
-            face_sources.push(source);
-        }
-        let effective_count = recipe
-            .included_faces
-            .iter()
-            .filter(|face| !unique_excluded.contains(face))
-            .count();
-        if effective_count == 0 {
-            return Err(
-                "finish faces: expected at least one included face remaining after exclusion"
-                    .into(),
-            );
-        }
+        let face_sources = validate_finish_faces(&recipe, document)?;
         Ok(Self {
             recipe,
             body_source,

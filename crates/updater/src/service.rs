@@ -240,16 +240,7 @@ impl<'a> UpdateService<'a> {
     }
 
     fn build_apply_request(&self) -> Result<ApplyRequest, UpdaterError> {
-        let staged_path =
-            self.status.staged_path.clone().ok_or_else(|| {
-                UpdaterError::UpgradeFailed("no staged update ready to apply".into())
-            })?;
-        let target_version = self
-            .status
-            .available
-            .as_ref()
-            .map(|a| a.product_version.clone())
-            .ok_or_else(|| UpdaterError::UpgradeFailed("no available update metadata".into()))?;
+        let (staged_path, target_version) = self.staged_apply_inputs()?;
         Ok(ApplyRequest {
             origin: self.status.origin,
             channel: self.status.channel,
@@ -260,6 +251,20 @@ impl<'a> UpdateService<'a> {
             target_version,
             cli_verify_path: self.config.cli_verify_path.clone(),
         })
+    }
+
+    fn staged_apply_inputs(&self) -> Result<(PathBuf, String), UpdaterError> {
+        let staged_path =
+            self.status.staged_path.clone().ok_or_else(|| {
+                UpdaterError::UpgradeFailed("no staged update ready to apply".into())
+            })?;
+        let target_version = self
+            .status
+            .available
+            .as_ref()
+            .map(|a| a.product_version.clone())
+            .ok_or_else(|| UpdaterError::UpgradeFailed("no available update metadata".into()))?;
+        Ok((staged_path, target_version))
     }
 
     fn record_apply_outcome(&mut self, outcome: &ApplyOutcome) {
@@ -289,19 +294,15 @@ impl<'a> UpdateService<'a> {
         &mut self,
         manifest: UpdateManifest,
     ) -> Result<Option<AvailableUpdate>, UpdaterError> {
-        let Some(effective_version) = manifest_version_for_host(
-            &manifest,
-            &self.config.target_platform,
-            &self.config.target_arch,
-            self.status.origin,
-        ) else {
+        let host = (&self.config.target_platform, &self.config.target_arch);
+        let Some(ver) = manifest_version_for_host(&manifest, host.0, host.1, self.status.origin)
+        else {
             return Ok(self.mark_up_to_date());
         };
-        if compare_versions(&effective_version, &self.config.current_version)? != Ordering::Greater
-        {
+        if compare_versions(&ver, &self.config.current_version)? != Ordering::Greater {
             return Ok(self.mark_up_to_date());
         }
-        let available = self.build_available_update(manifest, effective_version);
+        let available = self.build_available_update(manifest, ver);
         self.status.phase = UpdatePhase::UpdateAvailable;
         self.status.available = Some(available.clone());
         Ok(Some(available))
@@ -318,22 +319,16 @@ impl<'a> UpdateService<'a> {
         manifest: UpdateManifest,
         product_version: String,
     ) -> AvailableUpdate {
-        let artifact = select_artifact_for_origin(
-            &manifest,
-            &self.config.target_platform,
-            &self.config.target_arch,
-            self.status.origin,
-        );
+        let (platform, arch) = (&self.config.target_platform, &self.config.target_arch);
+        let origin = self.status.origin;
+        let artifact = select_artifact_for_origin(&manifest, platform, arch, origin);
         AvailableUpdate {
             product_version,
             channel: manifest.channel,
             published_at_unix: manifest.published_at_unix,
             release_notes_sha256: manifest.release_notes_sha256,
             artifact,
-            package_manager_action: self
-                .status
-                .origin
-                .package_manager_action(self.status.channel),
+            package_manager_action: origin.package_manager_action(self.status.channel),
         }
     }
 }
@@ -400,25 +395,18 @@ pub fn manifest_version_for_host(
     arch: &str,
     origin: InstallOrigin,
 ) -> Option<String> {
+    let fallback = || manifest.product_version.clone();
     if let Some(art) = select_artifact_for_origin(manifest, platform, arch, origin) {
-        return Some(
-            art.product_version
-                .unwrap_or_else(|| manifest.product_version.clone()),
-        );
+        return Some(art.product_version.unwrap_or_else(fallback));
     }
-    if let Some(platform_art) = manifest.artifacts.iter().find(|a| a.platform == platform) {
-        return Some(
-            platform_art
-                .product_version
-                .clone()
-                .unwrap_or_else(|| manifest.product_version.clone()),
-        );
+    if let Some(art) = manifest.artifacts.iter().find(|a| a.platform == platform) {
+        return Some(art.product_version.clone().unwrap_or_else(fallback));
     }
-    let has_per_platform_versions = manifest
+    let per_platform = manifest
         .artifacts
         .iter()
         .any(|a| a.product_version.is_some());
-    (!has_per_platform_versions).then(|| manifest.product_version.clone())
+    (!per_platform).then(fallback)
 }
 
 /// Select the best artifact for `(platform, arch, origin)` excluding CLI-only archives.
@@ -431,11 +419,7 @@ pub fn select_artifact_for_origin(
     let matching: Vec<&UpdateArtifact> = manifest
         .artifacts
         .iter()
-        .filter(|a| {
-            a.platform == platform
-                && arch_matches(platform, arch, &a.arch)
-                && a.install_kind != "cli"
-        })
+        .filter(|a| artifact_matches_host(a, platform, arch))
         .collect();
     for kind in preferred_install_kinds(origin) {
         if let Some(found) = matching.iter().find(|a| a.install_kind == *kind) {
@@ -443,6 +427,10 @@ pub fn select_artifact_for_origin(
         }
     }
     fallback_artifact(&matching, origin)
+}
+
+fn artifact_matches_host(a: &UpdateArtifact, platform: &str, arch: &str) -> bool {
+    a.platform == platform && arch_matches(platform, arch, &a.arch) && a.install_kind != "cli"
 }
 
 fn preferred_install_kinds(origin: InstallOrigin) -> &'static [&'static str] {

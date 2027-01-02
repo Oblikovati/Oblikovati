@@ -13,7 +13,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "##home-workspace",
     ),
     (
-        "application/home-recent-documents/mod.rs",
+        "application/home-recent-documents/home_search.rs",
         "##home-side-panel",
     ),
     (
@@ -46,10 +46,10 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "##workspace-outer-host",
     ),
     (
-        "application/workspace-layout/browser_feature.rs",
+        "application/workspace-layout/browser_feature_menus.rs",
         "SELECTION_TOOLBAR",
     ),
-    ("application/workspace-layout/mod.rs", "##panel-plus"),
+    ("application/workspace-layout/menus.rs", "##panel-plus"),
     ("application/workspace-layout/status_bar.rs", "##status-bar"),
     ("chrome/side.rs", "title"),
     ("chrome.rs", "##application-ribbon"),
@@ -62,27 +62,28 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "ribbon_panel_additional/coordinate_restriction.rs",
         "modal:MESSAGE",
     ),
-    ("ribbon_panels.rs", "##ribbon-temporary-panel"),
+    ("ribbon_panels_expanded.rs", "##ribbon-temporary-panel"),
     ("accessible_controls.rs", "modal:title"),
     ("dockable_window.rs", "label"),
     ("dockable_window.rs", "title"),
     ("dockable_window.rs", "title"),
+    ("declarative/command_illustration.rs", "modal:title"),
     ("ribbon_reset.rs", "modal:RESET_TITLE"),
     (
         "application/document-creation/chooser_modal.rs",
         "modal:TITLE",
     ),
     (
-        "application/document-saving/close_prompt.rs",
+        "application/document-saving/close_prompt/prompts.rs",
         "modal:EXIT_ENVIRONMENT",
     ),
     (
-        "application/document-saving/close_prompt.rs",
+        "application/document-saving/close_prompt/prompts.rs",
         "modal:SAVE_CHANGES",
     ),
     ("application/document-saving/save_as.rs", "modal:TITLE"),
     (
-        "application/document-saving/save_as.rs",
+        "application/document-saving/save_as_preview.rs",
         "modal:IMAGE_CHOOSER",
     ),
     (
@@ -96,7 +97,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
         "application/home-recent-documents/mod.rs",
         "modal:NOTICE_TITLE",
     ),
-    ("application/model-browser/color_dialog.rs", "modal:TITLE"),
+    ("application/model-browser/color_dialog.rs", "modal:title"),
     (
         "application/model-browser/find_prompts.rs",
         "modal:GROUP_TITLE",
@@ -129,7 +130,7 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // Validation prompts are transient modals; their owning tools remain dockable.
     (
         "declarative/operation_dialogs/constraint_dialog.rs",
-        "modal:<unknown>",
+        "modal:title",
     ),
     // The filters of the constraint glyphs wait for OK or Cancel (#4431).
     (
@@ -145,6 +146,13 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     (
         "declarative/operation_dialogs/format_text/mod.rs",
         "modal:TITLE",
+    ),
+    // The message about a fault stops the table of the model states (#4429).
+    ("declarative/model_state_table/messages.rs", "modal:TITLE"),
+    // The message about a refused size or width stops that editor (#4429).
+    (
+        "declarative/operation_dialogs/format_text/letter_tools.rs",
+        "modal:NOTICE",
     ),
     // Transient confirmations; the Move tool itself remains dockable (#4054).
     (
@@ -182,10 +190,30 @@ pub(super) const INFRASTRUCTURE: &[(&str, &str)] = &[
     // Assembly Bill of Materials transient configuration, renumbering, sort, and export modals.
     // The cue follows the click that it belongs to.
     ("declarative/sketch_pick_cue.rs", "WINDOW"),
+    // The toolbar, the fields, and the tip of 3D Transform stay at their places in the view.
+    (
+        "declarative/sketch3d_panels/transform_bar.rs",
+        "##spatial-transform-bar",
+    ),
+    (
+        "declarative/sketch3d_panels/transform_bar.rs",
+        "##spatial-transform-fields",
+    ),
+    (
+        "declarative/sketch3d_panels/transform_bar.rs",
+        "##spatial-transform-tip",
+    ),
     // 3D Sketch Line transient error modal and viewport overlays.
     // Interpolation spline transient tension dialog, completion mini-toolbar, and creation error modal.
     // Dimension Properties failure modal and Parameters Export to XML modals.
     ("parameter_panel/export_xml.rs", "modal:EXPORT_TITLE"),
+    ("parameter_panel/import_xml.rs", "modal:TITLE"),
+    ("parameter_panel/purge_unused.rs", "modal:TITLE"),
+    // The question for the component of a drawing layout blocks the new document.
+    (
+        "declarative/operation_dialogs/layout_component.rs",
+        "modal:TITLE",
+    ),
     ("parameter_panel/export_xml.rs", "modal:OPTIONS_TITLE"),
     // Create In-Place Component transient empty-name alert, Open Template browser, and Save As.
 ];

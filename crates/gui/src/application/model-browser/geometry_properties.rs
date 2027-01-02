@@ -1,17 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Geometry Properties: line style for sketches, block instances, and block definitions.
+//! Geometry Properties: line style for sketches, block instances, block definitions, and curves of
+//! the open sketch.
 #[path = "geometry_properties_controls.rs"]
 mod controls;
 #[cfg(test)]
 #[path = "geometry_properties_tests.rs"]
 mod geometry_properties_tests;
-use super::color_dialog::{ColorAnswer, ColorDialog, TITLE as COLOR_TITLE};
+use super::line_style_lists::{ColorPick, ListEscape, StyleLists, type_row, weight_row};
 use crate::accessible_controls::AccessibleControls;
 use crate::dockable_window::DockableWindow;
-use crate::{GuiCommandState, GuiShellAction, GuiSketchLineStyle};
-use controls::{AnswerOutcome, color_row, scale_row, type_row, weight_row};
+use crate::{
+    GuiBlockTarget, GuiCommandState, GuiShellAction, GuiSketchLineStyle, GuiSpatialCurveStyle,
+    GuiStyleVaries,
+};
+use controls::{AnswerOutcome, scale_row};
 use imgui::Ui;
-use oblikovati_foundation::DocumentSketchId;
+use oblikovati_foundation::{DocumentSketchId, SketchLocalEntityId};
 
 const TITLE: &str = "Geometry Properties";
 const WARNING_TITLE: &str = "Warning";
@@ -21,46 +25,41 @@ const SIZE: [f32; 2] = [420., 260.];
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub(super) enum PropertiesTarget {
     Sketch(DocumentSketchId),
+    Block(GuiBlockTarget),
+    Curves(Vec<SketchLocalEntityId>),
 }
 
 #[derive(Debug)]
 pub(super) struct Editing {
     pub(super) target: PropertiesTarget,
     pub(super) applied: GuiSketchLineStyle,
-    pub(super) style: GuiSketchLineStyle,
-    pub(super) applied_mixed_color: bool,
-    pub(super) mixed_color: bool,
+    pub(super) lists: StyleLists,
+    pub(super) applied_varies: GuiStyleVaries,
     pub(super) mixed_scale: bool,
     pub(super) scale_checked: bool,
     pub(super) scale_shown: f32,
     pub(super) scale_text: String,
     pub(super) refocus_scale: bool,
-    pub(super) weight_focused: bool,
-    pub(super) weight_popup_pos: Option<[f32; 2]>,
 }
 
 impl Editing {
     fn new(
         target: PropertiesTarget,
         style: GuiSketchLineStyle,
-        mixed_color: bool,
-        mixed_scale: bool,
+        mixed: (GuiStyleVaries, bool),
     ) -> Self {
-        let scale_checked = !mixed_scale && style.scale.is_some();
+        let (varies, mixed_scale) = mixed;
         let scale_shown = style.scale.unwrap_or(1.);
         Self {
             target,
             applied: style.clone(),
-            style,
-            applied_mixed_color: mixed_color,
-            mixed_color,
+            scale_checked: !mixed_scale && style.scale.is_some(),
+            lists: StyleLists::new(style, varies),
+            applied_varies: varies,
             mixed_scale,
-            scale_checked,
             scale_shown,
             scale_text: format!("{scale_shown:.2}"),
             refocus_scale: false,
-            weight_focused: false,
-            weight_popup_pos: None,
         }
     }
 }
@@ -69,9 +68,9 @@ impl Editing {
 pub(crate) struct GeometryProperties {
     editing: Option<Editing>,
     opening: bool,
-    color_opening: bool,
     scale_warning_opening: bool,
-    colors: ColorDialog,
+    colors: ColorPick,
+    escape: ListEscape,
     document: Option<u64>,
     dock_state: crate::dockable_lifecycle::DockableState,
 }
@@ -84,23 +83,40 @@ crate::feature_properties::part_dialog_macros::impl_part_dockable!(
 impl GeometryProperties {
     /// Open on a sketch's present style; example: from its row's Properties.
     pub(crate) fn request(&mut self, sketch: DocumentSketchId, style: GuiSketchLineStyle) {
-        self.open_target(PropertiesTarget::Sketch(sketch), style, false, false);
+        self.open_target(PropertiesTarget::Sketch(sketch), style, Default::default());
+    }
+    /// Open on a block. The properties of a definition vary when only its instances have some.
+    pub(crate) fn request_block(
+        &mut self,
+        block: GuiBlockTarget,
+        style: GuiSketchLineStyle,
+        varies: bool,
+    ) {
+        let parts = GuiStyleVaries {
+            color: varies,
+            ..Default::default()
+        };
+        self.open_target(PropertiesTarget::Block(block), style, (parts, varies));
+    }
+    /// Open on curves of the open sketch.
+    pub(crate) fn request_curves(&mut self, shown: GuiSpatialCurveStyle) {
+        let target = PropertiesTarget::Curves(shown.curves);
+        self.open_target(target, shown.style, (shown.varies, false));
     }
     fn open_target(
         &mut self,
         target: PropertiesTarget,
         style: GuiSketchLineStyle,
-        mixed_color: bool,
-        mixed_scale: bool,
+        mixed: (GuiStyleVaries, bool),
     ) {
-        self.editing = Some(Editing::new(target, style, mixed_color, mixed_scale));
+        self.editing = Some(Editing::new(target, style, mixed));
         self.opening = true;
         self.scale_warning_opening = false;
         self.dock_state.set_open(true);
     }
     /// A frame must follow so the dialog opens without waiting for an event.
     pub(crate) fn needs_frame(&self) -> bool {
-        self.opening || self.color_opening || self.scale_warning_opening
+        self.opening || self.colors.is_opening() || self.scale_warning_opening
     }
     pub(crate) fn sync_before_docking(&mut self, state: &GuiCommandState, suspended: bool) {
         if !self.opening && self.document.is_some() && self.document != state.document {
@@ -112,7 +128,7 @@ impl GeometryProperties {
         self.editing = None;
         self.dock_state.set_open(false);
         self.document = None;
-        self.color_opening = false;
+        self.colors.forget_request();
         self.scale_warning_opening = false;
     }
     pub(crate) fn panel(
@@ -121,57 +137,71 @@ impl GeometryProperties {
         state: &GuiCommandState,
         actions: &mut Vec<GuiShellAction>,
     ) {
-        if std::mem::take(&mut self.opening) {
-            self.document = state.document;
-        }
-        if self.document.is_none() || self.document != state.document {
-            self.clear();
-        }
-        if self.editing.is_none() {
+        if !self.sync_active_document(state.document) {
             return;
         }
         Self::center_dockable(ui, TITLE, SIZE);
-        let mut open = true;
-        let mut closed = false;
+        let (mut open, mut closed) = (true, false);
         Self::dockable_window(ui, TITLE, &mut open).build(|| {
-            let Some(editing) = self.editing.as_mut() else {
-                return;
-            };
-            self.color_opening |= color_row(ui, editing);
-            type_row(ui, editing);
-            weight_row(ui, editing);
-            scale_row(ui, editing);
-            ui.separator();
-            match controls::answer_row(ui, state, editing, actions) {
-                AnswerOutcome::Close => closed = true,
-                AnswerOutcome::InvalidScale => self.scale_warning_opening = true,
-                AnswerOutcome::Stay => {}
-            }
-            if !closed
-                && !crate::widget_abi::any_popup_open(ui)
-                && ui.is_window_focused()
-                && ui.is_key_pressed_no_repeat(imgui::Key::Escape)
-            {
-                closed = true;
-            }
-            self.color_popup(ui);
-            self.scale_warning_popup(ui);
+            closed = self.draw_panel_body(ui, state, actions);
         });
         if closed || !open {
             self.clear();
         }
     }
-    fn color_popup(&mut self, ui: &Ui) {
-        if std::mem::take(&mut self.color_opening) {
-            self.colors.begin();
-            ui.open_popup(COLOR_TITLE);
+
+    fn sync_active_document(&mut self, document: Option<u64>) -> bool {
+        if std::mem::take(&mut self.opening) {
+            self.document = document;
         }
-        if let (Some(ColorAnswer::Chosen(color)), Some(editing)) =
-            (self.colors.panel(ui), &mut self.editing)
-        {
-            editing.style.color = Some(color);
-            editing.mixed_color = false;
+        if self.document.is_none() || self.document != document {
+            self.clear();
         }
+        self.editing.is_some()
+    }
+
+    fn draw_panel_body(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        let Some(editing) = self.editing.as_mut() else {
+            return false;
+        };
+        self.colors.row(ui, &mut editing.lists);
+        type_row(ui, &mut editing.lists);
+        weight_row(ui, &mut editing.lists);
+        scale_row(ui, editing);
+        ui.separator();
+        let closed = self.handle_answer(ui, state, actions);
+        self.nested_dialogs(ui);
+        closed
+    }
+
+    /// The dialogs above the window come after its controls.
+    fn nested_dialogs(&mut self, ui: &Ui) {
+        if let Some(editing) = self.editing.as_mut() {
+            self.colors.dialog(ui, &mut editing.lists);
+        }
+        self.scale_warning_popup(ui);
+    }
+
+    fn handle_answer(
+        &mut self,
+        ui: &Ui,
+        state: &GuiCommandState,
+        actions: &mut Vec<GuiShellAction>,
+    ) -> bool {
+        let Some(editing) = self.editing.as_mut() else {
+            return false;
+        };
+        let outcome = controls::answer_row(ui, state, editing, actions);
+        if matches!(outcome, AnswerOutcome::InvalidScale) {
+            self.scale_warning_opening = true;
+        }
+        let escaped = self.escape.closes_window(ui);
+        matches!(outcome, AnswerOutcome::Close) || escaped
     }
     fn scale_warning_popup(&mut self, ui: &Ui) {
         if std::mem::take(&mut self.scale_warning_opening) {
@@ -194,7 +224,7 @@ impl GeometryProperties {
 #[cfg(test)]
 mod tests {
     use super::*;
-    use controls::{DEFAULT, VARIES, color_label, parse_scale, weight_label};
+    use controls::parse_scale;
 
     #[test]
     fn document_change_closes_nested_window_before_docking() {
@@ -211,21 +241,6 @@ mod tests {
         );
         assert!(dialog.editing.is_none());
         assert!(!dialog.dock_state.is_requested());
-    }
-
-    #[test]
-    fn labels_name_a_style_as_its_lists_do() {
-        let mut style = GuiSketchLineStyle::default();
-        assert_eq!(color_label(&style, false), DEFAULT);
-        assert_eq!(color_label(&style, true), VARIES);
-        style.color = Some([255, 0, 0]);
-        assert_eq!(color_label(&style, false), "Red");
-        style.color = Some([255, 128, 64]);
-        assert_eq!(color_label(&style, false), "(255)(128)(64)");
-        assert_eq!(weight_label(None), DEFAULT);
-        assert_eq!(weight_label(Some(0.25)), "0.25 mm");
-        assert_eq!(weight_label(Some(0.61)), "0.61 mm");
-        assert_eq!(weight_label(Some(1.19)), "1.19 mm");
     }
 
     #[test]

@@ -62,7 +62,18 @@ impl HighlightSetsState {
         request: &[u8],
     ) -> Result<Vec<u8>, Error> {
         let args: CreateHighlightSetArgs = decode(method, request)?;
-        let name = args.name.trim();
+        let name = self.validate_new_set_name(method, &args.name)?;
+        let record = HighlightSetRecord {
+            color: validate_hex_color(&args.color, method)?,
+            items: BTreeSet::new(),
+        };
+        let info = highlight_info(&name, &record);
+        self.sets.insert(name, record);
+        encode(&info)
+    }
+
+    fn validate_new_set_name(&self, method: &str, raw: &str) -> Result<String, Error> {
+        let name = raw.trim();
         if name.is_empty() {
             return Err(Error(format!("{method}: name must not be empty")));
         }
@@ -71,14 +82,7 @@ impl HighlightSetsState {
                 "{method}: highlight set {name:?} already exists"
             )));
         }
-        let color = validate_hex_color(&args.color, method)?;
-        let record = HighlightSetRecord {
-            color,
-            items: BTreeSet::new(),
-        };
-        let info = highlight_info(name, &record);
-        self.sets.insert(name.to_string(), record);
-        encode(&info)
+        Ok(name.to_string())
     }
 
     pub(crate) fn add_highlight_items(

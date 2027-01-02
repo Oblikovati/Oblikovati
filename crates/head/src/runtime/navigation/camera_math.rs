@@ -21,16 +21,34 @@ const MIN_DIRECTION_LENGTH: f64 = 1.0e-12; // tol:camera degenerate view directi
 
 /// The directions of the screen in the model, and the distance from the target to the eye.
 #[derive(Clone, Copy, Debug)]
-pub(super) struct ViewFrame {
-    right: Vector,
-    up: Vector,
-    toward: Vector,
-    distance: f64,
+pub(in crate::runtime) struct ViewFrame {
+    pub(in crate::runtime) right: Vector,
+    pub(in crate::runtime) up: Vector,
+    pub(in crate::runtime) toward: Vector,
+    pub(in crate::runtime) distance: f64,
+}
+
+/// The origin and the two axes of the plane that has the edge from `start` to `end` across the
+/// screen, with the smallest turn of the view. `None` for an edge without a direction.
+pub(super) fn plane_along_edge(
+    camera: &CameraState,
+    [start, end]: [Vector; 2],
+) -> Option<[Vector; 3]> {
+    let view = ViewFrame::of(camera)?;
+    let along = unit(difference(end, start))?;
+    let across = if dot(along, view.right) < 0.0 {
+        along.map(|part| -part)
+    } else {
+        along
+    };
+    // A view along the edge has no such plane, thus the top of the screen tells the direction.
+    let up = unit(cross(view.toward, across)).or_else(|| unit(cross(view.up, across)))?;
+    Some([start, across, up])
 }
 
 impl ViewFrame {
     /// Return `None` when the eye is at the target, or when `up` is along the view direction.
-    pub(super) fn of(camera: &CameraState) -> Option<Self> {
+    pub(in crate::runtime) fn of(camera: &CameraState) -> Option<Self> {
         let delta = difference(camera.eye, camera.target);
         let toward = unit(delta)?;
         let right = unit(cross(camera.up, toward))?;
@@ -84,11 +102,11 @@ fn looking(camera: &CameraState, frame: &ViewFrame, toward: Vector, up: Vector) 
 }
 
 /// Move the model with the pointer.
-pub(super) fn panned(camera: &CameraState, pixels: [i32; 2], extent: [u32; 2]) -> CameraState {
+pub(super) fn panned(camera: &CameraState, pixels: [f64; 2], extent: [u32; 2]) -> CameraState {
     let Some(frame) = ViewFrame::of(camera) else {
         return camera.clone();
     };
-    let shift = frame.pixels_to_model(pixels.map(f64::from), units_per_pixel(camera, extent));
+    let shift = frame.pixels_to_model(pixels, units_per_pixel(camera, extent));
     translated(camera, shift.map(|part| -part))
 }
 
@@ -104,7 +122,7 @@ fn translated(camera: &CameraState, shift: Vector) -> CameraState {
 pub(super) fn zoomed(
     camera: &CameraState,
     factor: f64,
-    anchor: Option<[i32; 2]>,
+    anchor: Option<[f64; 2]>,
     extent: [u32; 2],
 ) -> CameraState {
     let Some(frame) = ViewFrame::of(camera).filter(|_| factor.is_finite() && factor > 0.0) else {
@@ -117,7 +135,7 @@ pub(super) fn zoomed(
     let Some(pixel) = anchor else {
         return scaled;
     };
-    let offset = [0, 1].map(|axis| f64::from(pixel[axis]) - f64::from(extent[axis]) / 2.0);
+    let offset = [0, 1].map(|axis| pixel[axis] - f64::from(extent[axis]) / 2.0);
     let shift = frame.pixels_to_model(offset, units_per_pixel(camera, extent));
     translated(&scaled, shift.map(|part| part * (1.0 - factor)))
 }
@@ -129,7 +147,7 @@ pub(super) fn moved_to_area(
     [from, to]: [[u32; 4]; 2],
     extent: [u32; 2],
 ) -> CameraState {
-    let [back, forth] = [from, to].map(|part| offset_from_middle(part, extent));
+    let [back, forth] = [from, to].map(|part| offset_from_middle(part, extent).map(f64::from));
     let centred = panned(camera, back.map(|part| -part), extent);
     let scaled = zoomed(&centred, short_side(from) / short_side(to), None, extent);
     panned(&scaled, forth, extent)
@@ -182,30 +200,42 @@ pub(super) fn oriented(camera: &CameraState, command: GuiOrientCommand) -> Camer
     let Some(frame) = ViewFrame::of(camera) else {
         return camera.clone();
     };
+    let (toward, up) = oriented_axes(&frame, command);
+    looking(camera, &frame, toward, up)
+}
+
+fn oriented_axes(frame: &ViewFrame, command: GuiOrientCommand) -> (Vector, Vector) {
     let ViewFrame {
         right, up, toward, ..
-    } = frame;
-    let negated = |value: Vector| value.map(|part| -part);
-    let (toward, up) = match command {
+    } = *frame;
+    let neg = |v: Vector| v.map(|part| -part);
+    match command {
         GuiOrientCommand::Face(face) => face_view(face),
-        GuiOrientCommand::Corner { right: r, up: u } => {
-            let across = if r { right } else { negated(right) };
-            let over = if u { up } else { negated(up) };
-            let sum = std::array::from_fn(|axis| toward[axis] + across[axis] + over[axis]);
-            (unit(sum).unwrap_or(toward), up)
-        }
-        GuiOrientCommand::Bevel(normal) => {
-            let direction = unit(normal.map(|axis| f64::from(axis.signum())));
-            (direction.unwrap_or(toward), [0.0, 1.0, 0.0])
-        }
+        GuiOrientCommand::Corner { right: r, up: u } => corner_view(frame, r, u),
+        GuiOrientCommand::Bevel(normal) => bevel_view(toward, normal),
         GuiOrientCommand::Step(GuiViewStep::Right) => (right, up),
-        GuiOrientCommand::Step(GuiViewStep::Left) => (negated(right), up),
-        GuiOrientCommand::Step(GuiViewStep::Up) => (up, negated(toward)),
-        GuiOrientCommand::Step(GuiViewStep::Down) => (negated(up), toward),
-        GuiOrientCommand::Roll { clockwise: true } => (toward, negated(right)),
+        GuiOrientCommand::Step(GuiViewStep::Left) => (neg(right), up),
+        GuiOrientCommand::Step(GuiViewStep::Up) => (up, neg(toward)),
+        GuiOrientCommand::Step(GuiViewStep::Down) => (neg(up), toward),
+        GuiOrientCommand::Roll { clockwise: true } => (toward, neg(right)),
         GuiOrientCommand::Roll { clockwise: false } => (toward, right),
+    }
+}
+
+fn corner_view(frame: &ViewFrame, right: bool, up: bool) -> (Vector, Vector) {
+    let across = if right {
+        frame.right
+    } else {
+        frame.right.map(|v| -v)
     };
-    looking(camera, &frame, toward, up)
+    let over = if up { frame.up } else { frame.up.map(|v| -v) };
+    let sum = std::array::from_fn(|axis| frame.toward[axis] + across[axis] + over[axis]);
+    (unit(sum).unwrap_or(frame.toward), frame.up)
+}
+
+fn bevel_view(toward: Vector, normal: [i8; 3]) -> (Vector, Vector) {
+    let direction = unit(normal.map(|axis| f64::from(axis.signum())));
+    (direction.unwrap_or(toward), [0.0, 1.0, 0.0])
 }
 
 /// Top and Bottom keep Front on the side nearest to the viewer.
@@ -228,34 +258,66 @@ pub(super) fn framed(
     fill: f64,
 ) -> Option<CameraState> {
     let frame = ViewFrame::of(camera)?;
-    let [low, high] = projected_bounds(&frame, points)?;
+    let bounds = projected_bounds(&frame, points)?;
     let [left, top, right, bottom] = area.map(f64::from);
-    let [width, height] = [right - left, bottom - top];
-    let size = [high[0] - low[0], high[1] - low[1]];
-    let pixel = (size[0] / width.max(1.0)).max(size[1] / height.max(1.0)) / fill;
-    let depth = high[2] - low[2];
-    let factor = (pixel / units_per_pixel(camera, extent)).max(MIN_DIRECTION_LENGTH);
-    let centre = [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0);
-    let target = std::array::from_fn(|axis| {
-        frame.right[axis] * centre[0] + frame.up[axis] * centre[1] + frame.toward[axis] * centre[2]
-    });
-    // A single point has no size: keep the scale and only centre it.
-    let distance = if pixel > 0.0 {
-        frame.distance * factor
-    } else {
-        frame.distance.max(depth)
-    };
-    let centred = CameraState {
+    let rect = [left, top, right - left, bottom - top];
+    let distance = framed_distance(camera, &frame, bounds, [rect[2], rect[3]], extent, fill);
+    let centred = centred_camera(camera, &frame, bounds, distance);
+    Some(recenter_in_area(&centred, &frame, rect, extent))
+}
+
+fn centred_camera(
+    camera: &CameraState,
+    frame: &ViewFrame,
+    [low, high]: [Vector; 2],
+    distance: f64,
+) -> CameraState {
+    let target = framed_target(frame, low, high);
+    CameraState {
         eye: along(target, frame.toward, distance),
         target,
         ..camera.clone()
-    };
+    }
+}
+
+fn framed_distance(
+    camera: &CameraState,
+    frame: &ViewFrame,
+    [low, high]: [Vector; 2],
+    [width, height]: [f64; 2],
+    extent: [u32; 2],
+    fill: f64,
+) -> f64 {
+    let pixel =
+        ((high[0] - low[0]) / width.max(1.0)).max((high[1] - low[1]) / height.max(1.0)) / fill;
+    let factor = (pixel / units_per_pixel(camera, extent)).max(MIN_DIRECTION_LENGTH);
+    // A single point has no size: keep the scale and only centre it.
+    if pixel > 0.0 {
+        frame.distance * factor
+    } else {
+        frame.distance.max(high[2] - low[2])
+    }
+}
+
+fn framed_target(frame: &ViewFrame, low: Vector, high: Vector) -> Vector {
+    let centre = [0, 1, 2].map(|axis| (low[axis] + high[axis]) / 2.0);
+    std::array::from_fn(|axis| {
+        frame.right[axis] * centre[0] + frame.up[axis] * centre[1] + frame.toward[axis] * centre[2]
+    })
+}
+
+fn recenter_in_area(
+    centred: &CameraState,
+    frame: &ViewFrame,
+    [left, top, width, height]: [f64; 4],
+    extent: [u32; 2],
+) -> CameraState {
     let middle = [
         left + width / 2.0 - f64::from(extent[0]) / 2.0,
         top + height / 2.0 - f64::from(extent[1]) / 2.0,
     ];
-    let shift = frame.pixels_to_model(middle, units_per_pixel(&centred, extent));
-    Some(translated(&centred, shift.map(|part| -part)))
+    let shift = frame.pixels_to_model(middle, units_per_pixel(centred, extent));
+    translated(centred, shift.map(|part| -part))
 }
 
 /// Bounds of the points along right, up, and toward; `None` without a finite point.

@@ -29,6 +29,5 @@ pub(super) fn arrow_at(
         (layout.roll_lower, Roll { clockwise: false }),
     ]
     .into_iter()
-    .find(|(center, _)| near(point, *center))
-    .map(|(_, command)| command)
+    .find_map(|(c, cmd)| near(point, c).then_some(cmd))
 }

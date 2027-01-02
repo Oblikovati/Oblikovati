@@ -56,6 +56,8 @@ fn a_line_far_from_each_direction_gets_no_relation() {
 #[test]
 fn a_line_can_follow_a_line_of_the_sketch_or_of_its_own_chain() {
     let mut bench = SketchBench::open();
+    let scope = json!({"sketchIndex": bench.sketch, "scope": "allGeometry", "entities": []});
+    bench.ok(METHOD_SKETCH_SET_INFERENCE_SCOPE, scope);
     draw(&mut bench, &[[0.0, 1.0], [4.0, 3.0]]);
     draw(&mut bench, &[[0.0, 3.0], [4.1, 5.0], [3.0, 7.2]]);
     assert_eq!(relations(&mut bench), ["parallel", "perpendicular"]);
@@ -122,9 +124,11 @@ fn the_document_settings_select_what_the_inference_does() {
 #[test]
 fn the_inference_scope_limits_the_lines_that_a_new_line_follows() {
     let mut bench = SketchBench::open();
+    assert_eq!(
+        bench.workspace.sketch_inference_scope(1).scope,
+        oblikovati_api::types::INFERENCE_SCOPE_CURRENT_COMMAND
+    );
     draw(&mut bench, &[[0.0, 1.0], [4.0, 3.0]]);
-    let scope = json!({"sketchIndex": bench.sketch, "scope": "currentCommand", "entities": []});
-    bench.ok(METHOD_SKETCH_SET_INFERENCE_SCOPE, scope);
     draw(&mut bench, &[[0.0, 3.0], [4.1, 5.0]]);
     assert!(relations(&mut bench).is_empty());
 }

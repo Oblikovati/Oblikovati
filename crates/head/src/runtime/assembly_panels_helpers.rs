@@ -47,20 +47,22 @@ pub(super) fn geometry_ref(item: &str) -> Result<ConstraintGeomRef, String> {
         ModelItem::Origin(plane) if read.datum_kind() == Some(WorkFeatureKind::Plane) => {
             (0, plane.label())
         }
-        ModelItem::Component(path, Some(ComponentItem::Geometry(geometry))) if path.len() == 1 => {
-            (path[0], geometry.key)
+        ModelItem::Component(path, Some(ComponentItem::Geometry(geom))) if path.len() == 1 => {
+            (path[0], geom.key)
         }
-        _ => {
-            return Err(format!(
-                "selected geometry {item:?}: expected a face or an edge of a component that is \
-                 directly in this assembly, because the API has no path into a subassembly"
-            ));
-        }
+        _ => return Err(unexpected_geometry_ref(item)),
     };
     Ok(ConstraintGeomRef {
         occurrence,
         entity: entity.to_owned(),
     })
+}
+
+fn unexpected_geometry_ref(item: &str) -> String {
+    format!(
+        "selected geometry {item:?}: expected a face or an edge of a component that is \
+         directly in this assembly, because the API has no path into a subassembly"
+    )
 }
 
 /// Shrinkwrap `style` choice to the wire envelope style.

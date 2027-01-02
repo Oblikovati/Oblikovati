@@ -2,6 +2,8 @@
 //! Vertical `FeatureSlice` for `Modify.Thread`: a cosmetic thread on a cylinder or a cone (#4424).
 mod panel;
 mod wire_add;
+#[cfg(test)]
+mod wire_add_tests;
 
 use crate::{
     feature::thread::ThreadHandedness,

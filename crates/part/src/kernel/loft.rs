@@ -41,12 +41,44 @@ pub(crate) fn build_loft(
     policy: PrismResolutionPolicy,
 ) -> Result<LoftCandidate, EvaluationFailure> {
     let [first, last] = &input.sections;
-    let separation = first
-        .center
-        .into_iter()
-        .zip(last.center)
-        .map(|(a, b)| a - b)
-        .fold(0.0_f64, f64::hypot);
+    let (sep, res) = loft_separation_and_resolution(first, last, policy)?;
+    require_center_line(input, res.weld)?;
+    if input.closed {
+        check_loft_guide_closure(input)?;
+    }
+    if let Some(cond) = input.takeoff {
+        return build_conditioned_loft(input, first, last, cond, sep, res);
+    }
+    build_unconditioned_loft(input, res)
+}
+
+fn build_unconditioned_loft(
+    input: &ResolvedSketchLoft,
+    resolution: PrismResolution,
+) -> Result<LoftCandidate, EvaluationFailure> {
+    let (first_edge, placed_edge, last_edge) = build_section_edges(input)?;
+    let solid = input.output == SketchLoftOutput::Solid;
+    let edges: Vec<&Edge> = std::iter::once(&first_edge)
+        .chain(placed_edge.as_ref())
+        .chain([&last_edge])
+        .collect();
+    let (mut maker, shape) = run_thru_sections(&edges, solid, resolution.maximum_tolerance)?;
+    let achieved = validate_loft_shape(&shape, solid, resolution)?;
+    let history = build_loft_history(&mut maker, &shape, &edges, solid)?;
+    Ok(LoftCandidate {
+        shape,
+        history,
+        resolution,
+        achieved,
+    })
+}
+
+fn loft_separation_and_resolution(
+    first: &ResolvedLoftCircle,
+    last: &ResolvedLoftCircle,
+    policy: PrismResolutionPolicy,
+) -> Result<(f64, PrismResolution), EvaluationFailure> {
+    let separation = pt_dist(first.center, last.center);
     let size = separation.max(2. * first.radius.max(last.radius));
     let resolution = policy.for_size(size).map_err(|cause| {
         Phase::Input.refused(
@@ -55,43 +87,52 @@ pub(crate) fn build_loft(
             format!("loft resolution: {cause}"),
         )
     })?;
-    require_center_line(input, resolution.weld)?;
-    if let Some(condition) = input.takeoff {
-        if input.output != SketchLoftOutput::Surface
-            || input.center_line.is_some()
-            || input.placed.is_some()
-        {
-            return Err(Phase::Profile.refused(
-                Kind::Unsupported,
-                Entity::Body,
-                "A weighted takeoff requires a two-section Loft surface without a guide.".into(),
-            ));
-        }
-        return conditioned::build(first, last, condition, separation, resolution);
+    Ok((separation, resolution))
+}
+
+fn build_conditioned_loft(
+    input: &ResolvedSketchLoft,
+    first: &ResolvedLoftCircle,
+    last: &ResolvedLoftCircle,
+    condition: crate::feature::sketch_loft::LoftTakeoffCondition,
+    separation: f64,
+    resolution: PrismResolution,
+) -> Result<LoftCandidate, EvaluationFailure> {
+    if input.output != SketchLoftOutput::Surface
+        || input.center_line.is_some()
+        || input.placed.is_some()
+    {
+        return Err(Phase::Profile.refused(
+            Kind::Unsupported,
+            Entity::Body,
+            "A weighted takeoff requires a two-section Loft surface without a guide.".into(),
+        ));
     }
-    let first_edge = circle(first)?;
-    let last_edge = circle(last)?;
+    conditioned::build(first, last, condition, separation, resolution)
+}
+
+fn build_section_edges(
+    input: &ResolvedSketchLoft,
+) -> Result<(Edge, Option<Edge>, Edge), EvaluationFailure> {
+    let [first, last] = &input.sections;
     let placed_edge = input
         .placed_circle()
-        .map(|section| {
-            native_circle(
-                section.center,
-                section.normal,
-                section.x_direction,
-                section.radius,
-            )
-            .map_err(|cause| native(Phase::Profile, "placed section circle", cause))
+        .map(|s| {
+            native_circle(s.center, s.normal, s.x_direction, s.radius)
+                .map_err(|cause| native(Phase::Profile, "placed section circle", cause))
         })
         .transpose()?;
-    let edges = std::iter::once(&first_edge)
-        .chain(placed_edge.as_ref())
-        .chain([&last_edge]);
-    let solid = input.output == SketchLoftOutput::Solid;
-    let mut maker = BRepOffsetAPIThruSections::new(solid, false, resolution.maximum_tolerance);
-    // Surface sections are newly created inside this evaluation. Retaining
-    // their native edges gives both open trims exact section identities.
+    Ok((circle(first)?, placed_edge, circle(last)?))
+}
+
+fn run_thru_sections(
+    edges: &[&Edge],
+    solid: bool,
+    tolerance: f64,
+) -> Result<(BRepOffsetAPIThruSections, Shape), EvaluationFailure> {
+    let mut maker = BRepOffsetAPIThruSections::new(solid, false, tolerance);
     maker.set_mutable_input(!solid);
-    for edge in edges.clone() {
+    for edge in edges {
         let wire = BRepBuilderAPIMakeWire::from_edge(edge)
             .and_then(|maker| maker.wire())
             .map_err(|cause| native(Phase::Profile, "section wire", cause))?;
@@ -101,53 +142,54 @@ pub(crate) fn build_loft(
         .shape()
         .cloned()
         .map_err(|cause| native(Phase::Loft, "result body", cause))?;
-    require_body_kind(&shape, solid)?;
-    crate::kernel::checked_shape::require_geometry(&shape, "loft result")?;
-    let achieved = crate::kernel::checked_shape::measured_tolerances(
-        &shape,
-        resolution.maximum_tolerance,
-        "loft",
-    )?;
-    let first_wall = wall(&mut maker, &first_edge)?;
-    for edge in edges.skip(1) {
-        if !first_wall.is_same(&wall(&mut maker, edge)?) {
-            return Err(history_failure("each section must generate the same wall"));
-        }
-    }
-    let history = if solid {
+    Ok((maker, shape))
+}
+
+fn validate_loft_shape(
+    shape: &Shape,
+    solid: bool,
+    resolution: PrismResolution,
+) -> Result<PrismAchievedTolerance, EvaluationFailure> {
+    require_body_kind(shape, solid)?;
+    crate::kernel::checked_shape::require_geometry(shape, "loft result")?;
+    crate::kernel::checked_shape::measured_tolerances(shape, resolution.maximum_tolerance, "loft")
+}
+
+fn build_loft_history(
+    maker: &mut BRepOffsetAPIThruSections,
+    shape: &Shape,
+    edges: &[&Edge],
+    solid: bool,
+) -> Result<LoftTopology, EvaluationFailure> {
+    let wall = unified_loft_wall(maker, edges)?;
+    if solid {
         let caps = [
             maker.first_shape().as_ref().clone(),
             maker.last_shape().as_ref().clone(),
         ];
-        verify_faces(&shape, &[&caps[0], &caps[1], &first_wall])?;
-        LoftTopology::Solid {
-            caps,
-            wall: first_wall,
-        }
-    } else {
-        verify_faces(&shape, &[&first_wall])?;
-        let trims = surface_trims(&shape, [first_edge.as_ref(), last_edge.as_ref()])?;
-        LoftTopology::Surface {
-            trims,
-            wall: first_wall,
-        }
-    };
-    Ok(LoftCandidate {
-        shape,
-        history,
-        resolution,
-        achieved,
-    })
+        verify_faces(shape, &[&caps[0], &caps[1], &wall])?;
+        return Ok(LoftTopology::Solid { caps, wall });
+    }
+    verify_faces(shape, &[&wall])?;
+    let trims = surface_trims(shape, [edges[0].as_ref(), edges[edges.len() - 1].as_ref()])?;
+    Ok(LoftTopology::Surface { trims, wall })
 }
 
-/// Verify periodicity on the native guide used by a Closed Loop draft. Example: `check_loft_guide_closure(&draft)?`.
-#[cfg_attr(
-    not(test),
-    expect(
-        dead_code,
-        reason = "#4308: the parity check decides the command that needs it"
-    )
-)]
+fn unified_loft_wall(
+    maker: &mut BRepOffsetAPIThruSections,
+    edges: &[&Edge],
+) -> Result<Shape, EvaluationFailure> {
+    let first_wall = wall(maker, edges[0])?;
+    for edge in &edges[1..] {
+        if !first_wall.is_same(&wall(maker, edge)?) {
+            return Err(history_failure("each section must generate the same wall"));
+        }
+    }
+    Ok(first_wall)
+}
+
+/// A Closed Loop through two circles needs a center line that comes back to its start.
+/// Example: `check_loft_guide_closure(&draft)?`.
 pub fn check_loft_guide_closure(input: &ResolvedSketchLoft) -> Result<(), EvaluationFailure> {
     let path = input.center_line.as_ref().ok_or_else(|| {
         Phase::Input.refused(
@@ -156,16 +198,9 @@ pub fn check_loft_guide_closure(input: &ResolvedSketchLoft) -> Result<(), Evalua
             "Closed Loop requires a periodic Center Line.".into(),
         )
     })?;
-    let [[x1, y1, z1], [x2, y2, z2]] = path.endpoints;
-    let edge =
-        BRepBuilderAPIMakeEdge::from_points(Point3::new(x1, y1, z1), Point3::new(x2, y2, z2))
-            .and_then(|maker| maker.edge())
-            .map_err(|cause| native(Phase::Profile, "Center Line edge", cause))?;
-    let wire = BRepBuilderAPIMakeWire::from_edge(&edge)
-        .and_then(|maker| maker.wire())
-        .map_err(|cause| native(Phase::Profile, "Center Line wire", cause))?;
+    let wire = center_line_wire(path.endpoints)?;
     if BRepTool::is_closed(wire.as_ref())
-        .map_err(|cause| native(Phase::Validation, "Center Line closure", cause))?
+        .map_err(|c| native(Phase::Validation, "Center Line closure", c))?
     {
         return Ok(());
     }
@@ -176,6 +211,18 @@ pub fn check_loft_guide_closure(input: &ResolvedSketchLoft) -> Result<(), Evalua
     ))
 }
 
+fn center_line_wire(
+    [[x1, y1, z1], [x2, y2, z2]]: [[f64; 3]; 2],
+) -> Result<martensite_tkbrep::topods::Wire, EvaluationFailure> {
+    let edge =
+        BRepBuilderAPIMakeEdge::from_points(Point3::new(x1, y1, z1), Point3::new(x2, y2, z2))
+            .and_then(|maker| maker.edge())
+            .map_err(|cause| native(Phase::Profile, "Center Line edge", cause))?;
+    BRepBuilderAPIMakeWire::from_edge(&edge)
+        .and_then(|maker| maker.wire())
+        .map_err(|cause| native(Phase::Profile, "Center Line wire", cause))
+}
+
 fn require_center_line(
     input: &ResolvedSketchLoft,
     tolerance: f64,
@@ -184,46 +231,46 @@ fn require_center_line(
         return Ok(());
     };
     let [first, last] = &input.sections;
-    let distance = |left: [f64; 3], right: [f64; 3]| {
-        left.into_iter()
-            .zip(right)
-            .map(|(a, b)| a - b)
-            .fold(0.0_f64, f64::hypot)
-    };
     let [start, end] = path.endpoints;
-    let ordered = distance(first.center, start).max(distance(last.center, end));
-    let reversed = distance(first.center, end).max(distance(last.center, start));
-    if distance(start, end) <= tolerance || ordered.min(reversed) > tolerance {
+    let ordered = pt_dist(first.center, start).max(pt_dist(last.center, end));
+    let reversed = pt_dist(first.center, end).max(pt_dist(last.center, start));
+    if pt_dist(start, end) <= tolerance || ordered.min(reversed) > tolerance {
         return Err(Phase::Profile.refused(
             Kind::InvalidInput, Entity::SketchEntity(path.source.line.0),
             format!("Loft center line {:?}: expected a nondegenerate segment connecting both section centers within {tolerance}", path.endpoints),
         ));
     }
-    // With two sections the native ruled loft interpolates corresponding
-    // section points linearly. Its section centers follow this exact segment.
     Ok(())
+}
+
+fn pt_dist(left: [f64; 3], right: [f64; 3]) -> f64 {
+    left.into_iter()
+        .zip(right)
+        .map(|(a, b)| a - b)
+        .fold(0.0_f64, f64::hypot)
 }
 
 fn require_body_kind(shape: &Shape, solid: bool) -> Result<(), EvaluationFailure> {
     let actual = shape
         .shape_type()
-        .map_err(|cause| native(Phase::Validation, "body type", cause))?;
+        .map_err(|c| native(Phase::Validation, "body type", c))?;
     let expected = if solid {
         ShapeEnum::Solid
     } else {
         ShapeEnum::Shell
     };
     if actual != expected {
-        return Err(Phase::Validation.refused(
-            Kind::InvalidResult,
-            Entity::Body,
-            format!("loft result {actual:?}: expected {expected:?}"),
-        ));
+        let msg = format!("loft result {actual:?}: expected {expected:?}");
+        return Err(Phase::Validation.refused(Kind::InvalidResult, Entity::Body, msg));
     }
-    if !solid
-        && BRepTool::is_closed(shape)
-            .map_err(|cause| native(Phase::Validation, "shell closure", cause))?
-    {
+    if !solid {
+        require_open_shell(shape)?;
+    }
+    Ok(())
+}
+
+fn require_open_shell(shape: &Shape) -> Result<(), EvaluationFailure> {
+    if BRepTool::is_closed(shape).map_err(|c| native(Phase::Validation, "shell closure", c))? {
         return Err(Phase::Validation.refused(
             Kind::InvalidResult,
             Entity::Body,

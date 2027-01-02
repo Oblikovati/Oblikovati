@@ -67,15 +67,13 @@ fn has_test_filename(path: &Path) -> bool {
 /// Uniform fail-closed production line-coverage threshold for every non-BDD crate (`#4308`).
 pub(crate) const DEFAULT_MIN_COVERAGE_RATIO: f64 = 0.80;
 
-pub(crate) fn is_bdd_package(name: &str) -> bool {
-    name == "oblikovati-bdd"
-}
+pub(crate) use crate::bdd_crates::is_bdd_package;
 
 pub(crate) fn has_bdd_package(workspace: &Metadata) -> bool {
     workspace
         .packages
         .iter()
-        .any(|package| package.name == "oblikovati-bdd")
+        .any(|package| package.name == crate::bdd_crates::BDD_RUNNER)
 }
 
 pub(crate) fn check_coverage(json: &str, workspace: &Metadata) -> BuildResult<()> {

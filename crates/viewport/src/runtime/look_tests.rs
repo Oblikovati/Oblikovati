@@ -30,6 +30,7 @@ impl Stage {
         let faces = squares.iter().enumerate();
         let scene = ViewportScene {
             background: [0.; 3],
+            dotted_faces: Default::default(),
             triangles: faces.flat_map(|(face, of)| square(face, *of)).collect(),
         };
         view.submit(&scene).expect("scene");
@@ -46,8 +47,11 @@ impl Stage {
 
     fn picture(&mut self) -> Vec<u8> {
         let shot = self.view.redraw().expect("redraw").rgba;
-        let errors = self.runtime.validation_errors().expect("validation");
-        assert_eq!(errors, Vec::<String>::new());
+        // The runtime above has no validation on macOS, thus it has no messages to read there.
+        if !cfg!(target_os = "macos") {
+            let errors = self.runtime.validation_errors().expect("validation");
+            assert_eq!(errors, Vec::<String>::new());
+        }
         shot
     }
 
@@ -80,6 +84,7 @@ fn from_above() -> ViewportCamera {
         near: 1.,
         far: 20.,
         perspective: false,
+        ..ViewportCamera::default()
     }
 }
 
@@ -121,6 +126,24 @@ fn an_edge_shows_and_an_edge_behind_a_face_shows_only_when_asked() {
     assert!((10..48).contains(&on), "a dashed line: {on}");
     stage.look(&ViewportLook::default());
     assert_eq!(stage.picture(), plain);
+}
+
+/// Only the old shape has dots, and the dots go with it (#4405).
+#[test]
+fn the_edges_of_an_old_shape_are_dotted() {
+    let mut stage = Stage::new(&[(1.5, 0., GRAY), (0.5, 1., GRAY)]);
+    let plain = stage.picture();
+    let look = with_edges(ViewportFaces::Lit, ViewportEdges::Visible);
+    stage.look(&look);
+    let solid = [0.5, 1.5].map(|x| stage.changed(x, &plain));
+    stage.scene.dotted_faces.insert(0);
+    stage.view.submit(&stage.scene).expect("scene");
+    assert_eq!(stage.changed(0.5, &plain), solid[0]);
+    let dots = stage.changed(1.5, &plain);
+    assert!((5..solid[1] - 5).contains(&dots), "{dots} of {solid:?}");
+    stage.scene.dotted_faces.clear();
+    stage.view.submit(&stage.scene).expect("scene");
+    assert_eq!(stage.changed(1.5, &plain), solid[1]);
 }
 
 /// The desktop shows edges in its window, and renders the other document windows at the same time.
@@ -245,4 +268,29 @@ fn the_intensity_changes_the_light_and_too_many_lights_are_refused() {
     look.lights.lights[0].intensity = 100.;
     let refused = stage.view.set_look(Some(&stage.scene), &look).unwrap_err();
     assert!(refused.contains("at most 8 lights"), "{refused}");
+}
+
+#[test]
+fn samples_give_mixed_colors_at_a_slanted_edge() {
+    let mut stage = Stage::new(&[(1., 0., GRAY)]);
+    // The square turns by 20 degrees with the camera.
+    let (up_y, up_x) = (20f64.to_radians().cos(), 20f64.to_radians().sin());
+    let turned = ViewportCamera {
+        up: [up_x, up_y, 0.],
+        ..from_above()
+    };
+    stage.view.set_camera(turned).expect("turned camera");
+    let shades = |picture: &[u8]| {
+        let colors = picture.as_chunks::<4>().0.iter().copied();
+        colors.collect::<std::collections::BTreeSet<_>>().len()
+    };
+    assert_eq!(shades(&stage.picture()), 2, "the face and the background");
+    assert!(stage.view.most_samples() >= 4);
+    stage.look(&ViewportLook {
+        samples: 4,
+        ..ViewportLook::default()
+    });
+    assert!(shades(&stage.picture()) > 2, "no mixed color");
+    stage.look(&ViewportLook::default());
+    assert_eq!(shades(&stage.picture()), 2, "as before");
 }

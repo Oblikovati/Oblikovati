@@ -143,19 +143,12 @@ impl Sketch2D {
         limits: &[SketchDimensionLimitRecipe],
     ) -> Result<(), SketchError> {
         let mut candidate = self.clone();
-        for id in ids {
-            candidate.set_dimension_reference(*id, true)?;
-        }
-        for row in limits {
-            candidate.set_dimension_limits(row.constraint, row.limits)?;
-        }
-        let expected_ids = candidate.saved_reference_dimensions().unwrap_or_default();
-        let expected_limits = candidate.saved_dimension_limits().unwrap_or_default();
-        if ids != expected_ids || limits != expected_limits {
-            return Err(SketchError::Definition(format!(
-                "dimension settings {ids:?} {limits:?}: expected unique owned IDs in authored order {expected_ids:?} {expected_limits:?}"
-            )));
-        }
+        ids.iter()
+            .try_for_each(|&id| candidate.set_dimension_reference(id, true))?;
+        limits
+            .iter()
+            .try_for_each(|row| candidate.set_dimension_limits(row.constraint, row.limits))?;
+        verify_dimension_settings_order(&candidate, ids, limits)?;
         self.reference_dimensions = candidate.reference_dimensions;
         self.dimension_drive_limits = candidate.dimension_drive_limits;
         Ok(())
@@ -167,4 +160,19 @@ impl Sketch2D {
         recipe.version = 6;
         self.capture_dimension_schema_metadata(recipe);
     }
+}
+
+fn verify_dimension_settings_order(
+    candidate: &Sketch2D,
+    ids: &[SketchConstraintId],
+    limits: &[SketchDimensionLimitRecipe],
+) -> Result<(), SketchError> {
+    let expected_ids = candidate.saved_reference_dimensions().unwrap_or_default();
+    let expected_limits = candidate.saved_dimension_limits().unwrap_or_default();
+    if ids != expected_ids || limits != expected_limits {
+        return Err(SketchError::Definition(format!(
+            "dimension settings {ids:?} {limits:?}: expected unique owned IDs in authored order {expected_ids:?} {expected_limits:?}"
+        )));
+    }
+    Ok(())
 }

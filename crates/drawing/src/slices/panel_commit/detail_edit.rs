@@ -5,10 +5,9 @@ use super::{
     PanelInput,
     section_edit::{menu_spec, view_on_sheet},
     view_values::{detail_field_values, view_at},
-    views::detail_values,
 };
 use crate::{
-    model::{DetailFenceShape, DrawingDetailPropertiesEdit, DrawingDocument},
+    model::{DetailCutoutShape, DetailFenceShape, DrawingDetailPropertiesEdit, DrawingDocument},
     slices::{
         spec::DrawingSliceSpec, spec_view_fields::DETAIL_PROPERTIES, tool::DrawingInteractiveTool,
         wire::wire_err,
@@ -45,11 +44,31 @@ pub(super) fn commit(
     let name = view.name.clone();
     let [width, height] = view.detail.as_ref().ok_or_else(refusal)?.fence_extents_mm;
     let mut edit: DrawingDetailPropertiesEdit = detail_values(input)?;
-    // A circle has one radius; the larger side keeps all that the rectangle shows on its axes.
     if edit.fence_shape == Some(DetailFenceShape::Circular) {
         edit.fence_extents_mm = Some([width.max(height); 2]);
     }
-    let changed = doc.edit_detail_properties(sheet, &name, edit);
-    changed.map_err(|cause| wire_err("detail", cause))?;
+    doc.edit_detail_properties(sheet, &name, edit)
+        .map_err(|e| wire_err("detail", e))?;
     Ok(format!("Changed detail {name}"))
+}
+
+/// The shapes and the lines of a detail. The size of its fence does not change.
+pub(super) fn detail_values(
+    input: &PanelInput,
+) -> Result<DrawingDetailPropertiesEdit, DomainError> {
+    let fence = match input.shown("fence")? {
+        "Circular" => DetailFenceShape::Circular,
+        _ => DetailFenceShape::Rectangular,
+    };
+    let cutout = match input.shown("cutout")? {
+        "Irregular" => DetailCutoutShape::Irregular,
+        _ => DetailCutoutShape::Smooth,
+    };
+    Ok(DrawingDetailPropertiesEdit {
+        fence_shape: Some(fence),
+        cutout_shape: Some(cutout),
+        full_boundary: Some(input.is_checked("full_boundary")?),
+        connection_line: Some(input.is_checked("connection_line")?),
+        ..DrawingDetailPropertiesEdit::default()
+    })
 }

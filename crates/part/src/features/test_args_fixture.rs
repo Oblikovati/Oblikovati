@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! A small part for the tests of the `features.add` arguments.
-use super::{PartFeatureKind, PartFeatureSlice, panel_edit::shown_values, selection::face_at};
+use super::{
+    PartFeatureKind, PartFeatureSlice,
+    panel_edit::{linked_values, shown_values},
+    selection::face_at,
+};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -92,14 +96,24 @@ impl Fixture {
 
     pub(super) fn panel(&mut self, kind: PartFeatureKind, values: &[(&str, PanelValue)]) -> Value {
         let reply = self.try_panel(kind, values).unwrap();
-        self.assert_panel_shows_all_inputs();
+        // A base feature has no inputs, thus its panel has nothing to show.
+        if !matches!(self.last(), PartFeatureDefinition::NonParametricBase(_)) {
+            self.assert_panel_shows_all_inputs();
+        }
         reply
+    }
+
+    /// The value that the panel of the newest feature shows in a field.
+    pub(super) fn shown(&self, field: &str) -> PanelValue {
+        let id = self.doc.features().features().last().unwrap().id();
+        let (_, shown) = shown_values(&self.doc, id).unwrap();
+        shown[field].clone()
     }
 
     /// The panel of the newest feature makes the same feature again (#4308).
     pub(super) fn assert_panel_shows_all_inputs(&mut self) {
         let id = self.doc.features().features().last().unwrap().id();
-        let (slice, shown) = shown_values(&self.doc, id).unwrap();
+        let (slice, shown) = linked_values(&self.doc, id).unwrap();
         let complete = slice.require_complete(&self.doc, &mut self.eval, id, &shown);
         complete.unwrap_or_else(|cause| panic!("{cause}: {shown:?}"));
     }
@@ -160,6 +174,14 @@ impl Fixture {
             "body:{}",
             self.doc.features().features().last().unwrap().id().0
         )
+    }
+
+    /// A vertical surface on the x = 0 side of the surface of `add_surface(0.0, 0.0)`.
+    pub(super) fn add_wall(&mut self) -> String {
+        let row = |y: f64| json!([[0.0, y, 0.0], [0.0, y, 2.0], [0.0, y, 4.0], [0.0, y, 6.0]]);
+        let rows = [row(0.0), row(2.0), row(4.0), row(6.0)];
+        let wall = self.add("networkSurface", json!({ "uCurves": rows }));
+        format!("body:{}", wall["id"])
     }
 
     /// The key and the middle point of each edge.
@@ -236,3 +258,9 @@ impl Fixture {
         assert!((volume - expected).abs() < 1e-4, "{volume} != {expected}");
     }
 }
+
+#[path = "topology_name_tests.rs"]
+mod topology_name_tests;
+
+#[path = "rename_replay_tests.rs"]
+mod rename_replay_tests;

@@ -6,7 +6,7 @@ use oblikovati_api::wire::*;
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{
     GuiAuthoringContext, GuiBrowserChoice, GuiDocumentTemplate, GuiModelBrowser, GuiShellAction,
-    GuiSketchLineStyle, GuiSketchTool, GuiTemplateKind, GuiTemplateUnits,
+    GuiSketchLineStyle, GuiTemplateKind, GuiTemplateUnits, GuiWindowArrangement,
 };
 
 type Runtime = DesktopRuntime<MemoryDocumentFiles>;
@@ -89,6 +89,25 @@ fn new_documents_have_their_kind_units_and_an_unused_name() {
 }
 
 #[test]
+fn the_name_of_a_closed_document_is_not_used_again() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime();
+    let template = GuiDocumentTemplate {
+        kind: GuiTemplateKind::Part,
+        units: GuiTemplateUnits::Metric,
+    };
+    for name in ["Part1", "Part2"] {
+        rt.handle_shell_action(&GuiShellAction::CreateDocument(template));
+        let front = rt.workspace.active_document().expect("a new part");
+        assert_eq!(front.display_name(), name);
+        let id = front.id();
+        rt.workspace
+            .close_document(id, true)
+            .expect("close the part");
+    }
+}
+
+#[test]
 fn undo_and_redo_buttons_change_the_history() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
@@ -129,6 +148,31 @@ fn sketch_tools_work_on_the_sketch_that_the_user_opened() {
     assert_eq!(rt.active_sketch_index(), Some(first));
     let commands = rt.build_frame_commands();
     assert_eq!(commands.authoring, GuiAuthoringContext::Sketch);
+}
+
+/// The user goes from the panel of a feature to its sketch and back (feature-properties:156).
+#[test]
+fn the_source_breadcrumb_goes_to_the_sketch_and_back() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with_part();
+    let sketch = sketch_with_rectangle(&mut rt, 10.0);
+    rt.handle_shell_action(&GuiShellAction::FinishSketch);
+    let args = json!({"sketchIndex": sketch, "profileIndex": 0, "distance": "5 mm"});
+    let request = json!({"kind": "extrude", "args": args});
+    let boss = call_wire(&mut rt, METHOD_FEATURES_ADD, request)["id"].as_u64();
+    let boss = DatumFeatureId(boss.unwrap());
+    // The feature rows come with the accepted scene, as in a frame of the window.
+    rt.show_accepted_scene().unwrap();
+    let _ = browser(&mut rt);
+    rt.handle_shell_action(&GuiShellAction::OpenFeatureEdit(boss));
+    let steps = rt.shell.property_panel().source().expect("steps").clone();
+    assert_eq!(steps.feature.0, boss);
+    rt.handle_property_panel_event(&PropertyPanelEvent::EditSource(steps.sketch.0));
+    assert_eq!(rt.active_sketch_index(), Some(sketch));
+    assert!(!rt.shell.property_panel().is_open());
+    rt.handle_shell_action(&GuiShellAction::FinishSketch);
+    rt.handle_shell_action(&GuiShellAction::OpenFeatureEdit(boss));
+    assert_eq!(rt.shell.property_panel().source(), Some(&steps));
 }
 
 #[test]
@@ -292,12 +336,13 @@ fn ribbon_buttons_open_the_panel_of_their_tool() {
 fn an_action_without_an_implementation_is_named() {
     let _guard = lock_gui_runtime();
     let mut rt = runtime_with_part();
-    rt.handle_shell_action(&GuiShellAction::PlaceSketchTool(
-        GuiSketchTool::GeometryText,
+    // The window does this action itself, thus the host has no implementation.
+    rt.handle_shell_action(&GuiShellAction::ArrangeWindows(
+        GuiWindowArrangement::Cascade,
     ));
     let status = rt.status_message();
     assert!(
-        status.starts_with("PlaceSketchTool") && status.contains("not available"),
+        status.starts_with("ArrangeWindows") && status.contains("not available"),
         "{status}"
     );
     let before = rt.status_message().to_owned();

@@ -18,6 +18,10 @@ pub(crate) fn appearance_choice(
         .drop_list("##appearance-choice", active)
         .name(label)
         .open()?;
+    pick_choice(ui, active, names)
+}
+
+fn pick_choice(ui: &Ui, active: &str, names: &[String]) -> Option<String> {
     let mut selected = None;
     for name in names {
         if ui.menu_row_config(name).selected(name == active).build() {

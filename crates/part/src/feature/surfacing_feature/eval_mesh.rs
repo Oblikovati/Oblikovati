@@ -2,9 +2,9 @@
 //! Evaluation helpers for `MeshSurface` operations: faceted STL B-Rep body construction
 //! and Mesh-to-NURBS surface fitting honoring `MeshFeatureOptions` (#4258, #4261).
 
-use super::eval_mesh_edit::edited_mesh;
+use super::eval_mesh_edit::{edited_mesh, edited_mesh_of_old_file};
 use super::eval_primitives::body_only_err;
-use super::{MeshFeatureOptions, SurfacingMeshKind};
+use super::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 use crate::feature::non_parametric_base::{
     BrepBodyModel, BrepCurveModel, BrepEdgeModel, BrepEdgeUseModel, BrepFaceModel, BrepLoopModel,
     BrepLumpModel, BrepShellModel, BrepSurfaceModel, BrepVertexModel,
@@ -153,11 +153,26 @@ fn build_brep_vertices(verts: &[[f64; 3]]) -> Vec<BrepVertexModel> {
         .collect()
 }
 
+/// The sides from each corner to a corner with a higher number, and the edge of each one. A corner
+/// has about three of them, thus a short list is faster than one tree of all sides (#4405).
+struct SideIndex(Vec<Vec<(usize, i32)>>);
+
+impl SideIndex {
+    fn find_or_add(&mut self, (low, high): (usize, usize), next: i32) -> i32 {
+        let sides = &mut self.0[low];
+        if let Some((_, edge)) = sides.iter().find(|(end, _)| *end == high) {
+            return *edge;
+        }
+        sides.push((high, next));
+        next
+    }
+}
+
 fn build_mesh_edges_and_faces(
     verts: &[[f64; 3]],
     tris: &[OrientedTriangle],
 ) -> (Vec<BrepEdgeModel>, Vec<BrepFaceModel>) {
-    let mut edge_index: BTreeMap<(usize, usize), i32> = BTreeMap::new();
+    let mut edge_index = SideIndex(vec![Vec::new(); verts.len()]);
     let mut edges = Vec::new();
     let mut faces = Vec::with_capacity(tris.len());
     for &(tri, normal) in tris {
@@ -176,7 +191,7 @@ fn build_triangle_face(
     verts: &[[f64; 3]],
     [a, b, c]: [usize; 3],
     normal: [f64; 3],
-    edge_index: &mut BTreeMap<(usize, usize), i32>,
+    edge_index: &mut SideIndex,
     edges: &mut Vec<BrepEdgeModel>,
 ) -> BrepFaceModel {
     let uses = [(a, b), (b, c), (c, a)]
@@ -203,15 +218,15 @@ fn edge_use_for(
     verts: &[[f64; 3]],
     u: usize,
     v: usize,
-    edge_index: &mut BTreeMap<(usize, usize), i32>,
+    edge_index: &mut SideIndex,
     edges: &mut Vec<BrepEdgeModel>,
 ) -> BrepEdgeUseModel {
     let key = canonical_edge(u, v);
-    let edge = *edge_index.entry(key).or_insert_with(|| {
-        let id = edges.len() as i32;
+    let next = edges.len() as i32;
+    let edge = edge_index.find_or_add(key, next);
+    if edge == next {
         edges.push(make_line_edge_model(verts[key.0], verts[key.1], key));
-        id
-    });
+    }
     BrepEdgeUseModel {
         edge,
         opposed: u > v,
@@ -268,7 +283,7 @@ fn fit_edited_mesh(
     iterations: u32,
     factor: f64,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let edited = edited_mesh(kind, mesh, iterations, factor)?;
+    let edited = edited_mesh_of_old_file(kind, mesh, iterations, factor)?;
     let degree = match kind {
         SurfacingMeshKind::MeshReduce => 2,
         _ => 3,
@@ -280,10 +295,10 @@ fn fit_edited_mesh(
 pub(super) fn eval_edited_mesh_body(
     kind: SurfacingMeshKind,
     mesh: &TriangleMesh,
-    iterations: u32,
-    factor: f64,
+    numbers: (u32, f64),
+    inputs: &MeshToolInputs,
 ) -> Result<BrepBodyModel, String> {
-    let edited = edited_mesh(kind, mesh, iterations, factor);
+    let edited = edited_mesh(kind, mesh, numbers, inputs);
     eval_faceted_mesh_body(&edited.map_err(|cause| cause.to_string())?, false)
 }
 

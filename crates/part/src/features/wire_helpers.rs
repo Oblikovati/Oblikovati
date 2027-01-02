@@ -67,23 +67,41 @@ pub(crate) fn parse_leading_f64(raw: &str) -> Option<f64> {
         .filter(|v| v.is_finite())
 }
 
+/// Scalar slot metadata for normalizing `features.edit` scalar edits (#4445).
+/// Numeric slots leave `allowed_tokens` empty; enum-backed slots declare their exact
+/// accepted tokens (matched ASCII case-insensitively).
+pub(crate) struct ScalarEditSlot<'a> {
+    pub(crate) scalar: &'a FeatureScalar,
+    pub(crate) allowed_tokens: &'static [&'static str],
+}
+
 /// Convert each unit-bearing scalar edit into the canonical unit of its slot (`cm`, `deg`, or
 /// unitless) before any feature slice reads it (#4445). A plain number keeps its present meaning.
 pub(crate) fn normalize_edit_scalars(
     doc: &PartDocument,
-    slots: &[FeatureScalar],
+    slots: &[ScalarEditSlot<'_>],
     req: &mut EditFeatureArgs,
 ) -> Result<(), DomainError> {
     let Some(edits) = req.scalars.as_mut() else {
         return Ok(());
     };
     for edit in edits.iter_mut() {
-        let Some(slot) = slots.iter().find(|s| s.index == edit.index) else {
+        let Some(slot) = slots.iter().find(|s| s.scalar.index == edit.index) else {
             continue;
         };
-        edit.value = format!("{}", convert_scalar_edit(doc, slot, &edit.value)?);
+        if is_allowed_enum_token(slot, &edit.value) {
+            continue;
+        }
+        edit.value = format!("{}", convert_scalar_edit(doc, slot.scalar, &edit.value)?);
     }
     Ok(())
+}
+
+fn is_allowed_enum_token(slot: &ScalarEditSlot<'_>, raw: &str) -> bool {
+    let trimmed = raw.trim();
+    slot.allowed_tokens
+        .iter()
+        .any(|token| trimmed.eq_ignore_ascii_case(token))
 }
 
 fn convert_scalar_edit(
@@ -168,24 +186,18 @@ pub(crate) fn json_opt_length_cm(
     v: &Value,
     key: &str,
 ) -> Result<Option<f64>, DomainError> {
-    let Some(raw) = v.get(key) else {
+    let Some(raw) = v.get(key).filter(|raw| !raw.is_null()) else {
         return Ok(None);
     };
-    if raw.is_null() {
-        return Ok(None);
-    }
     if let Some(n) = raw.as_f64() {
         return n
             .is_finite()
             .then_some(Some(n))
             .ok_or_else(|| wire_err(key, "finite length"));
     }
-    let Some(text) = raw.as_str() else {
-        return Err(wire_err(
-            key,
-            "finite number, length expression, or parameter name",
-        ));
-    };
+    let text = raw
+        .as_str()
+        .ok_or_else(|| wire_err(key, "finite number, length expression, or parameter name"))?;
     parse_length_str_cm(doc, key, text)
 }
 
@@ -257,24 +269,18 @@ pub(crate) fn json_opt_angle_rad(
     v: &Value,
     key: &str,
 ) -> Result<Option<f64>, DomainError> {
-    let Some(raw) = v.get(key) else {
+    let Some(raw) = v.get(key).filter(|raw| !raw.is_null()) else {
         return Ok(None);
     };
-    if raw.is_null() {
-        return Ok(None);
-    }
     if let Some(deg) = raw.as_f64() {
         return deg
             .is_finite()
             .then_some(Some(deg.to_radians()))
             .ok_or_else(|| wire_err(key, "finite angle"));
     }
-    let Some(text) = raw.as_str() else {
-        return Err(wire_err(
-            key,
-            "finite degrees, angle expression, or parameter name",
-        ));
-    };
+    let text = raw
+        .as_str()
+        .ok_or_else(|| wire_err(key, "finite degrees, angle expression, or parameter name"))?;
     parse_angle_str_rad(doc, key, text)
 }
 
@@ -291,9 +297,18 @@ pub(super) fn parse_angle_str_rad(
         .parameters()
         .evaluate_expression(trimmed)
         .map_err(|e| wire_err(key, e))?;
-    match qty.dimension {
-        Dimension::Angle => Ok(Some(qty.value)),
-        Dimension::Unitless => Ok(Some(qty.value.to_radians())),
+    angle_rad_from_quantity(key, trimmed, qty.dimension, qty.value).map(Some)
+}
+
+fn angle_rad_from_quantity(
+    key: &str,
+    trimmed: &str,
+    dimension: Dimension,
+    value: f64,
+) -> Result<f64, DomainError> {
+    match dimension {
+        Dimension::Angle => Ok(value),
+        Dimension::Unitless => Ok(value.to_radians()),
         other => Err(wire_err(
             key,
             format!("angle quantity, got {other:?} for {trimmed:?}"),
@@ -475,3 +490,7 @@ pub(crate) use self::dto::vec3_from;
 pub(crate) use crate::features::wire_plane_ref::{
     ResolvedPlaneRef, origin_plane_ref, plane_at_index, resolve_origin_or_work_plane,
 };
+
+#[cfg(test)]
+#[path = "wire_helpers_tests.rs"]
+mod tests;

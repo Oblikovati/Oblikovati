@@ -1,13 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Shell completion generators (bash, zsh, fish) for `oblikovati-cli` (`#4316`).
 
-/// Generate a bash completion script for `cli_name`.
-pub(crate) fn bash_completion(cli_name: &str) -> String {
-    format!(
-        r#"_{fn_name}() {{
-    local cur="${{COMP_WORDS[COMP_CWORD]}}"
-    local prev="${{COMP_WORDS[COMP_CWORD-1]}}"
-    if [[ ${{COMP_CWORD}} -eq 1 ]]; then
+const BASH_TEMPLATE: &str = r#"_{fn_name}() {
+    local cur="${COMP_WORDS[COMP_CWORD]}"
+    local prev="${COMP_WORDS[COMP_CWORD-1]}"
+    if [[ ${COMP_CWORD} -eq 1 ]]; then
         COMPREPLY=( $(compgen -W "new info open save-as script shell update version help" -- "$cur") )
         return 0
     fi
@@ -17,11 +14,16 @@ pub(crate) fn bash_completion(cli_name: &str) -> String {
         script) COMPREPLY=( $(compgen -W "run" -- "$cur") ) ;;
         new) COMPREPLY=( $(compgen -W "part assembly drawing presentation" -- "$cur") ) ;;
     esac
-}}
+}
 complete -F _{fn_name} {cli_name}
-"#,
-        fn_name = cli_name.replace('-', "_")
-    )
+"#;
+
+/// Generate a bash completion script for `cli_name`.
+pub(crate) fn bash_completion(cli_name: &str) -> String {
+    let fn_name = cli_name.replace('-', "_");
+    BASH_TEMPLATE
+        .replace("{fn_name}", &fn_name)
+        .replace("{cli_name}", cli_name)
 }
 
 /// Generate a zsh completion script for `cli_name`.

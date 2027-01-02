@@ -34,8 +34,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    /// Go from the panel of a feature to the sketch of this feature. The panel closes, and its
+    /// changes that have no OK are lost, as with Cancel.
+    pub(super) fn edit_source_sketch(&mut self, sketch: DocumentSketchId) {
+        self.dismiss_all_domain_panels(true);
+        self.shell.close_property_panel();
+        let document = self.workspace.active_document_id();
+        let document = document.map(|id| id.raw()).unwrap_or_default();
+        if let Err(cause) = self.edit_sketch(document, sketch) {
+            self.status_message = cause;
+        }
+    }
+
     /// Tell the host that the edit ended. A document that closed has no sketch to leave.
     pub(super) fn leave_edited_sketch(&mut self) -> Result<(), String> {
+        self.finish_sketch_block();
+        self.frame.images = Default::default();
+        self.frame.sketch_import = Default::default();
         let Some(edited) = self.frame.edited_sketch.take() else {
             return Ok(());
         };
@@ -70,20 +85,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 let created = serde_json::from_slice::<CreateSketchResult>(reply);
                 self.open_created_sketch(created.ok().map(|created| created.sketch_index));
             }
-            METHOD_SKETCH_EDIT => {
-                let opened = serde_json::from_slice::<EditSketchResult>(reply);
-                let before = self.frame.edited_sketch;
-                self.note_edited_sketch(opened.ok().map(|opened| opened.sketch_index));
-                // The text of an earlier save must not stay; the sketch waits for a command now.
-                if self.frame.edited_sketch != before {
-                    self.status_message = "Ready".into();
-                }
-            }
+            METHOD_SKETCH_EDIT => self.apply_sketch_edit_reply(reply),
             METHOD_SKETCH_EXIT_EDIT => self.frame.edited_sketch = None,
             METHOD_FEATURES_ADD => self.clear_active_sketch_for_part_feature(),
             _ => self.forget_closed_sketch(),
         }
         self.follow_sketch_environment();
+    }
+
+    fn apply_sketch_edit_reply(&mut self, reply: &[u8]) {
+        let opened = serde_json::from_slice::<EditSketchResult>(reply);
+        let before = self.frame.edited_sketch;
+        self.note_edited_sketch(opened.ok().map(|opened| opened.sketch_index));
+        // The text of an earlier save must not stay; the sketch waits for a command now.
+        if self.frame.edited_sketch != before {
+            self.status_message = "Ready".into();
+        }
     }
 
     /// The sketch commands and their shortcuts are only for the time that a sketch is open.
@@ -104,6 +121,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let known = &mut self.frame.sketch_environment;
         if std::mem::replace(known, environment) != environment {
             self.workspace.set_active_environment(environment);
+        }
+        self.end_slice_after_sketch();
+    }
+
+    fn end_slice_after_sketch(&mut self) {
+        if self.frame.in_sketch {
+            return;
+        }
+        if let Err(cause) = self.end_slice_graphics() {
+            self.status_message = cause;
         }
     }
 

@@ -31,6 +31,7 @@ impl SketchPolygonSeed {
         }
         Ok(vertices)
     }
+    /// Compute the polygon's vertices and construction circumcircle radius.
     pub fn boundary(self) -> Result<(Vec<[f64; 2]>, f64), SketchError> {
         let vertices = self.vertices()?;
         let delta = [

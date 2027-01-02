@@ -65,6 +65,7 @@ fn add_cubic_patch(host: &dyn Caller, x0: f64, z_bump: f64) -> (u64, String) {
         &NetworkSurface {
             u_curves: Some(vec![row(0.0), row(2.0), row(4.0), row(6.0)]),
             v_curves: None,
+            ..Default::default()
         },
     );
     let key = call(host, METHOD_BODY_LIST, json!({}))["bodies"]
@@ -104,6 +105,7 @@ fn surfacing_f07_align_rebuild_fair_roundtrip() {
             modify_mode: "project".into(),
             tangent_scale: "1.0".into(),
             curvature_scale: "1.0".into(),
+            ..Default::default()
         },
     );
     let align_id = align["id"].as_u64().unwrap();

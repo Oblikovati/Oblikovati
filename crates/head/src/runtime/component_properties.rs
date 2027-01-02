@@ -86,11 +86,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         occurrence: u64,
     ) -> Result<GuiComponentProperties, String> {
         let (ordinal, row) = self.placed_row(occurrence)?;
-        let structures = self.workspace.component_structures();
-        let structure = structures.get(ordinal);
-        let structure = structure.map_or_else(String::new, structure_text);
-        let document = self.workspace.document_of_component(occurrence);
-        let document = document.map_err(|cause| cause.to_string())?;
+        let structure = self
+            .workspace
+            .component_structures()
+            .get(ordinal)
+            .map_or_else(String::new, structure_text);
+        let document = self
+            .workspace
+            .document_of_component(occurrence)
+            .map_err(|cause| cause.to_string())?;
+        self.build_component_properties((path, occurrence, document), (structure, row))
+    }
+
+    fn build_component_properties(
+        &mut self,
+        (path, occurrence, document): (&GuiOccurrencePath, u64, Option<DocumentId>),
+        (structure, row): (String, OccurrenceInfo),
+    ) -> Result<GuiComponentProperties, String> {
         Ok(GuiComponentProperties {
             path: path.clone(),
             structure,
@@ -130,20 +142,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         part_number: &str,
     ) -> Result<Vec<(GuiPropertyTab, String, String)>, String> {
         let Some(document) = document else {
-            let name = "Part Number".to_owned();
-            return Ok(vec![(
-                GuiPropertyTab::Project,
-                name,
-                part_number.to_owned(),
-            )]);
+            return Ok(vec![virtual_part_number_row(part_number)]);
         };
         let args = ListPropertiesArgs {
             document: document.raw(),
         };
         let reply: ListPropertiesResult =
             self.read_reply(METHOD_DOCUMENTS_LIST_PROPERTIES, &args)?;
-        let all = reply.properties.unwrap_or_default().into_iter();
-        Ok(all
+        Ok(reply
+            .properties
+            .unwrap_or_default()
+            .into_iter()
             .map(|it| (property_tab(&it), it.name, value_text(&it.value.value)))
             .collect())
     }
@@ -221,6 +230,14 @@ pub(super) fn mass_text(mass: &MassPropertiesResult, material: String) -> GuiCom
             .principal_moments_gmm2
             .map(|value| shown(value, "g mm^2")),
     }
+}
+
+fn virtual_part_number_row(part_number: &str) -> (GuiPropertyTab, String, String) {
+    (
+        GuiPropertyTab::Project,
+        "Part Number".into(),
+        part_number.to_owned(),
+    )
 }
 
 /// The position in millimeters, and the turns about X, then Y, then Z in degrees.

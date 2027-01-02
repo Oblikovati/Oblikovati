@@ -76,14 +76,7 @@ impl ClientGraphicsStore {
         if client.trim().is_empty() {
             return Err(format!("clientId {client:?}: expected a nonempty name"));
         }
-        let lane = if group.lane.is_empty() {
-            GRAPHICS_LANE_PERSISTENT.0.into_owned()
-        } else {
-            group.lane.clone()
-        };
-        if !LANES.contains(&lane.as_str()) {
-            return Err(format!("lane {lane:?}: expected one of {LANES:?}"));
-        }
+        let lane = resolve_group_lane(&group.lane)?;
         let owner = GroupOwner::Client(client.to_owned());
         self.put(document, owner, GraphicsGroup { lane, ..group });
         Ok(())
@@ -244,25 +237,58 @@ impl ClientGraphicsStore {
         palette: &dyn GraphicsColors,
         host: &HostShapes,
     ) -> Vec<DrawnGraphic> {
-        let legends = self.legends.get(&document).map(Vec::as_slice);
+        let legends = self.legends.get(&document).map_or(&[][..], Vec::as_slice);
         let mut graphics = Vec::new();
         for (owner, group) in self.groups_of(document).filter(|(_, group)| group.visible) {
-            let colors = ColorSource {
-                client: owner.client(),
-                mappers: &self.mappers,
-                legends: legends.unwrap_or_default(),
-                palette,
-            };
-            let place = Placement {
-                client: owner.client(),
-                on_top: group.lane == GRAPHICS_LANE_OVERLAY.0,
-                host,
-            };
-            let nodes = group.nodes.iter();
-            graphics.extend(nodes.flat_map(|node| place.node(node, &colors)));
+            self.append_drawn_group(owner, group, (legends, palette, host), &mut graphics);
         }
         // The view draws in this order, thus a graphic with a high priority covers the others.
         graphics.sort_by_key(|graphic| graphic.priority);
         graphics
     }
+
+    fn append_drawn_group(
+        &self,
+        owner: &GroupOwner,
+        group: &GraphicsGroup,
+        (legends, palette, host): (&[ViewportLegendSpec], &dyn GraphicsColors, &HostShapes),
+        out: &mut Vec<DrawnGraphic>,
+    ) {
+        let client = owner.client();
+        let colors = self.color_source(client, legends, palette);
+        let on_top = group.lane == GRAPHICS_LANE_OVERLAY.0;
+        let place = Placement {
+            client,
+            on_top,
+            host,
+        };
+        let nodes = group.nodes.iter();
+        out.extend(nodes.flat_map(|node| place.node(node, &colors)));
+    }
+
+    fn color_source<'a>(
+        &'a self,
+        client: &'a str,
+        legends: &'a [ViewportLegendSpec],
+        palette: &'a dyn GraphicsColors,
+    ) -> ColorSource<'a> {
+        ColorSource {
+            client,
+            mappers: &self.mappers,
+            legends,
+            palette,
+        }
+    }
+}
+
+fn resolve_group_lane(raw: &str) -> Result<String, String> {
+    let lane = if raw.is_empty() {
+        GRAPHICS_LANE_PERSISTENT.0.into_owned()
+    } else {
+        raw.to_owned()
+    };
+    if !LANES.contains(&lane.as_str()) {
+        return Err(format!("lane {lane:?}: expected one of {LANES:?}"));
+    }
+    Ok(lane)
 }

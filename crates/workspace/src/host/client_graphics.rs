@@ -72,28 +72,48 @@ fn change_graphics(
     method: &str,
     request: &[u8],
 ) -> Result<Result<(), String>, Error> {
-    let store = &mut ws.client_graphics;
     match method {
-        METHOD_INTERACTION_GRAPHICS_UPDATE => return update_interaction(ws, id, request),
-        METHOD_INTERACTION_GRAPHICS_CLEAR => store.clear_interaction(id),
-        METHOD_CLIENT_GRAPHICS_DELETE => {
-            let args: DeleteClientGraphicsArgs = decode(method, request)?;
-            store.delete_group(id, &args.client_id);
-        }
-        METHOD_CLIENT_GRAPHICS_SET_LEGEND => {
-            let args: SetViewportLegendArgs = decode(method, request)?;
-            return Ok(store.set_legend(id, args.legend));
-        }
-        METHOD_CLIENT_GRAPHICS_DELETE_LEGEND => {
-            let args: DeleteViewportLegendArgs = decode(method, request)?;
-            return Ok(store.delete_legend(id, &args.id));
+        METHOD_INTERACTION_GRAPHICS_UPDATE => update_interaction(ws, id, request),
+        METHOD_INTERACTION_GRAPHICS_CLEAR => clear_interaction(ws, id),
+        METHOD_CLIENT_GRAPHICS_DELETE => delete_group(ws, id, request),
+        METHOD_CLIENT_GRAPHICS_SET_LEGEND | METHOD_CLIENT_GRAPHICS_DELETE_LEGEND => {
+            change_legend(ws, id, method, request)
         }
         METHOD_CLIENT_GRAPHICS_SET_VISIBLE | METHOD_CLIENT_GRAPHICS_UPDATE_SCALARS => {
-            return change_group(ws, id, method, request);
+            change_group(ws, id, method, request)
         }
-        _ => return change_node(ws, id, method, request),
+        _ => change_node(ws, id, method, request),
     }
+}
+
+fn clear_interaction(ws: &mut WorkspaceState, id: DocumentId) -> Result<Result<(), String>, Error> {
+    ws.client_graphics.clear_interaction(id);
     Ok(Ok(()))
+}
+
+fn delete_group(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    request: &[u8],
+) -> Result<Result<(), String>, Error> {
+    let args: DeleteClientGraphicsArgs = decode(METHOD_CLIENT_GRAPHICS_DELETE, request)?;
+    ws.client_graphics.delete_group(id, &args.client_id);
+    Ok(Ok(()))
+}
+
+fn change_legend(
+    ws: &mut WorkspaceState,
+    id: DocumentId,
+    method: &str,
+    request: &[u8],
+) -> Result<Result<(), String>, Error> {
+    let store = &mut ws.client_graphics;
+    if method == METHOD_CLIENT_GRAPHICS_SET_LEGEND {
+        let args: SetViewportLegendArgs = decode(method, request)?;
+        return Ok(store.set_legend(id, args.legend));
+    }
+    let args: DeleteViewportLegendArgs = decode(method, request)?;
+    Ok(store.delete_legend(id, &args.id))
 }
 
 fn set_group(ws: &mut WorkspaceState, id: DocumentId, request: &[u8]) -> Reply {
@@ -155,25 +175,42 @@ fn change_node(
     let store = &mut ws.client_graphics;
     if method == METHOD_GRAPHICS_NODE_SET_TRANSFORM {
         let args: SetNodeTransformArgs = decode(method, request)?;
-        let cells = args.transform.unwrap_or_default();
-        return Ok(store.move_node(id, [&args.client_id, &args.node_id], cells));
+        return Ok(store.move_node(
+            id,
+            [&args.client_id, &args.node_id],
+            args.transform.unwrap_or_default(),
+        ));
     }
+    change_node_flag(store, id, method, request)
+}
+
+fn change_node_flag(
+    store: &mut crate::client_graphics::ClientGraphicsStore,
+    id: DocumentId,
+    method: &str,
+    request: &[u8],
+) -> Result<Result<(), String>, Error> {
     if method == METHOD_GRAPHICS_NODE_SET_VISIBLE {
-        let args: SetNodeVisibleArgs = decode(method, request)?;
-        return Ok(
-            store.change_node(id, [&args.client_id, &args.node_id], |node| {
-                node.visible = Some(Box::new(args.visible));
-                Ok(())
-            }),
-        );
-    }
-    let args: SetNodeSelectableArgs = decode(method, request)?;
-    Ok(
-        store.change_node(id, [&args.client_id, &args.node_id], |node| {
-            node.selectable = args.selectable;
+        let a: SetNodeVisibleArgs = decode(method, request)?;
+        return Ok(store.change_node(id, [&a.client_id, &a.node_id], |n| {
+            n.visible = Some(Box::new(a.visible));
             Ok(())
-        }),
-    )
+        }));
+    }
+    set_node_selectable(store, id, method, request)
+}
+
+fn set_node_selectable(
+    store: &mut crate::client_graphics::ClientGraphicsStore,
+    id: DocumentId,
+    method: &str,
+    request: &[u8],
+) -> Result<Result<(), String>, Error> {
+    let a: SetNodeSelectableArgs = decode(method, request)?;
+    Ok(store.change_node(id, [&a.client_id, &a.node_id], |n| {
+        n.selectable = a.selectable;
+        Ok(())
+    }))
 }
 
 fn register_mapper(ws: &mut WorkspaceState, request: &[u8]) -> Reply {

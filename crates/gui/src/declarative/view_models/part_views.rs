@@ -69,6 +69,31 @@ pub struct GuiPartDesignViews {
     pub views: Vec<GuiPartDesignView>,
 }
 
+const AUTO_ANNOTATION_SCALE: PartAnnotationScale = PartAnnotationScale {
+    mode: PART_ANNOTATION_SCALE_AUTO,
+    numerator: 0,
+    denominator: 0,
+};
+
+fn built_in_design_view(
+    id: u64,
+    name: &str,
+    standard_orientation: ViewOrientationTypeEnum,
+) -> GuiPartDesignView {
+    GuiPartDesignView {
+        id,
+        name: name.into(),
+        built_in: true,
+        active: id == 1,
+        locked: false,
+        published: true,
+        autosave_camera: true,
+        annotation_scale: AUTO_ANNOTATION_SCALE,
+        standard_orientation,
+        camera: None,
+    }
+}
+
 impl Default for GuiPartDesignViews {
     fn default() -> Self {
         let defaults = [
@@ -80,36 +105,24 @@ impl Default for GuiPartDesignViews {
         ];
         let views = defaults
             .into_iter()
-            .map(|(id, name, standard_orientation)| GuiPartDesignView {
-                id,
-                name: name.into(),
-                built_in: true,
-                active: id == 1,
-                locked: false,
-                published: true,
-                autosave_camera: true,
-                annotation_scale: PartAnnotationScale {
-                    mode: PART_ANNOTATION_SCALE_AUTO,
-                    numerator: 0,
-                    denominator: 0,
-                },
-                standard_orientation,
-                camera: None,
-            })
+            .map(|(id, name, orient)| built_in_design_view(id, name, orient))
             .collect();
         Self { views }
     }
 }
 
 impl GuiPartDesignViews {
+    /// Returns all part design views in browser order.
     pub fn list(&self) -> &[GuiPartDesignView] {
         &self.views
     }
 
+    /// Returns the currently active part design view, if any.
     pub fn active(&self) -> Option<&GuiPartDesignView> {
         self.views.iter().find(|view| view.active)
     }
 
+    /// Looks up a part design view by its identifier.
     pub fn get(&self, id: u64) -> Result<&GuiPartDesignView, String> {
         self.views
             .iter()
@@ -117,6 +130,7 @@ impl GuiPartDesignViews {
             .ok_or_else(|| format!("part view ID {id}: expected an existing view"))
     }
 
+    /// Validates that at least one design view exists, one is active, and all names are valid.
     pub fn validate(&self) -> Result<(), String> {
         if self.views.is_empty() {
             return Err("part views: expected at least one design view".into());
@@ -177,18 +191,22 @@ impl Default for GuiModelStateMembers {
 }
 
 impl GuiModelStateMembers {
+    /// Returns all model state members in browser order.
     pub fn list(&self) -> &[GuiModelStateMember] {
         &self.members
     }
 
+    /// Returns the currently active model state member, if any.
     pub fn active(&self) -> Option<&GuiModelStateMember> {
         self.members.iter().find(|m| m.id == self.active_id)
     }
 
+    /// Returns the current model state edit scope.
     pub fn edit_scope(&self) -> GuiModelStateEditScope {
         self.edit_scope
     }
 
+    /// Validates that at least one model state exists, the active ID is valid, and all names are valid.
     pub fn validate(&self) -> Result<(), String> {
         if self.members.is_empty() {
             return Err("model states: expected at least one member".into());
@@ -210,6 +228,7 @@ impl GuiModelStateMembers {
         Ok(())
     }
 
+    /// Inserts a new non-primary model state member with a unique non-zero ID and valid name.
     pub fn insert(&mut self, id: u64, name: &str) -> Result<(), String> {
         if id == 0 || name.trim().is_empty() || name.contains('\0') {
             return Err(format!(
@@ -227,6 +246,7 @@ impl GuiModelStateMembers {
         Ok(())
     }
 
+    /// Returns any explicit suppression override for `feature_id` under `member_id`.
     pub fn suppression_override(
         &self,
         member_id: u64,
@@ -241,6 +261,7 @@ impl GuiModelStateMembers {
             .copied())
     }
 
+    /// Returns the effective suppression state for `feature_id` under `member_id`.
     pub fn suppressed_for(
         &self,
         member_id: u64,
@@ -252,6 +273,7 @@ impl GuiModelStateMembers {
             .unwrap_or(authored))
     }
 
+    /// Records or clears a suppression override for `feature_id` under `member_id`.
     pub fn set_suppressed_for(
         &mut self,
         member_id: u64,

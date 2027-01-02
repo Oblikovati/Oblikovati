@@ -109,11 +109,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<(), String> {
         match action {
             Sheet::SelectTable { table, .. } => {
-                // The menu needs the state of the file at the time of the click.
-                let is_outdated = self.workspace.is_sheet_table_outdated(table);
-                let tool = &mut self.frame.sheet_tool;
-                tool.select_dimension(None);
-                tool.table.select(Some(table.clone()), is_outdated);
+                self.select_sheet_table(table);
                 Ok(())
             }
             Sheet::EditTable { table, .. } => {
@@ -126,6 +122,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             } => self.turn_table(table, *clockwise),
             other => Err(unavailable(other)),
         }
+    }
+
+    fn select_sheet_table(&mut self, table: &str) {
+        // The menu needs the state of the file at the time of the click.
+        let is_outdated = self.workspace.is_sheet_table_outdated(table);
+        let tool = &mut self.frame.sheet_tool;
+        tool.select_dimension(None);
+        tool.table.select(Some(table.to_owned()), is_outdated);
     }
 
     fn update_table(&mut self, name: &str) -> Result<(), String> {

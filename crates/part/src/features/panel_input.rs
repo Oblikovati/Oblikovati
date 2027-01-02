@@ -25,18 +25,29 @@ mod surface_pick;
 pub(crate) use datum_link::VertexOrPoint;
 pub(crate) use pick::{PickedAxis, PickedSketch, SketchPick, TargetPick, along};
 pub(crate) use selected_item::{SelectedItem, selected_item};
-pub(crate) use surface_pick::point_text;
+pub(crate) use surface_pick::{fixed_point_text, point_of_text, point_text};
 
 /// One API request that a panel makes.
 #[derive(Debug, PartialEq)]
 pub(crate) struct PanelRequest {
     pub(crate) method: &'static str,
     pub(crate) body: Value,
+    /// The requests for the other features of a panel that makes several of them.
+    pub(crate) more: Vec<Self>,
 }
 
 impl PanelRequest {
     pub(crate) fn call(method: &'static str, body: Value) -> Self {
-        Self { method, body }
+        Self {
+            method,
+            body,
+            more: Vec::new(),
+        }
+    }
+
+    /// This request and `more` features, which one commit makes together.
+    pub(crate) fn and(self, more: Vec<Self>) -> Self {
+        Self { more, ..self }
     }
 
     /// Ask for a new feature. An argument that is null is not in the request.
@@ -44,10 +55,7 @@ impl PanelRequest {
         if let Some(map) = args.as_object_mut() {
             map.retain(|_, value| !value.is_null());
         }
-        Self {
-            method: METHOD_FEATURES_ADD,
-            body: json!({ "kind": kind, "args": args }),
-        }
+        Self::call(METHOD_FEATURES_ADD, json!({ "kind": kind, "args": args }))
     }
 }
 
@@ -161,6 +169,11 @@ impl<'a> PanelInput<'a> {
         }
     }
 
+    /// The values that the panel has; example: `is_shown(field, input.values())`.
+    pub(crate) fn values(&self) -> &InitialPanelValues {
+        self.values
+    }
+
     /// Mark fields that have no meaning for the other choices of the user.
     pub(crate) fn not_applicable(&mut self, ids: &[&'static str]) {
         self.read.extend(ids);
@@ -193,7 +206,21 @@ impl<'a> PanelInput<'a> {
         };
         match text.is_empty() {
             true => Err(self.refuse(id, "an expression that is not empty")),
-            false => Ok(text),
+            false => Ok(self.with_unit(id, text)),
+        }
+    }
+
+    /// A number in a field for a length or an angle has the unit of the document. With its unit
+    /// it is a size, and gets a parameter.
+    fn with_unit(&self, id: &str, text: String) -> String {
+        let parameters = self.doc.parameters();
+        let mut fields = self.sections.iter().flat_map(|section| section.fields);
+        let field = fields.find(|field| field.id() == id);
+        match field.and_then(|field| field.size_dimension()) {
+            Some(dimension) if parameters.find(&text).is_none() => {
+                parameters.qualify_authored(&text, dimension)
+            }
+            _ => text,
         }
     }
 
@@ -288,12 +315,21 @@ impl<'a> PanelInput<'a> {
             ("Cut", "cut"),
             ("Intersect", "intersect"),
         ];
-        let operation = self.choice_as(id, &names)?;
-        let mut bodies = self.part.evaluation().ordered_bodies();
-        let has_solid = bodies.any(|body| !body.is_surface());
-        Ok(match operation {
-            "join" if !has_solid => "new",
-            other => other,
+        self.material_operation(id, &names)
+    }
+
+    /// The choice of `names` for new material. Join has no solid to change in a part without one,
+    /// thus it is then the name of New Solid.
+    pub(crate) fn material_operation(
+        &mut self,
+        id: &'static str,
+        names: &[(&str, &'static str)],
+    ) -> Result<&'static str, DomainError> {
+        let operation = self.choice_as(id, names)?;
+        let new_solid = names.iter().find(|(label, _)| *label == NEW_SOLID);
+        Ok(match new_solid {
+            Some((_, new_solid)) if operation == "join" && !self.part.has_solid() => new_solid,
+            _ => operation,
         })
     }
 }

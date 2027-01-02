@@ -42,8 +42,8 @@ fn setup_registry() -> (CommandCatalog, CommandRepl, KeyboardRouter) {
 }
 
 #[test]
-fn all_50_tools_and_13_constraints_are_searchable_executable_and_wire_honest() {
-    assert_eq!(SketchToolKind::ALL.len(), 50);
+fn all_52_tools_and_13_constraints_are_searchable_executable_and_wire_honest() {
+    assert_eq!(SketchToolKind::ALL.len(), 52);
     assert_eq!(SketchConstraintKind::ALL.len(), 13);
     let (catalog, _, _) = setup_registry();
     let required_ids = [
@@ -83,6 +83,8 @@ fn all_50_tools_and_13_constraints_are_searchable_executable_and_wire_honest() {
         "Sketch.RegionProperties",
         "Sketch.Doctor",
         "Sketch.EditCoordinateSystem",
+        "Sketch.Spline.InsertPoint",
+        "Sketch.CloseLoop",
         "Sketch.Dimension",
         "Sketch.Coincident",
         "Sketch.Collinear",
@@ -261,6 +263,38 @@ fn sketch_text_style_choice_closed_slot_and_all_tool_codecs_roundtrip() {
         has_style,
         "Sketch.Text must give the style of its characters"
     );
+    let has_control = |pred: &dyn Fn(&PanelControlSpec) -> bool| {
+        text_panel
+            .sections
+            .iter()
+            .any(|sec| sec.controls.iter().any(pred))
+    };
+    assert!(
+        has_control(&|c| matches!(
+            c,
+            PanelControlSpec::EnumChoice { id, selected, options, .. }
+                if id == "font" && selected == "Tahoma" && options.iter().any(|o| o == "Arial")
+        )),
+        "Sketch.Text must expose Font defaulting to Tahoma"
+    );
+    assert!(
+        has_control(
+            &|c| matches!(c, PanelControlSpec::QuantityInput { id, .. } if id == "start_angle")
+        ),
+        "Sketch.Text must expose Start Angle"
+    );
+    assert!(
+        has_control(
+            &|c| matches!(c, PanelControlSpec::TextInput { id, value, .. } if id == "stretch" && value == "100")
+        ),
+        "Sketch.Text must expose Stretch defaulting to 100"
+    );
+    assert!(
+        has_control(
+            &|c| matches!(c, PanelControlSpec::Button { id, label, enabled } if id == "update" && label == "Update" && *enabled)
+        ),
+        "Sketch.Text must expose an enabled Update button when text is present"
+    );
 
     let mut sheet = ParameterSheet::new(UnitsOfMeasure::default());
     sheet.insert_auto_model(10, "15 mm").unwrap();
@@ -283,6 +317,7 @@ fn sketch_text_style_choice_closed_slot_and_all_tool_codecs_roundtrip() {
         parameters: &sheet,
         ids: &mut ids,
         inference: None,
+        fillet_anchor: None,
     };
     assert!(
         wrong_tool

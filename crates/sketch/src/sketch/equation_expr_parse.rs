@@ -108,78 +108,42 @@ impl<'a> Parser<'a> {
 
     fn parse_add_sub(&mut self) -> Result<ExprNode, String> {
         let mut lhs = self.parse_mul_div()?;
-        loop {
-            match self.peek() {
-                Some(b'+') => {
-                    self.pos += 1;
-                    let rhs = self.parse_mul_div()?;
-                    lhs = ExprNode::Binary {
-                        op: '+',
-                        lhs: Box::new(lhs),
-                        rhs: Box::new(rhs),
-                    };
-                }
-                Some(b'-') => {
-                    self.pos += 1;
-                    let rhs = self.parse_mul_div()?;
-                    lhs = ExprNode::Binary {
-                        op: '-',
-                        lhs: Box::new(lhs),
-                        rhs: Box::new(rhs),
-                    };
-                }
-                _ => return Ok(lhs),
-            }
+        while let Some(op @ (b'+' | b'-')) = self.peek() {
+            self.pos += 1;
+            let rhs = self.parse_mul_div()?;
+            lhs = ExprNode::Binary {
+                op: op as char,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+            };
         }
+        Ok(lhs)
     }
 
     fn parse_mul_div(&mut self) -> Result<ExprNode, String> {
         let mut lhs = self.parse_unary()?;
-        loop {
-            match self.peek() {
-                Some(b'*') => {
-                    self.pos += 1;
-                    let rhs = self.parse_unary()?;
-                    lhs = ExprNode::Binary {
-                        op: '*',
-                        lhs: Box::new(lhs),
-                        rhs: Box::new(rhs),
-                    };
-                }
-                Some(b'/') => {
-                    self.pos += 1;
-                    let rhs = self.parse_unary()?;
-                    lhs = ExprNode::Binary {
-                        op: '/',
-                        lhs: Box::new(lhs),
-                        rhs: Box::new(rhs),
-                    };
-                }
-                _ => return Ok(lhs),
-            }
+        while let Some(op @ (b'*' | b'/')) = self.peek() {
+            self.pos += 1;
+            let rhs = self.parse_unary()?;
+            lhs = ExprNode::Binary {
+                op: op as char,
+                lhs: Box::new(lhs),
+                rhs: Box::new(rhs),
+            };
         }
+        Ok(lhs)
     }
 
     fn parse_unary(&mut self) -> Result<ExprNode, String> {
-        match self.peek() {
-            Some(b'+') => {
-                self.pos += 1;
-                let rhs = self.parse_unary()?;
-                Ok(ExprNode::Unary {
-                    op: '+',
-                    rhs: Box::new(rhs),
-                })
-            }
-            Some(b'-') => {
-                self.pos += 1;
-                let rhs = self.parse_unary()?;
-                Ok(ExprNode::Unary {
-                    op: '-',
-                    rhs: Box::new(rhs),
-                })
-            }
-            _ => self.parse_power(),
+        if let Some(op @ (b'+' | b'-')) = self.peek() {
+            self.pos += 1;
+            let rhs = self.parse_unary()?;
+            return Ok(ExprNode::Unary {
+                op: op as char,
+                rhs: Box::new(rhs),
+            });
         }
+        self.parse_power()
     }
 
     fn parse_power(&mut self) -> Result<ExprNode, String> {
@@ -215,25 +179,7 @@ impl<'a> Parser<'a> {
 
     fn parse_number(&mut self) -> Result<ExprNode, String> {
         let start = self.pos;
-        while self.pos < self.bytes.len()
-            && (self.bytes[self.pos].is_ascii_digit() || self.bytes[self.pos] == b'.')
-        {
-            self.pos += 1;
-        }
-        if self.pos < self.bytes.len() && matches!(self.bytes[self.pos], b'e' | b'E') {
-            let exp_start = self.pos;
-            self.pos += 1;
-            if self.pos < self.bytes.len() && matches!(self.bytes[self.pos], b'+' | b'-') {
-                self.pos += 1;
-            }
-            let digits_start = self.pos;
-            while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_digit() {
-                self.pos += 1;
-            }
-            if self.pos == digits_start {
-                self.pos = exp_start;
-            }
-        }
+        self.scan_number_digits();
         let raw = std::str::from_utf8(&self.bytes[start..self.pos])
             .map_err(|_| "invalid utf-8 number".to_owned())?
             .to_owned();
@@ -249,22 +195,37 @@ impl<'a> Parser<'a> {
         Ok(ExprNode::Number { raw, value, unit })
     }
 
+    fn scan_number_digits(&mut self) {
+        while self.pos < self.bytes.len() && matches!(self.bytes[self.pos], b'0'..=b'9' | b'.') {
+            self.pos += 1;
+        }
+        if self.pos < self.bytes.len() && matches!(self.bytes[self.pos], b'e' | b'E') {
+            self.scan_exponent();
+        }
+    }
+
+    fn scan_exponent(&mut self) {
+        let exp_start = self.pos;
+        self.pos += 1;
+        if self.pos < self.bytes.len() && matches!(self.bytes[self.pos], b'+' | b'-') {
+            self.pos += 1;
+        }
+        let digits_start = self.pos;
+        while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_digit() {
+            self.pos += 1;
+        }
+        if self.pos == digits_start {
+            self.pos = exp_start;
+        }
+    }
+
     fn try_parse_unit(&mut self) -> Option<ExplicitUnit> {
         let start = self.pos;
         while self.pos < self.bytes.len() && self.bytes[self.pos].is_ascii_alphabetic() {
             self.pos += 1;
         }
         let word = std::str::from_utf8(&self.bytes[start..self.pos]).ok()?;
-        let parsed = match word.to_ascii_lowercase().as_str() {
-            "mm" => Some(ExplicitUnit::Mm),
-            "cm" => Some(ExplicitUnit::Cm),
-            "m" => Some(ExplicitUnit::M),
-            "in" => Some(ExplicitUnit::In),
-            "deg" => Some(ExplicitUnit::Deg),
-            "rad" => Some(ExplicitUnit::Rad),
-            "ul" => Some(ExplicitUnit::Ul),
-            _ => None,
-        };
+        let parsed = parse_unit_word(word);
         if parsed.is_none() {
             self.pos = start;
         }
@@ -282,17 +243,34 @@ impl<'a> Parser<'a> {
             .map_err(|_| "invalid identifier".to_owned())?
             .to_owned();
         if self.peek() == Some(b'(') {
-            self.pos += 1;
-            let arg = self.parse_add_sub()?;
-            if self.peek() != Some(b')') {
-                return Err(format!("missing ')' after {name}("));
-            }
-            self.pos += 1;
-            return Ok(ExprNode::Call {
-                name: name.to_ascii_lowercase(),
-                arg: Box::new(arg),
-            });
+            return self.parse_call(name);
         }
         Ok(ExprNode::Var(name))
+    }
+
+    fn parse_call(&mut self, name: String) -> Result<ExprNode, String> {
+        self.pos += 1;
+        let arg = self.parse_add_sub()?;
+        if self.peek() != Some(b')') {
+            return Err(format!("missing ')' after {name}("));
+        }
+        self.pos += 1;
+        Ok(ExprNode::Call {
+            name: name.to_ascii_lowercase(),
+            arg: Box::new(arg),
+        })
+    }
+}
+
+fn parse_unit_word(word: &str) -> Option<ExplicitUnit> {
+    match word.to_ascii_lowercase().as_str() {
+        "mm" => Some(ExplicitUnit::Mm),
+        "cm" => Some(ExplicitUnit::Cm),
+        "m" => Some(ExplicitUnit::M),
+        "in" => Some(ExplicitUnit::In),
+        "deg" => Some(ExplicitUnit::Deg),
+        "rad" => Some(ExplicitUnit::Rad),
+        "ul" => Some(ExplicitUnit::Ul),
+        _ => None,
     }
 }

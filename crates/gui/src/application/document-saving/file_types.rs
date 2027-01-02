@@ -84,6 +84,37 @@ const EXCHANGE_FILES: [(&str, FileFilter<'static>); 3] = [
     ),
     ("STL Files (*.stl)", FileFilter::Extension("stl")),
 ];
+const SKETCH_IMAGE_FILES: [(&str, FileFilter<'static>); 8] = [
+    (
+        "All Image Files (*.bmp;*.gif;*.jpg;*.jpeg;*.png)",
+        FileFilter::Extensions(&["bmp", "gif", "jpg", "jpeg", "png"]),
+    ),
+    ("Bitmap Files (*.bmp)", FileFilter::Extension("bmp")),
+    ("GIF Files (*.gif)", FileFilter::Extension("gif")),
+    (
+        "JPEG Files (*.jpg;*.jpeg)",
+        FileFilter::Extensions(&["jpg", "jpeg"]),
+    ),
+    ("PNG Files (*.png)", FileFilter::Extension("png")),
+    (
+        "Workbook Files (*.xls;*.xlsx)",
+        FileFilter::Extensions(&["xls", "xlsx"]),
+    ),
+    (
+        "Document Files (*.doc;*.docx)",
+        FileFilter::Extensions(&["doc", "docx"]),
+    ),
+    (ALL_FILES, FileFilter::Everything),
+];
+const SKETCH_DRAWING_FILES: [(&str, FileFilter<'static>); 4] = [
+    (
+        "AutoCAD Drawings (*.dwg;*.dxf)",
+        FileFilter::Extensions(&["dwg", "dxf"]),
+    ),
+    ("DWG Files (*.dwg)", FileFilter::Extension("dwg")),
+    ("DXF Files (*.dxf)", FileFilter::Extension("dxf")),
+    (ALL_FILES, FileFilter::Everything),
+];
 /// The rows a dialog's file type list offers, each with what it keeps.
 pub(crate) struct FileTypeList {
     pub(super) rows: Vec<(&'static str, FileFilter<'static>)>,
@@ -101,6 +132,54 @@ impl FileTypeList {
                 ),
                 (ALL_FILES, FileFilter::Everything),
             ],
+            declared: Vec::new(),
+        }
+    }
+    /// What the user can put into a sketch as an image; example: `FileTypeList::sketch_images()`.
+    pub(crate) fn sketch_images() -> Self {
+        Self {
+            rows: SKETCH_IMAGE_FILES.to_vec(),
+            declared: Vec::new(),
+        }
+    }
+    /// The spreadsheets that Import Points reads; example: `FileTypeList::workbooks()`.
+    pub(crate) fn workbooks() -> Self {
+        Self {
+            rows: vec![
+                ("Excel Files (*.xlsx)", FileFilter::Extension("xlsx")),
+                (ALL_FILES, FileFilter::Everything),
+            ],
+            declared: Vec::new(),
+        }
+    }
+    /// The spreadsheets for a 3D sketch; example: `FileTypeList::spatial_workbooks()`. The reader
+    /// refuses the binary form with a message, as it does for each file that it cannot read.
+    pub(crate) fn spatial_workbooks() -> Self {
+        Self {
+            rows: vec![
+                (
+                    "Excel Files (*.xls;*.xlsx)",
+                    FileFilter::Extensions(&["xls", "xlsx"]),
+                ),
+                (ALL_FILES, FileFilter::Everything),
+            ],
+            declared: Vec::new(),
+        }
+    }
+    /// The drawings that a sketch can import; example: `FileTypeList::drawings()`.
+    pub(crate) fn drawings() -> Self {
+        Self {
+            rows: SKETCH_DRAWING_FILES.to_vec(),
+            declared: Vec::new(),
+        }
+    }
+    /// The definition files of line types; example: `FileTypeList::line_types()`.
+    pub(crate) fn line_types() -> Self {
+        Self {
+            rows: vec![(
+                "Line Type Definition Files (*.lin)",
+                FileFilter::Extension("lin"),
+            )],
             declared: Vec::new(),
         }
     }

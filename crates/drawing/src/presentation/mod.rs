@@ -147,22 +147,14 @@ impl<'a> SheetPresenter<'a> {
         depth: usize,
     ) -> Result<ViewCurves, DomainError> {
         let parent = self.parent_of(view)?;
-        if depth == 0 {
-            let cause = format!("a parent chain without a loop, got view {:?}", view.name);
-            return Err(proj_err("detail", cause));
-        }
+        ensure_detail_depth(view, depth)?;
         let ratio = view.scale / parent.scale;
         let nearer = Look {
             magnification: look.magnification * ratio,
             ..look
         };
         let mut shown = self.curves_of(parent, nearer, depth - 1)?;
-        let (to, from, fence) = (center(view), center(parent), spec.fence_center_mm);
-        shown.map(|p| [0, 1].map(|k| to[k] + (p[k] - from[k] - fence[k]) * ratio));
-        let fence = window::fence_window(spec).scaled(ratio, to);
-        shown.clip(fence, spec.full_boundary);
-        let hidden = shown.curves.iter().filter(|placed| placed.hidden).count();
-        shown.counts = [shown.curves.len() - hidden, hidden];
+        clip_detail_curves(&mut shown, view, parent, spec, ratio);
         Ok(shown)
     }
 
@@ -176,7 +168,19 @@ impl<'a> SheetPresenter<'a> {
             proj_err("parentView", format!("{expected}, got {name:?}"))
         })
     }
+}
 
+fn ensure_detail_depth(view: &DrawingBaseViewDefinition, depth: usize) -> Result<(), DomainError> {
+    if depth == 0 {
+        return Err(proj_err(
+            "detail",
+            format!("a parent chain without a loop, got view {:?}", view.name),
+        ));
+    }
+    Ok(())
+}
+
+impl SheetPresenter<'_> {
     fn view_named(&self, name: &str) -> Option<&DrawingBaseViewDefinition> {
         self.views.iter().find(|view| view.name == name)
     }
@@ -243,6 +247,23 @@ fn not_foreshortened(
 
 fn center(view: &DrawingBaseViewDefinition) -> [f64; 2] {
     [view.center_x_mm, view.center_y_mm]
+}
+
+fn clip_detail_curves(
+    shown: &mut ViewCurves,
+    view: &DrawingBaseViewDefinition,
+    parent: &DrawingBaseViewDefinition,
+    spec: &DrawingDetailSpec,
+    ratio: f64,
+) {
+    let (to, from, fence) = (center(view), center(parent), spec.fence_center_mm);
+    shown.map(|p| [0, 1].map(|k| to[k] + (p[k] - from[k] - fence[k]) * ratio));
+    shown.clip(
+        window::fence_window(spec).scaled(ratio, to),
+        spec.full_boundary,
+    );
+    let hidden = shown.curves.iter().filter(|placed| placed.hidden).count();
+    shown.counts = [shown.curves.len() - hidden, hidden];
 }
 
 /// A draft view has no model; it shows its frame.

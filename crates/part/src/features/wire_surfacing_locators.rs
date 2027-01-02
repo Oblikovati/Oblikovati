@@ -49,6 +49,20 @@ pub(super) fn try_dispatch_locators(
     })
 }
 
+fn body_selection<'a>(
+    body_key: &'a str,
+    faces: &'a Option<Vec<String>>,
+    fallback_idx: usize,
+    label: &'static str,
+) -> BodySelection<'a> {
+    BodySelection {
+        body_key,
+        requested_faces: faces.as_deref().unwrap_or_default(),
+        fallback_idx,
+        label,
+    }
+}
+
 fn handle_deviation_map(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -58,18 +72,14 @@ fn handle_deviation_map(
     let density = parse_sample_density(args.sample_density)?;
     let evaluated = eval.evaluate(doc)?;
     let bodies = collect_evaluated_bodies(&evaluated)?;
-    let src = BodySelection {
-        body_key: &args.source_body_key,
-        requested_faces: args.source_face_keys.as_deref().unwrap_or_default(),
-        fallback_idx: 0,
-        label: "source",
-    };
-    let tgt = BodySelection {
-        body_key: &args.target_body_key,
-        requested_faces: args.target_face_keys.as_deref().unwrap_or_default(),
-        fallback_idx: usize::from(bodies.len() > 1),
-        label: "target",
-    };
+    let src = body_selection(&args.source_body_key, &args.source_face_keys, 0, "source");
+    let tgt_idx = usize::from(bodies.len() > 1);
+    let tgt = body_selection(
+        &args.target_body_key,
+        &args.target_face_keys,
+        tgt_idx,
+        "target",
+    );
     let samples = compute_deviation_between(&bodies, &evaluated, &src, &tgt, density)?;
     encode_json(&summarize_deviation(samples))
 }
@@ -250,39 +260,55 @@ fn sample_source_faces(
 ) -> Result<SampledFaceCloud, DomainError> {
     let (mut points, mut normals) = (Vec::new(), Vec::new());
     for fkey in faces {
-        append_face_samples(body, evaluated, fkey, density, &mut points, &mut normals)?;
+        append_face_samples(body, evaluated, fkey, density, (&mut points, &mut normals))?;
     }
     Ok((points, normals))
 }
+
+type SampleOut<'a> = (&'a mut Vec<[f64; 3]>, &'a mut Vec<[f64; 3]>);
 
 fn append_face_samples(
     body: &NamedSolid,
     evaluated: &EvaluatedPart,
     fkey: &str,
     density: usize,
-    points: &mut Vec<[f64; 3]>,
-    normals: &mut Vec<[f64; 3]>,
+    out: SampleOut<'_>,
 ) -> Result<(), DomainError> {
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
-    let probe = body
-        .body_face_evaluate(scope, guid, fkey, FACE_EVAL_POINT_AT_PARAM, &[])
-        .map_err(|e| wire_err(METHOD_INSPECT_DEVIATION_MAP, e))?;
-    let Some(range) = probe.param_range.as_deref().filter(|r| r.len() >= 4) else {
+    let Some(range) = face_param_range(body, evaluated, fkey)? else {
         return Ok(());
     };
-    let uv_inputs = build_uv_grid(range, density);
+    let uv = build_uv_grid(&range, density);
     let eval = body
-        .body_face_evaluate(scope, guid, fkey, FACE_EVAL_NORMAL_AT_PARAM, &uv_inputs)
+        .body_face_evaluate(scope, guid, fkey, FACE_EVAL_NORMAL_AT_PARAM, &uv)
         .map_err(|e| wire_err(METHOD_INSPECT_DEVIATION_MAP, e))?;
-    let (pts, nrms) = (
-        eval.points.unwrap_or_default(),
-        eval.normals.unwrap_or_default(),
-    );
+    push_sample_chunks(eval.points.as_deref(), eval.normals.as_deref(), out);
+    Ok(())
+}
+
+fn face_param_range(
+    body: &NamedSolid,
+    evaluated: &EvaluatedPart,
+    fkey: &str,
+) -> Result<Option<Vec<f64>>, DomainError> {
+    let probe = body
+        .body_face_evaluate(
+            evaluated.scope(),
+            evaluated.document_guid(),
+            fkey,
+            FACE_EVAL_POINT_AT_PARAM,
+            &[],
+        )
+        .map_err(|e| wire_err(METHOD_INSPECT_DEVIATION_MAP, e))?;
+    Ok(probe.param_range.filter(|r| r.len() >= 4))
+}
+
+fn push_sample_chunks(pts: Option<&[f64]>, nrms: Option<&[f64]>, (points, normals): SampleOut<'_>) {
+    let (pts, nrms) = (pts.unwrap_or_default(), nrms.unwrap_or_default());
     for (&p, &n) in pts.as_chunks::<3>().0.iter().zip(nrms.as_chunks::<3>().0) {
         points.push(p);
         normals.push(n);
     }
-    Ok(())
 }
 
 fn build_uv_grid(range: &[f64], density: usize) -> Vec<f64> {
@@ -327,23 +353,17 @@ fn update_best_projections(
     best_dist: &mut [f64],
     best_signed: &mut [f64],
 ) {
-    for (idx, q) in proj_pts
-        .as_chunks::<3>()
-        .0
-        .iter()
-        .take(points.len())
-        .enumerate()
-    {
+    let chunks = proj_pts.as_chunks::<3>().0;
+    for (idx, q) in chunks.iter().take(points.len()).enumerate() {
         let p = points[idx];
-        let (dx, dy, dz) = (p[0] - q[0], p[1] - q[1], p[2] - q[2]);
-        let d = (dx * dx + dy * dy + dz * dz).sqrt();
-        if d >= best_dist[idx] {
-            continue;
+        let delta = [p[0] - q[0], p[1] - q[1], p[2] - q[2]];
+        let d = (delta[0] * delta[0] + delta[1] * delta[1] + delta[2] * delta[2]).sqrt();
+        if d < best_dist[idx] {
+            best_dist[idx] = d;
+            let n = normals[idx];
+            let dot = delta[0] * n[0] + delta[1] * n[1] + delta[2] * n[2];
+            best_signed[idx] = if dot < 0.0 { -d } else { d };
         }
-        best_dist[idx] = d;
-        let n = normals[idx];
-        let dot = dx * n[0] + dy * n[1] + dz * n[2];
-        best_signed[idx] = if dot < 0.0 { -d } else { d };
     }
 }
 
@@ -365,6 +385,15 @@ fn build_deviation_samples(
         .collect()
 }
 
+fn eval_edge_mode(raw: &str) -> &str {
+    let trimmed = raw.trim();
+    if trimmed.is_empty() {
+        EDGE_EVAL_POINT
+    } else {
+        trimmed
+    }
+}
+
 fn handle_edge_evaluate(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -375,15 +404,10 @@ fn handle_edge_evaluate(
     let body_key = (!args.body_key.trim().is_empty()).then_some(args.body_key.as_str());
     let solid = resolve_body(&evaluated, args.body_index, body_key)?;
     let edge_key = resolve_edge_key(solid, &evaluated, &args.edge_key)?;
-    let mode = if args.mode.trim().is_empty() {
-        EDGE_EVAL_POINT
-    } else {
-        args.mode.trim()
-    };
     let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let inputs = args.inputs.as_deref().unwrap_or_default();
     let reply = solid
-        .body_edge_evaluate(scope, guid, &edge_key, mode, inputs)
+        .body_edge_evaluate(scope, guid, &edge_key, eval_edge_mode(&args.mode), inputs)
         .map_err(|e| wire_err(METHOD_BODY_EDGE_EVALUATE, e))?;
     encode_json(&to_edge_eval_result(reply))
 }
@@ -422,11 +446,10 @@ fn handle_locate_using_point(
     let point = require_xyz(args.point.as_deref(), "point")?;
     let evaluated = eval.evaluate(doc)?;
     let solid = resolve_body(&evaluated, args.body_index, None)?;
-    let (scope, guid) = (evaluated.scope(), evaluated.document_guid());
     let reply = solid
         .body_locate_using_point(
-            scope,
-            guid,
+            evaluated.scope(),
+            evaluated.document_guid(),
             point,
             &args.entity_kind,
             args.proximity_tolerance,

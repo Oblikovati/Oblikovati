@@ -68,6 +68,46 @@ pub(crate) struct RestoredAssemblyFields {
     pub(crate) wire_state: crate::document_ops::AssemblyWireState,
 }
 
+impl RestoredAssemblyFields {
+    fn empty(base: DocumentBase, units: UnitsOfMeasure) -> Self {
+        Self {
+            base,
+            occurrences: Vec::new(),
+            occurrence_high_water: 0,
+            ground_first_component: true,
+            patterns: Vec::new(),
+            relationships: Vec::new(),
+            joints: Vec::new(),
+            parameters: ParameterSheet::new(units),
+            sketches: DocumentSketches::default(),
+            next_sketch_id: 1,
+            assets: DocumentAssets::default(),
+            express_view: None,
+            occurrence_assets: BTreeMap::new(),
+            preserved_package: None,
+            wire_state: crate::document_ops::AssemblyWireState::default(),
+        }
+    }
+}
+
+#[derive(Clone, Debug, Default)]
+struct StoredPackageState {
+    express_view: Option<SavedAssemblyView>,
+    preserved_package: Option<RawDocumentPackage>,
+}
+
+impl StoredPackageState {
+    fn new(
+        express_view: Option<SavedAssemblyView>,
+        preserved_package: Option<RawDocumentPackage>,
+    ) -> Self {
+        Self {
+            express_view,
+            preserved_package,
+        }
+    }
+}
+
 /// Assembly Bounded Context Aggregate Root.
 ///
 /// All fields are private; every mutation validates occurrence invariants, assigns unique
@@ -86,8 +126,7 @@ pub struct AssemblyDocument {
     next_sketch_id: u64,
     assets: DocumentAssets,
     occurrence_assets: BTreeMap<u64, OccurrenceAssetOverride>,
-    express_view: Option<SavedAssemblyView>,
-    preserved_package: Option<RawDocumentPackage>,
+    package: StoredPackageState,
     pub(crate) wire_state: crate::document_ops::AssemblyWireState,
     /// What the last solve could not satisfy; the next solve does not search it again (#4428).
     pub(crate) contradictions: crate::positioning::Contradictions,
@@ -115,25 +154,7 @@ impl AssemblyDocument {
     /// assert_eq!(doc.generation(), 1);
     /// ```
     pub fn with_units(id: DocumentId, name: impl Into<String>, units: UnitsOfMeasure) -> Self {
-        Self {
-            base: init_base(id, name),
-            occurrences: Vec::new(),
-            occurrence_high_water: 0,
-            ground_first_component: true,
-            patterns: Vec::new(),
-            relationships: Vec::new(),
-            joints: Vec::new(),
-            parameters: ParameterSheet::new(units),
-            sketches: DocumentSketches::default(),
-            next_sketch_id: 1,
-            assets: DocumentAssets::default(),
-            occurrence_assets: BTreeMap::new(),
-            express_view: None,
-            preserved_package: None,
-            wire_state: crate::document_ops::AssemblyWireState::default(),
-            contradictions: Default::default(),
-            generation: 1,
-        }
+        Self::from_validated_fields(RestoredAssemblyFields::empty(init_base(id, name), units), 1)
     }
 
     pub(crate) fn restore(mut fields: RestoredAssemblyFields) -> Result<Self, DomainError> {
@@ -157,8 +178,7 @@ impl AssemblyDocument {
             next_sketch_id,
             assets: f.assets,
             occurrence_assets: f.occurrence_assets,
-            express_view: f.express_view,
-            preserved_package: f.preserved_package,
+            package: StoredPackageState::new(f.express_view, f.preserved_package),
             wire_state: f.wire_state,
             contradictions: Default::default(),
             generation: 1,
@@ -323,11 +343,11 @@ impl AssemblyDocument {
     /// assert!(d.express_view().is_none());
     /// ```
     pub fn express_view(&self) -> Option<&SavedAssemblyView> {
-        self.express_view.as_ref()
+        self.package.express_view.as_ref()
     }
 
     pub(crate) fn preserved_package(&self) -> Option<&RawDocumentPackage> {
-        self.preserved_package.as_ref()
+        self.package.preserved_package.as_ref()
     }
 
     /// Return the per-occurrence material/appearance override for `session_id`, if set.

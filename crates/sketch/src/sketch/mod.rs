@@ -11,15 +11,17 @@ mod arc_sweep;
 mod arc_sweep_preserve;
 mod authoring;
 mod auto_dimension;
+mod auto_dimension_rank;
 pub use auto_dimension::{
     AutoDimensionEntry, AutoDimensionOptions, AutoDimensionPlan, plan_auto_dimension,
 };
 mod bridge_curve;
-pub use bridge_curve::{pick_bridge_curve_end, plan_bridge_curve};
+mod bridge_polygon;
 mod center_point;
 mod centerline;
 mod coincident_snap;
 mod curve_format;
+mod slot_side;
 pub use curve_format::{SketchCurveFormat, SketchCurveFormatChange};
 mod circle;
 mod circle_residual;
@@ -28,6 +30,18 @@ mod circular_frame;
 mod circular_pattern;
 mod circular_projection;
 pub use circular_pattern::SketchCircularPattern;
+pub(crate) use circular_pattern::SketchCircularPatternDefinition;
+mod pattern_boundary;
+pub(crate) use pattern_boundary::{
+    SketchPatternBoundary, SketchPatternBoundaryMode, SketchPatternBoundaryRegion, rotate_point,
+    seed_centroid,
+};
+mod earlier_pattern;
+pub(crate) use earlier_pattern::{EARLIER_PATTERN_VERSIONS, EarlierRectangularPattern};
+mod pattern_record;
+pub use pattern_record::SketchPattern;
+pub(crate) use pattern_record::SketchPatternMember;
+pub(crate) use pattern_record::{PatternDefinition, PatternPlace};
 mod compile;
 mod constraint;
 mod construction;
@@ -43,6 +57,7 @@ mod corner_predicate;
 mod corner_setback;
 pub use corner_predicate::{SketchCornerConstruction, SketchCornerSeed, SketchCornerSize};
 mod dimensional_authoring;
+mod fixed_geometry;
 mod geometric_authoring;
 mod ground_constraint;
 pub use dimensional_authoring::{
@@ -58,6 +73,7 @@ mod dimension_placement;
 mod dimension_preview;
 mod dimension_rows;
 mod dimension_settings;
+mod outside_relations;
 pub use dimension_placement::SketchDimensionPlacement;
 pub use dimension_settings::{SketchDimensionLimitRecipe, SketchDimensionLimits};
 mod axis_collinear;
@@ -71,6 +87,7 @@ mod entity_delete;
 mod entity_geometry;
 mod entity_order;
 mod equation_curve;
+mod equation_curve_edit;
 mod equation_curve_solve;
 pub(crate) mod equation_expr;
 pub use equation_curve::{
@@ -78,6 +95,7 @@ pub use equation_curve::{
     SketchEquationCurveEvaluation, SketchEquationCurveInput, SketchEquationRepresentation,
     evaluate_sketch_equation_curve,
 };
+pub(crate) use equation_curve::{equation_range, equation_texts, name_literal_units};
 
 mod error;
 mod freedom_indicators;
@@ -86,11 +104,14 @@ mod geometry;
 mod geometry_text;
 mod point_ownership;
 pub use geometry::require_position;
+pub(crate) use geometry_text::geometry_text_path_anchor;
 pub use geometry_text::{GeometryTextDirection, GeometryTextPosition, SketchGeometryTextLayout};
 mod inference;
 mod inspection;
+mod joined_relations;
 pub(crate) use inference::allows_type;
 pub use inference::{SketchDirectionInference, SketchInferenceCandidates, SketchInferencePolicy};
+pub(crate) use joined_relations::relate_joined_curves;
 mod selection_copy;
 mod selection_transform;
 mod transient_inference;
@@ -99,16 +120,23 @@ pub use inspection::{SketchEntityConstraintState, SketchEntityInspection, Sketch
 pub use selection_copy::SketchCopyError;
 pub use selection_transform::SketchSelectionTransform;
 
+mod equal_offset;
 mod grounded;
 mod line_residual;
+pub(crate) mod offset_chain;
+mod offset_corner;
 mod offset_dimension;
+mod offset_place;
 mod plane;
+pub(crate) use compile::nominal_size;
 pub use plane::{normalize_direction, point_difference};
 pub use recipe_compare::same_components;
+mod loose_corner;
 mod recipe;
 mod recipe_compare;
 mod residual;
 mod scalar_length;
+mod settled;
 mod shared_contact;
 mod smooth;
 
@@ -119,7 +147,7 @@ mod symmetric_residual;
 pub use entity_delete::{SketchDeletionSelection, SketchEntityDeletion};
 pub use spline::{
     SketchOffsetSpline2D, SketchSpline2D, SketchSplineHandle2D, SketchSplineHandleMode,
-    SketchSplineKind,
+    SketchSplineInsertion, SketchSplineKind,
 };
 mod tangent;
 mod tangent_distance;
@@ -153,6 +181,7 @@ pub use tangent_distance::{TangentDistanceContact, TangentDistanceOptions, Tange
 pub use text::{
     SketchText2D, sketch_text_width_factor, uniform_sketch_text_color, uniform_sketch_text_width,
 };
+pub(crate) use text_field_values::bind_text_fields;
 pub use text_field_values::{SketchTextParameterBinding, resolve_document_sketch_text};
 
 pub use text_fields::resolve_sketch_text_display;
@@ -204,19 +233,18 @@ impl Sketch2D {
         &self.constraints
     }
     /// Collect all authored point-to-point coincidence pairs without exposing constraint enums.
+    /// The ends of a collapsed slot side are in the center of the slot, thus they are pairs too.
     ///
     /// # Example
     /// ```no_run
     /// let sketch = oblikovati_sketch::Sketch2D::default(); assert!(sketch.coincident_point_pairs().is_empty());
     /// ```
     pub fn coincident_point_pairs(&self) -> Vec<[SketchEntityId; 2]> {
-        self.constraints
-            .iter()
-            .filter_map(|c| match c.relation {
-                PlanarConstraint::Coincident { points } => Some(points),
-                _ => None,
-            })
-            .collect()
+        let authored = self.constraints.iter().filter_map(|c| match c.relation {
+            PlanarConstraint::Coincident { points } => Some(points),
+            _ => None,
+        });
+        authored.chain(self.collapsed_side_joints()).collect()
     }
     /// Add an ellipse by center, major-axis direction, and `[major, minor]` radii.
     ///
@@ -331,11 +359,13 @@ mod turned_relations;
 pub(crate) use commit::*;
 pub(crate) use relation_shape::relation_shape;
 mod line_endpoint;
+mod projected_curve;
 pub use line_endpoint::{SketchLineEnd, SketchLineEndpointReport};
 mod rectangular_pattern;
-pub use rectangular_pattern::{SketchRectangularPattern, axis_factor};
-mod rectangular_pattern_layout;
-pub use rectangular_pattern_layout::SketchRectangularPatternLayout;
+pub use rectangular_pattern::SketchRectangularPattern;
+pub(crate) use rectangular_pattern::{
+    SketchPatternDirection, SketchRectangularPatternDefinition, length_of,
+};
 mod pattern_radius_link;
 pub use pattern_radius_link::SketchPatternRadiusLink;
 mod pattern_offset;
@@ -392,12 +422,10 @@ pub use split::SketchSplitEdit;
 mod trim;
 pub use trim::SketchTrimEdit;
 
-// Names that only the tests use.
 #[cfg(test)]
-pub(crate) use circular_pattern::{
-    SketchCircularPatternDefinition, SketchPatternBoundary, SketchPatternBoundaryMode,
-    SketchPatternBoundaryRegion,
-};
+mod nominal_readers_tests;
+
+// Names that only the tests use.
 #[cfg(test)]
 pub(crate) use conditional_affine::{
     CertifiedDragKind, ConstrainedDragOutcome, DEFAULT_AFFINE_DRAG_LIMITS, SketchAffineError,
@@ -413,8 +441,6 @@ pub(crate) use inference::{SketchEndpointInference, SketchLinePlacementInference
 pub(crate) use line_split::SketchLineSplitReport;
 #[cfg(test)]
 pub(crate) use placement_recipe::SketchCircularPlacementCheck;
-#[cfg(test)]
-pub(crate) use rectangular_pattern::SketchRectangularPatternDefinition;
 #[cfg(test)]
 pub(crate) use selection_copy::{SketchCopyOperation, SketchCopyReport};
 #[cfg(test)]

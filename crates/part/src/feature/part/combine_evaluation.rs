@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Evaluate multi-body Part Modify Combine features with optional tool-body retention (#3918).
-use super::{PartFeatureEvaluation, PartFeatureFailure, body_resolution::resolve_body_slot};
+use super::{PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot};
 use crate::feature::{FeatureId, combine::CombineDefinition};
 use std::collections::BTreeSet;
+
+type CombineFailure = PartFeatureFailure<crate::kernel::EvaluationFailure>;
 
 impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationFailure> {
     pub(super) fn evaluate_combine(
@@ -10,60 +12,32 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         backend: &mut crate::kernel::PartKernelEvaluator<'_>,
         feature: FeatureId,
         definition: &CombineDefinition,
-    ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
-        let base_slot = resolve_body_slot(
-            &self.bodies,
-            &self.body_lineage,
-            backend,
-            definition.base_source(),
-            definition.base_body(),
-        )
-        .map_err(PartFeatureFailure::BodyReference)?;
-        let mut seen = BTreeSet::new();
-        seen.insert(base_slot);
-        let mut tool_slots = Vec::with_capacity(definition.tool_bodies().len());
-        for (&source, key) in definition
-            .tool_sources()
-            .iter()
-            .zip(definition.tool_bodies())
-        {
-            let slot = resolve_body_slot(&self.bodies, &self.body_lineage, backend, source, key)
-                .map_err(PartFeatureFailure::BodyReference)?;
-            if !seen.insert(slot) {
-                return Err(PartFeatureFailure::BodyReference(format!(
-                    "combine tool slot {slot:?}: expected distinct tool bodies separate from base"
-                )));
-            }
-            tool_slots.push(slot);
-        }
-        let base = self.bodies.get(&base_slot).ok_or_else(|| {
-            PartFeatureFailure::BodyReference(format!(
-                "combine base slot {base_slot:?}: expected a current body"
-            ))
-        })?;
-        let mut tools = Vec::with_capacity(tool_slots.len());
-        for &slot in &tool_slots {
-            let body = self.bodies.get(&slot).ok_or_else(|| {
-                PartFeatureFailure::BodyReference(format!(
-                    "combine tool slot {slot:?}: expected a current body"
-                ))
-            })?;
-            tools.push(body);
-        }
-        let results = backend.evaluate_combine(feature, base, &tools, definition.resolve())?;
-        self.accept_body_replacements(
-            backend,
-            feature,
-            base_slot,
-            definition.base_body(),
-            results,
-        )?;
+    ) -> Result<(), CombineFailure> {
+        let base_slot =
+            self.resolve_slot(backend, definition.base_source(), definition.base_body())?;
+        let tool_slots = self.resolve_combine_tools(backend, definition, base_slot)?;
+        let base = self.require_body(base_slot, "combine base slot")?;
+        let tools = self.load_bodies(&tool_slots, "combine tool slot")?;
+        let res = backend.evaluate_combine(feature, base, &tools, definition.resolve())?;
+        self.accept_body_replacements(backend, feature, base_slot, definition.base_body(), res)?;
         if !definition.keep_toolbodies() {
-            for slot in tool_slots {
-                self.bodies.remove(&slot);
-                self.body_lineage.retire(slot);
-            }
+            self.retire_slots(tool_slots);
         }
         Ok(())
+    }
+
+    fn resolve_combine_tools(
+        &self,
+        backend: &crate::kernel::PartKernelEvaluator<'_>,
+        definition: &CombineDefinition,
+        base_slot: BodySlot,
+    ) -> Result<Vec<BodySlot>, CombineFailure> {
+        let mut seen = BTreeSet::from([base_slot]);
+        let pairs = definition
+            .tool_sources()
+            .iter()
+            .copied()
+            .zip(definition.tool_bodies().iter().map(Vec::as_slice));
+        self.resolve_distinct_slots(backend, pairs, &mut seen, "combine tool slot")
     }
 }

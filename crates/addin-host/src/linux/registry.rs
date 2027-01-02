@@ -116,22 +116,27 @@ fn manifest_to_info(
     path: &Path,
     has_automation: bool,
 ) -> AddInInfo {
-    AddInInfo {
+    let mut info = AddInInfo {
         id,
-        display_name: manifest.display_name,
-        version: manifest.version,
-        description: manifest.description,
-        kind: manifest.kind,
-        ui_tier: manifest.ui_tier,
-        license: manifest.license,
-        source_repo: manifest.source_repo,
-        api_compat: manifest.api_compat,
-        icon_svg: manifest.icon_svg,
-        capabilities: manifest.capabilities,
         location: path.to_string_lossy().into_owned(),
         has_automation,
         ..Default::default()
-    }
+    };
+    apply_manifest_metadata(&mut info, manifest);
+    info
+}
+
+fn apply_manifest_metadata(info: &mut AddInInfo, manifest: AddInManifest) {
+    info.display_name = manifest.display_name;
+    info.version = manifest.version;
+    info.description = manifest.description;
+    info.kind = manifest.kind;
+    info.ui_tier = manifest.ui_tier;
+    info.license = manifest.license;
+    info.source_repo = manifest.source_repo;
+    info.api_compat = manifest.api_compat;
+    info.icon_svg = manifest.icon_svg;
+    info.capabilities = manifest.capabilities;
 }
 
 #[cfg(test)]

@@ -13,13 +13,14 @@ use crate::{
         work_plane::WorkPlaneResolver,
     },
     kernel::{
-        AnalyticBodyProperties, EvaluationFailure, NamedEdgeHit, NamedFaceMesh, NamedSolid,
-        PrismMeshOptions, body_queries::hex_key,
+        AnalyticBodyProperties, DisplayDetail, EvaluationFailure, NamedEdgeHit, NamedFaceMesh,
+        NamedSolid, body_queries::hex_key,
     },
+    locators::LocatorCache,
 };
 use oblikovati_foundation::{DocumentGuid, DomainError, EvaluationScope};
 use oblikovati_sketch::SketchPlane;
-use std::sync::{Arc, atomic::AtomicU64};
+use std::sync::{Arc, Mutex, atomic::AtomicU64};
 
 /// Evaluation statistics proving prefix reuse and zero duplicate replays.
 #[derive(Clone, Copy, Debug, Default, Eq, PartialEq)]
@@ -60,6 +61,10 @@ pub struct EvaluatedPart {
     scope: EvaluationScope,
     evaluation: PartFeatureEvaluation<NamedSolid, EvaluationFailure>,
     stats: EvaluationStats,
+    pub(super) names: super::health_text::FeatureNames,
+    pub(super) broken: super::health_text::BrokenHistories,
+    /// The service gives the same cache to each of its results.
+    pub(crate) locators: Arc<Mutex<LocatorCache>>,
 }
 
 impl EvaluatedPart {
@@ -78,6 +83,9 @@ impl EvaluatedPart {
             scope,
             evaluation,
             stats,
+            names: Default::default(),
+            broken: Default::default(),
+            locators: Default::default(),
         }
     }
 
@@ -96,10 +104,12 @@ impl EvaluatedPart {
         copy
     }
 
+    /// Return the monotonic evaluation generation counter.
     pub const fn generation(&self) -> u64 {
         self.generation
     }
 
+    /// Return the summary evaluation statistics for this evaluated part.
     pub const fn stats(&self) -> EvaluationStats {
         self.stats
     }
@@ -227,30 +237,32 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("physical_properties", e))
     }
 
-    /// Extract exact analytic surface geometry and trim loops for one face of solid body `index`.
+    /// Extract exact analytic surface geometry and trim loops for one face of body `index`, a solid
+    /// or a surface, in the order of `body.list`.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let face = evaluated.solid_face_geometry(0, &face_key, false)?;
+    /// ```
     pub fn solid_face_geometry(
         &self,
         index: usize,
         face_key: &str,
         as_nurbs: bool,
     ) -> Result<oblikovati_api::wire::BodyFaceGeometryResult, DomainError> {
-        let body = self.solid_body_at(index)?;
+        let body = self.ordered_body(index)?;
         let raw = body
             .body_face_geometry(&self.scope, self.document, face_key, as_nurbs)
             .map_err(|e| eval_err("body_face_geometry", e))?;
         Ok(super::face_wire::to_wire_face_geometry(&raw))
     }
 
-    fn solid_body_at(&self, index: usize) -> Result<&NamedSolid, DomainError> {
-        let solids: Vec<_> = self
-            .evaluation
-            .ordered_bodies()
-            .filter(|body| !body.is_surface())
-            .collect();
-        solids.get(index).copied().ok_or_else(|| {
+    fn ordered_body(&self, index: usize) -> Result<&NamedSolid, DomainError> {
+        let mut bodies = self.evaluation.ordered_bodies();
+        bodies.nth(index).ok_or_else(|| {
             eval_err(
                 format!("body index {index}"),
-                format!("0 <= index < {}", solids.len()),
+                format!("0 <= index < {}", self.body_count()),
             )
         })
     }
@@ -339,10 +351,10 @@ impl EvaluatedPart {
         shown.map(|(slot, _)| slot).collect()
     }
 
-    pub(super) fn is_shown(&self, part: &PartDocument, body: &NamedSolid) -> bool {
+    pub(crate) fn is_shown(&self, part: &PartDocument, body: &NamedSolid) -> bool {
         let key = body.body_reference_key(&self.scope, self.document);
         // A body without a key cannot be hidden, because the list of hidden bodies holds keys.
-        key.map_or(true, |key| part.body_visible(&hex_key(key)))
+        key.map_or(true, |key| part.body_shown_in_active_view(&hex_key(key)))
     }
 
     /// Tessellate one body of [`Self::live_body_slots`] into uniquely named face meshes. A feature
@@ -350,10 +362,10 @@ impl EvaluatedPart {
     pub fn tessellate_body(
         &self,
         slot: (FeatureId, u32),
-        options: PrismMeshOptions,
+        detail: impl Into<DisplayDetail>,
     ) -> Result<Vec<NamedFaceMesh>, DomainError> {
         let body = self.body_at(slot)?;
-        body.named_face_meshes(&self.scope, self.document, options)
+        body.named_face_meshes(&self.scope, self.document, detail)
             .map_err(|e| eval_err("tessellate_body", e))
     }
 

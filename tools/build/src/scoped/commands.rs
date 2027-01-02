@@ -84,7 +84,7 @@ fn run_crate_test(
     }
     let args = build_test_args(pkg, opts, nextest);
     stream_cargo(root, runner, display, &args)?;
-    if opts.test_mode == TestMode::All && opts.filter.is_none() {
+    if opts.test_mode == TestMode::All && opts.filter.is_none() && opts.test_program.is_none() {
         run_doctest(root, runner, &pkg.name, None, display)?;
     }
     Ok(())
@@ -102,13 +102,21 @@ fn build_test_args(pkg: &ResolvedCrate, options: &ScopedOptions, use_nextest: bo
         pkg.name.clone(),
         "--all-features".into(),
     ]);
-    match options.test_mode {
-        TestMode::Unit => args.push("--lib".into()),
-        TestMode::Integration => args.push("--tests".into()),
-        TestMode::All | TestMode::Doc => args.push("--all-targets".into()),
-    }
+    args.extend(target_selection(options));
     append_test_threading_and_filter(&mut args, pkg, options, use_nextest);
     args
+}
+
+fn target_selection(options: &ScopedOptions) -> Vec<String> {
+    if let Some(program) = &options.test_program {
+        return vec!["--test".into(), program.clone()];
+    }
+    let flag = match options.test_mode {
+        TestMode::Unit => "--lib",
+        TestMode::Integration => "--tests",
+        TestMode::All | TestMode::Doc => "--all-targets",
+    };
+    vec![flag.into()]
 }
 
 fn append_test_threading_and_filter(

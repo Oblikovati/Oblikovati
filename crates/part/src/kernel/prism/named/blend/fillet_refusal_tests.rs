@@ -4,23 +4,35 @@ use crate::{
     feature::fillet_options::FilletOptions, parameter::ParameterCollection, units::UnitsOfMeasure,
 };
 
-fn refusal(options: FilletOptions) -> Result<(), String> {
-    let resolved = options.resolve(1.0, &ParameterCollection::new(UnitsOfMeasure::default()));
-    refuse_other_sections(&resolved.unwrap())
+fn law_for(options: FilletOptions) -> Result<SectionLaw, String> {
+    options.validate()?;
+    let resolved = options.resolve(1.0, &ParameterCollection::new(UnitsOfMeasure::default()))?;
+    section_law(&resolved)
 }
 
-/// The kernel ignores these requests, thus they must not give a plain fillet (#4425).
+/// Section laws map cleanly to Martensite `SectionLaw`, and invalid combinations are refused (#4425).
 #[test]
-fn a_section_that_the_kernel_cannot_make_is_refused_by_name() {
-    assert_eq!(refusal(FilletOptions::default()), Ok(()));
+fn fillet_section_laws_map_and_validate() {
+    assert_eq!(law_for(FilletOptions::default()), Ok(SectionLaw::Circular));
     let smooth = FilletOptions {
         continuity: FilletContinuity::SmoothG2,
         ..FilletOptions::default()
     };
-    assert!(refusal(smooth).unwrap_err().contains("SmoothG2"));
-    let setback = FilletOptions {
-        mode: FilletMode::CornerSetback,
+    assert_eq!(law_for(smooth), Ok(SectionLaw::CurvatureContinuous));
+    let conic = FilletOptions {
+        conic_rho: Some(0.5),
         ..FilletOptions::default()
     };
-    assert!(refusal(setback).unwrap_err().contains("setback"));
+    assert!(!law_for(conic).unwrap().is_circular());
+    let bad_rho = FilletOptions {
+        conic_rho: Some(1.2),
+        ..FilletOptions::default()
+    };
+    assert!(law_for(bad_rho).unwrap_err().contains("conic rho"));
+    let both = FilletOptions {
+        continuity: FilletContinuity::SmoothG2,
+        conic_rho: Some(0.5),
+        ..FilletOptions::default()
+    };
+    assert!(law_for(both).unwrap_err().contains("SmoothG2"));
 }

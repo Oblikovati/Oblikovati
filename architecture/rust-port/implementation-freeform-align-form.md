@@ -9,7 +9,7 @@ feature `Freeform Align Form` (`Refs #3918`).
   - Added `Freeform > Edit > Align Form` command button (`GuiFreeformAction::OpenAlignForm`) and role-sentinel SVG icon [`freeform-align-form.svg`](../../crates/gui/assets/icons/freeform-align-form.svg).
   - Wired origin-plane clicks in the Model browser to `GuiFreeformAlignAction::PickOriginPlane` while Align Form is active.
 - **Dockable Task Dialog (`crates/gui`)**:
-  - Implemented dockable `Align Form` Properties dialog (in `crates/gui/src/freeform_align_dialog/`, which `#4308` deleted with the legacy host; the present host has no `Align Form` panel and refuses the command by name) with `Vertex` / `Symmetry Plane` mode buttons, `Geometry` and `Target Plane` selectors, `Flip` toggle, and gated `OK` / `Cancel` footer.
+  - Re-wired `Freeform.AlignForm` in the M50 declarative `PartPanelKind::AlignForm` panel (`crates/part/src/align_form.rs`, `crates/gui/src/declarative/`, `crates/head/src/runtime/`) with `Vertex` / `Symmetry Plane` modes, target plane selection, and `Flip`.
 - **Viewport Picking, Alignment Math & Overlay (`crates/head`)**:
   - Implemented control-cage vertex picking, displayed symmetry-plane picking, rigid vertex-to-plane and plane-to-plane alignment transforms, live repositioned preview, and runtime per-form committed transform tracking in `owner_freeform_align.rs` and `owner_freeform_align_mesh.rs` (later retired with `DesktopOwner` in `#4308`).
   - Kept runtime alignment state in `DesktopOwner` / `FreeformOwnerState` with zero `MAX_PROGRAM_VERSION` / `MAX_SOURCE_VERSION` bumps.

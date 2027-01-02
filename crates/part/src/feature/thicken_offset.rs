@@ -148,6 +148,75 @@ pub struct ResolvedThickenOffset {
     pub approximation_percent: Option<f64>,
 }
 
+fn validate_one_thicken_face<'a>(
+    face: &'a [u8],
+    document: oblikovati_foundation::DocumentGuid,
+    seen: &mut BTreeSet<&'a [u8]>,
+) -> Result<(), String> {
+    let (face_doc, _) = reference_identity(face, 1, "thicken/offset face")?;
+    if face_doc != document {
+        return Err(format!(
+            "thicken/offset face document {face_doc:?}: expected body document {document:?}"
+        ));
+    }
+    if !seen.insert(face) {
+        return Err(format!(
+            "thicken/offset face {face:?}: expected distinct selected faces"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_thicken_faces(
+    faces: &[Vec<u8>],
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<(), String> {
+    if faces.is_empty() {
+        return Err("thicken/offset faces []: expected at least one selected face".into());
+    }
+    let mut seen = BTreeSet::new();
+    faces
+        .iter()
+        .try_for_each(|f| validate_one_thicken_face(f, document, &mut seen))
+}
+
+fn validate_thicken_distance(output: ThickenOutputMode, distance: f64) -> Result<(), String> {
+    if !distance.is_finite() {
+        return Err(format!(
+            "thicken/offset distance {distance}: expected a finite distance"
+        ));
+    }
+    match output {
+        ThickenOutputMode::Solid if distance <= 0.0 => Err(format!(
+            "thicken distance {distance}: expected a strictly positive solid thicken distance"
+        )),
+        ThickenOutputMode::Surface if distance < 0.0 => Err(format!(
+            "offset surface distance {distance}: expected a non-negative offset distance"
+        )),
+        _ => Ok(()),
+    }
+}
+
+fn validate_thicken_approx(recipe: &ThickenOffsetRecipe) -> Result<(), String> {
+    if let Some(percent) = recipe.approximation_percent
+        && (!percent.is_finite() || percent <= 0.0 || percent > 100.0)
+    {
+        return Err(format!(
+            "thicken/offset approximation percent {percent}: expected a finite percentage in (0, 100]"
+        ));
+    }
+    if recipe.allow_approximation
+        && recipe.approximation_tolerance == ThickenApproximationTolerance::Specified
+        && recipe.approximation_percent.is_none()
+    {
+        return Err(
+            "thicken/offset specified tolerance: expected a positive approximation percentage"
+                .into(),
+        );
+    }
+    Ok(())
+}
+
 impl ThickenOffsetDefinition {
     /// Validate and construct a Thicken/Offset definition from its serialized recipe.
     /// Example: `ThickenOffsetDefinition::from_recipe(recipe)?`.
@@ -158,62 +227,10 @@ impl ThickenOffsetDefinition {
                 recipe.version
             ));
         }
-        let (document, body_source) =
-            reference_identity(&recipe.target_body, 4, "thicken/offset body")?;
-        if recipe.faces.is_empty() {
-            return Err("thicken/offset faces []: expected at least one selected face".into());
-        }
-        let mut seen = BTreeSet::new();
-        for face in &recipe.faces {
-            let (face_doc, _) = reference_identity(face, 1, "thicken/offset face")?;
-            if face_doc != document {
-                return Err(format!(
-                    "thicken/offset face document {face_doc:?}: expected body document {document:?}"
-                ));
-            }
-            if !seen.insert(face.as_slice()) {
-                return Err(format!(
-                    "thicken/offset face {face:?}: expected distinct selected faces"
-                ));
-            }
-        }
-        if !recipe.distance.is_finite() {
-            return Err(format!(
-                "thicken/offset distance {}: expected a finite distance",
-                recipe.distance
-            ));
-        }
-        match recipe.output {
-            ThickenOutputMode::Solid if recipe.distance <= 0.0 => {
-                return Err(format!(
-                    "thicken distance {}: expected a strictly positive solid thicken distance",
-                    recipe.distance
-                ));
-            }
-            ThickenOutputMode::Surface if recipe.distance < 0.0 => {
-                return Err(format!(
-                    "offset surface distance {}: expected a non-negative offset distance",
-                    recipe.distance
-                ));
-            }
-            _ => {}
-        }
-        if let Some(percent) = recipe.approximation_percent
-            && (!percent.is_finite() || percent <= 0.0 || percent > 100.0)
-        {
-            return Err(format!(
-                "thicken/offset approximation percent {percent}: expected a finite percentage in (0, 100]"
-            ));
-        }
-        if recipe.allow_approximation
-            && recipe.approximation_tolerance == ThickenApproximationTolerance::Specified
-            && recipe.approximation_percent.is_none()
-        {
-            return Err(
-                "thicken/offset specified tolerance: expected a positive approximation percentage"
-                    .into(),
-            );
-        }
+        let (doc, body_source) = reference_identity(&recipe.target_body, 4, "thicken/offset body")?;
+        validate_thicken_faces(&recipe.faces, doc)?;
+        validate_thicken_distance(recipe.output, recipe.distance)?;
+        validate_thicken_approx(&recipe)?;
         Ok(Self {
             recipe,
             body_source,

@@ -34,12 +34,10 @@ pub(crate) fn build_thin_profile(
     let (d_neg, d_pos) = validate_thin_bounds(thin, resolution)?;
     let curves = index_curves(profile);
     if let Some((parent, center, radius)) = single_circle(selection, &curves) {
-        return build_thin_circle(profile, parent, center, radius, d_neg, d_pos, resolution);
+        return build_thin_circle(profile, parent, center, radius, (d_neg, d_pos), resolution);
     }
-    let vertices = index_vertices(profile);
-    let segs = extract_segments(&selection.outer, &curves, &vertices)?;
-    let closed = dist2d(segs[0].seg.start(), segs[segs.len() - 1].seg.end()) <= resolution.weld;
-    if closed {
+    let segs = extract_segments(&selection.outer, &curves, &index_vertices(profile))?;
+    if dist2d(segs[0].seg.start(), segs[segs.len() - 1].seg.end()) <= resolution.weld {
         build_closed_thin(profile, &segs, d_neg, d_pos, resolution)
     } else {
         build_open_thin(profile, &segs, d_neg, d_pos, resolution)
@@ -93,24 +91,54 @@ fn build_thin_circle(
     parent: ProfileCurveId,
     center: [f64; 2],
     radius: f64,
-    d_neg: f64,
-    d_pos: f64,
+    (d_neg, d_pos): (f64, f64),
     resolution: Resolution,
 ) -> Result<(SketchProfile, SketchPrismSelection), EvaluationFailure> {
-    let r_out = radius + d_pos;
+    let r_in = checked_circle_inner_radius(radius, d_neg, resolution.weld)?;
+    let (out_id, in_id) = thin_circle_ids(parent)?;
+    let curves = thin_circle_curves(out_id, in_id, center, radius + d_pos, r_in);
+    let thin_profile = SketchProfile {
+        plane: source.plane,
+        vertices: vec![],
+        curves,
+    };
+    Ok((thin_profile, circle_selection(out_id, in_id)))
+}
+
+fn checked_circle_inner_radius(
+    radius: f64,
+    d_neg: f64,
+    weld: f64,
+) -> Result<f64, EvaluationFailure> {
     let r_in = radius + d_neg;
-    if r_in <= resolution.weld {
+    if r_in <= weld {
+        let inward = -d_neg;
         return Err(input_err(format!(
-            "thin feature inward offset {}: exceeds circle radius {radius}",
-            -d_neg
+            "thin feature inward offset {inward}: exceeds circle radius {radius}"
         )));
     }
+    Ok(r_in)
+}
+
+fn thin_circle_ids(
+    parent: ProfileCurveId,
+) -> Result<(ProfileCurveId, ProfileCurveId), EvaluationFailure> {
     let out_id = derived_curve_id(parent, ThinCurveRole::OuterOffset, 0);
     let in_id = derived_curve_id(parent, ThinCurveRole::InnerOffset, 0);
     if out_id == in_id {
         return Err(collision_err("curve", out_id.0));
     }
-    let curves = vec![
+    Ok((out_id, in_id))
+}
+
+fn thin_circle_curves(
+    out_id: ProfileCurveId,
+    in_id: ProfileCurveId,
+    center: [f64; 2],
+    r_out: f64,
+    r_in: f64,
+) -> Vec<ProfileCurve> {
+    vec![
         ProfileCurve::Circle {
             id: out_id,
             center,
@@ -121,13 +149,7 @@ fn build_thin_circle(
             center,
             radius: r_in,
         },
-    ];
-    let thin_profile = SketchProfile {
-        plane: source.plane,
-        vertices: Vec::new(),
-        curves,
-    };
-    Ok((thin_profile, circle_selection(out_id, in_id)))
+    ]
 }
 
 fn circle_selection(out_id: ProfileCurveId, in_id: ProfileCurveId) -> SketchPrismSelection {
@@ -152,22 +174,10 @@ fn build_closed_thin(
 ) -> Result<(SketchProfile, SketchPrismSelection), EvaluationFailure> {
     let min_area = resolution.weld * resolution.weld;
     let ccw = normalize_closed_ccw(segs, min_area)?;
-    let outer = offset_oriented(
-        &ccw,
-        -d_pos,
-        true,
-        ThinCurveRole::OuterOffset,
-        ThinCurveRole::OuterCornerArc,
-        resolution,
-    )?;
-    let inner = offset_oriented(
-        &ccw,
-        -d_neg,
-        false,
-        ThinCurveRole::InnerOffset,
-        ThinCurveRole::InnerCornerArc,
-        resolution,
-    )?;
+    let out_roles = (ThinCurveRole::OuterOffset, ThinCurveRole::OuterCornerArc);
+    let in_roles = (ThinCurveRole::InnerOffset, ThinCurveRole::InnerCornerArc);
+    let outer = offset_oriented(&ccw, -d_pos, true, out_roles, resolution)?;
+    let inner = offset_oriented(&ccw, -d_neg, false, in_roles, resolution)?;
     validate_annular_areas(&outer, &inner, min_area)?;
     emit_profile(source, &outer, &[inner])
 }
@@ -193,8 +203,7 @@ fn offset_oriented(
     ccw: &[TaggedSeg],
     signed_dist: f64,
     want_ccw: bool,
-    offset_role: ThinCurveRole,
-    corner_role: ThinCurveRole,
+    (offset_role, corner_role): (ThinCurveRole, ThinCurveRole),
     resolution: Resolution,
 ) -> Result<Vec<TaggedSeg>, EvaluationFailure> {
     let shifted = offset_chain(ccw, signed_dist, true, offset_role, corner_role, resolution)
@@ -258,12 +267,8 @@ fn offset_open_side(
 
 fn close_open_wall(pos: Vec<TaggedSeg>, neg: Vec<TaggedSeg>) -> Vec<TaggedSeg> {
     let last_pos = &pos[pos.len() - 1];
-    let end_cap = cap_seg(
-        last_pos.seg.end(),
-        neg[neg.len() - 1].seg.end(),
-        last_pos.parent,
-        ThinCurveRole::EndCap,
-    );
+    let (p_end, n_end) = (last_pos.seg.end(), neg[neg.len() - 1].seg.end());
+    let end_cap = cap_seg(p_end, n_end, last_pos.parent, ThinCurveRole::EndCap);
     let start_cap = cap_seg(
         neg[0].seg.start(),
         pos[0].seg.start(),
@@ -305,17 +310,19 @@ fn input_err(message: String) -> EvaluationFailure {
     Phase::Input.refused(Kind::InvalidInput, Entity::Body, message)
 }
 
-/// Build canonical-XY regions for a revolve profile (thin or standard) (#4361).
-pub(crate) fn resolve_canonical_revolve_regions(
-    input: &crate::feature::sketch_revolve::ResolvedSketchRevolve<'_>,
-    resolution: crate::kernel::PrismResolution,
-) -> Result<
+type RevolveRegionsResult = Result<
     (
         Option<std::sync::Arc<super::intersecting::ResolvedRegionList>>,
         SketchPrismSelection,
     ),
     EvaluationFailure,
-> {
+>;
+
+/// Build canonical-XY regions for a revolve profile (thin or standard) (#4361).
+pub(crate) fn resolve_canonical_revolve_regions(
+    input: &crate::feature::sketch_revolve::ResolvedSketchRevolve<'_>,
+    resolution: crate::kernel::PrismResolution,
+) -> RevolveRegionsResult {
     if let Some(thin) = input.thin_feature {
         return resolve_thin_revolve_regions(input, thin, resolution);
     }
@@ -324,24 +331,18 @@ pub(crate) fn resolve_canonical_revolve_regions(
         plane: crate::sketch::SketchPlane::xy(),
         verification: input.sketch.verification,
     };
-    let regions = super::regions::resolved_region_list(
-        sketch,
-        crate::kernel::PrismResolutionPolicy::Fixed(resolution),
-    )?;
-    Ok((regions, input.selection.clone()))
+    let policy = crate::kernel::PrismResolutionPolicy::Fixed(resolution);
+    Ok((
+        super::regions::resolved_region_list(sketch, policy)?,
+        input.selection.clone(),
+    ))
 }
 
 fn resolve_thin_revolve_regions(
     input: &crate::feature::sketch_revolve::ResolvedSketchRevolve<'_>,
     thin: ResolvedThinFeature,
     resolution: crate::kernel::PrismResolution,
-) -> Result<
-    (
-        Option<std::sync::Arc<super::intersecting::ResolvedRegionList>>,
-        SketchPrismSelection,
-    ),
-    EvaluationFailure,
-> {
+) -> RevolveRegionsResult {
     let (profile, _) = super::regions::input::profile(
         input.sketch.sketch.geometry(),
         crate::sketch::SketchPlane::xy(),

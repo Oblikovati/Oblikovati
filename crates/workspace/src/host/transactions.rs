@@ -62,7 +62,7 @@ fn tx_end(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
     ws.relink_document_references(id);
     ws.after_document_mutated(id, kind, Some(generation))
         .map_err(|e| Error(e.to_string()))?;
-    ok_reply()
+    tx_state(ws)
 }
 
 fn tx_abort(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
@@ -72,17 +72,17 @@ fn tx_abort(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
         .rollback()
         .map_err(|e| Error(e.to_string()))?;
     ws.relink_document_references(id);
-    ok_reply()
+    tx_state(ws)
 }
 
 fn tx_undo(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
     ws.undo_step().map_err(|e| Error(e.to_string()))?;
-    ok_reply()
+    tx_state(ws)
 }
 
 fn tx_redo(ws: &mut WorkspaceState) -> Result<Vec<u8>, Error> {
     ws.redo_step().map_err(|e| Error(e.to_string()))?;
-    ok_reply()
+    tx_state(ws)
 }
 
 fn tx_state(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
@@ -107,6 +107,13 @@ fn tx_state(ws: &WorkspaceState) -> Result<Vec<u8>, Error> {
 fn tx_history(ws: &WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: TransactionHistoryArgs = decode_wire_arguments(METHOD_TRANSACTION_HISTORY, request)?;
     let id = resolve_doc_id(ws, args.document)?;
+    history_reply(ws, id)
+}
+
+fn history_reply(
+    ws: &WorkspaceState,
+    id: oblikovati_foundation::DocumentId,
+) -> Result<Vec<u8>, Error> {
     let doc = ws
         .document(id)
         .ok_or_else(|| Error("transaction.history: document not open".into()))?;
@@ -136,31 +143,31 @@ fn history_entry(label: &HistoryLabel) -> TransactionHistoryEntry {
 fn tx_jump_to(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: TransactionJumpToArgs = decode_wire_arguments(METHOD_TRANSACTION_JUMP_TO, request)?;
     let id = resolve_doc_id(ws, args.document)?;
-    let (current, total) = {
-        let doc = ws
-            .document(id)
-            .ok_or_else(|| Error("transaction.jumpTo: document not open".into()))?;
-        (
-            doc.undo_labels().len(),
-            doc.undo_labels().len() + doc.redo_labels().len(),
-        )
-    };
-    let target = usize::try_from(args.position).map_err(|_| {
-        Error(format!(
-            "transaction.jumpTo: invalid negative position {}",
-            args.position
-        ))
-    })?;
-    if target > total {
-        return Err(Error(format!(
-            "transaction.jumpTo: position {target} out of range 0..={total}"
-        )));
-    }
+    let (current, target) = resolve_jump_bounds(ws, id, args.position)?;
     for _ in target..current {
         ws.undo(id).map_err(|e| Error(e.to_string()))?;
     }
     for _ in current..target {
         ws.redo(id).map_err(|e| Error(e.to_string()))?;
     }
-    tx_state(ws)
+    history_reply(ws, id)
+}
+
+fn resolve_jump_bounds(
+    ws: &WorkspaceState,
+    id: oblikovati_foundation::DocumentId,
+    position: i64,
+) -> Result<(usize, usize), Error> {
+    let doc = ws
+        .document(id)
+        .ok_or_else(|| Error("transaction.jumpTo: document not open".into()))?;
+    let current = doc.undo_labels().len();
+    let total = current + doc.redo_labels().len();
+    let err = |msg: String| Error(format!("transaction.jumpTo: {msg}"));
+    let target = usize::try_from(position)
+        .map_err(|_| err(format!("invalid negative position {position}")))?;
+    if target > total {
+        return Err(err(format!("position {target} out of range 0..={total}")));
+    }
+    Ok((current, target))
 }

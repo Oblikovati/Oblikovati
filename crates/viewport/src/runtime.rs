@@ -176,18 +176,24 @@ impl Viewport {
             return Ok(false);
         }
         let next = next_generation(self.camera)?;
-        let framing = match command {
-            crate::ViewportNavigation::Fit { .. } | crate::ViewportNavigation::Home { .. } => {
-                self.current_layout_framing()
-            }
-            _ => None,
-        };
+        let framing = self.navigation_framing(command);
         if !self.apply_camera_navigation(command, framing)? {
             return Ok(false);
         }
         self.camera = next;
         self.completed = None;
         Ok(true)
+    }
+    fn navigation_framing(
+        &self,
+        command: crate::ViewportNavigation,
+    ) -> Option<crate::fit_region::FitFraming> {
+        match command {
+            crate::ViewportNavigation::Fit { .. } | crate::ViewportNavigation::Home { .. } => {
+                self.current_layout_framing()
+            }
+            _ => None,
+        }
     }
     /// Resize and report actual drawable size; example: `viewport.resize([800,600])?`.
     pub fn resize(&mut self, extent: [u32; 2]) -> Result<[u32; 2], String> {
@@ -436,6 +442,10 @@ mod look_tests;
 mod point_cloud_tests;
 #[cfg(all(test, target_os = "linux"))]
 mod render_capture_timing_tests;
+#[cfg(test)]
+mod sketch_grid_tests;
+#[cfg(test)]
+mod sketch_image_tests;
 #[cfg(test)]
 mod tests;
 

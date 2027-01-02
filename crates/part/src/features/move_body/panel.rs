@@ -22,6 +22,7 @@ pub(super) const MOVES: StepSpec = StepSpec {
     titles: ["Move", "Value"],
     summary: step_summary,
     is_optional: false,
+    lists_one: true,
 };
 
 fn step_summary(values: &InitialPanelValues) -> [String; 2] {
@@ -105,42 +106,67 @@ fn about_line(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     }))
 }
 
+fn shown_axis_step(
+    origin: [f64; 3],
+    direction: [f64; 3],
+    mode: &str,
+    field: (&str, PanelValue),
+) -> InitialPanelValues {
+    let tag = origin_axis_tag(origin, direction);
+    let reverse = tag.is_some_and(|(_, sign)| sign < 0.0);
+    let axis = sel_val(tag.map(|(tag, _)| tag.to_owned()).into_iter().collect());
+    panel_map([
+        ("mode", choice_value(mode)),
+        ("axis", axis),
+        ("reverse", PanelValue::Toggle(reverse)),
+        field,
+    ])
+}
+
 /// The values that show one step of an existing move.
 pub(super) fn shown_step(step: &MoveBodyOperation, doc: &PartDocument) -> InitialPanelValues {
-    let axis_and = |origin, direction: &[f64; 3], mode, (id, value)| {
-        let tag = origin_axis_tag(origin, *direction);
-        let reverse = tag.is_some_and(|(_, sign)| sign < 0.0);
-        let axis = sel_val(tag.map(|(tag, _)| tag.to_owned()).into_iter().collect());
-        let reverse = ("reverse", PanelValue::Toggle(reverse));
-        panel_map([
-            ("mode", choice_value(mode)),
-            ("axis", axis),
-            reverse,
-            (id, value),
-        ])
-    };
     match step {
-        MoveBodyOperation::Translation([x, y, z]) => panel_map([
-            ("mode", choice_value("FreeDrag")),
-            ("dx", length_value(x, doc)),
-            ("dy", length_value(y, doc)),
-            ("dz", length_value(z, doc)),
-        ]),
+        MoveBodyOperation::Translation(xyz) => shown_translation_step(xyz, doc),
         MoveBodyOperation::AlongRay {
             direction,
             distance,
-        } => {
-            let distance = ("distance", length_value(distance, doc));
-            axis_and([0.0; 3], direction, "MoveAlongRay", distance)
-        }
+        } => shown_axis_step(
+            [0.0; 3],
+            *direction,
+            "MoveAlongRay",
+            ("distance", length_value(distance, doc)),
+        ),
         MoveBodyOperation::Rotation {
             origin,
             direction,
             angle,
-        } => {
-            let origin = origin.map(|part| part.resolve(doc.parameters()).unwrap_or(f64::NAN));
-            let angle = ("angle", angle_value(angle, doc));
-            axis_and(origin, direction, "RotateAboutLine", angle)
-        }
+        } => shown_rotation_step(origin, *direction, angle, doc),
     }
+}
+
+fn shown_translation_step(
+    [x, y, z]: &[crate::feature::work_geometry::DatumLength; 3],
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    panel_map([
+        ("mode", choice_value("FreeDrag")),
+        ("dx", length_value(x, doc)),
+        ("dy", length_value(y, doc)),
+        ("dz", length_value(z, doc)),
+    ])
+}
+
+fn shown_rotation_step(
+    origin: &[crate::feature::work_geometry::DatumLength; 3],
+    direction: [f64; 3],
+    angle: &crate::feature::work_geometry::DatumAngle,
+    doc: &PartDocument,
+) -> InitialPanelValues {
+    let origin = origin.map(|p| p.resolve(doc.parameters()).unwrap_or(f64::NAN));
+    shown_axis_step(
+        origin,
+        direction,
+        "RotateAboutLine",
+        ("angle", angle_value(angle, doc)),
+    )
 }

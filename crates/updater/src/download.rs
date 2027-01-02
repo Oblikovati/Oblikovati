@@ -82,12 +82,9 @@ fn verify_staged_file(
     fs: &dyn FileSystem,
 ) -> Result<(), UpdaterError> {
     let data = fs.read(part_path)?;
-    if data.len() as u64 != artifact.size_bytes {
-        let msg = format!(
-            "artifact size {}: expected {} bytes",
-            data.len(),
-            artifact.size_bytes
-        );
+    let (actual, expected) = (data.len() as u64, artifact.size_bytes);
+    if actual != expected {
+        let msg = format!("artifact size {actual}: expected {expected} bytes");
         return reject_staged(part_path, fs, msg);
     }
     let digest = crate::digest_text::sha256_hex(&data);

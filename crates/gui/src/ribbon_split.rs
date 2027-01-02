@@ -20,17 +20,21 @@ pub(crate) fn trigger(ui: &Ui, icons: &GuiRibbonIcons, id: &str, height: f32) ->
     let clicked =
         crate::widget_abi::button(ui, &format!("▼{id}"), icons.cell([TRIGGER_WIDTH, height]));
     if ui.is_item_hovered() || ui.is_item_active() {
-        let [lo, hi] = [ui.item_rect_min(), ui.item_rect_max()];
-        let draw = ui.get_window_draw_list();
-        draw.add_line(
-            [lo[0], lo[1] + 4.],
-            [lo[0], hi[1] - 4.],
-            crate::theme::border_subtle(ui),
-        )
-        .build();
-        draw.add_rect(lo, hi, ui.style_color(imgui::StyleColor::Border))
-            .rounding(ui.clone_style().frame_rounding)
-            .build();
+        draw_trigger_border(ui);
     }
     clicked
+}
+
+fn draw_trigger_border(ui: &Ui) {
+    let [lo, hi] = [ui.item_rect_min(), ui.item_rect_max()];
+    let draw = ui.get_window_draw_list();
+    draw.add_line(
+        [lo[0], lo[1] + 4.],
+        [lo[0], hi[1] - 4.],
+        crate::theme::border_subtle(ui),
+    )
+    .build();
+    draw.add_rect(lo, hi, ui.style_color(imgui::StyleColor::Border))
+        .rounding(ui.clone_style().frame_rounding)
+        .build();
 }

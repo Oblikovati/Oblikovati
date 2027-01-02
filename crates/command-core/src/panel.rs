@@ -26,6 +26,17 @@ pub enum SelectorKind {
     Occurrence,
 }
 
+impl SelectorKind {
+    /// The identifier of a [`Self::Vertex`] field whose points can be at each place of a surface,
+    /// not only at a vertex (#4405).
+    ///
+    /// # Example
+    /// ```
+    /// assert_eq!(oblikovati_command_core::SelectorKind::SURFACE_POINTS, "surface_points");
+    /// ```
+    pub const SURFACE_POINTS: &str = "surface_points";
+}
+
 /// Typed value written into a property panel control by the UI, tool, or headless test.
 #[derive(Clone, Debug, PartialEq)]
 pub enum PanelValue {
@@ -126,6 +137,51 @@ pub enum PanelControlSpec {
 }
 
 impl PanelControlSpec {
+    /// The identity of a [`Self::Button`] that does the same as the OK button of the panel, for
+    /// example "Fill All". It is available only when OK is available.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelControlSpec;
+    /// let fill = PanelControlSpec::Button {
+    ///     id: PanelControlSpec::ACCEPT.into(),
+    ///     label: "Fill All".into(),
+    ///     enabled: true,
+    /// };
+    /// assert_eq!(fill.id(), PanelControlSpec::ACCEPT);
+    /// ```
+    pub const ACCEPT: &'static str = "accept";
+
+    /// The identity of a [`Self::Button`] that removes the selection and then does the same as OK.
+    /// It is available only when OK is available.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelControlSpec;
+    /// assert_ne!(PanelControlSpec::ACCEPT_DELETE, PanelControlSpec::ACCEPT);
+    /// ```
+    pub const ACCEPT_DELETE: &'static str = "accept-delete";
+
+    /// The identity of a [`Self::Button`] that closes the panel: it accepts the result when OK is
+    /// available, and it cancels the panel without one.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelControlSpec;
+    /// assert_ne!(PanelControlSpec::DONE, PanelControlSpec::ACCEPT);
+    /// ```
+    pub const DONE: &'static str = "done";
+
+    /// The identity of a [`Self::Button`] that shows the result in the view. A panel with this
+    /// button shows no result before the user selects it.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PanelControlSpec;
+    /// assert_ne!(PanelControlSpec::PREVIEW, PanelControlSpec::ACCEPT);
+    /// ```
+    pub const PREVIEW: &'static str = "show-preview";
+
     /// The identity of the field that this control changes.
     ///
     /// # Example
@@ -209,10 +265,19 @@ pub struct PropertyPanelSpec {
     pub locked_fields: BTreeSet<String>,
     /// The values that empty fields have now, such as a size that follows the pointer.
     pub live_values: BTreeMap<String, String>,
+    /// The results of the expressions in the fields; the user sees one below the pointer.
+    pub expression_values: BTreeMap<String, String>,
     /// The parameters of the document that a quantity field can name: name, dimension, and value.
     pub parameters: Vec<(String, Dimension, String)>,
     /// Choice fields that the user wants as a list, and not as a row of icons.
     pub list_fields: BTreeSet<String>,
+    /// Number fields that also have a slider, with the least and the largest number of its track. A
+    /// typed number can be outside it.
+    pub sliders: BTreeMap<String, [f64; 2]>,
+    /// Tables that the user can sort with a click on a title, which gives the field of the table the
+    /// value [`PanelValue::Choice`] with that title. The value is the title of the sorted column, and
+    /// whether its largest value is the first one.
+    pub sorted_tables: BTreeMap<String, Option<(String, bool)>>,
 }
 
 impl PropertyPanelSpec {
@@ -233,8 +298,11 @@ impl PropertyPanelSpec {
             has_small_tables: false,
             locked_fields: BTreeSet::new(),
             live_values: BTreeMap::new(),
+            expression_values: BTreeMap::new(),
             parameters: Vec::new(),
             list_fields: BTreeSet::new(),
+            sliders: BTreeMap::new(),
+            sorted_tables: BTreeMap::new(),
         }
     }
 
@@ -269,12 +337,20 @@ impl PropertyPanelSpec {
     }
 
     /// Validate selector counts, required text fields, and selected enum variants.
+    ///
+    /// A disabled field waits for another step of the tool, or another field gives its value, thus
+    /// its own value is not a fault (rotate-12). A reason that the command gave always stays.
+    ///
+    /// # Example
+    /// ```
+    /// let panel = oblikovati_command_core::PropertyPanelSpec::new("Sketch.Rotate", "Rotate");
+    /// assert!(panel.validate().is_empty());
+    /// ```
     pub fn validate(&self) -> Vec<Diagnostic> {
         let mut out = self.diagnostics.clone();
-        for section in &self.sections {
-            for control in &section.controls {
-                validate_control(control, &mut out);
-            }
+        let controls = self.sections.iter().flat_map(|section| &section.controls);
+        for control in controls.filter(|it| !self.disabled_fields.contains(it.id())) {
+            validate_control(control, &mut out);
         }
         out
     }
@@ -343,17 +419,11 @@ fn validate_selector(
 ) {
     let actual = selected.to_string();
     if selected < min_count {
+        let code = PropertyPanelSpec::MISSING_SELECTION;
         let exp = format!("at least {min_count} selection(s)");
-        out.push(panel_error(
-            PropertyPanelSpec::MISSING_SELECTION,
-            id,
-            &actual,
-            &exp,
-        ));
+        out.push(panel_error(code, id, &actual, &exp));
     }
-    if let Some(max) = max_count
-        && selected > max
-    {
+    if let Some(max) = max_count.filter(|&max| selected > max) {
         let exp = format!("at most {max} selection(s)");
         out.push(panel_error("P002", id, &actual, &exp));
     }

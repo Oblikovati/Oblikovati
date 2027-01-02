@@ -200,25 +200,30 @@ fn outline(
     [y, half]: [f64; 2],
 ) -> Vec<Point> {
     let reach = 2.0 * POINT * half;
-    let end = |x: f64, side: f64| -> Vec<Point> {
-        if shape == DrawingInspectionShape::Angular {
-            return vec![
-                [x, y + side * half],
-                [x + side * reach, y],
-                [x, y - side * half],
-            ];
-        }
-        let step = std::f64::consts::PI / f64::from(ROUND_STEPS);
-        let turn = |k: u32| (f64::from(k) * step).sin_cos();
-        let points = (0..=ROUND_STEPS).map(turn);
-        points
-            .map(|(sin, cos)| [x + side * reach * sin, y + side * half * cos])
-            .collect()
-    };
-    let mut points = end(right - reach, 1.0);
-    points.extend(end(left + reach, -1.0));
+    let mut points = frame_end(shape, right - reach, [y, half], [reach, 1.0]);
+    points.extend(frame_end(shape, left + reach, [y, half], [reach, -1.0]));
     points.push(points[0]);
     points
+}
+
+fn frame_end(
+    shape: DrawingInspectionShape,
+    x: f64,
+    [y, half]: [f64; 2],
+    [reach, side]: [f64; 2],
+) -> Vec<Point> {
+    if shape == DrawingInspectionShape::Angular {
+        return vec![
+            [x, y + side * half],
+            [x + side * reach, y],
+            [x, y - side * half],
+        ];
+    }
+    let step = std::f64::consts::PI / f64::from(ROUND_STEPS);
+    (0..=ROUND_STEPS)
+        .map(|k| (f64::from(k) * step).sin_cos())
+        .map(|(sin, cos)| [x + side * reach * sin, y + side * half * cos])
+        .collect()
 }
 
 #[cfg(test)]

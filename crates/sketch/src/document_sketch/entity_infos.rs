@@ -24,19 +24,47 @@ impl DocumentSketches {
         anchors: &[SketchPoint2D],
         guid: DocumentGuid,
     ) -> Result<Vec<SketchEntityInfo>, SketchError> {
-        let geometry = self.get(id)?.geometry();
-        let shapes = geometry.inspect_entities(parameters, anchors, Default::default())?;
+        let placed = self.get(id)?;
+        let shapes = placed
+            .geometry()
+            .inspect_entities(parameters, anchors, Default::default())?;
         let names = DocumentSketchReferenceIndex::new(self, guid)?;
         let scale = parameters.units().working_scale();
-        let rows = (0_i64..).zip(shapes);
-        rows.map(|(index, shape)| {
-            let reference_key = names.entity_key(id, shape.id)?;
-            let reference = anchors.iter().any(|anchor| anchor.id == shape.id);
-            let info = entity_info(index, shape, reference_key, scale)?;
-            Ok(SketchEntityInfo { reference, ..info })
-        })
-        .collect()
+        (0_i64..)
+            .zip(shapes)
+            .map(|(idx, s)| build_entity_row(id, idx, s, (&names, anchors, placed), scale))
+            .collect()
     }
+}
+
+fn build_entity_row(
+    id: DocumentSketchId,
+    index: i64,
+    shape: SketchEntityInspection,
+    (names, anchors, placed): (
+        &DocumentSketchReferenceIndex,
+        &[SketchPoint2D],
+        &super::PlacedSketch,
+    ),
+    scale: f64,
+) -> Result<SketchEntityInfo, SketchError> {
+    let key = names.entity_key(id, shape.id)?;
+    let reference = is_reference_entity(shape.id, anchors, placed.geometry_projections());
+    Ok(SketchEntityInfo {
+        reference,
+        ..entity_info(index, shape, key, scale)?
+    })
+}
+
+fn is_reference_entity(
+    id: crate::sketch::SketchEntityId,
+    anchors: &[SketchPoint2D],
+    projections: &[super::SketchGeometryProjection],
+) -> bool {
+    anchors.iter().any(|anchor| anchor.id == id)
+        || projections
+            .iter()
+            .any(|proj| proj.entity == id || proj.points.contains(&id))
 }
 
 fn entity_info(
@@ -45,22 +73,30 @@ fn entity_info(
     reference_key: String,
     scale: f64,
 ) -> Result<SketchEntityInfo, SketchError> {
-    let point = |point: &[f64; 2]| {
-        let pair = point.map(|value| centimetres(value, scale));
-        pair.into_iter().collect::<Result<Vec<_>, _>>().map(Some)
-    };
     Ok(SketchEntityInfo {
         index,
         id: shape.id.0,
         kind: shape.kind.0.into_owned(),
         construction: shape.construction,
-        points: Some(shape.points.iter().map(point).collect::<Result<_, _>>()?),
+        points: Some(scale_points(&shape.points, scale)?),
         radius: centimetres(shape.radius, scale)?,
         reference_key,
         moveable_status: movement_name(shape.movement)?.into(),
         fit_method: fit_method_name(shape.fit_method)?.into(),
         ..Default::default()
     })
+}
+
+fn scale_points(points: &[[f64; 2]], scale: f64) -> Result<Vec<Option<Vec<f64>>>, SketchError> {
+    points.iter().map(|p| scale_point(p, scale)).collect()
+}
+
+fn scale_point(point: &[f64; 2], scale: f64) -> Result<Option<Vec<f64>>, SketchError> {
+    point
+        .map(|value| centimetres(value, scale))
+        .into_iter()
+        .collect::<Result<Vec<_>, _>>()
+        .map(Some)
 }
 
 fn centimetres(value: f64, scale: f64) -> Result<f64, SketchError> {

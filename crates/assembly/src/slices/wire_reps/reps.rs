@@ -39,44 +39,34 @@ fn design_capture(
     ctx: &mut RepsMutContext<'_>,
     args: CaptureRepArgs,
 ) -> Result<String, DomainError> {
-    let hidden: BTreeSet<String> = ctx
-        .occurrences
-        .iter()
-        .filter(|r| r.hidden)
-        .map(|r| r.name.clone())
-        .collect();
-    let id = alloc_rep_id(&mut ctx.state.next_rep_id);
-    let name = rep_name(&args.name, "DesignView", ctx.state.design_views.len() + 1);
+    let hidden = hidden_occurrence_names(ctx.occurrences);
     let rep = StoredDesignView {
-        id,
-        name,
+        id: alloc_rep_id(&mut ctx.state.next_rep_id),
+        name: rep_name(&args.name, "DesignView", ctx.state.design_views.len() + 1),
         active: false,
         hidden,
         appearance: BTreeMap::new(),
         sections: Vec::new(),
     };
     ctx.state.design_views.push(rep.clone());
-    encode(&DesignViewResult {
-        representation: design_info(&rep),
-    })
+    encode_design_view(&rep)
+}
+
+fn hidden_occurrence_names(
+    occurrences: &[crate::assembly::AssemblyOccurrenceRecipe],
+) -> BTreeSet<String> {
+    occurrences
+        .iter()
+        .filter(|r| r.hidden)
+        .map(|r| r.name.clone())
+        .collect()
 }
 
 fn design_activate(ctx: &mut RepsMutContext<'_>, args: RepRef) -> Result<String, DomainError> {
-    let hidden = ctx
-        .state
-        .design_views
-        .iter()
-        .find(|d| d.id == args.id)
-        .map(|d| d.hidden.clone())
-        .ok_or_else(|| {
-            err(format!(
-                "{METHOD_DESIGN_REPS_ACTIVATE}: no design-view representation with id {}",
-                args.id
-            ))
-        })?;
-    for row in ctx.occurrences.iter_mut() {
-        row.hidden = hidden.contains(&row.name);
-    }
+    let hidden = find_design_hidden(ctx, args.id)?;
+    ctx.occurrences
+        .iter_mut()
+        .for_each(|row| row.hidden = hidden.contains(&row.name));
     let mut out = None;
     for d in &mut ctx.state.design_views {
         d.active = d.id == args.id;
@@ -86,9 +76,20 @@ fn design_activate(ctx: &mut RepsMutContext<'_>, args: RepRef) -> Result<String,
     }
     let activated =
         out.ok_or_else(|| err(format!("no design-view representation with id {}", args.id)))?;
-    encode(&DesignViewResult {
-        representation: design_info(&activated),
-    })
+    encode_design_view(&activated)
+}
+
+fn find_design_hidden(ctx: &RepsMutContext<'_>, id: u64) -> Result<BTreeSet<String>, DomainError> {
+    ctx.state
+        .design_views
+        .iter()
+        .find(|d| d.id == id)
+        .map(|d| d.hidden.clone())
+        .ok_or_else(|| {
+            err(format!(
+                "{METHOD_DESIGN_REPS_ACTIVATE}: no design-view representation with id {id}"
+            ))
+        })
 }
 
 fn design_delete(ctx: &mut RepsMutContext<'_>, args: RepRef) -> Result<String, DomainError> {
@@ -102,12 +103,9 @@ fn design_set_visibility(
     ctx: &mut RepsMutContext<'_>,
     args: SetVisibilityArgs,
 ) -> Result<String, DomainError> {
-    let occ_name = find_occ_name(
-        ctx.occurrences,
-        args.occurrence,
-        METHOD_DESIGN_REPS_SET_VISIBILITY,
-    )?;
-    let rep = edit_design_view(ctx, METHOD_DESIGN_REPS_SET_VISIBILITY, args.rep, |rep| {
+    const M: &str = METHOD_DESIGN_REPS_SET_VISIBILITY;
+    let occ_name = find_occ_name(ctx.occurrences, args.occurrence, M)?;
+    let rep = edit_design_view(ctx, M, args.rep, |rep| {
         if args.visible {
             rep.hidden.remove(&occ_name);
         } else {

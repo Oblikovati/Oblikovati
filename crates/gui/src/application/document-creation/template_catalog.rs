@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Keep named files distinct when they share a document kind and units.
+use super::template_previews::SheetChoice;
 use super::template_sort::{ordered_kinds, sort_templates, template_size};
 use super::{
     GuiCommandState, GuiDocumentTemplate, GuiTemplateKind, TemplateChooser, TemplateFolder,
@@ -71,8 +72,11 @@ impl TemplateChoice {
         }
     }
 
-    pub(super) fn create_action(&self) -> GuiShellAction {
+    pub(super) fn create_action(&self, sheet: SheetChoice) -> GuiShellAction {
         match self {
+            Self::Project(template) if sheet == SheetChoice::Layout => {
+                GuiShellAction::ChooseLayoutComponent(template.clone())
+            }
             Self::BuiltIn(template) => GuiShellAction::CreateDocument(*template),
             Self::Project(template) => GuiShellAction::CreateProjectTemplate(template.clone()),
         }
@@ -86,28 +90,32 @@ impl TemplateChooser {
             .iter()
             .find(|project| project.active)
             .map(|project| project.location.as_str());
-        if self.project_context_seen
-            && (self.active_project_location.as_deref() != current
-                || self.project_template_revision != state.project_template_revision)
-        {
-            self.selected = None;
-            // The desktop can render Home before the startup project is loaded.
-            if self.active_project_location.is_some() {
-                self.remembered_project_template = None;
-            }
-            self.sheet_accepted = false;
-            self.create_requested = false;
-            self.folder = TemplateFolder::default();
-            self.folders_behind.clear();
-            self.folders_ahead.clear();
-            self.clear_gallery_navigation();
-            self.reveal_project_folder(state);
+        let location_changed = self.active_project_location.as_deref() != current;
+        let changed =
+            location_changed || self.project_template_revision != state.project_template_revision;
+        if self.project_context_seen && changed {
+            self.reset_project_selection(state, location_changed);
         }
         self.project_context_seen = true;
         self.project_template_revision = state.project_template_revision;
-        if self.active_project_location.as_deref() != current {
+        if location_changed {
             self.active_project_location = current.map(str::to_owned);
         }
+    }
+
+    fn reset_project_selection(&mut self, state: &GuiCommandState, location_changed: bool) {
+        self.selected = None;
+        // The desktop can render Home before the startup project is loaded.
+        if location_changed && self.active_project_location.is_some() {
+            self.remembered_project_template = None;
+        }
+        self.sheet_choice = Default::default();
+        self.create_requested = false;
+        self.folder = TemplateFolder::default();
+        self.folders_behind.clear();
+        self.folders_ahead.clear();
+        self.clear_gallery_navigation();
+        self.reveal_project_folder(state);
     }
 
     pub(crate) fn remember_project_template(&mut self, path: Option<std::path::PathBuf>) {
@@ -168,17 +176,23 @@ impl TemplateChooser {
                 TemplateFolder::Root => Vec::new(),
             };
         }
-        let mut entries: Vec<_> = state
+        let mut entries = self.project_catalog_entries(state, kinds);
+        sort_templates(&mut entries, self.sort, |e| (e.title(), e.bytes(state)));
+        entries
+    }
+
+    fn project_catalog_entries(
+        &self,
+        state: &GuiCommandState,
+        kinds: &[GuiTemplateKind],
+    ) -> Vec<TemplateChoice> {
+        state
             .project_templates
             .iter()
-            .filter(|entry| entry.folder == self.folder && kinds.contains(&entry.kind))
+            .filter(|e| e.folder == self.folder && kinds.contains(&e.kind))
             .cloned()
             .map(TemplateChoice::Project)
-            .collect();
-        sort_templates(&mut entries, self.sort, |entry| {
-            (entry.title(), entry.bytes(state))
-        });
-        entries
+            .collect()
     }
 }
 

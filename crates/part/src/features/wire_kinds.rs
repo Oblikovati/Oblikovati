@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The name that `features.add` and `features.list` have for each kind of feature.
 use crate::features::{
-    PartFeatureKind, copy_object, finish, fit_mesh_face, imate, mark, repair_body, slot,
+    PartFeatureKind, copy_object, decal, finish, fit_mesh_face, imate, mark, repair_body, slot,
     source_files,
     surfacing_slices::{
-        curve_edit, curve_surface, freeform_face, freeform_round, keypoint_curve,
+        attach, curve_edit, curve_fillet, curve_surface, detach, freeform_bridge, freeform_edits,
+        freeform_face, freeform_mirror, freeform_round, freeform_thicken, keypoint_curve,
+        object_copy, object_scale, planarize, project_curve, subdiv_revolve, subdiv_tools,
         surface_primitive, surface_repair,
     },
     ucs,
@@ -206,6 +208,96 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
         PartFeatureKind::FreeformConvert,
         freeform_face::KIND_CONVERT,
     ),
+    (PartFeatureKind::Decal, decal::KIND_DECAL),
+    (PartFeatureKind::PlanarizeCurve, planarize::KIND_PLANARIZE),
+    (
+        PartFeatureKind::ProjectCurve,
+        project_curve::KIND_PROJECT_CURVE,
+    ),
+    (
+        PartFeatureKind::CurveFillet,
+        curve_fillet::KIND_CURVE_FILLET,
+    ),
+    (
+        PartFeatureKind::SubdivRevolve,
+        subdiv_revolve::KIND_SUBDIV_REVOLVE,
+    ),
+    (PartFeatureKind::Detach, detach::KIND_DETACH),
+    (
+        PartFeatureKind::FreeformThicken,
+        freeform_thicken::KIND_FREEFORM_THICKEN,
+    ),
+    (
+        PartFeatureKind::FreeformBridge,
+        freeform_bridge::KIND_FREEFORM_BRIDGE,
+    ),
+    (
+        PartFeatureKind::FreeformMirror,
+        freeform_mirror::KIND_FREEFORM_MIRROR,
+    ),
+    (
+        PartFeatureKind::FreeformInsertEdge,
+        freeform_edits::insert_edge::KIND,
+    ),
+    (
+        PartFeatureKind::FreeformSubdivide,
+        freeform_edits::divide_faces::KIND,
+    ),
+    (
+        PartFeatureKind::FreeformWeldVertices,
+        freeform_edits::weld_vertices::KIND,
+    ),
+    (
+        PartFeatureKind::FreeformMakeUniform,
+        freeform_edits::make_uniform::KIND,
+    ),
+    (PartFeatureKind::Attach, attach::KIND_ATTACH),
+    (
+        PartFeatureKind::WorkPlaneFromGeometry,
+        "workPlaneFromGeometry",
+    ),
+    (
+        PartFeatureKind::WorkPointFromGeometry,
+        "workPointFromGeometry",
+    ),
+    (
+        PartFeatureKind::ContourSections,
+        featureargs::KIND_CONTOUR_SECTIONS,
+    ),
+    (
+        PartFeatureKind::CurveOnSurface,
+        featureargs::KIND_CURVE_ON_SURFACE,
+    ),
+    (
+        PartFeatureKind::SymmetricFillet,
+        featureargs::KIND_SYMMETRIC_FILLET,
+    ),
+    (
+        PartFeatureKind::ReverseSurfaceUv,
+        featureargs::KIND_REVERSE_SURFACE_UV,
+    ),
+    (
+        PartFeatureKind::SymmetryPlaneAlign,
+        featureargs::KIND_SYMMETRY_PLANE_ALIGN,
+    ),
+    (
+        PartFeatureKind::ZeroTransforms,
+        featureargs::KIND_ZERO_TRANSFORMS,
+    ),
+    (PartFeatureKind::ObjectCopy, object_copy::KIND_OBJECT_COPY),
+    (
+        PartFeatureKind::ObjectMirror,
+        object_copy::KIND_OBJECT_MIRROR,
+    ),
+    (PartFeatureKind::RebuildCurve, curve_edit::KIND_EDIT_CURVE),
+    (PartFeatureKind::AxisScale, object_scale::KIND_AXIS_SCALE),
+    (
+        PartFeatureKind::RotationalScale,
+        object_scale::KIND_ROTATIONAL_SCALE,
+    ),
+    (PartFeatureKind::BreakJoin, detach::KIND_DETACH),
+    (PartFeatureKind::EditSubdiv, subdiv_tools::KIND),
+    (PartFeatureKind::PlaceTool, featureargs::KIND_MOVE_BODY),
 ];
 
 const _: () = {

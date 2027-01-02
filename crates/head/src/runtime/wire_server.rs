@@ -72,6 +72,7 @@ pub struct PendingRpc {
 }
 
 impl PendingRpc {
+    /// Send the completed wire response back to the waiting client thread.
     pub fn respond(self, response: WireResponse) {
         let _ = self.reply.send(response);
     }
@@ -106,33 +107,33 @@ impl AutomationTcpServer {
         addr: &str,
         wake: Option<oblikovati_viewport::ViewportWake>,
     ) -> Result<Self, String> {
-        let listener = TcpListener::bind(addr)
-            .map_err(|e| format!("automation listen {addr:?}: bind failed: {e}"))?;
-        let local_addr = listener
-            .local_addr()
-            .map_err(|e| format!("automation listen {addr:?}: local_addr failed: {e}"))?;
-        if !local_addr.ip().is_loopback() {
-            return Err(format!(
-                "automation listen {addr:?}: expected loopback address, got {local_addr}"
-            ));
-        }
-        let (tx, rx) = mpsc::channel();
+        let (listener, local_addr) = bind_loopback_listener(addr)?;
+        let (requests, rx) = mpsc::channel();
         let open_clients = OpenClients::default();
         let door = ClientDoor {
-            requests: tx,
+            requests,
             wake,
             open: open_clients.clone(),
         };
         spawn_accept_thread(listener, door)?;
-        Ok(Self {
+        Ok(Self::from_parts(local_addr, rx, open_clients))
+    }
+
+    fn from_parts(
+        local_addr: SocketAddr,
+        rx: Receiver<PendingRpc>,
+        open_clients: OpenClients,
+    ) -> Self {
+        Self {
             local_addr,
             rx,
             pick_clients: RefCell::default(),
             graphics: RefCell::default(),
             open_clients,
-        })
+        }
     }
 
+    /// Return the bound local loopback socket address of this automation listener.
     pub fn local_addr(&self) -> SocketAddr {
         self.local_addr
     }
@@ -177,6 +178,20 @@ impl AutomationTcpServer {
         }
         batch
     }
+}
+
+fn bind_loopback_listener(addr: &str) -> Result<(TcpListener, SocketAddr), String> {
+    let listener = TcpListener::bind(addr)
+        .map_err(|e| format!("automation listen {addr:?}: bind failed: {e}"))?;
+    let local_addr = listener
+        .local_addr()
+        .map_err(|e| format!("automation listen {addr:?}: local_addr failed: {e}"))?;
+    if !local_addr.ip().is_loopback() {
+        return Err(format!(
+            "automation listen {addr:?}: expected loopback address, got {local_addr}"
+        ));
+    }
+    Ok((listener, local_addr))
 }
 
 fn spawn_accept_thread(listener: TcpListener, door: ClientDoor) -> Result<(), String> {
@@ -278,18 +293,26 @@ pub fn serve_reader_writer<F: DocumentFiles, R: BufRead, W: Write>(
     for line in reader.lines() {
         let raw = line.map_err(|e| format!("wire stdio read: {e}"))?;
         let trimmed = raw.trim();
-        if trimmed.is_empty() {
-            continue;
+        if !trimmed.is_empty() {
+            serve_wire_line(desktop, &mut writer, trimmed, capture)?;
         }
-        let response = dispatch_json_line(desktop, trimmed, capture);
-        desktop.save_changed_options();
-        write_response_line(&mut writer, &response)?;
-        write_event_lines(&mut writer, &desktop.take_viewport_pick_events())?;
         if desktop.exit_requested() {
             break;
         }
     }
     Ok(())
+}
+
+fn serve_wire_line<F: DocumentFiles, W: Write>(
+    desktop: &mut DesktopRuntime<F>,
+    writer: &mut W,
+    trimmed: &str,
+    capture: &mut dyn FnMut() -> Result<ViewportCapture, String>,
+) -> Result<(), String> {
+    let response = dispatch_json_line(desktop, trimmed, capture);
+    desktop.save_changed_options();
+    write_response_line(writer, &response)?;
+    write_event_lines(writer, &desktop.take_viewport_pick_events())
 }
 
 fn dispatch_json_line<F: DocumentFiles>(

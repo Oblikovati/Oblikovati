@@ -60,21 +60,27 @@ impl DrawingAnnotationDefinition {
         else {
             return None;
         };
-        let [x, y] = [*x_mm, *y_mm];
-        let left = [x - 3., y + 4.];
-        let right = [x + 5., y + 8.8];
-        let end = [right[0] + 12., right[1]];
-        let mut segments = vec![[[x, y], left], [[x, y], right], [right, end]];
-        match *removal {
-            MATERIAL_REMOVAL_REQUIRED => segments.push([left, right]),
-            MATERIAL_REMOVAL_PROHIBITED => segments.extend(circle_segments([x, y + 1.8], 1.8)),
-            _ => {}
-        }
-        Some(DrawingSurfaceTexturePresentation {
-            roughness,
-            text_center_mm: [right[0] + 6., right[1] + 2.4],
-            segments_mm: segments,
-        })
+        Some(build_surface_texture([*x_mm, *y_mm], roughness, *removal))
+    }
+}
+
+fn build_surface_texture(
+    [x, y]: [f64; 2],
+    roughness: &str,
+    removal: MaterialRemoval,
+) -> DrawingSurfaceTexturePresentation<'_> {
+    let (left, right) = ([x - 3., y + 4.], [x + 5., y + 8.8]);
+    let end = [right[0] + 12., right[1]];
+    let mut segments = vec![[[x, y], left], [[x, y], right], [right, end]];
+    match removal {
+        MATERIAL_REMOVAL_REQUIRED => segments.push([left, right]),
+        MATERIAL_REMOVAL_PROHIBITED => segments.extend(circle_segments([x, y + 1.8], 1.8)),
+        _ => {}
+    }
+    DrawingSurfaceTexturePresentation {
+        roughness,
+        text_center_mm: [right[0] + 6., right[1] + 2.4],
+        segments_mm: segments,
     }
 }
 

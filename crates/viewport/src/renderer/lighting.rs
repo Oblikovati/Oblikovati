@@ -43,23 +43,32 @@ impl LightOverlay {
 fn kernel_lights(rig: &ViewportLightRig) -> Result<Vec<LightHandle>, String> {
     let mut all = Vec::new();
     for light in &rig.lights {
-        // The kernel has full shadows only, thus the part of the light that a shadow keeps
-        // is a second light without shadows.
-        for (part, shadows) in [(light.shadow, true), (1. - light.shadow, false)] {
-            for strength in full_parts(light.intensity * part) {
-                let built = kernel_light(light, strength, shadows);
-                all.push(built.map_err(|cause| format!("light {light:?}: {cause}"))?);
-                require_place(all.len())?;
-            }
-        }
+        append_directional_light(light, &mut all)?;
     }
     if rig.ambient > 0. {
         let ambient = V3dAmbientLight::new(Color::named(NamedColor::WHITE));
-        let set = ambient.set_intensity(rig.ambient as f32);
-        set.map_err(|cause| cause.to_string())?;
+        ambient
+            .set_intensity(rig.ambient as f32)
+            .map_err(|c| c.to_string())?;
         all.push(Handle::new(ambient).into_upcast());
     }
     Ok(all)
+}
+
+fn append_directional_light(
+    light: &ViewportLight,
+    all: &mut Vec<LightHandle>,
+) -> Result<(), String> {
+    // The kernel has full shadows only, thus the part of the light that a shadow keeps
+    // is a second light without shadows.
+    for (part, shadows) in [(light.shadow, true), (1. - light.shadow, false)] {
+        for strength in full_parts(light.intensity * part) {
+            let built = kernel_light(light, strength, shadows);
+            all.push(built.map_err(|cause| format!("light {light:?}: {cause}"))?);
+            require_place(all.len())?;
+        }
+    }
+    Ok(())
 }
 
 /// The shading of the kernel ignores the intensity of a light, thus the color carries it. A color

@@ -85,23 +85,27 @@ pub(super) fn formatted(
     let Some(PanelValue::Text(text)) = input.picks.get(text) else {
         return Ok(None);
     };
-    let runs: Vec<DrawingTextStyleRun> = match input.picks.get(runs) {
-        Some(PanelValue::Text(encoded)) => serde_json::from_str(encoded).map_err(|cause| {
-            wire_err(
-                runs,
-                format!("a list of pieces of text, got {encoded:?}: {cause}"),
-            )
-        })?,
-        _ => Vec::new(),
-    };
-    let runs = sync_runs_with_text(&runs, text);
-    let is_plain = |run: &DrawingTextStyleRun| !run.bold && !run.italic && !run.underline;
+    let decoded = decode_runs(input, runs)?;
+    let runs = sync_runs_with_text(&decoded, text);
+    let is_plain = |r: &DrawingTextStyleRun| !r.bold && !r.italic && !r.underline;
     let runs = if runs.iter().all(is_plain) {
         Vec::new()
     } else {
         runs
     };
     Ok(Some((text.clone(), runs)))
+}
+
+fn decode_runs(input: &PanelInput, runs: &str) -> Result<Vec<DrawingTextStyleRun>, DomainError> {
+    let Some(PanelValue::Text(encoded)) = input.picks.get(runs) else {
+        return Ok(Vec::new());
+    };
+    serde_json::from_str(encoded).map_err(|e| {
+        wire_err(
+            runs,
+            format!("a list of pieces of text, got {encoded:?}: {e}"),
+        )
+    })
 }
 
 fn required_text(input: &PanelInput) -> Result<(String, Vec<DrawingTextStyleRun>), DomainError> {
@@ -165,21 +169,28 @@ pub(super) fn commit_note(
     Ok(done)
 }
 
+fn leader_of(
+    doc: &DrawingDocument,
+    mode: ToolLaunchMode,
+) -> Result<DrawingLeaderTextDefinition, DomainError> {
+    let ToolLaunchMode::Edit { target_id } = mode else {
+        return Ok(DrawingLeaderTextDefinition::new("", None, Vec::new(), ""));
+    };
+    match edited(doc, target_id)? {
+        Annotation::LeaderText(leader) => Ok((**leader).clone()),
+        other => Err(wire_err(
+            "editText",
+            format!("a leader text, got {:?}", other.name()),
+        )),
+    }
+}
+
 pub(super) fn commit_leader(
     doc: &mut DrawingDocument,
     input: &PanelInput,
     mode: ToolLaunchMode,
 ) -> Result<String, DomainError> {
-    let mut leader = match mode {
-        ToolLaunchMode::Create => DrawingLeaderTextDefinition::new("", None, Vec::new(), ""),
-        ToolLaunchMode::Edit { target_id } => match edited(doc, target_id)? {
-            Annotation::LeaderText(leader) => (**leader).clone(),
-            other => {
-                let expected = format!("a leader text, got {:?}", other.name());
-                return Err(wire_err("editText", expected));
-            }
-        },
-    };
+    let mut leader = leader_of(doc, mode)?;
     (leader.text, leader.runs) = required_text(input)?;
     leader.points_mm = input.points("points")?;
     let refusal = |cause| wire_err("leaderText", cause);

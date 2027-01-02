@@ -8,6 +8,7 @@ mod vocab_part;
 mod vocab_sketch;
 mod vocab_surfacing;
 mod vocabulary;
+mod working_frame;
 
 pub use parser::{
     CommandCoord, CommandToken, match_keyword, parse_coord, parse_distance, tokenize_line,
@@ -15,6 +16,7 @@ pub use parser::{
 pub use scrollback::{CommandLineEntry, CommandScrollback, CommandSeverity};
 pub use state::CommandWindowState;
 pub use vocabulary::{CommandCategory, CommandContext, CommandSpec, CommandVocabulary};
+pub(crate) use working_frame::WorkingFrame;
 
 #[cfg(test)]
 mod tests;

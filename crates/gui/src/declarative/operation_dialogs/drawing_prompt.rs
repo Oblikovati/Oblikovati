@@ -76,19 +76,28 @@ impl DrawingPromptUi {
         let Some(prompt) = &self.shown else {
             return;
         };
-        let title = prompt.title();
-        if is_new {
-            ui.open_popup(title);
-        }
-        let config = ui.modal_popup_config(title);
-        let Some(_modal) = config.always_auto_resize(true).begin_popup() else {
-            return;
-        };
-        crate::accessibility::record_dialog(ui, title);
-        if let Some(accepted) = answer(ui, prompt) {
-            ui.close_current_popup();
-            actions.push(GuiShellAction::AnswerDrawingPrompt(accepted));
-        }
+        draw_prompt_modal(ui, prompt, is_new, actions);
+    }
+}
+
+fn draw_prompt_modal(
+    ui: &Ui,
+    prompt: &GuiDrawingPrompt,
+    is_new: bool,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let title = prompt.title();
+    if is_new {
+        ui.open_popup(title);
+    }
+    let config = ui.modal_popup_config(title).always_auto_resize(true);
+    let Some(_modal) = config.begin_popup() else {
+        return;
+    };
+    crate::accessibility::record_dialog(ui, title);
+    if let Some(accepted) = answer(ui, prompt) {
+        ui.close_current_popup();
+        actions.push(GuiShellAction::AnswerDrawingPrompt(accepted));
     }
 }
 

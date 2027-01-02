@@ -80,18 +80,23 @@ impl SheetView {
             return self.fit();
         }
         let pointer = ui.io().mouse_pos;
+        self.record_drag_start(ui, drag, pointer);
         let left = drag.filter(|_| ui.is_mouse_down(MouseButton::Left));
-        let middle = ui.is_mouse_down(MouseButton::Middle);
-        let starts = ui.is_mouse_clicked(MouseButton::Left) && drag.is_some();
-        if starts || ui.is_mouse_clicked(MouseButton::Middle) {
-            self.remember();
-            self.history.grip = pointer;
-        }
-        let drag = left.or(middle.then_some(GuiSheetDrag::Pan));
-        if let Some(drag) = drag {
+        let middle = ui
+            .is_mouse_down(MouseButton::Middle)
+            .then_some(GuiSheetDrag::Pan);
+        if let Some(drag) = left.or(middle) {
             self.drag_by((area, size_mm), drag, ui.io().mouse_delta);
         }
         self.wheel((area, size_mm), pointer, ui.io().mouse_wheel);
+    }
+
+    fn record_drag_start(&mut self, ui: &Ui, drag: Option<GuiSheetDrag>, pointer: [f32; 2]) {
+        let left = ui.is_mouse_clicked(MouseButton::Left) && drag.is_some();
+        if left || ui.is_mouse_clicked(MouseButton::Middle) {
+            self.remember();
+            self.history.grip = pointer;
+        }
     }
 
     pub(crate) fn drag_by(

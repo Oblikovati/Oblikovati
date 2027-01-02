@@ -91,14 +91,8 @@ impl LaunchArguments {
         Ok(())
     }
     fn named_or_path(&mut self, argument: &OsStr, text: &str) -> Result<(), String> {
-        if let Some(count) = text
-            .strip_prefix("--frames=")
-            .or_else(|| text.strip_prefix("-frames="))
-        {
-            return self.set_frames(OsStr::new(count));
-        }
-        if let Some(addr) = text.strip_prefix("--automation-listen=") {
-            return self.set_automation_listen(OsStr::new(addr));
+        if let Some(done) = self.try_equals_option(text) {
+            return done;
         }
         // macOS LaunchServices (Finder / Dock / Spotlight) passes `-psn_*` to GUI bundles.
         if cfg!(target_os = "macos") && text.starts_with("-psn_") {
@@ -111,6 +105,17 @@ impl LaunchArguments {
         }
         self.documents.push(argument.into());
         Ok(())
+    }
+
+    fn try_equals_option(&mut self, text: &str) -> Option<Result<(), String>> {
+        if let Some(count) = text
+            .strip_prefix("--frames=")
+            .or_else(|| text.strip_prefix("-frames="))
+        {
+            return Some(self.set_frames(OsStr::new(count)));
+        }
+        text.strip_prefix("--automation-listen=")
+            .map(|addr| self.set_automation_listen(OsStr::new(addr)))
     }
     fn set_wire_stdio(&mut self) -> Result<(), String> {
         if self.wire_stdio {
@@ -148,25 +153,21 @@ impl LaunchArguments {
         Ok(())
     }
     fn into_command(self) -> HeadCommand {
+        let (options, documents) = (self.options, self.documents);
         if self.wire_stdio {
-            return HeadCommand::WireStdio {
-                documents: self.documents,
-            };
+            return HeadCommand::WireStdio { documents };
         }
         if let Some(listen) = self.automation_listen {
             return HeadCommand::AutomationWindow {
-                options: self.options,
+                options,
                 listen,
-                documents: self.documents,
+                documents,
             };
         }
-        if self.documents.is_empty() {
-            return HeadCommand::Window(self.options);
+        if documents.is_empty() {
+            return HeadCommand::Window(options);
         }
-        HeadCommand::OpenDocuments {
-            options: self.options,
-            documents: self.documents,
-        }
+        HeadCommand::OpenDocuments { options, documents }
     }
 }
 fn require_next_arg<'a>(

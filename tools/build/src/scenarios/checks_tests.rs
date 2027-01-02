@@ -59,7 +59,7 @@ fn fixture() -> FixtureTree {
 }
 
 fn report(tree: &FixtureTree) -> CheckReport {
-    let unchecked = UncheckedSteps::read(&tree.root().join("bdd")).unwrap();
+    let unchecked = UncheckedSteps::read(&[tree.root().join("bdd")]).unwrap();
     let root = tree.root().join("source");
     check_report(&root, &mut NativeScenarioSource, &unchecked).unwrap()
 }
@@ -97,7 +97,7 @@ fn a_pattern_that_the_report_cannot_read_is_refused() {
         let tree = fixture();
         let body = "fn a(w: &W) { expect::not_implemented(\"a\"); }";
         tree.put("bdd/src/lib.rs", &format!("#[then({binding})]\n{body}\n"));
-        let error = UncheckedSteps::read(&tree.root().join("bdd")).unwrap_err();
+        let error = UncheckedSteps::read(&[tree.root().join("bdd")]).unwrap_err();
         assert!(error.contains(expected), "{binding}: {error}");
     }
 }

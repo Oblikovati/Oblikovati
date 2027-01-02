@@ -99,36 +99,31 @@ fn resolve_wire_base_body(raw: &Value, bodies: &[NamedSolidBodyRef]) -> Result<V
     resolve_wire_body_index(idx, bodies, "targetIndex")
 }
 
+fn non_empty_array<'a>(raw: &'a Value, key: &str) -> Option<&'a [Value]> {
+    raw.get(key)
+        .and_then(Value::as_array)
+        .map(Vec::as_slice)
+        .filter(|list| !list.is_empty())
+}
+
 fn resolve_wire_tool_bodies(
     raw: &Value,
     bodies: &[NamedSolidBodyRef],
 ) -> Result<Vec<Vec<u8>>, String> {
-    if let Some(entries) = raw
-        .get("toolBodies")
-        .and_then(Value::as_array)
-        .filter(|list| !list.is_empty())
-    {
+    if let Some(entries) = non_empty_array(raw, "toolBodies") {
         return entries
             .iter()
-            .map(|entry| resolve_wire_tool_entry(entry, bodies))
+            .map(|e| resolve_wire_tool_entry(e, bodies))
             .collect();
     }
-    if let Some(indices) = raw
-        .get("toolIndices")
-        .and_then(Value::as_array)
-        .filter(|list| !list.is_empty())
-    {
+    if let Some(indices) = non_empty_array(raw, "toolIndices") {
         return indices
             .iter()
-            .map(|entry| resolve_wire_tool_index(entry, bodies))
+            .map(|e| resolve_wire_tool_index(e, bodies))
             .collect();
     }
-    let idx = raw
-        .get("toolIndex")
-        .and_then(Value::as_i64)
-        .ok_or_else(|| {
-            "combine toolIndex: expected toolIndex, toolIndices, or toolBodies".to_string()
-        })?;
+    let idx = raw.get("toolIndex").and_then(Value::as_i64);
+    let idx = idx.ok_or("combine toolIndex: expected toolIndex, toolIndices, or toolBodies")?;
     Ok(vec![resolve_wire_body_index(idx, bodies, "toolIndex")?])
 }
 
@@ -194,6 +189,37 @@ pub struct ResolvedCombine {
     pub keep_toolbodies: bool,
 }
 
+fn validate_combine_tool<'a>(
+    tool: &'a [u8],
+    document: oblikovati_foundation::DocumentGuid,
+    seen: &mut BTreeSet<&'a [u8]>,
+) -> Result<FeatureId, String> {
+    let (tool_doc, tool_source) = reference_identity(tool, 4, "combine tool")?;
+    if tool_doc != document {
+        return Err(format!(
+            "combine tool document {tool_doc:?}: expected base document {document:?}"
+        ));
+    }
+    if !seen.insert(tool) {
+        return Err(format!(
+            "combine tool {tool:?}: expected distinct tool bodies separate from base"
+        ));
+    }
+    Ok(tool_source)
+}
+
+fn validate_combine_tools(
+    base_body: &[u8],
+    document: oblikovati_foundation::DocumentGuid,
+    tools: &[Vec<u8>],
+) -> Result<Vec<FeatureId>, String> {
+    let mut seen = BTreeSet::from([base_body]);
+    tools
+        .iter()
+        .map(|t| validate_combine_tool(t, document, &mut seen))
+        .collect()
+}
+
 impl CombineDefinition {
     /// Validate and construct a Combine definition from its serialized recipe.
     /// Example: `CombineDefinition::from_recipe(recipe)?`.
@@ -208,23 +234,8 @@ impl CombineDefinition {
         if recipe.tool_bodies.is_empty() {
             return Err("combine tool bodies []: expected at least one solid tool body".into());
         }
-        let mut seen = BTreeSet::new();
-        seen.insert(recipe.base_body.as_slice());
-        let mut tool_sources = Vec::with_capacity(recipe.tool_bodies.len());
-        for tool in &recipe.tool_bodies {
-            let (tool_document, tool_source) = reference_identity(tool, 4, "combine tool")?;
-            if tool_document != document {
-                return Err(format!(
-                    "combine tool document {tool_document:?}: expected base document {document:?}"
-                ));
-            }
-            if !seen.insert(tool.as_slice()) {
-                return Err(format!(
-                    "combine tool {tool:?}: expected distinct tool bodies separate from base"
-                ));
-            }
-            tool_sources.push(tool_source);
-        }
+        let tool_sources =
+            validate_combine_tools(&recipe.base_body, document, &recipe.tool_bodies)?;
         Ok(Self {
             recipe,
             base_source,

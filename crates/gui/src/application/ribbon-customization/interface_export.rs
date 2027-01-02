@@ -25,48 +25,68 @@ pub(crate) struct InterfaceExport<'a> {
 
 impl InterfaceExport<'_> {
     pub(super) fn sections(self, commands: &GuiCommandState) -> Sections {
-        let mode = match self.ribbon.mode {
-            RibbonDisplay::Full => "full",
-            RibbonDisplay::PanelButtons => "panel-buttons",
-            RibbonDisplay::PanelTitles => "panel-titles",
-            RibbonDisplay::Tabs => "tabs",
-        };
-        let placement = match self.ribbon.placement {
-            RibbonPlacement::Top => "top",
-            RibbonPlacement::Left => "left",
-            RibbonPlacement::Right => "right",
-            RibbonPlacement::Floating => "floating",
-        };
+        [
+            self.ribbon_section(),
+            self.quick_access.export_settings(commands.document_type),
+            keyboard_section(commands),
+            self.marking_section(commands),
+            json!({"visible": self.mini_toolbar_visible}),
+        ]
+    }
+
+    fn ribbon_section(&self) -> serde_json::Value {
+        let mode = ribbon_mode_id(self.ribbon.mode);
+        let placement = ribbon_placement_id(self.ribbon.placement);
         let hidden: Vec<_> = self
             .ribbon
             .hidden_panels
             .iter()
             .map(|(tab, panel)| json!({"tab":tab.label(), "panel":panel.label()}))
             .collect();
-        let keyboard = commands.keymap.as_ref().map(|map| map.preferences());
-        let marking = commands.marking_menus.as_ref().map(|menus| menus.all());
-        [
-            json!({
-                "mode": mode,
-                "placement": placement,
-                "show-panel-titles": self.ribbon.show_panel_titles,
-                "hidden-panels": hidden,
-            }),
-            self.quick_access.export_settings(commands.document_type),
-            json!({
-                "default-multi-character-aliases": keyboard.as_ref().map(|settings| settings.default_aliases),
-                "bindings": keyboard.map(|settings| settings.delta),
-            }),
-            json!({
-                "enabled": self.marking_menu_enabled,
-                "classic": commands.sketch_classic_menu,
-                "style": commands.marking_menu_display.style,
-                "overflow": commands.marking_menu_display.overflow,
-                "menus": marking,
-            }),
-            json!({"visible": self.mini_toolbar_visible}),
-        ]
+        json!({
+            "mode": mode,
+            "placement": placement,
+            "show-panel-titles": self.ribbon.show_panel_titles,
+            "hidden-panels": hidden,
+        })
     }
+
+    fn marking_section(&self, commands: &GuiCommandState) -> serde_json::Value {
+        let marking = commands.marking_menus.as_ref().map(|menus| menus.all());
+        json!({
+            "enabled": self.marking_menu_enabled,
+            "classic": commands.sketch_classic_menu,
+            "style": commands.marking_menu_display.style,
+            "overflow": commands.marking_menu_display.overflow,
+            "menus": marking,
+        })
+    }
+}
+
+fn ribbon_mode_id(mode: RibbonDisplay) -> &'static str {
+    match mode {
+        RibbonDisplay::Full => "full",
+        RibbonDisplay::PanelButtons => "panel-buttons",
+        RibbonDisplay::PanelTitles => "panel-titles",
+        RibbonDisplay::Tabs => "tabs",
+    }
+}
+
+fn ribbon_placement_id(placement: RibbonPlacement) -> &'static str {
+    match placement {
+        RibbonPlacement::Top => "top",
+        RibbonPlacement::Left => "left",
+        RibbonPlacement::Right => "right",
+        RibbonPlacement::Floating => "floating",
+    }
+}
+
+fn keyboard_section(commands: &GuiCommandState) -> serde_json::Value {
+    let keyboard = commands.keymap.as_ref().map(|map| map.preferences());
+    json!({
+        "default-multi-character-aliases": keyboard.as_ref().map(|s| s.default_aliases),
+        "bindings": keyboard.map(|s| s.delta),
+    })
 }
 
 #[cfg(test)]

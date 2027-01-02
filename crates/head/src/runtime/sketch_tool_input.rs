@@ -5,19 +5,45 @@
 //! A click gives the position on the sketch plane under the cursor. Keys go into the size field of
 //! the tool, thus the user can type a size between two clicks.
 
-use super::{DesktopRuntime, part_panels::point_hits_any_widget, sketch_typed_sizes::SizeTyping};
+use super::{
+    DesktopRuntime,
+    auto_dimension::{AUTO_DIMENSION, MadeDimensions},
+    offset_menu::{CONSTRAIN_OFFSET, LOOP_SELECT},
+    part_panels::point_hits_any_widget,
+    sketch_chamfer::{CHAMFER_DIMENSIONS, CHAMFER_METHOD},
+    sketch_equation::{EQUATION_FORM, EQUATION_SYSTEM, EQUATION_WARNING},
+    sketch_polygon::POLYGON_MODE,
+    sketch_region_panel::{REGION_PROPERTIES, RegionSelection},
+    sketch_typed_sizes::SizeTyping,
+};
 use oblikovati_api::wire::CommandLineResult;
-use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{DocumentId, DocumentSketchId};
+use oblikovati_gui::GuiSketchTool;
 use oblikovati_viewport::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 use oblikovati_workspace::DocumentFiles;
+use std::collections::BTreeMap;
 
 /// A click at most this far from an entity selects it.
 const PICK_RADIUS_PIXELS: i32 = 8;
 const TOOL_PREFIX: &str = "Sketch.";
 pub(super) const LINE: &str = "Sketch.Line";
+/// The switch of the fillet tool for a radius that no other fillet follows.
+const OWN_RADIUS: &str = "equal";
+const KEPT_SWITCHES: [&str; 6] = [
+    OWN_RADIUS,
+    CHAMFER_DIMENSIONS,
+    LOOP_SELECT,
+    CONSTRAIN_OFFSET,
+    "dimensions",
+    "constraints",
+];
+const KEPT_CHOICES: [&str; 4] = [POLYGON_MODE, CHAMFER_METHOD, EQUATION_FORM, EQUATION_SYSTEM];
 /// These commands change nothing; their result is a text that the user must see.
-const REPORT_COMMANDS: [&str; 2] = ["Sketch.Doctor", "Sketch.RegionProperties"];
+const REPORT_COMMANDS: [&str; 1] = [REGION_PROPERTIES];
+
+/// These commands end after one result, and the sketch is ready for the next command.
+const ONE_USE_COMMANDS: [&str; 1] = ["Sketch.BridgeCurve"];
 
 /// The sketch, and the document state in which its plane was resolved.
 type PlaneKey = (DocumentId, DocumentSketchId, u64);
@@ -30,6 +56,29 @@ pub(super) struct SketchToolInput {
     pub(super) typing: SizeTyping,
     /// A press on the last corner of a line chain that waits for its release.
     pub(super) corner_press: Option<[i32; 2]>,
+    /// The press that selected an entity while no tool was active.
+    pub(super) entity_press: Option<[i32; 2]>,
+    /// The press on a free place that can become a selection window.
+    pub(super) window_press: Option<super::sketch_window::WindowPress>,
+    /// The entities of the last relation that the document refused. The notice of the refusal is
+    /// about them, thus they keep the selection color while it is open (parallel-08).
+    pub(super) refused: Vec<u64>,
+    /// The sides and the mode of the last polygon.
+    pub(super) polygon: Vec<(String, PanelValue)>,
+    /// The method, the switch, and the values of the last chamfer.
+    pub(super) chamfer: BTreeMap<String, PanelValue>,
+    /// The switches of the last offset.
+    pub(super) offset: Vec<(String, PanelValue)>,
+    /// The form and the coordinates of the last equation curve.
+    pub(super) equation: Vec<(String, PanelValue)>,
+    /// The failure that the window tells after the message about the range.
+    pub(super) failed_polygon: Option<oblikovati_gui::GuiConstraintDialogKind>,
+    /// Line-command AutoProject toggle (enabled by default).
+    pub(super) autoproject_disabled: bool,
+    /// The circle command that the user started last.
+    pub(super) circle_tool: Option<GuiSketchTool>,
+    pub(super) regions: RegionSelection,
+    pub(super) made_dimensions: MadeDimensions,
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -38,6 +87,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let tool = self.workspace.repl().active_tool()?;
         let command = tool.command_id();
         command.starts_with(TOOL_PREFIX).then(|| command.to_owned())
+    }
+
+    /// Keep the circle command for the Circle button. The Command Window and a key also start it.
+    pub(super) fn note_circle_tool(&mut self) {
+        let started = match self.active_sketch_tool().as_deref() {
+            Some("Sketch.Circle") => GuiSketchTool::Circle,
+            Some("Sketch.Circle.ThreePoint") => GuiSketchTool::ThreePointCircle,
+            Some("Sketch.Circle.Tangent") => GuiSketchTool::TangentCircle,
+            _ => return,
+        };
+        self.frame.sketch_input.circle_tool = Some(started);
     }
 
     pub(super) fn note_cursor(&mut self, position: [i32; 2]) {
@@ -60,18 +120,27 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// A relation mark is drawn on the model, thus it does not take a click from a tool.
     fn widget_covers(&self, position: [i32; 2]) -> bool {
+        let region_pick = self.active_sketch_tool().as_deref() == Some(REGION_PROPERTIES);
         let is_mark = |bounds| {
             let mut marks = self.frame.marks.shown.iter();
-            marks.any(|mark| !mark.dimension && mark.bounds == bounds)
+            marks.any(|mark| (region_pick || !mark.dimension) && mark.bounds == bounds)
         };
         let mut widgets = self.frame.accessible_widgets.iter();
         widgets.any(|widget| {
-            point_hits_any_widget(std::slice::from_ref(widget), position) && !is_mark(widget.bounds)
+            point_hits_any_widget(std::slice::from_ref(widget), position)
+                && !is_mark(widget.bounds)
+                && !self.is_preview_label(widget)
         })
     }
 
     pub(super) fn try_route_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {
-        let waits = self.frame.sketch_move.is_some() || self.active_sketch_tool().is_some();
+        // The text of a dimension is also a mark that a click selects.
+        if self.give_dimension_to_equation(position) {
+            return true;
+        }
+        if self.waits_for_measured_item() {
+            return false;
+        }
         if let Some(taken) = self.press_sketch_mark(position, extend) {
             self.note_cursor(position);
             return taken;
@@ -79,13 +148,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.pixel_is_over_ui(position) {
             return false;
         }
+        self.clear_geometry_beside_mark();
         self.note_cursor(position);
-        if self.click_is_for_dimension_line(position) {
-            return false;
+        !self.click_is_for_dimension_line(position) && self.dispatch_sketch_click(position, extend)
+    }
+
+    fn dispatch_sketch_click(&mut self, position: [i32; 2], extend: bool) -> bool {
+        if self.place_sketch_image(position) {
+            return true;
         }
+        let waits = self.frame.sketch_move.is_some() || self.active_sketch_tool().is_some();
         if !waits {
             return self.select_in_sketch(position, extend);
         }
+        self.end_offered_dimension();
         if !self.give_triad_click(position) && !self.holds_last_corner(position) {
             self.give_sketch_click(position);
         }
@@ -93,11 +169,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn give_sketch_click(&mut self, position: [i32; 2]) {
+        self.frame.dimension_edit_stage = false;
+        if self.project_item_at(position) {
+            return;
+        }
         match self.sketch_position(position) {
             Ok((point, radius)) => {
                 let near = self.workspace.sketch_entities_near(point, radius);
+                let midpoint = self.workspace.sketch_midpoint_entity_near(point, radius);
                 self.give_sketch_point(point, radius);
-                self.note_sketch_pick(position, &near);
+                self.note_sketch_pick_at(position, midpoint, &near);
             }
             Err(reason) => self.status_message = reason,
         }
@@ -160,21 +241,63 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.note_sketch_move_pick(point, radius);
             return;
         }
+        if self.try_complete_replace_projection_pick(point, radius) {
+            return;
+        }
         let Some(command) = self.active_sketch_tool() else {
             return;
         };
-        if self.stops_sketch_step(&command, (point, radius)) {
+        if command == REGION_PROPERTIES {
+            self.pick_region_loop_at(point, radius);
             return;
         }
+        if !self.stops_tool_pick(&command, (point, radius)) {
+            self.pick_active_sketch_tool(&command, point, radius);
+        }
+    }
+
+    /// A wrong value of the tool or the step of the tool does not take this pick.
+    fn stops_tool_pick(&mut self, command: &str, pick: ([f64; 2], f64)) -> bool {
+        self.refuses_polygon(command)
+            || self.refuses_chamfer(command)
+            || self.stops_sketch_step(command, pick)
+    }
+
+    pub(super) fn press_sketch_tool_button(&mut self, field_id: &str, value: &PanelValue) -> bool {
+        if self.switch_transform_option(field_id, value) || self.use_region_field(field_id, value) {
+            return true;
+        }
+        self.keep_equation_focus(field_id);
+        if !matches!(value, PanelValue::Toggle(true)) {
+            return false;
+        }
+        match (field_id, self.active_sketch_tool().as_deref()) {
+            ("update", Some("Sketch.Text")) => {
+                self.commit_panel_tool(true);
+                true
+            }
+            (EQUATION_WARNING, _) => self.show_equation_error(),
+            ("remove", Some(AUTO_DIMENSION)) => self.remove_made_dimensions(),
+            _ => false,
+        }
+    }
+
+    fn pick_active_sketch_tool(&mut self, command: &str, point: [f64; 2], radius: f64) {
         let (sizes, picks) = (self.kept_sizes(), self.sketch_picks("").len());
+        let before = self.transform_field_values();
         let newest = self.newest_dimension().map(|label| label.constraint);
         let step = self.workspace.pick_with_sketch_tool(point, radius);
         // The document refused the finished tool: its picks are used, and the next click must not
         // add to them.
-        if !step.error.is_empty() && self.sketch_picks("").len() > picks {
-            self.restart_sketch_tool(&command, Some(sizes.clone()));
+        self.frame.sketch_input.refused.clear();
+        if self.holds_stretch(&step.error, before) {
+            return;
         }
-        self.follow_sketch_step(&command, &step, Some(sizes));
+        if !step.error.is_empty() && self.sketch_picks("").len() > picks {
+            self.frame.sketch_input.refused = self.picked_entities();
+            self.restart_sketch_tool(command, Some(sizes.clone()));
+        }
+        self.follow_sketch_step(command, &step, Some(sizes));
         if self.dimension_tool_is_active() {
             self.edit_placed_dimension(newest);
         }
@@ -191,17 +314,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         picks.flatten().collect()
     }
 
+    /// The entities of all picks of the active tool; a free position has none.
+    fn picked_entities(&self) -> Vec<u64> {
+        let picks = self.sketch_picks("").into_iter();
+        let entity = |pick: String| pick.split('@').next()?.parse().ok();
+        picks.filter_map(entity).collect()
+    }
+
     /// The sizes that stay for the next use of the tool, such as a fillet radius.
     pub(super) fn kept_sizes(&self) -> Vec<(String, PanelValue)> {
+        if let Some(values) = self.kept_transform_values() {
+            return values;
+        }
         let tool = self.workspace.repl().active_tool();
         let controls = tool.map(|tool| panel_controls(tool.panel_spec()));
-        let size = |control: PanelControlSpec| match control {
-            PanelControlSpec::QuantityInput { id, expression, .. } => {
-                Some((id, PanelValue::Expression(expression)))
-            }
-            _ => None,
-        };
-        controls.into_iter().flatten().filter_map(size).collect()
+        let controls = controls.into_iter().flatten();
+        controls.filter_map(kept_value).collect()
     }
 
     /// Show the result of one tool step. `again` starts a completed tool again with these sizes,
@@ -214,8 +342,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) {
         self.frame.sketch_input.typing = SizeTyping::default();
         if !step.error.is_empty() {
-            self.on_panel_commit_err(step.error.clone());
-            return;
+            return self.on_panel_commit_err(step.error.clone());
         }
         // The Line command stays active and puts each segment into the sketch.
         if (!step.awaiting || command == LINE)
@@ -224,7 +351,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = reason;
             return;
         }
+        self.finish_sketch_step(command, step, again);
+    }
+
+    fn finish_sketch_step(
+        &mut self,
+        command: &str,
+        step: &CommandLineResult,
+        again: Option<Vec<(String, PanelValue)>>,
+    ) {
+        if self.advance_primitive(command, !step.awaiting) {
+            return;
+        }
         if !step.awaiting {
+            self.shell.property_panel_mut().keep_recent_values();
+            let again = again.filter(|_| !ONE_USE_COMMANDS.contains(&command));
             self.restart_sketch_tool(command, again);
         }
         self.show_sketch_tool_panel();
@@ -240,8 +381,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Err("Precise Input: expected an active sketch tool; start one first".into());
         };
         self.frame.scene_dirty = true;
-        let sizes = self.kept_sizes();
+        let (sizes, before) = (self.kept_sizes(), self.transform_field_values());
         let step = self.workspace.submit_command_line(point);
+        if self.holds_stretch(&step.error, before) {
+            return Ok(());
+        }
         self.follow_sketch_step(&command, &step, Some(sizes));
         Ok(())
     }
@@ -252,24 +396,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         sizes: Option<Vec<(String, PanelValue)>>,
     ) {
         let Some(sizes) = sizes else { return };
-        let mode = ToolLaunchMode::Create;
-        if let Err(reason) = self.workspace.start_command_in_repl(command, mode) {
-            self.status_message = reason.to_string();
+        if let Err(reason) = self.start_tool_with(command, sizes) {
+            self.status_message = reason;
             return;
         }
-        for (field, value) in sizes {
-            self.workspace.edit_active_tool_field(&field, value);
-        }
+        // A tool that starts again does not keep the format of new geometry (precise-input-06).
+        self.workspace.apply_sketch_format_to_tool();
     }
 
     pub(super) fn show_sketch_tool_panel(&mut self) {
+        self.follow_transform_tool();
+        self.keep_polygon_settings();
         let tool = self.workspace.repl().active_tool();
-        let Some((mut spec, prompt)) =
-            tool.map(|tool| (tool.panel_spec(), tool.prompt().to_owned()))
-        else {
+        let prompt = tool.map(|tool| tool.prompt().to_owned());
+        if self.active_sketch_tool().as_deref() != Some(REGION_PROPERTIES) {
+            self.frame.sketch_input.regions = RegionSelection::default();
+        }
+        if self.places_known_block() {
+            self.status_message = prompt.unwrap_or_default();
+            return self.shell.close_property_panel();
+        }
+        let Some((mut spec, prompt)) = self.active_tool_panel_spec().zip(prompt) else {
             self.shell.close_property_panel();
-            self.status_message = "Ready".into();
-            return;
+            return self.status_message = self.resting_status();
         };
         self.status_message = prompt;
         self.describe_sizes(&mut spec);
@@ -281,9 +430,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(command) = self.active_sketch_tool() else {
             return;
         };
+        if self.answer_transform_page(true)
+            || self.refuses_short_spline(&command)
+            || self.refuses_pattern_value(&command)
+            || (!keep_open && self.closes_corner_tool(&command))
+        {
+            return;
+        }
         let sizes = keep_open.then(|| self.kept_sizes());
+        let before = self.dimensions_before_apply(&command);
         let step = self.workspace.submit_command_line("");
+        if self.shows_refused_transform(&command, &step.error) {
+            return;
+        }
         self.follow_sketch_step(&command, &step, sizes);
+        self.note_made_dimensions(before);
     }
 }
 
@@ -291,4 +452,24 @@ pub(super) fn panel_controls(spec: PropertyPanelSpec) -> impl Iterator<Item = Pa
     spec.sections
         .into_iter()
         .flat_map(|section| section.controls)
+}
+
+/// The value of a control that stays for the next use of its tool.
+fn kept_value(control: PanelControlSpec) -> Option<(String, PanelValue)> {
+    match control {
+        PanelControlSpec::QuantityInput { id, expression, .. } => {
+            Some((id, PanelValue::Expression(expression)))
+        }
+        // Fillets stay independent, and chamfers without dimensions, until the user changes the
+        // switch. Auto Dimension keeps its switches while its panel is open.
+        PanelControlSpec::Toggle { id, checked, .. } if KEPT_SWITCHES.contains(&id.as_str()) => {
+            Some((id, PanelValue::Toggle(checked)))
+        }
+        PanelControlSpec::EnumChoice { id, selected, .. }
+            if KEPT_CHOICES.contains(&id.as_str()) =>
+        {
+            Some((id, PanelValue::Choice(selected)))
+        }
+        _ => None,
+    }
 }

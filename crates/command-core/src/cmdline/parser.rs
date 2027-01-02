@@ -98,17 +98,16 @@ pub fn match_keyword<'a>(token: &str, options: &'a [&str]) -> Option<&'a str> {
     if trimmed.is_empty() {
         return None;
     }
-    if let Some(exact) = options
-        .iter()
-        .copied()
-        .find(|option| option.eq_ignore_ascii_case(trimmed))
-    {
+    if let Some(&exact) = options.iter().find(|o| o.eq_ignore_ascii_case(trimmed)) {
         return Some(exact);
     }
-    let needle = trimmed.to_ascii_lowercase();
-    let mut matched: Option<&'a str> = None;
+    unique_prefix_match(&trimmed.to_ascii_lowercase(), options)
+}
+
+fn unique_prefix_match<'a>(needle: &str, options: &'a [&str]) -> Option<&'a str> {
+    let mut matched = None;
     for &option in options {
-        if option.to_ascii_lowercase().starts_with(&needle) {
+        if option.to_ascii_lowercase().starts_with(needle) {
             if matched.is_some() {
                 return None;
             }

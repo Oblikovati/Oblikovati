@@ -9,6 +9,8 @@ pub mod boundary_patch;
 pub mod checked_shape;
 pub mod coil;
 pub mod copy_object;
+pub(crate) mod curve_projection;
+mod curve_projection_sides;
 pub mod decal;
 pub mod derive;
 pub(crate) mod edge_projection;
@@ -30,6 +32,7 @@ pub mod non_parametric_base;
 pub(crate) mod overlap;
 pub mod prism;
 pub mod prism_types;
+pub(crate) mod profile_sheet;
 pub mod region_identity;
 pub mod revolve;
 pub mod rib;
@@ -44,14 +47,13 @@ pub mod stored_prism;
 pub mod sweep;
 pub mod transient_brep;
 pub mod unwrap;
+mod unwrap_chain;
 pub mod wrapped_cylinder;
 
 pub use analytic_body::AnalyticBodyProperties;
 pub use body_queries::{
     BodyEdgeEvaluateOutput, FaceCurvatureSample, FaceDifferentialOutput, FaceSecondDerivativeSample,
 };
-#[cfg(test)]
-pub use boundary_patch::{chain_sketch_boundary_loop, is_interior_diagonal_curve};
 pub use evaluation_failure::{
     EvaluationEntity, EvaluationFailure, EvaluationFailureKind, EvaluationPhase,
 };
@@ -60,25 +62,27 @@ pub use loft::check_loft_guide_closure;
 pub use mass_wire::MassRollup;
 
 pub use overlap::SolidOverlap;
-pub(crate) use prism::PreservedDerivedBody;
+pub(crate) use prism::named::solid::simplify_evaluation::shape_bounding_box;
 pub use prism::named::{CutEdgeCurve2D, ReferenceShape};
 #[cfg(test)]
 pub use prism::{
-    AnalyticEdgeAxisKind, MarkEligibility, NamedPrismSnapshot, PrismFaceRole, PrismHistorySource,
-    PrismProbeReport, PrismSubentityRole, PrismTopologySummary, analyze_stitch_surfaces,
-    check_mark_eligibility, finish_appearance_rgba, named_part_properties,
-    named_solid_part_properties, preview_sculpt_curves, probe_planar_prism,
-    retain_certified_named_sketch_prism, retain_certified_profile_prism,
-    retain_certified_profile_prisms, retain_planar_prism, retain_prism_on_plane,
+    AnalyticEdgeAxisKind, NamedPrismSnapshot, PrismFaceRole, PrismHistorySource, PrismProbeReport,
+    PrismSubentityRole, PrismSurfaceKind, PrismTopologySummary, analyze_stitch_surfaces,
+    finish_appearance_rgba, named_part_properties, named_solid_part_properties,
+    preview_sculpt_curves, probe_planar_prism, retain_certified_named_sketch_prism,
+    retain_certified_profile_prism, retain_certified_profile_prisms, retain_planar_prism,
+    retain_prism_on_plane,
 };
 pub use prism::{
     BlendNamedTopology, BodyPresentationSource, CertifiedNamedSolidEvaluator,
-    CertifiedPrismSnapshot, DisplayTriangle, DrawingProjectionFrame, NamedEdgeHit, NamedFaceMesh,
-    NamedSolid, NamedSurfaceHit, PartKernelEvaluator, PrismAchievedTolerance, PrismMeshOptions,
-    PrismPresentation, PrismProbeDefinition, PrismProbeLoop, PrismProbeSnapshot, PrismResolution,
-    PrismResolutionPolicy, PrismSurfaceKind, RigidMotion, TopologySummary,
+    CertifiedPrismSnapshot, DisplayDetail, DisplayTriangle, DrawingProjectionFrame, NamedEdgeHit,
+    NamedFaceMesh, NamedSolid, NamedSurfaceHit, PartKernelEvaluator, PrismAchievedTolerance,
+    PrismMeshOptions, PrismPresentation, PrismProbeDefinition, PrismProbeLoop, PrismProbeSnapshot,
+    PrismResolution, PrismResolutionPolicy, RigidMotion, TopologySummary,
     retain_named_sketch_prism,
 };
+pub(crate) use prism::{FaceChain, FaceGraph, PreservedDerivedBody};
+pub use prism::{MarkEligibility, check_mark_eligibility};
 pub use prism_types::ReleaseProbeProperties;
 pub use region_identity::{
     RegionSelectionError, equivalent_region_boundary, resolve_region_by_boundary,
@@ -106,6 +110,7 @@ pub use wrapped_cylinder::{
 pub const SKETCH_PROJECTION_MIN_NORMAL_COSINE: f64 =
     oblikovati_sketch::SketchKernelService::MIN_PROJECTION_COSINE;
 
+/// Project a 3D ray onto a sketch plane if the ray is not nearly parallel to the plane.
 pub fn sketch_projection(
     plane: crate::sketch::SketchPlane,
     origin: [f64; 3],

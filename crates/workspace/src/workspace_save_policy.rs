@@ -46,18 +46,20 @@ impl<F: DocumentFiles> Workspace<F> {
             return Ok(());
         }
         for source in self.state.used_documents(id) {
-            let document = self.state.document(source);
-            let changed = document.filter(|document| document.is_dirty());
-            let Some(path) = changed.and_then(|document| document.path()) else {
+            let Some(path) = self.dirty_source_path(source) else {
                 continue;
             };
-            let path = path.to_path_buf();
             self.save_document_as(source, &path, version, guids)
                 .map_err(|cause| {
                     WorkspaceError::Io(format!("save the used document {path:?}: {cause}"))
                 })?;
         }
         Ok(())
+    }
+
+    fn dirty_source_path(&self, source: DocumentId) -> Option<std::path::PathBuf> {
+        let doc = self.state.document(source).filter(|d| d.is_dirty())?;
+        doc.path().map(Path::to_path_buf)
     }
 
     /// The save must not start when the old file cannot be kept.

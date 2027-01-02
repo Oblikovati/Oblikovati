@@ -29,6 +29,7 @@ pub(crate) struct UnixFrameAccessibility {
     focused: Option<bool>,
 }
 impl UnixFrameAccessibility {
+    /// Create a Unix AT-SPI adapter that invokes `wake` whenever an accessibility action arrives.
     pub fn new(wake: impl Fn() + Send + 'static) -> Self {
         let snapshot = Arc::new(Mutex::new(None));
         let (sender, requests) = mpsc::channel();
@@ -45,6 +46,7 @@ impl UnixFrameAccessibility {
             focused: None,
         }
     }
+    /// Publish the latest frame accessibility tree, root window bounds, and focus state.
     pub fn update(&mut self, semantics: FrameSemantics, bounds: accesskit::Rect, focused: bool) {
         if self.bounds != Some(bounds) {
             self.adapter.set_root_window_bounds(bounds, bounds);
@@ -62,6 +64,7 @@ impl UnixFrameAccessibility {
         }
         self.adapter.update_if_active(|| semantics.tree());
     }
+    /// Pop the next pending accessibility action request without blocking.
     pub fn next_request(&self) -> Option<FrameRequest> {
         self.requests.try_recv().ok()
     }

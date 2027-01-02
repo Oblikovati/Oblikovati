@@ -94,24 +94,30 @@ impl DrawingDocument {
         name: &str,
         (text, runs): (&str, Vec<DrawingTextStyleRun>),
     ) -> Result<(), DrawingError> {
-        let views = self.sheet_mut(sheet)?.views.iter_mut();
-        let mut named = views.filter(|view| view.name == name);
-        let view = named.next().ok_or_else(|| {
-            DrawingError(format!("view {name:?}: expected a view of sheet {sheet}"))
-        })?;
+        let view = find_view_mut(self.sheet_mut(sheet)?, sheet, name)?;
         if text.contains('\0') {
-            let shown = text.escape_debug();
             return Err(DrawingError(format!(
-                "view {name:?}: expected caption text without NUL, got \"{shown}\""
+                "view {name:?}: expected caption text without NUL, got \"{}\"",
+                text.escape_debug()
             )));
         }
         view.write_label(text);
-        let is_formatted = runs
-            .iter()
-            .any(|run| run.bold || run.italic || run.underline);
+        let is_formatted = runs.iter().any(|r| r.bold || r.italic || r.underline);
         view.label_runs = if is_formatted { runs } else { Vec::new() };
         Ok(())
     }
+}
+
+fn find_view_mut<'a>(
+    target: &'a mut super::DrawingSheetRecipe,
+    sheet: usize,
+    name: &str,
+) -> Result<&'a mut super::DrawingBaseViewDefinition, DrawingError> {
+    target
+        .views
+        .iter_mut()
+        .find(|view| view.name == name)
+        .ok_or_else(|| DrawingError(format!("view {name:?}: expected a view of sheet {sheet}")))
 }
 
 #[cfg(test)]

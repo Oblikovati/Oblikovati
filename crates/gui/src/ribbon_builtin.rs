@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Built-in commands use one action in both ribbon locations.
 use super::{RibbonPanel, RibbonPanelOwners};
-use crate::accessible_controls::AccessibleControls;
 use crate::{GuiCommandState, GuiShellAction};
 use imgui::Ui;
 #[path = "ribbon_plane_group.rs"]
@@ -17,7 +16,7 @@ fn builtin_for(panel: RibbonPanel) -> Option<Builtin> {
     match panel {
         RibbonPanel::ToolClipboard => Some(Builtin::Copy),
         RibbonPanel::ToolMeasure => Some(Builtin::Measure),
-        RibbonPanel::PartWorkFeatures => Some(Builtin::Plane),
+        panel if panel.has_plane_group() => Some(Builtin::Plane),
         _ => None,
     }
 }
@@ -59,36 +58,67 @@ pub(crate) fn draw(
     actions: &mut Vec<GuiShellAction>,
     expanded: bool,
 ) {
-    let Some(command) = builtin_for(panel) else {
+    let Some(cmd) = builtin_for(panel) else {
         return;
     };
-    let id = command_id(state, command);
-    let icons = owners.icons;
-    if matches!(command, Builtin::Plane) {
-        let right = owners
-            .customization
-            .builtin_group_draw(ui, &id, expanded, |ungrouped| {
-                plane_group::draw(ui, state, icons, actions, ungrouped, expanded);
-            });
-        owners.quick_access.command_took_right_click |= right;
-        return;
-    }
-    let right = owners
-        .customization
-        .builtin_draw(ui, &id, expanded, || match command {
-            Builtin::Copy => unavailable_copy(ui, icons),
-            Builtin::Measure => {
-                let action = GuiShellAction::Command("Inspect.Measure");
-                let size = if expanded {
-                    icons.appearance.cell(0).1
-                } else {
-                    icons.appearance.single_cell()
-                };
-                icons.command_button(ui, "Measure", action, state, size, actions);
-            }
-            Builtin::Plane => {}
-        });
+    let id = command_id(state, cmd);
+    let args = (state, owners.icons, &mut *owners.customization);
+    let right = draw_builtin_entry(ui, (&id, cmd, expanded), args, actions);
     owners.quick_access.command_took_right_click |= right;
+}
+
+fn draw_builtin_entry(
+    ui: &Ui,
+    (id, cmd, expanded): (&str, Builtin, bool),
+    (state, icons, custom): (
+        &GuiCommandState,
+        &crate::icons::GuiRibbonIcons,
+        &mut crate::application::ribbon_customization::RibbonCustomization,
+    ),
+    actions: &mut Vec<GuiShellAction>,
+) -> bool {
+    if matches!(cmd, Builtin::Plane) {
+        custom.builtin_group_draw(ui, id, expanded, |u| {
+            plane_group::draw(ui, state, icons, actions, u, expanded);
+        })
+    } else {
+        custom.builtin_draw(ui, id, expanded, || {
+            draw_simple_builtin(ui, (cmd, expanded), (state, icons), actions);
+        })
+    }
+}
+
+fn draw_simple_builtin(
+    ui: &Ui,
+    (cmd, expanded): (Builtin, bool),
+    (state, icons): (&GuiCommandState, &crate::icons::GuiRibbonIcons),
+    actions: &mut Vec<GuiShellAction>,
+) {
+    match cmd {
+        Builtin::Copy => draw_copy(ui, state, icons, actions),
+        Builtin::Measure => {
+            let action = GuiShellAction::Command("Inspect.Measure");
+            let size = if expanded {
+                icons.appearance.cell(0).1
+            } else {
+                icons.appearance.single_cell()
+            };
+            icons.command_button(ui, "Measure", action, state, size, actions);
+        }
+        Builtin::Plane => {}
+    }
+}
+
+/// Copy is on only while the user has picked something.
+fn draw_copy(
+    ui: &Ui,
+    state: &GuiCommandState,
+    icons: &crate::icons::GuiRibbonIcons,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    let copy = GuiShellAction::Command("Edit.Copy");
+    let size = icons.appearance.single_cell();
+    icons.command_button(ui, "Copy", copy, state, size, actions);
 }
 pub(crate) fn plane_neighbor_cell(
     icons: &crate::icons::GuiRibbonIcons,
@@ -108,19 +138,6 @@ pub(crate) fn plane_neighbor_cell(
         position[0] += plane_group::trigger_column_extra(icons);
     }
     (position, size)
-}
-fn unavailable_copy(ui: &Ui, icons: &crate::icons::GuiRibbonIcons) {
-    let disabled = ui.begin_disabled(true);
-    icons.button(
-        ui,
-        "Copy",
-        crate::icons::IconGlyph::Copy,
-        icons.appearance.single_cell(),
-    );
-    drop(disabled);
-    if ui.is_item_hovered_with_flags(imgui::ItemHoveredFlags::ALLOW_WHEN_DISABLED) {
-        ui.tip_text("This command is not available in this build.");
-    }
 }
 #[cfg(test)]
 mod tests {

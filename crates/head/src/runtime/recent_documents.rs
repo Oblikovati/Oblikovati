@@ -86,19 +86,14 @@ impl RecentFiles {
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Put each file at the top of the list when it becomes the file of an open document.
     pub(super) fn note_open_files(&mut self) {
-        let paths = self
-            .workspace
-            .documents()
-            .iter()
-            .filter(|(id, _)| !self.workspace.is_background_document(**id))
-            .filter_map(|(_, document)| document.path());
-        let open: BTreeSet<_> = paths.map(|it| it.to_string_lossy().into_owned()).collect();
+        let open = self.open_document_paths();
         if open == self.frame.recent.open {
             return;
         }
         let before = std::mem::replace(&mut self.frame.recent.open, open.clone());
-        let now = SystemTime::now().duration_since(UNIX_EPOCH);
-        let now = now.map_or(0, |since| since.as_secs());
+        let now = SystemTime::now()
+            .duration_since(UNIX_EPOCH)
+            .map_or(0, |since| since.as_secs());
         let mut changed = false;
         for path in open.difference(&before) {
             self.frame.recent.note(path, now);
@@ -107,6 +102,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if let Err(cause) = self.keep_recent_files(changed) {
             self.status_message = cause;
         }
+    }
+
+    fn open_document_paths(&self) -> BTreeSet<String> {
+        self.workspace
+            .documents()
+            .iter()
+            .filter(|(id, _)| !self.workspace.is_background_document(**id))
+            .filter_map(|(_, doc)| doc.path())
+            .map(|it| it.to_string_lossy().into_owned())
+            .collect()
     }
 
     pub(super) fn change_recent_files(&mut self, action: &GuiRecentAction) -> Result<(), String> {

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Small marks beside constrained geometry, drawn while a sketch shows its constraints.
 use crate::{GuiAccessibleRole, GuiAccessibleWidget, GuiFrameRequest};
+use std::collections::BTreeMap;
 
 /// One relation's mark at its window pixel; example: `H` beside a horizontal line.
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -27,6 +28,8 @@ pub struct GuiSketchMark {
 const PADDING: f32 = 2.;
 /// Beside the point it describes, so the mark never hides the geometry it marks.
 const OFFSET: f32 = 8.;
+/// Between two marks at one place.
+const GAP: f32 = 2.;
 /// Draw behind every panel, as dimension annotations are, and append where the marks are.
 pub(crate) fn draw_constraint_glyphs(
     ui: &imgui::Ui,
@@ -34,8 +37,12 @@ pub(crate) fn draw_constraint_glyphs(
     marks: &mut Vec<GuiSketchMark>,
 ) {
     let scale = request.layout_scale();
+    // Relations of one corner have one place. Side by side, the user sees and clicks each of them.
+    let mut next_free = BTreeMap::new();
     for glyph in &request.commands.constraint_glyphs {
-        let bounds = draw_glyph(ui, glyph, scale);
+        let beside = next_free.entry(glyph.pixel).or_insert(0.);
+        let bounds = draw_glyph(ui, glyph, scale, *beside);
+        *beside += bounds[2] - bounds[0] + GAP;
         marks.push(GuiSketchMark {
             sketch: glyph.sketch.0,
             constraint: glyph.constraint.0,
@@ -65,32 +72,36 @@ pub(crate) fn describe_glyphs(
     }));
 }
 
+const RELATION_NAMES: &[(&str, &str)] = &[
+    ("C", "Coincident"),
+    ("Mid", "Midpoint"),
+    ("Fix", "Fix"),
+    ("H", "Horizontal"),
+    ("V", "Vertical"),
+    ("Col", "Collinear"),
+    ("Perp", "Perpendicular"),
+    ("//", "Parallel"),
+    ("=", "Equal"),
+    ("Con", "Concentric"),
+    ("T", "Tangent"),
+    ("G2", "Smooth"),
+    ("Sym", "Symmetric"),
+    ("Proj", "Projected"),
+    ("Face", "On Face"),
+    ("X", "Parallel to X Axis"),
+    ("Y", "Parallel to Y Axis"),
+    ("Z", "Parallel to Z Axis"),
+    ("XY", "Parallel to XY Plane"),
+    ("YZ", "Parallel to YZ Plane"),
+    ("XZ", "Parallel to XZ Plane"),
+];
+
 /// A mark without a known name keeps its text.
 fn relation_name(text: &str) -> &str {
-    match text {
-        "C" => "Coincident",
-        "Mid" => "Midpoint",
-        "Fix" => "Fix",
-        "H" => "Horizontal",
-        "V" => "Vertical",
-        "Col" => "Collinear",
-        "Perp" => "Perpendicular",
-        "//" => "Parallel",
-        "=" => "Equal",
-        "Con" => "Concentric",
-        "T" => "Tangent",
-        "G2" => "Smooth",
-        "Sym" => "Symmetric",
-        "Proj" => "Projected",
-        "Face" => "On Face",
-        "X" => "Parallel to X Axis",
-        "Y" => "Parallel to Y Axis",
-        "Z" => "Parallel to Z Axis",
-        "XY" => "Parallel to XY Plane",
-        "YZ" => "Parallel to YZ Plane",
-        "XZ" => "Parallel to XZ Plane",
-        other => other,
-    }
+    RELATION_NAMES
+        .iter()
+        .find_map(|&(code, name)| (code == text).then_some(name))
+        .unwrap_or(text)
 }
 
 /// Window coordinates in framebuffer pixels, as the widgets of the frame have them.
@@ -98,25 +109,36 @@ pub(crate) fn framebuffer_bounds(bounds: [f32; 4], scale: [f32; 2]) -> [f32; 4] 
     std::array::from_fn(|side| bounds[side] * scale[side % 2])
 }
 
-fn draw_glyph(ui: &imgui::Ui, glyph: &GuiConstraintGlyph, scale: [f32; 2]) -> [f32; 4] {
-    let size = ui.calc_text_size(&glyph.text);
-    let at = [
-        glyph.pixel[0] as f32 / scale[0] + OFFSET,
-        glyph.pixel[1] as f32 / scale[1] + OFFSET,
-    ];
+fn glyph_colors(ui: &imgui::Ui, selected: bool) -> ([f32; 4], [f32; 4]) {
+    if selected {
+        ([0.85, 0.16, 0.16, 1.0], [1.0, 1.0, 1.0, 1.0])
+    } else {
+        (
+            ui.style_color(imgui::StyleColor::PopupBg),
+            ui.style_color(imgui::StyleColor::Text),
+        )
+    }
+}
+
+/// The lower and the upper corner of the box around `text` at `at`.
+fn glyph_box(ui: &imgui::Ui, text: &str, at: [f32; 2]) -> [[f32; 2]; 2] {
+    let size = ui.calc_text_size(text);
+    let high = [0, 1].map(|axis| at[axis] + size[axis] + PADDING);
+    [at.map(|side| side - PADDING), high]
+}
+
+/// Draw the mark `beside` window units to the right of its usual place, and give its bounds.
+fn draw_glyph(
+    ui: &imgui::Ui,
+    glyph: &GuiConstraintGlyph,
+    scale: [f32; 2],
+    beside: f32,
+) -> [f32; 4] {
+    let corner = [0, 1].map(|axis| glyph.pixel[axis] as f32 / scale[axis] + OFFSET);
+    let at = [corner[0] + beside, corner[1]];
     let list = ui.get_background_draw_list();
-    let background = if glyph.selected {
-        [0.85, 0.16, 0.16, 1.0]
-    } else {
-        ui.style_color(imgui::StyleColor::PopupBg)
-    };
-    let text_color = if glyph.selected {
-        [1.0, 1.0, 1.0, 1.0]
-    } else {
-        ui.style_color(imgui::StyleColor::Text)
-    };
-    let box_min = at.map(|side| side - PADDING);
-    let box_max = [0, 1].map(|axis| at[axis] + size[axis] + PADDING);
+    let (background, text_color) = glyph_colors(ui, glyph.selected);
+    let [box_min, box_max] = glyph_box(ui, &glyph.text, at);
     list.add_rect(box_min, box_max, background)
         .filled(true)
         .build();

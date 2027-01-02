@@ -141,6 +141,19 @@ impl PartDocument {
         &self.extras.origin_visibility
     }
 
+    /// The origin planes and axes that keep a constant size in the view; each other one follows the model.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::PartDocument;
+    /// let doc = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// assert!(doc.origin_fixed_sizes().is_empty());
+    /// ```
+    pub fn origin_fixed_sizes(&self) -> &std::collections::BTreeSet<crate::OriginItem> {
+        &self.extras.origin_fixed_sizes
+    }
+
     /// Borrow the authored iPart factory table if this document is an iPart factory.
     ///
     /// # Example
@@ -177,7 +190,7 @@ impl PartDocument {
     /// let _views = doc.named_views();
     /// ```
     pub fn named_views(&self) -> &NamedViews {
-        &self.extras.named_views
+        &self.base.metadata().named_views
     }
 
     /// Borrow the map of reference-key hex strings to custom body display names.

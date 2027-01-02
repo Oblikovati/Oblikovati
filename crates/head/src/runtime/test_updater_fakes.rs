@@ -152,6 +152,18 @@ pub(crate) fn build_test_updater(
     deb_origin: bool,
     calls: Arc<Mutex<Vec<String>>>,
 ) -> RuntimeUpdater {
+    let fs = build_test_fs(deb_origin);
+    RuntimeUpdater::with_ports(
+        build_test_updater_config(),
+        Box::new(fs),
+        Box::new(FakeFeedHttp),
+        Box::new(FakeRuntimeClock),
+        Box::new(FakeRuntimeCmd(calls)),
+        None,
+    )
+}
+
+fn build_test_fs(deb_origin: bool) -> InMemoryFs {
     let fs = InMemoryFs::default();
     if deb_origin {
         fs.files.lock().unwrap().insert(
@@ -168,7 +180,12 @@ pub(crate) fn build_test_updater(
             .unwrap()
             .insert(PathBuf::from("/opt/oblikovati.AppImage"), b"v1".to_vec());
     }
-    let cfg = UpdateServiceConfig {
+    fs
+}
+
+fn build_test_updater_config() -> UpdateServiceConfig {
+    let app = PathBuf::from("/opt/oblikovati.AppImage");
+    UpdateServiceConfig {
         current_version: "0.0016900.1.0".into(),
         channel: UpdateChannel::Stable,
         manifest_url: UpdateChannel::Stable.default_manifest_url().into(),
@@ -181,22 +198,14 @@ pub(crate) fn build_test_updater(
         native_sig_policy: resolve_native_sig_policy(UpdateChannel::Stable),
         probe: OriginProbe {
             target_os: "linux".into(),
-            exe_path: PathBuf::from("/opt/oblikovati.AppImage"),
+            exe_path: app.clone(),
             channel: UpdateChannel::Stable,
         },
         target_platform: "linux".into(),
         target_arch: "x86_64".into(),
         staging_dir: PathBuf::from("/tmp/stage"),
-        active_path: PathBuf::from("/opt/oblikovati.AppImage"),
+        active_path: app.clone(),
         backup_path: PathBuf::from("/opt/oblikovati.AppImage.bak"),
-        cli_verify_path: PathBuf::from("/opt/oblikovati.AppImage"),
-    };
-    RuntimeUpdater::with_ports(
-        cfg,
-        Box::new(fs),
-        Box::new(FakeFeedHttp),
-        Box::new(FakeRuntimeClock),
-        Box::new(FakeRuntimeCmd(calls)),
-        None,
-    )
+        cli_verify_path: app,
+    }
 }

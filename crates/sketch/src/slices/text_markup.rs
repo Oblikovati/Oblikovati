@@ -24,9 +24,7 @@ enum Mark<'a> {
 /// `base` is the style that all characters have, one of `TEXT_STYLES`.
 pub(super) fn read_marks(raw: &str, base: &str, sheet: &ParameterSheet) -> MarkedText {
     let mut text = MarkedText::default();
-    let mut style = base_style(base);
-    let mut open = Vec::new();
-    let mut rest = raw;
+    let (mut style, mut open, mut rest) = (base_style(base), Vec::new(), raw);
     while let Some(character) = rest.chars().next() {
         let Some((mark, tail)) = mark_at(rest, &open, sheet) else {
             let (one, tail) = rest.split_at(character.len_utf8());
@@ -34,15 +32,19 @@ pub(super) fn read_marks(raw: &str, base: &str, sheet: &ParameterSheet) -> Marke
             rest = tail;
             continue;
         };
-        match mark {
-            Mark::Parameter(name) => text.link(name, &style),
-            Mark::Style(letter, true) => open.push(letter),
-            Mark::Style(letter, false) => open.retain(|it| *it != letter),
-        }
+        apply_mark(&mut text, &mut open, mark, &style);
         style = with_letters(base_style(base), &open);
         rest = tail;
     }
     text
+}
+
+fn apply_mark(text: &mut MarkedText, open: &mut Vec<char>, mark: Mark<'_>, style: &SketchTextRun) {
+    match mark {
+        Mark::Parameter(name) => text.link(name, style),
+        Mark::Style(letter, true) => open.push(letter),
+        Mark::Style(letter, false) => open.retain(|it| *it != letter),
+    }
 }
 
 /// A style mark needs its end mark, thus `<b>` alone can be the parameter `b` or plain text.
@@ -95,26 +97,32 @@ impl MarkedText {
         if *style == SketchTextRun::default() {
             return;
         }
-        let run = |start| SketchTextRun {
+        let next = SketchTextRun {
             start,
             end,
             ..style.clone()
         };
-        match self.runs.last_mut() {
-            Some(last)
-                if last.end == start
-                    && *last
-                        == (SketchTextRun {
-                            end: start,
-                            ..run(last.start)
-                        }) =>
-            {
-                last.end = end;
-            }
-            _ => self.runs.push(run(start)),
+        if let Some(last) = self.runs.last_mut()
+            && extends_run(last, &next)
+        {
+            last.end = end;
+        } else {
+            self.runs.push(next);
         }
     }
+}
 
+fn extends_run(last: &SketchTextRun, next: &SketchTextRun) -> bool {
+    last.end == next.start
+        && *last
+            == (SketchTextRun {
+                start: last.start,
+                end: next.start,
+                ..next.clone()
+            })
+}
+
+impl MarkedText {
     fn link(&mut self, name: &str, style: &SketchTextRun) {
         self.linked.push(SketchTextField {
             at: self.length(),

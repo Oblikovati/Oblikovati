@@ -15,15 +15,27 @@ use oblikovati_foundation::DomainError;
 /// The body name is not an input of the feature: the part keeps it with the key of the body.
 pub(crate) const FIELD: &str = "body_name";
 
+fn is_surface_output(command: &str, values: &InitialPanelValues) -> bool {
+    values.get("surface") == Some(&PanelValue::Toggle(true))
+        || (command == super::thicken_offset::COMMAND
+            && values.get(super::thicken_offset::OUTPUT)
+                == Some(&PanelValue::Choice(super::thicken_offset::SURFACE.into())))
+}
+
 /// True when the values of a panel ask for a body that no other body takes in.
 pub(crate) fn makes_body(command: &str, values: &InitialPanelValues) -> bool {
-    let is_surface = values.get("surface") == Some(&PanelValue::Toggle(true));
-    is_surface
-        || match values.get("boolean") {
-            Some(PanelValue::Choice(operation)) => operation == NEW_SOLID,
-            // The Extrude panel starts with "Join"; the other panels start with a new body.
-            _ => command != super::extrude::COMMAND,
-        }
+    if is_surface_output(command, values) {
+        return true;
+    }
+    if command == super::thicken_offset::COMMAND {
+        return values.get(super::thicken_offset::OUTPUT)
+            == Some(&PanelValue::Choice(NEW_SOLID.into()));
+    }
+    match values.get("boolean") {
+        Some(PanelValue::Choice(operation)) => operation == NEW_SOLID,
+        // The Extrude panel starts with "Join"; the other panels start with a new body.
+        _ => command != super::extrude::COMMAND,
+    }
 }
 
 /// The name of a body that the user did not name. A surface is not a solid (#4377), and thus the
@@ -77,22 +89,35 @@ impl PartFeatureSlice {
         if !is_shown(command, FIELD, values) {
             return None;
         }
-        let shown = match values.get(FIELD) {
-            Some(PanelValue::Text(name)) => name.trim(),
-            _ => "",
-        };
+        let shown = shown_name_text(values);
         let own = target.and_then(|id| own_body_name(doc, part, command, id));
-        let name = match own {
-            Some(own) if shown.is_empty() => own,
-            _ if !shown.is_empty() && !is_numbered(shown) => return None,
-            Some(own) => own,
-            None => {
-                let is_surface = values.get("surface") == Some(&PanelValue::Toggle(true));
-                let next = part.evaluation().ordered_bodies().count() as i64;
-                numbered(part, next, !is_surface)
-            }
-        };
+        let is_surface = is_surface_output(command, values);
+        let name = resolve_shown_name(part, is_surface, own, shown)?;
         (name != shown).then_some(name)
+    }
+}
+
+fn shown_name_text(values: &InitialPanelValues) -> &str {
+    match values.get(FIELD) {
+        Some(PanelValue::Text(name)) => name.trim(),
+        _ => "",
+    }
+}
+
+fn resolve_shown_name(
+    part: &EvaluatedPart,
+    is_surface: bool,
+    own: Option<String>,
+    shown: &str,
+) -> Option<String> {
+    match own {
+        Some(own) if shown.is_empty() => Some(own),
+        _ if !shown.is_empty() && !is_numbered(shown) => None,
+        Some(own) => Some(own),
+        None => {
+            let next = part.evaluation().ordered_bodies().count() as i64;
+            Some(numbered(part, next, !is_surface))
+        }
     }
 }
 
@@ -119,20 +144,19 @@ pub(super) fn store(
     (command, id): (&str, FeatureId),
     values: &InitialPanelValues,
 ) -> Result<bool, DomainError> {
-    let Some(PanelValue::Text(name)) = values.get(FIELD) else {
-        return Ok(false);
-    };
-    let name = name.trim();
+    let name = shown_name_text(values);
     if name.is_empty() || !is_shown(command, FIELD, values) {
         return Ok(false);
     }
     let part = eval.evaluate(doc)?;
     let mut rows = PartFeatureSlice::body_rows(doc, &part)?.into_iter();
-    match rows.find(|row| row.feature_id == id.0) {
-        Some(row) if row.name != name => {
-            doc.set_body_name(row.key, name);
-            Ok(true)
-        }
-        _ => Ok(false),
-    }
+    let Some(row) = rows.find(|row| row.feature_id == id.0 && row.name != name) else {
+        return Ok(false);
+    };
+    doc.set_body_name(row.key, name);
+    Ok(true)
 }
+
+#[cfg(test)]
+#[path = "body_name_tests.rs"]
+mod tests;

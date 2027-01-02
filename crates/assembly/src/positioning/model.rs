@@ -119,23 +119,7 @@ impl Model {
     pub(crate) fn clusters(&self, placements: &Placements) -> Vec<Cluster> {
         let mut clusters: Vec<Cluster> = Vec::new();
         for (index, relation) in self.relations.iter().enumerate() {
-            let bodies: BTreeSet<u64> = relation.bodies().collect();
-            let moving = bodies
-                .iter()
-                .copied()
-                .filter(|at| placements.is_movable(*at));
-            let moving: Vec<u64> = moving.collect();
-            let fixed = [
-                Some(&relation.a),
-                Some(&relation.b),
-                relation.third.as_ref(),
-            ];
-            let mut fixed = fixed.into_iter().flatten();
-            let mut joined = Cluster {
-                is_fixed: fixed.any(|side| !placements.is_movable(side.body)),
-                bodies: moving,
-                relations: vec![index],
-            };
+            let mut joined = cluster_for_relation(index, relation, placements);
             let touches = |at: &Cluster| at.bodies.iter().any(|b| joined.bodies.contains(b));
             let (old, apart): (Vec<_>, Vec<_>) = clusters.into_iter().partition(touches);
             clusters = apart;
@@ -144,7 +128,30 @@ impl Model {
         }
         clusters
     }
+}
 
+fn cluster_for_relation(index: usize, relation: &Relation, placements: &Placements) -> Cluster {
+    let bodies: BTreeSet<u64> = relation.bodies().collect();
+    let moving: Vec<u64> = bodies
+        .into_iter()
+        .filter(|&at| placements.is_movable(at))
+        .collect();
+    let sides = [
+        Some(&relation.a),
+        Some(&relation.b),
+        relation.third.as_ref(),
+    ];
+    Cluster {
+        is_fixed: sides
+            .into_iter()
+            .flatten()
+            .any(|s| !placements.is_movable(s.body)),
+        bodies: moving,
+        relations: vec![index],
+    }
+}
+
+impl Model {
     /// The relations at `indexes`, each with the equations of its pins.
     pub(crate) fn pinned(&self, indexes: &[usize], pins: &[Pin]) -> Vec<Relation> {
         let chosen = indexes.iter().map(|index| self.relations[*index].clone());

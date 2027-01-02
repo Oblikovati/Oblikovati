@@ -47,6 +47,14 @@ fn project_placed_points_from_result(
 }
 
 impl DocumentSnapshot {
+    /// The datums of this snapshot, with the body places of the last evaluation (#4430).
+    pub(crate) fn current_datums(&self) -> Result<WorkGeometryEvaluation, FeatureReplayError> {
+        let replayed = self
+            .effective_work_geometry()
+            .evaluate_work_geometry_with_sketches(&self.parameters, &self.sketches);
+        replayed.map(|datums| datums.with_sketch_frames(&self.sketch_frames))
+    }
+
     /// Resolve projection inputs from one ordered part replay.
     pub fn resolve_sketch_projected_points_with_datums(
         &self,
@@ -77,9 +85,11 @@ impl DocumentSnapshot {
         id: DocumentSketchId,
     ) -> Result<Vec<SketchPoint2D>, SketchError> {
         let placed = self.sketches.get(id)?;
-        let datums = self
-            .effective_work_geometry()
-            .evaluate_work_geometry_with_sketches(&self.parameters, &self.sketches);
+        // A replay of the datums is not free, and most sketches have no projected point.
+        if placed.point_projections().is_empty() {
+            return Ok(Vec::new());
+        }
+        let datums = self.current_datums();
         project_placed_points_from_result(placed, datums.as_ref())
     }
 
@@ -90,18 +100,11 @@ impl DocumentSnapshot {
         anchors: &[SketchEntityId],
     ) -> Result<Vec<SketchPoint2D>, SketchError> {
         let placed = self.sketches.get(sketch)?;
-        let datums = self
-            .effective_work_geometry()
-            .evaluate_work_geometry_with_sketches(&self.parameters, &self.sketches);
+        let datums = self.current_datums();
         placed.resolve_selected_projections_with(anchors, |reference, anchor| {
             let eval = datums
                 .as_ref()
-                .map_err(|cause| SketchError::ProjectionSource {
-                    point: anchor,
-                    cause: oblikovati_foundation::SharedCause::new(
-                        DocumentSketchPlacementError::Replay(cause.clone()),
-                    ),
-                })?;
+                .map_err(|c| projection_replay_err(anchor, c))?;
             projection_anchor(placed, eval, reference, anchor)
         })
     }
@@ -113,8 +116,7 @@ impl DocumentSnapshot {
         reference: WorkPointReference,
     ) -> Result<ResolvedSketchPointProjection, DocumentSketchPlacementError> {
         let datums = self
-            .effective_work_geometry()
-            .evaluate_work_geometry_with_sketches(&self.parameters, &self.sketches)
+            .current_datums()
             .map_err(DocumentSketchPlacementError::Replay)?;
         self.project_datum_point_into_sketch_with_datums(sketch, reference, &datums)
     }
@@ -129,28 +131,47 @@ impl DocumentSnapshot {
     }
 }
 
+fn projection_replay_err(
+    point: SketchEntityId,
+    cause: &crate::feature::FeatureReplayError,
+) -> SketchError {
+    SketchError::ProjectionSource {
+        point,
+        cause: oblikovati_foundation::SharedCause::new(DocumentSketchPlacementError::Replay(
+            cause.clone(),
+        )),
+    }
+}
+
 fn project_current_point(
     placed: &PlacedSketch,
     datums: &WorkGeometryEvaluation,
     reference: WorkPointReference,
 ) -> Result<ResolvedSketchPointProjection, DocumentSketchPlacementError> {
-    let sketch = placed.id();
-    let plane = placed
-        .plane_with_axes(Some(datums), datums)
-        .map_err(|cause| DocumentSketchPlacementError::Plane {
-            sketch,
-            cause: cause.into(),
-        })?;
-    let model_position = resolve_projection_source(sketch, reference, datums)?;
+    let plane = resolve_placed_plane(placed, datums)?;
+    let model_position = resolve_projection_source(placed.id(), reference, datums)?;
     let local_position = plane
         .to_sketch(model_position)
         .map_err(DocumentSketchPlacementError::Sketch)?;
+    let reads = projection_reads(placed, reference);
     Ok(ResolvedSketchPointProjection {
         reference,
         model_position,
         local_position,
-        reads: projection_reads(placed, reference),
+        reads,
     })
+}
+
+fn resolve_placed_plane(
+    placed: &PlacedSketch,
+    datums: &WorkGeometryEvaluation,
+) -> Result<crate::sketch::SketchPlane, DocumentSketchPlacementError> {
+    placed
+        .plane_with_axes(Some(datums), datums)
+        .map_err(|cause| DocumentSketchPlacementError::Plane {
+            sketch: placed.id(),
+            cause: cause.into(),
+        })
 }
 
 fn resolve_projection_source(

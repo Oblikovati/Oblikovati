@@ -55,25 +55,33 @@ impl BlendNamedTopology {
 
 fn face_hits(
     faces: Vec<(Vec<u8>, &Shape)>,
-    [point, direction]: [[f64; 3]; 2],
+    [pt, dir]: [[f64; 3]; 2],
 ) -> Result<Vec<(Vec<u8>, f64)>, String> {
-    let line = super::snapshot::sight_line(point, direction)?;
+    let line = super::snapshot::sight_line(pt, dir)?;
     let mut hits = Vec::new();
     for (key, face) in faces {
-        let Some(distance) = super::snapshot::nearest_face_distance(face, &line)
-            .map_err(|cause| cause.to_string())?
-        else {
-            continue;
-        };
-        if !distance.is_finite() || distance < 0. {
-            return Err(format!(
-                "face ray distance {distance}: expected finite nonnegative distance"
-            ));
+        if let Some(d) = checked_face_distance(face, &line)? {
+            hits.push((key, d));
         }
-        hits.push((key, distance));
     }
-    hits.sort_by(|left, right| left.1.total_cmp(&right.1).then(left.0.cmp(&right.0)));
+    hits.sort_by(|l, r| l.1.total_cmp(&r.1).then(l.0.cmp(&r.0)));
     Ok(hits)
+}
+
+fn checked_face_distance(
+    face: &Shape,
+    line: &martensite_tkmath::gp::Line3,
+) -> Result<Option<f64>, String> {
+    let Some(d) = super::snapshot::nearest_face_distance(face, line).map_err(|c| c.to_string())?
+    else {
+        return Ok(None);
+    };
+    if !d.is_finite() || d < 0. {
+        return Err(format!(
+            "face ray distance {d}: expected finite nonnegative distance"
+        ));
+    }
+    Ok(Some(d))
 }
 
 fn nearest_face(

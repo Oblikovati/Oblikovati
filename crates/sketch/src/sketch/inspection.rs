@@ -80,50 +80,121 @@ impl Sketch2D {
         anchors: &[SketchPoint2D],
         options: SketchMovementOptions,
     ) -> Result<BTreeMap<SketchEntityId, SketchEntityConstraintState>, SketchError> {
+        let (free, over_constrained) =
+            self.evaluate_constraint_freedoms(parameters, anchors, options)?;
+        let projected: BTreeSet<SketchEntityId> = anchors.iter().map(|point| point.id).collect();
+        let mut states = self.point_constraint_states(&projected, over_constrained, &free)?;
+        for (id, shape) in entity_geometry::catalogue(self) {
+            let state =
+                self.classify_shape_state(id, shape, &projected, over_constrained, &free)?;
+            states.insert(id, state);
+        }
+        Ok(states)
+    }
+
+    fn evaluate_constraint_freedoms(
+        &self,
+        parameters: &ParameterCollection<u64>,
+        anchors: &[SketchPoint2D],
+        options: SketchMovementOptions,
+    ) -> Result<(Vec<bool>, bool), SketchError> {
         let prepared = grounded::prepare(self, parameters, anchors)?;
         let evaluated = evaluate_residuals(&prepared.values, &prepared.blocks())
             .map_err(|cause| super::source::source_failure(&prepared.origins, cause.into()))?;
         let structure =
             analyze_structure(&evaluated, options.rank_tolerance).map_err(SolveError::from)?;
-        let over_constrained = structure.status == ConstraintStatus::OverConstrained;
         let free = coordinate_freedoms(
             &evaluated,
             options.rank_tolerance,
             options.squared_freedom_tolerance,
         )
         .map_err(SolveError::from)?;
-        let free = prepared.restore_freedoms(&free)?;
-        let projected: BTreeSet<SketchEntityId> = anchors.iter().map(|point| point.id).collect();
+        let over = structure.status == ConstraintStatus::OverConstrained;
+        Ok((prepared.restore_freedoms(&free)?, over))
+    }
+
+    fn point_constraint_states(
+        &self,
+        projected: &BTreeSet<SketchEntityId>,
+        over_constrained: bool,
+        free: &[bool],
+    ) -> Result<BTreeMap<SketchEntityId, SketchEntityConstraintState>, SketchError> {
         let mut states = BTreeMap::new();
         for point in self.points() {
-            let state = if projected.contains(&point.id) {
-                SketchEntityConstraintState::Projected
-            } else if over_constrained {
-                SketchEntityConstraintState::OverConstrained
-            } else {
-                let columns: Vec<usize> = self
-                    .point_variables(&[point.id])
-                    .into_iter()
-                    .map(|variable| self.variable_column(variable))
-                    .collect::<Result<_, _>>()?;
-                classify_columns(&columns, &free)
-            };
+            let state = self.classify_point_state(point.id, projected, over_constrained, free)?;
             states.insert(point.id, state);
         }
-        for (id, shape) in entity_geometry::catalogue(self) {
-            let state = if projected.contains(&id) {
-                SketchEntityConstraintState::Projected
-            } else if self.is_construction(id).unwrap_or(false) {
-                SketchEntityConstraintState::Construction
-            } else if over_constrained {
-                SketchEntityConstraintState::OverConstrained
-            } else {
-                let columns = shape.columns(self)?;
-                classify_columns(&columns, &free)
-            };
-            states.insert(id, state);
-        }
         Ok(states)
+    }
+
+    fn classify_point_state(
+        &self,
+        id: SketchEntityId,
+        projected: &BTreeSet<SketchEntityId>,
+        over_constrained: bool,
+        free: &[bool],
+    ) -> Result<SketchEntityConstraintState, SketchError> {
+        if projected.contains(&id) {
+            return Ok(SketchEntityConstraintState::Projected);
+        }
+        if over_constrained {
+            return Ok(SketchEntityConstraintState::OverConstrained);
+        }
+        let cols = self
+            .point_variables(&[id])
+            .into_iter()
+            .map(|v| self.variable_column(v))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(classify_columns(&cols, free))
+    }
+
+    fn classify_shape_state(
+        &self,
+        id: SketchEntityId,
+        shape: OwnedSketchGeometry<'_>,
+        projected: &BTreeSet<SketchEntityId>,
+        over_constrained: bool,
+        free: &[bool],
+    ) -> Result<SketchEntityConstraintState, SketchError> {
+        if projected.contains(&id) {
+            return Ok(SketchEntityConstraintState::Projected);
+        }
+        if self.is_construction(id).unwrap_or(false) {
+            return Ok(SketchEntityConstraintState::Construction);
+        }
+        if over_constrained {
+            return Ok(SketchEntityConstraintState::OverConstrained);
+        }
+        Ok(classify_columns(&shape.columns(self)?, free))
+    }
+}
+
+/// tol:ratio — a line that keeps less than this part of its length has no direction any more.
+const COLLAPSED_PART: f64 = 1.0e-6;
+
+impl Sketch2D {
+    /// The first line that had a length in `before` and has none now. Horizontal and Vertical on one
+    /// line are two independent equations, and only a line without a length satisfies both (#4430).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::Sketch2D;
+    /// let sketch = Sketch2D::default();
+    /// assert_eq!(sketch.collapsed_line(&sketch), None);
+    /// ```
+    pub fn collapsed_line(&self, before: &Self) -> Option<SketchEntityId> {
+        let length = |sketch: &Self, id: SketchEntityId| {
+            let [from, to] = sketch.line(id).ok()?.endpoints;
+            let [from, to] = [sketch.point(from).ok()?, sketch.point(to).ok()?];
+            let along = [0, 1].map(|axis| to.position[axis] - from.position[axis]);
+            Some(along[0].hypot(along[1]))
+        };
+        let is_collapsed = |id: SketchEntityId| {
+            let lengths = length(before, id).zip(length(self, id));
+            lengths.is_some_and(|(old, new)| new < old * COLLAPSED_PART)
+        };
+        let mut lines = self.lines().iter().map(|line| line.id);
+        lines.find(|id| is_collapsed(*id))
     }
 }
 
@@ -185,10 +256,7 @@ fn inspect_shape(
 ) -> Result<SketchEntityInspection, SketchError> {
     let point_ids = shape.points();
     let columns = shape.columns(sketch)?;
-    let points = point_ids
-        .iter()
-        .map(|id| Ok(sketch.point(*id)?.position))
-        .collect::<Result<_, SketchError>>()?;
+    let points = point_positions(sketch, &point_ids)?;
     Ok(SketchEntityInspection {
         id: shape.id(),
         kind: shape.kind(),
@@ -198,6 +266,16 @@ fn inspect_shape(
         construction: sketch.is_construction(shape.id())?,
         fit_method: shape.fit_method(),
     })
+}
+
+fn point_positions(
+    sketch: &Sketch2D,
+    point_ids: &[SketchEntityId],
+) -> Result<Vec<[f64; 2]>, SketchError> {
+    point_ids
+        .iter()
+        .map(|id| Ok(sketch.point(*id)?.position))
+        .collect()
 }
 fn movement(
     columns: &[usize],

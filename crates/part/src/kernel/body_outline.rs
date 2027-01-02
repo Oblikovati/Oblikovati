@@ -138,29 +138,49 @@ impl ViewedBody {
 
     /// The outward normal of `face` at the middle of `edge`, measured along the view direction.
     fn slope(&self, face: &Shape, edge: &Shape) -> Result<f64, String> {
-        let face = topods::face(face).map_err(text)?;
-        let edge = topods::edge(edge).map_err(text)?;
-        let trace = BRepTool::curve_on_face(&edge, &face).map_err(text)?;
-        let curve = trace
-            .pcurve
-            .get()
-            .ok_or("edge of an outline: expected a curve on its face")?;
-        let at = curve
-            .value(0.5 * (trace.first + trace.last))
-            .map_err(text)?;
-        let surface = BRepTool::surface(&face).map_err(text)?;
-        let frame = surface.d1(at.x(), at.y()).map_err(text)?;
-        let along = |way: Vector3| [way.x(), way.y(), way.z()];
-        let normal = cross(along(frame.d1u), along(frame.d1v));
-        let length = dot(normal, normal).sqrt();
-        // The tip of a cone has no normal, thus it does not decide the side.
-        if length <= SINGULARITY_TOL {
-            return Ok(0.0);
-        }
-        let is_reversed = face.orientation() == Orientation::Reversed;
-        let sign = if is_reversed { -1.0 } else { 1.0 };
-        Ok(sign * dot(normal, self.direction) / length)
+        let normal = outward_normal_at_edge(face, edge, 0.5)?;
+        Ok(normal.map_or(0.0, |normal| dot(normal, self.direction)))
     }
+}
+
+/// The unit normal of a face, out of its body, at a share (0 to 1) of the length of its edge;
+/// `None` where the face has no normal, such as the end of a cone.
+///
+/// # Example
+/// `outward_normal_at_edge(&face, &edge, 0.5)?`
+pub(crate) fn outward_normal_at_edge(
+    face: &Shape,
+    edge: &Shape,
+    share: f64,
+) -> Result<Option<Vec3>, String> {
+    let native = topods::face(face).map_err(text)?;
+    let edge = topods::edge(edge).map_err(text)?;
+    let normal = face_normal_at_edge(&native, &edge, share)?;
+    let length = dot(normal, normal).sqrt();
+    let is_reversed = face.orientation() == Orientation::Reversed;
+    let signed = if is_reversed { -length } else { length };
+    Ok((length > SINGULARITY_TOL).then(|| normal.map(|part| part / signed)))
+}
+
+fn face_normal_at_edge(
+    face: &martensite_tkbrep::topods::Face,
+    edge: &martensite_tkbrep::topods::Edge,
+    share: f64,
+) -> Result<Vec3, String> {
+    let trace = BRepTool::curve_on_face(edge, face).map_err(text)?;
+    let curve = trace
+        .pcurve
+        .get()
+        .ok_or("edge of an outline: expected a curve on its face")?;
+    let at = curve
+        .value((1.0 - share) * trace.first + share * trace.last)
+        .map_err(text)?;
+    let frame = BRepTool::surface(face)
+        .map_err(text)?
+        .d1(at.x(), at.y())
+        .map_err(text)?;
+    let along = |w: Vector3| [w.x(), w.y(), w.z()];
+    Ok(cross(along(frame.d1u), along(frame.d1v)))
 }
 
 fn facing(slope: f64) -> Facing {

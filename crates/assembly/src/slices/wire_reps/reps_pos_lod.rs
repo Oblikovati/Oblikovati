@@ -44,21 +44,25 @@ pub(super) fn apply_mut(
 }
 
 fn pos_capture(ctx: &mut RepsMutContext<'_>, args: CaptureRepArgs) -> Result<String, DomainError> {
-    let constraint_values: BTreeMap<u64, f64> = ctx.constraints.iter().copied().collect();
-    let id = alloc_rep_id(&mut ctx.state.next_rep_id);
-    let name = rep_name(&args.name, "Position", ctx.state.positionals.len() + 1);
     let rep = StoredPositional {
-        id,
-        name,
+        id: alloc_rep_id(&mut ctx.state.next_rep_id),
+        name: rep_name(&args.name, "Position", ctx.state.positionals.len() + 1),
         active: false,
-        constraint_values,
+        constraint_values: ctx.constraints.iter().copied().collect(),
         joint_values: joint_positions(ctx),
-        flexible: BTreeMap::new(),
+        flexible: flexible_flags(ctx),
     };
     ctx.state.positionals.push(rep.clone());
     encode(&PositionalResult {
         representation: positional_info(&rep),
     })
+}
+
+fn flexible_flags(ctx: &RepsMutContext<'_>) -> BTreeMap<String, bool> {
+    ctx.occurrences
+        .iter()
+        .map(|row| (row.name.clone(), row.flexible))
+        .collect()
 }
 
 /// The position of each joint that a representation can drive. Without it, the captured position
@@ -75,36 +79,39 @@ fn joint_positions(ctx: &RepsMutContext<'_>) -> BTreeMap<u64, f64> {
 }
 
 fn pos_activate(ctx: &mut RepsMutContext<'_>, args: RepRef) -> Result<String, DomainError> {
-    let found = ctx
-        .state
-        .positionals
-        .iter()
-        .find(|p| p.id == args.id)
-        .cloned()
-        .ok_or_else(|| {
-            err(format!(
-                "{METHOD_POSITIONAL_REPS_ACTIVATE}: no positional representation with id {}",
-                args.id
-            ))
-        })?;
+    let found = find_positional(ctx, args.id, METHOD_POSITIONAL_REPS_ACTIVATE)?.clone();
     drive_relations(ctx, &found);
     for row in ctx.occurrences.iter_mut() {
         if let Some(&flex) = found.flexible.get(&row.name) {
             row.flexible = flex;
         }
     }
-    let mut out = None;
-    for p in &mut ctx.state.positionals {
-        p.active = p.id == args.id;
-        if p.active {
-            out = Some(p.clone());
-        }
-    }
+    ctx.state
+        .positionals
+        .iter_mut()
+        .for_each(|p| p.active = p.id == args.id);
+    let active = ctx.state.positionals.iter().find(|p| p.active).cloned();
     let activated =
-        out.ok_or_else(|| err(format!("no positional representation with id {}", args.id)))?;
+        active.ok_or_else(|| err(format!("no positional representation with id {}", args.id)))?;
     encode(&PositionalResult {
         representation: positional_info(&activated),
     })
+}
+
+fn find_positional<'a>(
+    ctx: &'a mut RepsMutContext<'_>,
+    id: u64,
+    method: &str,
+) -> Result<&'a mut StoredPositional, DomainError> {
+    ctx.state
+        .positionals
+        .iter_mut()
+        .find(|p| p.id == id)
+        .ok_or_else(|| {
+            err(format!(
+                "{method}: no positional representation with id {id}"
+            ))
+        })
 }
 
 /// The solver runs after the command and moves the components to these values.
@@ -129,28 +136,8 @@ fn pos_set_override(
     ctx: &mut RepsMutContext<'_>,
     args: SetPositionalOverrideArgs,
 ) -> Result<String, DomainError> {
-    let is_known = match args.is_joint {
-        true => ctx.joints.iter().any(|row| row.0 == args.relationship),
-        false => ctx.constraints.iter().any(|row| row.0 == args.relationship),
-    };
-    if !is_known {
-        let kind = if args.is_joint { "joint" } else { "constraint" };
-        return Err(err(format!(
-            "{METHOD_POSITIONAL_REPS_SET_OVERRIDE}: no {kind} with id {}",
-            args.relationship
-        )));
-    }
-    let rep = ctx
-        .state
-        .positionals
-        .iter_mut()
-        .find(|p| p.id == args.rep)
-        .ok_or_else(|| {
-            err(format!(
-                "{METHOD_POSITIONAL_REPS_SET_OVERRIDE}: no positional representation with id {}",
-                args.rep
-            ))
-        })?;
+    require_relationship_exists(ctx, args.is_joint, args.relationship)?;
+    let rep = find_positional(ctx, args.rep, METHOD_POSITIONAL_REPS_SET_OVERRIDE)?;
     if args.is_joint {
         rep.joint_values.insert(args.relationship, args.value);
     } else {
@@ -165,26 +152,32 @@ fn pos_set_override(
     })
 }
 
+fn require_relationship_exists(
+    ctx: &RepsMutContext<'_>,
+    is_joint: bool,
+    id: u64,
+) -> Result<(), DomainError> {
+    let found = if is_joint {
+        ctx.joints.iter().any(|row| row.0 == id)
+    } else {
+        ctx.constraints.iter().any(|row| row.0 == id)
+    };
+    if !found {
+        let kind = if is_joint { "joint" } else { "constraint" };
+        return Err(err(format!(
+            "{METHOD_POSITIONAL_REPS_SET_OVERRIDE}: no {kind} with id {id}"
+        )));
+    }
+    Ok(())
+}
+
 fn pos_set_flexible(
     ctx: &mut RepsMutContext<'_>,
     args: SetFlexibleArgs,
 ) -> Result<String, DomainError> {
-    let occ_name = find_occ_name(
-        ctx.occurrences,
-        args.occurrence,
-        METHOD_POSITIONAL_REPS_SET_FLEXIBLE,
-    )?;
-    let rep = ctx
-        .state
-        .positionals
-        .iter_mut()
-        .find(|p| p.id == args.rep)
-        .ok_or_else(|| {
-            err(format!(
-                "{METHOD_POSITIONAL_REPS_SET_FLEXIBLE}: no positional representation with id {}",
-                args.rep
-            ))
-        })?;
+    const M: &str = METHOD_POSITIONAL_REPS_SET_FLEXIBLE;
+    let occ_name = find_occ_name(ctx.occurrences, args.occurrence, M)?;
+    let rep = find_positional(ctx, args.rep, M)?;
     rep.flexible.insert(occ_name, args.flexible);
     let updated = rep.clone();
     if updated.active {
@@ -217,37 +210,39 @@ fn lod_capture(ctx: &mut RepsMutContext<'_>, args: CaptureRepArgs) -> Result<Str
 }
 
 fn lod_activate(ctx: &mut RepsMutContext<'_>, args: RepRef) -> Result<String, DomainError> {
-    let suppressed = ctx
-        .state
+    let suppressed = find_lod(ctx, args.id, METHOD_LOD_REPS_ACTIVATE)?
+        .suppressed
+        .clone();
+    ctx.occurrences
+        .iter_mut()
+        .for_each(|r| r.suppressed = suppressed.contains(&r.name));
+    ctx.state
         .lods
-        .iter()
-        .find(|l| l.id == args.id)
-        .map(|l| l.suppressed.clone())
-        .ok_or_else(|| {
-            err(format!(
-                "{METHOD_LOD_REPS_ACTIVATE}: no level-of-detail representation with id {}",
-                args.id
-            ))
-        })?;
-    for row in ctx.occurrences.iter_mut() {
-        row.suppressed = suppressed.contains(&row.name);
-    }
-    let mut out = None;
-    for l in &mut ctx.state.lods {
-        l.active = l.id == args.id;
-        if l.active {
-            out = Some(l.clone());
-        }
-    }
-    let activated = out.ok_or_else(|| {
-        err(format!(
-            "no level-of-detail representation with id {}",
-            args.id
-        ))
-    })?;
+        .iter_mut()
+        .for_each(|l| l.active = l.id == args.id);
+    let Some(activated) = ctx.state.lods.iter().find(|l| l.active).cloned() else {
+        let msg = format!("no level-of-detail representation with id {}", args.id);
+        return Err(err(msg));
+    };
     encode(&LODResult {
         representation: lod_info(&activated),
     })
+}
+
+fn find_lod<'a>(
+    ctx: &'a mut RepsMutContext<'_>,
+    id: u64,
+    method: &str,
+) -> Result<&'a mut StoredLod, DomainError> {
+    ctx.state
+        .lods
+        .iter_mut()
+        .find(|l| l.id == id)
+        .ok_or_else(|| {
+            err(format!(
+                "{method}: no level-of-detail representation with id {id}"
+            ))
+        })
 }
 
 fn lod_delete(ctx: &mut RepsMutContext<'_>, args: RepRef) -> Result<String, DomainError> {
@@ -261,22 +256,9 @@ fn lod_set_suppressed(
     ctx: &mut RepsMutContext<'_>,
     args: SetSuppressedArgs,
 ) -> Result<String, DomainError> {
-    let occ_name = find_occ_name(
-        ctx.occurrences,
-        args.occurrence,
-        METHOD_LOD_REPS_SET_SUPPRESSED,
-    )?;
-    let rep = ctx
-        .state
-        .lods
-        .iter_mut()
-        .find(|l| l.id == args.rep)
-        .ok_or_else(|| {
-            err(format!(
-                "{METHOD_LOD_REPS_SET_SUPPRESSED}: no level-of-detail representation with id {}",
-                args.rep
-            ))
-        })?;
+    const M: &str = METHOD_LOD_REPS_SET_SUPPRESSED;
+    let occ_name = find_occ_name(ctx.occurrences, args.occurrence, M)?;
+    let rep = find_lod(ctx, args.rep, M)?;
     if args.suppressed {
         rep.suppressed.insert(occ_name);
     } else {

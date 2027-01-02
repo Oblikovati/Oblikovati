@@ -31,21 +31,25 @@ mod parent_console {
         unsafe {
             let output_missing = unset(GetStdHandle(STD_OUTPUT_HANDLE));
             let error_missing = unset(GetStdHandle(STD_ERROR_HANDLE));
-            if !output_missing && !error_missing {
-                return;
-            }
-            if AttachConsole(ATTACH_PARENT_PROCESS) == 0 {
+            if (!output_missing && !error_missing) || AttachConsole(ATTACH_PARENT_PROCESS) == 0 {
                 return;
             }
             if let Ok(console) = OpenOptions::new().write(true).open("CONOUT$") {
-                let handle = console.into_raw_handle();
-                if output_missing {
-                    SetStdHandle(STD_OUTPUT_HANDLE, handle);
-                }
-                if error_missing {
-                    SetStdHandle(STD_ERROR_HANDLE, handle);
-                }
+                redirect_missing(console.into_raw_handle(), output_missing, error_missing);
             }
+        }
+    }
+
+    // SAFETY: `handle` must be a valid, process-owned console handle (e.g. from `CONOUT$`)
+    // that remains live for the lifetime of the process, because standard handles are not closed.
+    unsafe fn redirect_missing(handle: Handle, output_missing: bool, error_missing: bool) {
+        if output_missing {
+            // SAFETY: caller guarantees `handle` is a valid, leaked process-wide console handle.
+            unsafe { SetStdHandle(STD_OUTPUT_HANDLE, handle) };
+        }
+        if error_missing {
+            // SAFETY: caller guarantees `handle` is a valid, leaked process-wide console handle.
+            unsafe { SetStdHandle(STD_ERROR_HANDLE, handle) };
         }
     }
 }

@@ -2,7 +2,9 @@
 //! The occurrences of the pattern in an open panel: which one the user clicks, and the size that it
 //! has before the user changes it (#4432).
 use super::{
-    PartFeatureKind, PartFeatureSlice, list_field,
+    PartFeatureKind, PartFeatureSlice,
+    linked_args::SizeLinks,
+    list_field,
     panel_edit::part_before,
     pattern_fields::OCCURRENCE,
     spec::{FieldBlueprint, InitialPanelValues, expr_val},
@@ -59,9 +61,18 @@ impl PartFeatureSlice {
         };
         let evaluated = eval.evaluate(&mut before)?;
         let center = source_center(&evaluated, sources(&pattern))?;
+        Self::nearest_occurrence(&part, &pattern, center, place)
+    }
+
+    fn nearest_occurrence(
+        part: &PartDocument,
+        pattern: &PartFeatureDefinition,
+        center: [f64; 3],
+        place: [f64; 3],
+    ) -> Result<Option<String>, DomainError> {
         let distance = |at: [f64; 3]| vec3::norm(vec3::sub(at, place));
         let mut nearest = (distance(center), None);
-        for occurrence in occurrences(&part, &pattern)? {
+        for occurrence in occurrences(part, pattern)? {
             let away = distance(occurrence.motion.moved(center));
             if away < nearest.0 {
                 nearest = (away, Some(format!("{OCCURRENCE}{}", occurrence.number)));
@@ -114,7 +125,9 @@ impl PartFeatureSlice {
         values: &InitialPanelValues,
     ) -> Result<(PartDocument, PartFeatureDefinition), DomainError> {
         if let Some(id) = id {
-            return self.rebuild(doc, eval, id, values);
+            let mut before = part_before(doc, id)?;
+            let pattern = self.rebuild(&mut before, eval, values, SizeLinks::Keep)?;
+            return Ok((before, pattern));
         }
         let mut copy = doc.clone();
         self.create_from_panel(&mut copy, eval, values)?;
@@ -125,7 +138,7 @@ impl PartFeatureSlice {
     }
 }
 
-fn step_lists(
+pub(super) fn step_lists(
     kind: PartFeatureKind,
 ) -> impl Iterator<Item = (&'static str, &'static list_field::StepSpec)> {
     let sections = spec_for(kind).sections.iter();

@@ -2,16 +2,21 @@
 //! Declarative 3D Sketch tool panel lifecycle, viewport pick routing, triad drag, and OK/Apply
 //! commit execution on [`DesktopRuntime`] (#4303).
 
+#[path = "sketch3d_panels_dynamic.rs"]
+pub(super) mod dynamic;
+#[path = "sketch3d_panels_routing.rs"]
+pub(super) mod routing;
+
 use super::{
     DesktopRuntime,
     assembly_panels_helpers::panel_value_string,
     sketch3d_panels_commit::{SelectorSlot, selector_slots},
     sketch3d_panels_helpers::Sketch3DPicks,
 };
-use oblikovati_command_core::{PanelValue, PropertyPanelSpec, ToolLaunchMode};
+use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_gui::{
-    EQUATION_SYSTEM, GenericPropertyPanel, Sketch3DPanelKind, Sketch3DTriadAxis, Sketch3DTriadDrag,
-    Sketch3DViewportAction, equation_in_system,
+    GenericPropertyPanel, Sketch3DPanelKind, Sketch3DTriadAxis, Sketch3DTriadDrag,
+    Sketch3DViewportAction,
 };
 use oblikovati_workspace::DocumentFiles;
 
@@ -28,34 +33,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// rt.open_sketch3d_panel(Sketch3DPanelKind::HelicalCurve, ToolLaunchMode::Create);
     /// ```
     pub fn open_sketch3d_panel(&mut self, kind: Sketch3DPanelKind, mode: ToolLaunchMode) {
-        self.dismiss_all_domain_panels(true);
-        let spec = self.sketch3d_spec(kind, mode);
-        self.shell.open_sketch3d_panel(kind, spec);
-        self.sketch3d_panels.activate(kind);
-        self.frame.sketch3d_selector_explicit = false;
-        self.status_message = kind.prompt().to_owned();
-    }
-
-    /// The equation curve opens with the coordinate system of its last use.
-    fn sketch3d_spec(&self, kind: Sketch3DPanelKind, mode: ToolLaunchMode) -> PropertyPanelSpec {
-        let spec = kind.panel_spec(mode);
-        let system = self.frame.equation_system.as_deref();
-        match system.filter(|_| kind == Sketch3DPanelKind::EquationCurve) {
-            Some(system) => equation_in_system(spec, system),
-            None => spec,
-        }
-    }
-
-    /// Name the equations after the new coordinate system, and keep it for the next curve.
-    fn follow_equation_system(&mut self, field_id: &str, system: &str) {
-        if field_id != EQUATION_SYSTEM {
-            return;
-        }
-        self.frame.equation_system = Some(system.to_owned());
-        let panel = self.shell.property_panel_mut();
-        if let Some(spec) = panel.active_spec().cloned() {
-            panel.update_spec(equation_in_system(spec, system));
-        }
+        self.activate_sketch3d_panel(kind, mode, true);
     }
 
     pub(super) fn open_sketch3d_panel_from_command(&mut self, kind: Sketch3DPanelKind) {
@@ -64,11 +42,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .workspace
             .start_command_in_repl(kind.command_id(), mode)
             .is_ok();
-        if started {
-            self.open_sketch3d_panel_preserving_repl(kind, mode);
-        } else {
-            self.open_sketch3d_panel(kind, mode);
-        }
+        self.activate_sketch3d_panel(kind, mode, !started);
     }
 
     pub(super) fn open_sketch3d_panel_preserving_repl(
@@ -76,41 +50,65 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         kind: Sketch3DPanelKind,
         mode: ToolLaunchMode,
     ) {
-        self.dismiss_all_domain_panels(false);
-        let spec = self.sketch3d_spec(kind, mode);
-        self.shell.open_sketch3d_panel(kind, spec);
+        self.activate_sketch3d_panel(kind, mode, false);
+    }
+
+    fn activate_sketch3d_panel(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        mode: ToolLaunchMode,
+        escape_repl: bool,
+    ) {
+        // The window opens a docked panel for each tool of the command line, thus 3D Transform
+        // does not keep its tool there.
+        let escape_repl = escape_repl || kind == Sketch3DPanelKind::Transform;
+        self.dismiss_all_domain_panels(escape_repl);
+        self.show_sketch3d_controls(kind, mode);
         self.sketch3d_panels.activate(kind);
+        self.reset_guide_plane();
         self.frame.sketch3d_selector_explicit = false;
+        self.frame.spatial_tools.includes_by_click = false;
         self.status_message = kind.prompt().to_owned();
+        self.workspace.set_status_text(&self.status_message);
+        self.seed_silhouette_body(kind);
+        self.maybe_focus_point_dynamic_x(kind);
     }
 
     pub(super) fn apply_sketch3d_field_edit(&mut self, field_id: &str, value: PanelValue) -> bool {
         let Some(kind) = self.sketch3d_panels.active_panel() else {
             return false;
         };
-        let panel = self.shell.property_panel_mut();
-        if panel.edit_field(field_id, value.clone()).is_none() {
+        if self.edit_spatial_transform(field_id, &value)
+            || self.try_handle_sketch3d_button_edit(kind, field_id)
+        {
             return true;
         }
-        panel.clear_diagnostics();
-        if let PanelValue::Selection(refs) = &value {
-            let max_count = panel
-                .active_spec()
-                .and_then(|s| selector_slots(s).into_iter().find(|c| c.id == field_id))
-                .and_then(|c| c.max_count);
-            self.sketch3d_panels
-                .set_selector_picks(field_id, refs, max_count);
+        if !self.set_shown_sketch3d_field(field_id, &value) {
+            return true;
         }
-        self.sketch3d_panels
-            .set_field(field_id, panel_value_string(&value));
-        if kind == Sketch3DPanelKind::EquationCurve {
-            self.follow_equation_system(field_id, &panel_value_string(&value));
-            self.status_message = kind.prompt().to_owned();
-        } else {
-            self.status_message = format!("{}: updated {field_id}", kind.title());
-        }
+        self.sync_sketch3d_selection_field(field_id, &value);
+        let text = panel_value_string(&value);
+        self.sketch3d_panels.set_field(field_id, text.clone());
+        self.update_sketch3d_field_status(kind, field_id, &text);
         self.forward_sketch3d_field_to_repl(kind, field_id, value);
         true
+    }
+
+    fn update_sketch3d_field_status(&mut self, kind: Sketch3DPanelKind, field: &str, text: &str) {
+        if kind == Sketch3DPanelKind::EquationCurve {
+            self.follow_equation_system(field, text);
+        }
+        self.sync_project_to_surface_direction_enabled(kind, field, text);
+        self.sync_helical_curve_fields(kind, field, text);
+        if kind == Sketch3DPanelKind::Dimension && matches!(field, "entities" | "driven") {
+            self.sync_spatial_dimension_panel(field == "entities");
+        }
+        self.maybe_lock_dynamic_field(kind, field, text);
+        self.status_message = match kind {
+            Sketch3DPanelKind::Mirror => self.spatial_mirror_prompt().into(),
+            Sketch3DPanelKind::EquationCurve | Sketch3DPanelKind::Dimension => kind.prompt().into(),
+            _ => format!("{}: updated {field}", kind.title()),
+        };
     }
 
     /// Route a 3D viewport entity/point pick into the active declarative 3D Sketch panel.
@@ -151,24 +149,30 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let explicit = std::mem::take(&mut self.frame.sketch3d_selector_explicit);
         let target = self
             .pick_sketch3d_selector_target(explicit)
-            .map(|slot| (slot.id, slot.max_count));
-        let action = match &target {
-            Some((id, max)) => self
-                .sketch3d_panels
-                .handle_selector_pick(id, entity, point, *max)?,
-            None => self.sketch3d_panels.handle_viewport_pick(entity, point)?,
-        };
+            .map(|s| (s.id, s.max_count));
+        let action = self.dispatch_sketch3d_pick(target.as_ref(), entity, point)?;
         let target_id = target.map(|(id, _)| id);
-        if let Sketch3DViewportAction::Pick {
-            kind, pick_count, ..
-        } = &action
-        {
-            self.sync_sketch3d_pick_panel(*kind, target_id.as_deref(), *pick_count);
-        }
+        self.after_sketch3d_pick(&action, target_id.as_deref(), entity);
         Some((action, target_id))
     }
 
+    fn dispatch_sketch3d_pick(
+        &mut self,
+        target: Option<&(String, Option<usize>)>,
+        entity: &str,
+        point: [f64; 3],
+    ) -> Option<Sketch3DViewportAction> {
+        match target {
+            Some((id, max)) => self
+                .sketch3d_panels
+                .handle_selector_pick(id, entity, point, *max),
+            None => self.sketch3d_panels.handle_viewport_pick(entity, point),
+        }
+    }
+
     fn pick_sketch3d_selector_target(&self, explicit: bool) -> Option<SelectorSlot> {
+        // Mirror takes many curves, thus only the user leaves a field of its palette.
+        let explicit = explicit || self.is_spatial_mirror();
         let panel = self.shell.property_panel();
         let slots = selector_slots(panel.active_spec()?);
         let idx = pick_target_selector(&slots, panel.active_selector(), explicit)?;
@@ -180,13 +184,28 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.pick_sketch3d_selector_target(self.frame.sketch3d_selector_explicit)
     }
 
-    fn sync_sketch3d_pick_panel(
+    pub(in crate::runtime) fn sync_sketch3d_pick_panel(
         &mut self,
         kind: Sketch3DPanelKind,
-        target_id: Option<&str>,
-        pick_count: usize,
+        target: Option<&str>,
+        n: usize,
     ) {
-        let selected: Vec<String> = target_id
+        let selected = self.selected_sketch3d_names(target);
+        let panel = self.shell.property_panel_mut();
+        panel.clear_diagnostics();
+        if let Some(id) = target {
+            advance_sketch3d_selector_pick(panel, (kind, id), selected);
+        }
+        if kind == Sketch3DPanelKind::Dimension {
+            self.sync_spatial_dimension_panel(true);
+        }
+        self.maybe_attach_line_dynamic_fields(kind, n);
+        self.status_message = self.sketch3d_panel_status_after_pick(kind, n);
+        self.workspace.set_status_text(&self.status_message);
+    }
+
+    fn selected_sketch3d_names(&self, target_id: Option<&str>) -> Vec<String> {
+        target_id
             .map(|id| {
                 self.sketch3d_panels
                     .selector_picks(id)
@@ -194,13 +213,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                     .map(|(_, e)| e.clone())
                     .collect()
             })
-            .unwrap_or_default();
-        let panel = self.shell.property_panel_mut();
-        panel.clear_diagnostics();
-        if let Some(id) = target_id {
-            advance_sketch3d_selector_pick(panel, id, selected);
-        }
-        self.status_message = format!("{}: {pick_count} selected", kind.title());
+            .unwrap_or_default()
     }
 
     /// Begin a 3D Triad drag gesture along `axis` starting at `origin`.
@@ -276,27 +289,38 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// ```
     pub fn commit_sketch3d_panel(&mut self, keep_open: bool) -> Option<Sketch3DViewportAction> {
         let kind = self.sketch3d_panels.active_panel()?;
+        if !keep_open && self.end_include_geometry(kind) {
+            return None;
+        }
         let by_selector = self.sketch3d_panels.all_selector_picks().clone();
-        let triad_delta = self
-            .sketch3d_panels
-            .triad_drag()
-            .map_or([0.0; 3], Sketch3DTriadDrag::delta);
+        let triad_delta = self.current_sketch3d_triad_delta();
         let bundled = Sketch3DPicks::new(&by_selector);
+        let stay_open = self.stays_open(kind, keep_open, &bundled);
         let msg = match self.commit_sketch3d_panel_via_wire(kind, &bundled, triad_delta) {
             Ok(msg) => msg,
             Err(err) => {
-                self.on_panel_commit_err(err);
+                self.on_sketch3d_commit_err(kind, &err);
                 return None;
             }
         };
-        let action = self.sketch3d_panels.commit(keep_open)?;
-        self.finish_sketch3d_commit_ok(msg, keep_open);
+        let action = self.sketch3d_panels.commit(stay_open)?;
+        self.finish_sketch3d_commit_ok(kind, msg, stay_open);
         Some(action)
     }
 
-    fn finish_sketch3d_commit_ok(&mut self, msg: String, keep_open: bool) {
+    fn stays_open(&self, kind: Sketch3DPanelKind, asked: bool, picks: &Sketch3DPicks<'_>) -> bool {
+        (asked && kind != Sketch3DPanelKind::Transform) || self.is_typed_dynamic_commit(kind, picks)
+    }
+
+    fn finish_sketch3d_commit_ok(&mut self, kind: Sketch3DPanelKind, msg: String, keep_open: bool) {
         if keep_open {
             self.reset_sketch3d_panel_selectors();
+            self.reset_dynamic_fields(kind);
+            if dynamic::is_continuous_sketch3d_tool(kind) {
+                let _ = self
+                    .workspace
+                    .start_command_in_repl(kind.command_id(), ToolLaunchMode::Create);
+            }
         } else {
             self.frame.sketch3d_selector_explicit = false;
             self.shell.close_property_panel();
@@ -306,10 +330,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.status_message = err;
             return;
         }
-        self.status_message = msg;
+        self.status_message = routing::sketch3d_commit_status(kind, msg, keep_open);
     }
 
-    fn reset_sketch3d_panel_selectors(&mut self) {
+    pub(in crate::runtime) fn reset_sketch3d_panel_selectors(&mut self) {
         let panel = self.shell.property_panel_mut();
         panel.clear_diagnostics();
         let Some(slots) = panel.active_spec().map(selector_slots) else {
@@ -320,6 +344,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         panel.set_active_selector(slots.first().map(|s| s.id.clone()));
         self.frame.sketch3d_selector_explicit = false;
+        self.sync_spatial_dimension_panel(false);
     }
 
     /// Cancel the active declarative 3D Sketch panel and close the `Properties` dock.
@@ -332,6 +357,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// assert!(!rt.cancel_sketch3d_panel());
     /// ```
     pub fn cancel_sketch3d_panel(&mut self) -> bool {
+        if self.shell.property_panel_mut().take_active_table_cell() {
+            return true;
+        }
+        let active = self.sketch3d_panels.active_panel();
+        let had_geom = self.frame.spatial_tools.includes_by_click;
         if !self.sketch3d_panels.cancel() {
             return false;
         }
@@ -339,6 +369,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.shell.close_property_panel();
         self.escape_active_sketch3d_repl_tool();
         self.status_message = "Ready".into();
+        self.finish_cancel_pick_cue(active, had_geom);
         true
     }
 
@@ -387,13 +418,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return None;
         }
         let catalog = self.workspace.repl().catalog();
-        let desc = catalog.resolve_id_or_alias(trimmed).or_else(|| {
-            let kind = Sketch3DPanelKind::from_command_id(trimmed)?;
-            catalog.resolve_id_or_alias(kind.command_id())
+        let kind = Sketch3DPanelKind::from_command_id(trimmed).or_else(|| {
+            let desc = catalog.resolve_id_or_alias(trimmed)?;
+            Sketch3DPanelKind::from_command_id(&desc.id)
         })?;
+        let desc = catalog.resolve_id_or_alias(kind.command_id())?;
         desc.is_enabled_for(&catalog.catalog_state())
-            .then(|| Sketch3DPanelKind::from_command_id(&desc.id))
-            .flatten()
+            .then_some(kind)
     }
 }
 
@@ -425,36 +456,44 @@ fn next_active_selector_after_pick(
     if next_count < slots[idx].min_count {
         return slots[idx].id.clone();
     }
-    if let Some((_, s)) = slots
-        .iter()
-        .enumerate()
-        .find(|(i, s)| *i != idx && s.selected_count < s.min_count)
-    {
-        return s.id.clone();
+    if let Some(id) = find_other_selector(slots, idx, |s| s.selected_count < s.min_count) {
+        return id;
     }
     if slots[idx].max_count.is_none_or(|m| next_count < m) {
         return slots[idx].id.clone();
     }
+    find_other_selector(slots, idx, |s| {
+        s.max_count.is_none_or(|m| s.selected_count < m)
+    })
+    .unwrap_or_else(|| slots[idx].id.clone())
+}
+
+fn find_other_selector(
+    slots: &[SelectorSlot],
+    idx: usize,
+    pred: fn(&SelectorSlot) -> bool,
+) -> Option<String> {
     slots
         .iter()
         .enumerate()
-        .find(|(i, s)| *i != idx && s.max_count.is_none_or(|m| s.selected_count < m))
-        .map_or_else(|| slots[idx].id.clone(), |(_, s)| s.id.clone())
+        .find(|(i, s)| *i != idx && pred(s))
+        .map(|(_, s)| s.id.clone())
 }
 
 fn advance_sketch3d_selector_pick(
     panel: &mut GenericPropertyPanel,
-    target_id: &str,
+    (kind, target_id): (Sketch3DPanelKind, &str),
     selected: Vec<String>,
 ) {
-    let Some(slots) = panel.active_spec().map(selector_slots) else {
-        return;
-    };
+    let slots = panel.active_spec().map(selector_slots).unwrap_or_default();
     let Some(idx) = slots.iter().position(|s| s.id == target_id) else {
         return;
     };
     let next_count = selected.len();
     drop(panel.edit_field(target_id, PanelValue::Selection(selected)));
-    let next_active = next_active_selector_after_pick(&slots, idx, next_count);
+    let next_active = match kind {
+        Sketch3DPanelKind::Mirror => target_id.to_owned(),
+        _ => next_active_selector_after_pick(&slots, idx, next_count),
+    };
     panel.set_active_selector(Some(next_active));
 }

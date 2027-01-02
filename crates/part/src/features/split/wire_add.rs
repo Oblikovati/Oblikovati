@@ -19,6 +19,26 @@ use oblikovati_sketch::SketchEntityId;
 
 type Added = Result<(String, PartFeatureDefinition), DomainError>;
 
+fn solid_split_target(
+    kind: &str,
+    body: Vec<u8>,
+    keep_side: SplitKeepSide,
+) -> Result<SplitTarget, DomainError> {
+    match kind.trim() {
+        "" | "splitSolid" => Ok(SplitTarget::Solid { body }),
+        "trimSolid" if keep_side == SplitKeepSide::Both => Err(wire_err(
+            "splitSolid keep",
+            "positive or negative for trimSolid",
+        )),
+        "trimSolid" => Ok(SplitTarget::Solid { body }),
+        "splitFace" => Ok(SplitTarget::AllFaces { body }),
+        other => Err(wire_err(
+            format!("splitSolid type {other:?}"),
+            "splitSolid, trimSolid, or splitFace",
+        )),
+    }
+}
+
 /// Cut a solid, or all of its faces.
 pub(crate) fn wire_add_solid(
     doc: &mut PartDocument,
@@ -28,21 +48,7 @@ pub(crate) fn wire_add_solid(
     let args: featureargs::SplitSolid = deserialize_dto(v, featureargs::KIND_SPLIT_SOLID)?;
     let body = resolve_solid_target_body(doc, eval, v, "splitSolid body")?;
     let keep_side = parse_keep_side(&args.keep)?;
-    let target = match args.type_.trim() {
-        "" | "splitSolid" => SplitTarget::Solid { body },
-        "trimSolid" if keep_side == SplitKeepSide::Both => {
-            return Err(wire_err(
-                "splitSolid keep",
-                "positive or negative for trimSolid",
-            ));
-        }
-        "trimSolid" => SplitTarget::Solid { body },
-        "splitFace" => SplitTarget::AllFaces { body },
-        other => {
-            let subject = format!("splitSolid type {other:?}");
-            return Err(wire_err(subject, "splitSolid, trimSolid, or splitFace"));
-        }
-    };
+    let target = solid_split_target(&args.type_, body, keep_side)?;
     split(doc, v, target, keep_side)
 }
 

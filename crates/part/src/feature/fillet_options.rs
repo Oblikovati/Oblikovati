@@ -3,6 +3,9 @@
 use super::work_geometry::DatumLength;
 use crate::parameter::ParameterCollection;
 
+type ResolvedSetback = (Vec<u8>, bool, Vec<f64>);
+type ResolvedEdgeSet = (Vec<Vec<u8>>, f64);
+
 /// Primary mode of a Part Modify Fillet feature.
 #[derive(Clone, Copy, Debug, Default, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
 pub enum FilletMode {
@@ -69,6 +72,8 @@ pub struct FilletOptions {
     pub mode: FilletMode,
     #[serde(default)]
     pub continuity: FilletContinuity,
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub conic_rho: Option<f64>,
     #[serde(default = "default_true")]
     pub smooth_radius_transition: bool,
     #[serde(default, skip_serializing_if = "Vec::is_empty")]
@@ -90,6 +95,7 @@ impl Default for FilletOptions {
         Self {
             mode: FilletMode::Constant,
             continuity: FilletContinuity::Tangent,
+            conic_rho: None,
             smooth_radius_transition: true,
             edge_sets: Vec::new(),
             variable_points: Vec::new(),
@@ -105,6 +111,7 @@ pub struct ResolvedFillet {
     pub radius: f64,
     pub mode: FilletMode,
     pub continuity: FilletContinuity,
+    pub conic_rho: Option<f64>,
     pub smooth_radius_transition: bool,
     pub edge_sets: Vec<(Vec<Vec<u8>>, f64)>,
     pub variable_points: Vec<(f64, f64)>,
@@ -133,14 +140,7 @@ impl FilletOptions {
         out
     }
 
-    /// Validate source lengths and ranges without resolving parameters.
-    pub fn validate(&self) -> Result<(), String> {
-        for set in &self.edge_sets {
-            if set.edges.is_empty() {
-                return Err("fillet edge set: expected at least one edge".into());
-            }
-            super::fillet::validate_radius_source(set.radius, "fillet set")?;
-        }
+    fn validate_variable_and_setback(&self) -> Result<(), String> {
         for pt in &self.variable_points {
             if !pt.position.is_finite() || !(0.0..=1.0).contains(&pt.position) {
                 return Err(format!(
@@ -161,46 +161,93 @@ impl FilletOptions {
         Ok(())
     }
 
+    /// Validate source lengths and ranges without resolving parameters.
+    pub fn validate(&self) -> Result<(), String> {
+        self.validate_section()?;
+        for set in &self.edge_sets {
+            if set.edges.is_empty() {
+                return Err("fillet edge set: expected at least one edge".into());
+            }
+            super::fillet::validate_radius_source(set.radius, "fillet set")?;
+        }
+        self.validate_variable_and_setback()
+    }
+
+    fn resolve_setback(
+        &self,
+        parameters: &ParameterCollection<u64>,
+    ) -> Result<Option<ResolvedSetback>, String> {
+        let Some(sb) = &self.corner_setback else {
+            return Ok(None);
+        };
+        let dists = sb
+            .distances
+            .iter()
+            .map(|&d| resolve_positive(d, parameters, "fillet setback"))
+            .collect::<Result<Vec<_>, _>>()?;
+        Ok(Some((sb.vertex.clone(), sb.minimal, dists)))
+    }
+
+    fn resolve_edge_sets(
+        &self,
+        parameters: &ParameterCollection<u64>,
+    ) -> Result<Vec<ResolvedEdgeSet>, String> {
+        self.edge_sets
+            .iter()
+            .map(|s| {
+                Ok((
+                    s.edges.clone(),
+                    resolve_positive(s.radius, parameters, "fillet set")?,
+                ))
+            })
+            .collect()
+    }
+
+    fn resolve_variable_points(
+        &self,
+        parameters: &ParameterCollection<u64>,
+    ) -> Result<Vec<(f64, f64)>, String> {
+        self.variable_points
+            .iter()
+            .map(|p| {
+                Ok((
+                    p.position,
+                    resolve_positive(p.radius, parameters, "fillet variable")?,
+                ))
+            })
+            .collect()
+    }
+
     /// Resolve all numeric lengths against current parameters.
     pub fn resolve(
         &self,
         radius: f64,
         parameters: &ParameterCollection<u64>,
     ) -> Result<ResolvedFillet, String> {
-        let mut edge_sets = Vec::with_capacity(self.edge_sets.len());
-        for set in &self.edge_sets {
-            edge_sets.push((
-                set.edges.clone(),
-                resolve_positive(set.radius, parameters, "fillet set")?,
-            ));
-        }
-        let mut variable_points = Vec::with_capacity(self.variable_points.len());
-        for pt in &self.variable_points {
-            variable_points.push((
-                pt.position,
-                resolve_positive(pt.radius, parameters, "fillet variable")?,
-            ));
-        }
-        let corner_setback = match &self.corner_setback {
-            None => None,
-            Some(sb) => {
-                let mut dists = Vec::with_capacity(sb.distances.len());
-                for &d in &sb.distances {
-                    dists.push(resolve_positive(d, parameters, "fillet setback")?);
-                }
-                Some((sb.vertex.clone(), sb.minimal, dists))
-            }
-        };
         Ok(ResolvedFillet {
             radius,
             mode: self.mode,
             continuity: self.continuity,
+            conic_rho: self.conic_rho,
             smooth_radius_transition: self.smooth_radius_transition,
-            edge_sets,
-            variable_points,
-            corner_setback,
+            edge_sets: self.resolve_edge_sets(parameters)?,
+            variable_points: self.resolve_variable_points(parameters)?,
+            corner_setback: self.resolve_setback(parameters)?,
             advanced: self.advanced,
         })
+    }
+
+    fn validate_section(&self) -> Result<(), String> {
+        let Some(rho) = self.conic_rho else {
+            return Ok(());
+        };
+        if !rho.is_finite() || !(rho > 0.0 && rho < 1.0) {
+            return Err(format!("fillet conic rho {rho}: expected 0 < rho < 1"));
+        }
+        if self.continuity == FilletContinuity::SmoothG2 {
+            return Err("fillet: cannot combine SmoothG2 continuity with conic rho".into());
+        }
+        Ok(())
     }
 }
 

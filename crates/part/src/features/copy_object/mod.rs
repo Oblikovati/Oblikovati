@@ -31,20 +31,27 @@ pub(crate) const SPEC: PartSliceSpec = modify_slice_spec(ModifySliceConfig {
     panel_request: panel::panel_request,
 });
 
+fn copy_output_label(method: CopyObjectMethod, output: CopyObjectOutput) -> &'static str {
+    match (method, output) {
+        (CopyObjectMethod::JoinExisting, _) => panel::JOIN,
+        (_, CopyObjectOutput::Composite) => panel::COMPOSITE,
+        _ => panel::SURFACE,
+    }
+}
+
 fn hydrate_edit(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::CopyObject(copy) = def else {
         return InitialPanelValues::new();
     };
-    let output = match (copy.method(), copy.output()) {
-        (CopyObjectMethod::JoinExisting, _) => panel::JOIN,
-        (_, CopyObjectOutput::Composite) => panel::COMPOSITE,
-        _ => panel::SURFACE,
-    };
+    let composite = copy.output() == CopyObjectOutput::Composite;
+    let sources: &[Vec<u8>] = if composite { &[] } else { copy.source_bodies() };
+    let output = copy_output_label(copy.method(), copy.output());
+    let delete = composite || copy.delete_original();
     panel_map([
-        ("bodies", body_values(copy.source_bodies())),
+        ("bodies", body_values(sources)),
         ("output", choice_value(output)),
         ("target", body_values(copy.existing_target())),
-        ("delete", PanelValue::Toggle(copy.delete_original())),
+        ("delete", PanelValue::Toggle(delete)),
     ])
 }
 

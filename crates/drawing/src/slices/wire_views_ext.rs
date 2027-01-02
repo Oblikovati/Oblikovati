@@ -48,6 +48,17 @@ pub(super) fn try_dispatch_views_ext(
         METHOD_DRAWING_VIEWS_ADD_BREAKOUT => handle_add_breakout(doc, models, json),
         METHOD_DRAWING_VIEWS_ADD_CROP => handle_add_crop(doc, models, json),
         METHOD_DRAWING_VIEWS_REMOVE_CROP => handle_remove_crop(doc, models, json),
+        _ => return try_dispatch_views_ext_display(doc, models, method, json),
+    })
+}
+
+fn try_dispatch_views_ext_display(
+    doc: &mut DrawingDocument,
+    models: &DrawingModels<'_>,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    Some(match method {
         METHOD_DRAWING_VIEWS_ADD_SLICE => handle_add_slice(doc, models, json),
         METHOD_DRAWING_VIEWS_ADD_DRAFT => handle_add_draft(doc, json),
         METHOD_DRAWING_VIEWS_ALIGN => handle_align_view(doc, models, json),
@@ -204,12 +215,22 @@ fn build_breakout_spec(
     center_mm: [f64; 2],
     source_sketch: String,
 ) -> DrawingBreakOutSpec {
+    let boundary = DrawingCropBoundary::Circular {
+        center_mm,
+        radius_mm: args.radius_mm,
+    };
+    let name = opt_or_name(&args.name, || next_break_out_name(parent));
+    through_part_breakout(name, boundary, source_sketch)
+}
+
+fn through_part_breakout(
+    name: String,
+    boundary: DrawingCropBoundary,
+    source_sketch: String,
+) -> DrawingBreakOutSpec {
     DrawingBreakOutSpec {
-        name: opt_or_name(&args.name, || next_break_out_name(parent)),
-        boundary: DrawingCropBoundary::Circular {
-            center_mm,
-            radius_mm: args.radius_mm,
-        },
+        name,
+        boundary,
         source_sketch,
         depth_mode: DrawingBreakOutDepthMode::ThroughPart,
         depth_mm: 0.0,

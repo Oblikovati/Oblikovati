@@ -1,44 +1,43 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Class-A Fillets, Freeform Surface Blends, Corner Blends, and Automotive/Tube Flanges
+//! Class-A Fillets, Freeform Surface Blends, and Flanges
 //! (Milestone M49 P1, #4252, #4261).
 
-pub mod corner_blend;
-#[cfg(test)]
-mod corner_blend_tests;
-pub mod corner_options;
+mod contact_build;
+mod contact_line;
 pub mod edge_eval;
+mod fillet_ball;
+mod fillet_contact;
+mod fillet_crown;
+#[cfg(test)]
+mod fillet_g3_tests;
+mod fillet_size;
+#[cfg(test)]
+mod fillet_size_tests;
 mod fillet_solver;
+mod fillet_spans;
+mod fillet_spine;
 pub mod fillet_trim;
 pub mod flange;
 pub mod freeform_blend;
+mod measured_radius;
+mod measured_sides;
+mod radius_law;
+mod station_places;
 pub mod surface_fillet;
 #[cfg(test)]
 mod surface_fillet_tests;
 
-pub use corner_blend::{
-    CornerBlend3Spec, CornerBlend4Spec, CornerBlendReport, CornerBoundary, build_corner_blend_3,
-    build_corner_blend_4, verify_corner_blend_3, verify_corner_blend_4,
-};
-pub use corner_options::{
-    CornerBlendStyle, CornerFadeOut, CornerOptionBoundary, CornerOptionSpec,
-    build_corner_blend_styled, verify_corner_blend_styled,
-};
-pub use edge_eval::{
-    EdgePointFrame, SurfaceEdgeSide, SurfaceJunctionContinuity, eval_edge_frame,
-    extract_edge_curve, extract_isoparam_across, measure_surface_junction_continuity,
-};
-pub use fillet_trim::{
-    ShellEdgeFilletResult, ShellEdgeFilletSpec, ShellSharedEdge, SurfaceFilletResult,
-    build_shell_edge_fillet, find_shell_shared_edges,
-};
-pub use flange::{
-    FlangeDirection, FlangeMetrics, FlangeSpec, TubeFlangeSpec, build_flange, build_tube_flange,
-    verify_flange_metrics,
-};
+pub use contact_build::{ContactResult, contact_result};
+pub use edge_eval::{SurfaceEdgeSide, extract_edge_curve};
+pub use fillet_crown::{CrownMode, FilletCrown};
+pub use fillet_spans::FilletSpans;
+pub use flange::{FlangeDirection, FlangeSpec, build_flange};
 pub use freeform_blend::{FreeformBlendSpec, build_freeform_blend};
+pub use measured_radius::measured_radius_stations;
+pub use measured_sides::{FilletSide, measured_sides};
 pub use surface_fillet::{
-    FilletContactReport, FilletRadiusLaw, FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec,
-    build_surface_fillet, build_surface_fillet_with_trim, verify_fillet_contact,
+    FilletContact, FilletCurvatureSide, FilletRadiusLaw, FilletSize, FilletTrimType,
+    SurfaceFilletMode, SurfaceFilletSpec, build_surface_fillet, build_surface_fillet_with_trim,
 };
 
 impl SurfaceFilletSpec {
@@ -53,64 +52,70 @@ impl SurfaceFilletSpec {
         explicit_flip_a: Option<bool>,
         explicit_flip_b: Option<bool>,
     ) -> Result<(), String> {
-        let candidates: Vec<(bool, bool)> = match (explicit_flip_a, explicit_flip_b) {
-            (Some(a), Some(b)) => {
-                self.flip_normal_a = a;
-                self.flip_normal_b = b;
-                return Ok(());
-            }
-            (Some(a), None) => vec![(a, false), (a, true)],
-            (None, Some(b)) => vec![(false, b), (true, b)],
-            (None, None) => vec![(false, false), (true, true), (true, false), (false, true)],
+        if let (Some(a), Some(b)) = (explicit_flip_a, explicit_flip_b) {
+            (self.flip_normal_a, self.flip_normal_b) = (a, b);
+            return Ok(());
+        }
+        let cands = flip_candidates(explicit_flip_a, explicit_flip_b);
+        self.validate_fillet_scalars()?;
+        let (n, r) = self.initial_station_probe();
+        let Some(err) = self.try_flip_candidates(&cands, r, n) else {
+            return Ok(());
         };
+        Err(self.flip_failure_message(&cands, r, n, err))
+    }
+
+    fn flip_failure_message(
+        &self,
+        cands: &[(bool, bool)],
+        r: f64,
+        n: usize,
+        fallback: String,
+    ) -> String {
+        match self.probe_working_flip_combination(cands, r, n) {
+            Some((a, b)) => format!(
+                "No fillet: sets do not meet within radius (flipNormalA={a}, flipNormalB={b} succeeds)"
+            ),
+            None => fallback,
+        }
+    }
+
+    fn validate_fillet_scalars(&self) -> Result<(), String> {
+        let tol = crate::tolerances::SINGULARITY_TOL;
         if let Some(law) = &self.radius_law {
             law.validate()?;
-        } else if !self.radius.is_finite() || self.radius <= crate::tolerances::SINGULARITY_TOL {
+        } else if !self.radius.is_finite() || self.radius <= tol {
             return Err(format!(
                 "surface fillet radius ({}) must be finite and > 0",
                 self.radius
             ));
         }
-        if !self.form_factor.is_finite() || self.form_factor <= crate::tolerances::SINGULARITY_TOL {
+        if !self.form_factor.is_finite() || self.form_factor <= tol {
             return Err(format!(
                 "surface fillet form_factor ({}) must be finite and > 0",
                 self.form_factor
             ));
         }
-        let n_stations = self.u_samples.max(2);
-        let mid_r = self.effective_radius_at(0.5);
-        let initial_r = if self.mode == SurfaceFilletMode::Chordal {
-            mid_r / std::f64::consts::SQRT_2
-        } else {
-            mid_r
-        };
-        let mut first_err: Option<String> = None;
-        for &(flip_a, flip_b) in &candidates {
-            self.flip_normal_a = flip_a;
-            self.flip_normal_b = flip_b;
-            let sign_a = if flip_a { -1.0 } else { 1.0 };
-            let sign_b = if flip_b { -1.0 } else { 1.0 };
-            match fillet_solver::trace_fillet_stations_symmetric(
-                self, sign_a, sign_b, initial_r, n_stations,
-            ) {
-                Ok(_) => return Ok(()),
+        Ok(())
+    }
+
+    fn initial_station_probe(&self) -> (usize, f64) {
+        (self.u_samples.max(2), self.initial_radius())
+    }
+
+    fn try_flip_candidates(&mut self, cands: &[(bool, bool)], r: f64, n: usize) -> Option<String> {
+        let mut first_err = None;
+        for &(fa, fb) in cands {
+            (self.flip_normal_a, self.flip_normal_b) = (fa, fb);
+            let (sa, sb) = (if fa { -1.0 } else { 1.0 }, if fb { -1.0 } else { 1.0 });
+            match fillet_spine::FilletSpine::trace(self, (sa, sb), r, n) {
+                Ok(_) => return None,
                 Err(err) => {
-                    if first_err.is_none() {
-                        first_err = Some(err);
-                    }
+                    first_err.get_or_insert(err);
                 }
             }
         }
-        if let Some((fa, fb)) =
-            self.probe_working_flip_combination(&candidates, initial_r, n_stations)
-        {
-            return Err(format!(
-                "No fillet: sets do not meet within radius (flipNormalA={fa}, flipNormalB={fb} succeeds)"
-            ));
-        }
-        Err(first_err.unwrap_or_else(|| {
-            "No fillet: sets do not meet within radius (try flipping surface normals)".into()
-        }))
+        first_err
     }
 
     /// Probe `(flip_normal_a, flip_normal_b)` combinations not in `already_tried` and return the
@@ -123,22 +128,21 @@ impl SurfaceFilletSpec {
     ) -> Option<(bool, bool)> {
         const ALL: [(bool, bool); 4] = [(false, false), (true, true), (true, false), (false, true)];
         let mut probe = self.clone();
-        for (flip_a, flip_b) in ALL {
-            if already_tried.contains(&(flip_a, flip_b)) {
-                continue;
+        ALL.into_iter().find(|&(fa, fb)| {
+            if already_tried.contains(&(fa, fb)) {
+                return false;
             }
-            probe.flip_normal_a = flip_a;
-            probe.flip_normal_b = flip_b;
-            let sign_a = if flip_a { -1.0 } else { 1.0 };
-            let sign_b = if flip_b { -1.0 } else { 1.0 };
-            if fillet_solver::trace_fillet_stations_symmetric(
-                &probe, sign_a, sign_b, initial_r, n_stations,
-            )
-            .is_ok()
-            {
-                return Some((flip_a, flip_b));
-            }
-        }
-        None
+            (probe.flip_normal_a, probe.flip_normal_b) = (fa, fb);
+            let (sa, sb) = (if fa { -1.0 } else { 1.0 }, if fb { -1.0 } else { 1.0 });
+            fillet_spine::FilletSpine::trace(&probe, (sa, sb), initial_r, n_stations).is_ok()
+        })
+    }
+}
+
+fn flip_candidates(a: Option<bool>, b: Option<bool>) -> Vec<(bool, bool)> {
+    match (a, b) {
+        (Some(a), None) => vec![(a, false), (a, true)],
+        (None, Some(b)) => vec![(false, b), (true, b)],
+        _ => vec![(false, false), (true, true), (true, false), (false, true)],
     }
 }

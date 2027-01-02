@@ -4,6 +4,7 @@ mod checks;
 mod ledger;
 mod source;
 use crate::archguard::unchecked_steps::UncheckedSteps;
+use crate::bdd_crates::bdd_crate_dirs;
 use crate::process::BuildResult;
 use serde::Serialize;
 use source::{NativeScenarioSource, ScenarioSource};
@@ -33,11 +34,9 @@ pub(crate) fn print_ledger(
             "scenario root {root:?}: expected unchanged files during inventory"
         ));
     }
-    println!(
-        "{}",
-        serde_json::to_string(&ledger)
-            .map_err(|error| format!("scenario ledger: expected JSON: {error}"))?
-    );
+    let json = serde_json::to_string(&ledger)
+        .map_err(|error| format!("scenario ledger: expected JSON: {error}"))?;
+    println!("{json}");
     Ok(())
 }
 pub(crate) fn print_local_ledger(root: &Path) -> BuildResult<()> {
@@ -56,9 +55,9 @@ pub(crate) fn print_local_ledger(root: &Path) -> BuildResult<()> {
     Ok(())
 }
 /// Print the scenarios and the `#[then]` bindings without a check for each area of `root` (#4405).
-/// Example: `print_checks(Path::new("features-checkout"), Path::new("crates/bdd"))?`.
-pub(crate) fn print_checks(root: &Path, crate_dir: &Path) -> BuildResult<()> {
-    let unchecked = UncheckedSteps::read(crate_dir)?;
+/// Example: `print_checks(Path::new("features-checkout"), Path::new("."))?`.
+pub(crate) fn print_checks(root: &Path, repository: &Path) -> BuildResult<()> {
+    let unchecked = UncheckedSteps::read(&bdd_crate_dirs(repository))?;
     let report = checks::check_report(root, &mut NativeScenarioSource, &unchecked)?;
     println!(
         "{}",
@@ -95,16 +94,10 @@ fn describe(
     path: &Path,
     source: &mut impl ScenarioSource,
 ) -> BuildResult<ScenarioFeatureSource> {
-    let relative = path.strip_prefix(root).map_err(|cause| {
-        format!("scenario path {path:?}: expected a child of {root:?}: {cause}")
-    })?;
-    let components: Vec<&str> = relative
-        .iter()
-        .map(|part| {
-            part.to_str()
-                .ok_or_else(|| format!("scenario path {path:?}: expected UTF-8 components"))
-        })
-        .collect::<BuildResult<_>>()?;
+    let relative = path
+        .strip_prefix(root)
+        .map_err(|e| format!("scenario path {path:?}: expected a child of {root:?}: {e}"))?;
+    let components = utf8_components(path, relative)?;
     let (area, feature) = area_and_feature(&components).ok_or_else(|| {
         format!("scenario path {relative:?}: expected features/<area>/[<feature>/]<name>.feature")
     })?;
@@ -115,6 +108,16 @@ fn describe(
         feature: feature.into(),
         sha256: crate::digest_text::sha256_hex(bytes),
     })
+}
+
+fn utf8_components<'a>(path: &Path, relative: &'a Path) -> BuildResult<Vec<&'a str>> {
+    relative
+        .iter()
+        .map(|p| {
+            p.to_str()
+                .ok_or_else(|| format!("scenario path {path:?}: expected UTF-8 components"))
+        })
+        .collect()
 }
 /// A file directly in an area, such as `advanced-surfacing/integration.feature`, uses the functions
 /// of many features; its name is its feature.

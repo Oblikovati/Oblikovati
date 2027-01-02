@@ -120,29 +120,39 @@ fn text(id: impl Into<String>, label: &str, value: &str) -> PanelControlSpec {
 fn member_table(draft: &IpartDraft) -> PanelControlSpec {
     let table = &draft.table;
     let headers = table.columns.iter().map(|column| column.header.clone());
-    let rows = table.members.iter().map(|member| {
-        let cells = table.columns.iter().enumerate();
-        let cells = cells.map(|(at, column)| cell(member, at, column));
-        let own = [
-            text(cell_id(member, "name"), "Member", &member.member_name),
-            text(
-                cell_id(member, "number"),
-                "Part Number",
-                &member.part_number,
-            ),
-        ];
-        let row = format!("row/{}", member.id);
-        (row, own.into_iter().chain(cells).collect())
-    });
+    let rows = table
+        .members
+        .iter()
+        .map(|member| member_row(member, &table.columns))
+        .collect();
     PanelControlSpec::Table {
         id: "table".into(),
         columns: ["Member".into(), "Part Number".into()]
             .into_iter()
             .chain(headers)
             .collect(),
-        rows: rows.collect(),
+        rows,
         row_actions: vec!["Insert Row".into(), "Delete Row".into()],
     }
+}
+
+fn member_row(member: &IpartMember, columns: &[IpartColumn]) -> (String, Vec<PanelControlSpec>) {
+    let cells = columns
+        .iter()
+        .enumerate()
+        .map(|(at, column)| cell(member, at, column));
+    let own = [
+        text(cell_id(member, "name"), "Member", &member.member_name),
+        text(
+            cell_id(member, "number"),
+            "Part Number",
+            &member.part_number,
+        ),
+    ];
+    (
+        format!("row/{}", member.id),
+        own.into_iter().chain(cells).collect(),
+    )
 }
 
 fn cell_id(member: &IpartMember, column: impl std::fmt::Display) -> String {
@@ -165,7 +175,21 @@ fn cell(member: &IpartMember, at: usize, column: &IpartColumn) -> PanelControlSp
 }
 
 fn naming_controls(naming: &IpartNamingOptions) -> Vec<PanelControlSpec> {
-    let values = [
+    let values = naming_values(naming);
+    let fields = NAMING
+        .iter()
+        .zip(&values)
+        .map(|((id, label), value)| text(*id, label, value));
+    let (number, name) = (naming.format_part_number(0), naming.format_member_name(0));
+    let preview = PanelControlSpec::Note {
+        id: "preview".into(),
+        text: format!("First member: Part Number {number}, Member Name {name}"),
+    };
+    fields.chain([preview]).collect()
+}
+
+fn naming_values(naming: &IpartNamingOptions) -> [String; 10] {
+    [
         naming.part_number_prefix.clone(),
         naming.part_number_separator.clone(),
         naming.part_number_start.to_string(),
@@ -176,15 +200,7 @@ fn naming_controls(naming: &IpartNamingOptions) -> Vec<PanelControlSpec> {
         naming.member_name_start.to_string(),
         naming.member_name_increment.to_string(),
         naming.member_name_digits.to_string(),
-    ];
-    let fields = NAMING.iter().zip(&values);
-    let fields = fields.map(|((id, label), value)| text(*id, label, value));
-    let (number, name) = (naming.format_part_number(0), naming.format_member_name(0));
-    let preview = PanelControlSpec::Note {
-        id: "preview".into(),
-        text: format!("First member: Part Number {number}, Member Name {name}"),
-    };
-    fields.chain([preview]).collect()
+    ]
 }
 
 pub(super) fn set_naming(
@@ -192,28 +208,32 @@ pub(super) fn set_naming(
     field: &str,
     value: &str,
 ) -> Result<(), String> {
-    let number = || {
-        let parsed = value.trim().parse::<u32>();
-        parsed.map_err(|_| format!("{field} {value:?}: expected a whole number"))
-    };
-    let digits = || {
-        let digits = number()?;
-        u8::try_from(digits).map_err(|_| format!("{field} {digits}: expected 1..=8"))
-    };
     match field {
         "number_prefix" => naming.part_number_prefix = value.into(),
         "number_separator" => naming.part_number_separator = value.into(),
-        "number_start" => naming.part_number_start = number()?,
-        "number_step" => naming.part_number_increment = number()?,
-        "number_digits" => naming.part_number_digits = digits()?,
+        "number_start" => naming.part_number_start = parse_naming_u32(field, value)?,
+        "number_step" => naming.part_number_increment = parse_naming_u32(field, value)?,
+        "number_digits" => naming.part_number_digits = parse_naming_digits(field, value)?,
         "name_prefix" => naming.member_name_prefix = value.into(),
         "name_separator" => naming.member_name_separator = value.into(),
-        "name_start" => naming.member_name_start = number()?,
-        "name_step" => naming.member_name_increment = number()?,
-        "name_digits" => naming.member_name_digits = digits()?,
+        "name_start" => naming.member_name_start = parse_naming_u32(field, value)?,
+        "name_step" => naming.member_name_increment = parse_naming_u32(field, value)?,
+        "name_digits" => naming.member_name_digits = parse_naming_digits(field, value)?,
         other => return Err(format!("field {other:?}: expected a field of iPart Author")),
     }
     Ok(())
+}
+
+fn parse_naming_u32(field: &str, value: &str) -> Result<u32, String> {
+    value
+        .trim()
+        .parse::<u32>()
+        .map_err(|_| format!("{field} {value:?}: expected a whole number"))
+}
+
+fn parse_naming_digits(field: &str, value: &str) -> Result<u8, String> {
+    let digits = parse_naming_u32(field, value)?;
+    u8::try_from(digits).map_err(|_| format!("{field} {digits}: expected 1..=8"))
 }
 
 /// Each member must give a part, not only the active one.

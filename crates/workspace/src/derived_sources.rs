@@ -78,19 +78,7 @@ impl<F: DocumentFiles> Workspace<F> {
         owner: DocumentId,
         source: &str,
     ) -> Result<PartDocument, WorkspaceError> {
-        let owner_path = self
-            .state
-            .require_document(owner)?
-            .path()
-            .map(Path::to_path_buf);
-        let from = owner_path.unwrap_or_default();
-        let named = resolve_referenced_model_path(source, Some(&from), &from);
-        let path = self.files.canonical_path(&named);
-        let path = path.map_err(|cause| {
-            WorkspaceError::Io(format!(
-                "derive source {source:?}: {cause}; expected a Part file"
-            ))
-        })?;
+        let (from, path) = self.resolve_derive_path(owner, source)?;
         match self.open_part_at(&path) {
             Some((id, _)) if id == owner => Err(WorkspaceError::Invalid(format!(
                 "derive source {source:?}: expected a Part other than the active document"
@@ -98,6 +86,26 @@ impl<F: DocumentFiles> Workspace<F> {
             Some((_, part)) => Ok(part),
             None => read_in_chain(&path, &[&from], &mut self.files),
         }
+    }
+
+    fn resolve_derive_path(
+        &mut self,
+        owner: DocumentId,
+        source: &str,
+    ) -> Result<(std::path::PathBuf, std::path::PathBuf), WorkspaceError> {
+        let from = self
+            .state
+            .require_document(owner)?
+            .path()
+            .map(Path::to_path_buf)
+            .unwrap_or_default();
+        let named = resolve_referenced_model_path(source, Some(&from), &from);
+        let path = self.files.canonical_path(&named).map_err(|cause| {
+            WorkspaceError::Io(format!(
+                "derive source {source:?}: {cause}; expected a Part file"
+            ))
+        })?;
+        Ok((from, path))
     }
 
     fn open_part_at(&self, path: &Path) -> Option<(DocumentId, PartDocument)> {

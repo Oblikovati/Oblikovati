@@ -1,15 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Bend Part, Sketch Driven Pattern, and UCS from the API and from their panels (#4424).
 use super::{
-    PartFeatureKind as Kind,
+    PartFeatureKind as Kind, PartFeatureSlice,
     test_args_fixture::{Fixture, ON, fixture, selected, typed},
     test_modify_fixture::{add_lines, block},
 };
 use crate::feature::{
-    part::PartFeatureDefinition, sketch_driven_pattern::SketchDrivenPatternBasePoint,
-    ucs::UcsDefinition,
+    part::PartFeatureDefinition,
+    sketch_driven_pattern::SketchDrivenPatternBasePoint,
+    ucs::{UcsDefinition, UcsPoint},
 };
-use oblikovati_command_core::SelectorKind;
+use oblikovati_api::wire::METHOD_WORK_FEATURES_SET_VISIBLE;
+use oblikovati_command_core::{PanelValue, SelectorKind};
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::{Value, json};
 
@@ -206,10 +208,17 @@ fn the_base_point_of_a_sketch_pattern_goes_to_each_sketch_point() {
     let values = [
         ("sources", selected([&format!("feature:{source}")])),
         ("points", selected([&format!("sketch:{sketch}")])),
+        ("orientation", PanelValue::Choice("Reference Face".into())),
         ("reference_face", selected([&top])),
+        ("compute_method", PanelValue::Choice("Adjust".into())),
     ];
     part.panel(Kind::SketchDrivenPattern, &values);
     part.assert_volume(2.0 + 2.0 * PIN);
+    assert!(matches!(
+        part.last(),
+        PartFeatureDefinition::SketchDrivenPattern(p)
+            if p.recipe().compute_method == crate::feature::sketch_driven_pattern::SketchDrivenPatternComputeMethod::Adjust
+    ));
     let (mut part, source, sketch) = pinned(&[[1.5, 0.5]]);
     let base = json!({ "sourceFeatures": [source], "sketchIndex": part.position(sketch) });
     let short = json!([1.0, 2.0]);
@@ -277,11 +286,47 @@ fn a_ucs_is_drawn() {
     assert!(shown.iter().any(|(_, shape)| shape == &[[1.0, 2.0, 3.0]]));
 }
 
-/// A point field takes the center; a plane field and an axis field have no use for the frame.
+/// Whether the view shows the frame that has the identity `id`.
+fn frame_is_shown(part: &mut Fixture, id: u64) -> bool {
+    let shape = part.eval.evaluate(&mut part.doc).unwrap();
+    let start = format!("ucs/{id}/");
+    let shown = shape.shown_datums(&part.doc);
+    shown.iter().any(|(name, _)| name.starts_with(&start))
+}
+
 #[test]
-fn a_click_on_a_ucs_gives_its_center() {
+fn the_visibility_request_hides_and_shows_a_ucs() {
     let mut part = fixture();
-    part.add("ucs", json!({ "origin": [1.0, 2.0, 3.0] }));
+    let id = part.add("ucs", json!({}))["id"].as_u64().unwrap();
+    assert!(frame_is_shown(&mut part, id));
+    for (reference, visible) in [(format!("ucs/{id}"), false), ("UCS1".into(), true)] {
+        let request = json!({ "ref": reference, "visible": visible });
+        part.request(METHOD_WORK_FEATURES_SET_VISIBLE, &request)
+            .unwrap();
+        assert_eq!(frame_is_shown(&mut part, id), visible, "{reference}");
+    }
+    let wrong = json!({ "ref": format!("plane/{id}"), "visible": false });
+    let error = part.request(METHOD_WORK_FEATURES_SET_VISIBLE, &wrong);
+    assert!(error.unwrap_err().contains("work-plane"));
+}
+
+/// The recipe of an old file can hide the frame with its own flag.
+#[test]
+fn a_ucs_that_its_recipe_hides_can_be_shown() {
+    let mut part = fixture();
+    let hidden = UcsDefinition::new([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], None, false);
+    let hidden = PartFeatureDefinition::Ucs(Box::new(hidden.unwrap()));
+    let id = part.doc.append_feature("Frame", hidden).unwrap();
+    assert!(!frame_is_shown(&mut part, id.0));
+    part.doc.set_datum_visible(id, true).unwrap();
+    assert!(frame_is_shown(&mut part, id.0));
+}
+
+/// Each field takes its item of the frame, and the feature then follows the frame (#4432).
+#[test]
+fn a_click_on_a_ucs_gives_the_item_that_the_field_takes() {
+    let mut part = fixture();
+    let id = part.add("ucs", json!({ "origin": [1.0, 2.0, 3.0] }))["id"].clone();
     let shape = part.eval.evaluate(&mut part.doc).unwrap();
     let pick = |kind, at: [f64; 2]| {
         let line = [[at[0], at[1], 10.0], [0.0, 0.0, -1.0]];
@@ -289,8 +334,58 @@ fn a_click_on_a_ucs_gives_its_center() {
         let picked = shape.pick_item(&part.doc, kind, line, &all, [0.05, 0.0]);
         picked.unwrap()
     };
-    let center = pick(SelectorKind::Vertex, [1.0, 2.0]);
-    assert_eq!(center.as_deref(), Some("1,2,3"));
-    assert_eq!(pick(SelectorKind::Axis, [2.0, 2.0]), None);
-    assert_eq!(pick(SelectorKind::WorkPlane, [1.5, 2.5]), None);
+    let item = |name: &str| Some(format!("ucs/{id}/{name}"));
+    assert_eq!(pick(SelectorKind::Vertex, [1.0, 2.0]), item("point/center"));
+    assert_eq!(pick(SelectorKind::Axis, [2.0, 2.0]), item("axis/x"));
+    assert_eq!(pick(SelectorKind::WorkPlane, [1.5, 2.5]), item("plane/xy"));
+}
+
+/// The frame kept its old place when the box became higher.
+#[test]
+fn a_ucs_follows_the_vertices_and_the_work_point_that_define_it() {
+    let mut part = fixture();
+    part.add_box();
+    part.panel(Kind::WorkPointCoordinates, &[("x", typed("9 cm"))]);
+    let point = format!("point/{}", part.doc.features().features()[1].id().0);
+    let values = [
+        ("origin", selected(["2,1,2"])),
+        ("x_point", selected([point.as_str()])),
+        ("y_point", selected(["2,0,2"])),
+    ];
+    part.panel(Kind::Ucs, &values);
+    let id = part.doc.features().features()[2].id();
+    let frame = |part: &mut Fixture| {
+        let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+        evaluated.evaluation().datum_evaluation().ucs(id).unwrap()
+    };
+    assert_eq!(frame(&mut part).origin, [2.0, 1.0, 2.0]);
+    let higher = [("distance".to_owned(), typed("30 mm"))].into();
+    let solid = part.doc.features().features()[0].id();
+    PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, solid, &higher).unwrap();
+    let moved = frame(&mut part);
+    assert_eq!(moved.origin, [2.0, 1.0, 3.0]);
+    assert!(moved.y_dir[1] < 0.0, "Y stays on its side: {moved:?}");
+    assert!(moved.x_dir[2] < 0.0, "X goes down to the point: {moved:?}");
+    let saved = serde_json::to_string(&ucs(&part).recipe()).unwrap();
+    let opened = UcsDefinition::from_recipe(serde_json::from_str(&saved).unwrap()).unwrap();
+    assert!(opened.same_recipe(ucs(&part)));
+    let place = json!({ "args": { "origin": [4.0, 0.0, 0.0] } });
+    part.edit_last(place).unwrap();
+    assert_eq!(frame(&mut part).origin, [4.0, 0.0, 0.0]);
+}
+
+/// The panel changed a number of the API into a link when a vertex was at the same place.
+#[test]
+fn a_ucs_of_numbers_on_a_vertex_stays_a_ucs_of_numbers_in_the_panel() {
+    let mut part = fixture();
+    part.add_box();
+    part.add("ucs", json!({ "origin": [2.0, 1.0, 2.0] }));
+    part.assert_panel_shows_all_inputs();
+    let id = part.doc.features().features()[1].id();
+    let values = [("x_point".to_owned(), selected(["1,1,2"]))].into();
+    PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &values).unwrap();
+    let points = ucs(&part).points().expect("a link to the vertex").clone();
+    assert_eq!(points.origin, Some(UcsPoint::At([2.0, 1.0, 2.0])));
+    assert!(matches!(points.on_x, Some(UcsPoint::On(_))), "{points:?}");
+    part.assert_panel_shows_all_inputs();
 }

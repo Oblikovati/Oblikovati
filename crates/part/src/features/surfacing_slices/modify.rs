@@ -4,6 +4,7 @@
 
 use super::{
     SurfacingSliceConfig,
+    align_panel::{self, ALIGN_SECTIONS, hydrate_align},
     cut_panels::{
         EXTEND_MODE_OPTS, EXTEND_SECTIONS, KEEP_OPTS, STITCH_SECTIONS, TRIM_SECTIONS,
         hydrate_extend, hydrate_stitch, hydrate_trim,
@@ -13,16 +14,14 @@ use super::{
         fillet_edit, fillet_scalars, rebuild_edit, rebuild_scalars, stitch_edit, stitch_scalars,
         trim_edit, trim_scalars,
     },
-    refine_panels::{
-        ALIGN_SECTIONS, FAIR_SECTIONS, FILLET_SECTIONS, REBUILD_SECTIONS, SECTION_MODE_OPTS,
-        hydrate_align, hydrate_fair, hydrate_fillet, hydrate_rebuild,
-    },
+    fillet_panel::{FILLET_SECTIONS, SECTION_MODE_OPTS, hydrate_fillet},
+    refine_panels::{FAIR_SECTIONS, REBUILD_SECTIONS, hydrate_fair, hydrate_rebuild},
     surfacing_slice_spec,
 };
 use crate::features::spec::prelude::*;
 
 pub(crate) const SURFACE_FILLET_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Surface.Fillet",
+    command_id: super::fillet_panel::COMMAND,
     label: "Surface Fillet",
     tab: "Surface",
     category: "Blend & Fillet",
@@ -40,12 +39,12 @@ pub(crate) const SURFACE_FILLET_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     hydrate_edit: hydrate_fillet,
     scalars: fillet_scalars,
     apply_edit: fillet_edit,
-    panel_request: super::refine_panels::fillet_request,
+    panel_request: super::fillet_panel::fillet_request,
 });
 
 pub(crate) const TRIM_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
     command_id: "Surface.Trim",
-    label: "Surface Trim",
+    label: "Trim Surface",
     tab: "Surface",
     category: "Modify",
     alias: "STRM",
@@ -73,7 +72,7 @@ pub(crate) const EXTEND_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSlic
     alias: "SEXT",
     primary_word: "SURFEXTEND",
     aliases: &["EXTENDSRF"],
-    syntax: "SURFEXTEND (edge) <distance> [Linear|Extrapolate|Circular|AlongEdge]",
+    syntax: "SURFEXTEND (edge) <distance> [Percentage] [Linear|Extrapolate|Circular|AlongEdge]",
     prompt: "Select boundary edges and extension distance",
     options: EXTEND_MODE_OPTS,
     button_style: LARGE_ICON_BUTTON,
@@ -88,7 +87,7 @@ pub(crate) const EXTEND_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSlic
 });
 
 pub(crate) const ALIGN_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Surface.Align",
+    command_id: align_panel::COMMAND,
     label: "Align Surface",
     tab: "Surface",
     category: "Sculpt & Refine",
@@ -96,7 +95,7 @@ pub(crate) const ALIGN_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
     primary_word: "ALIGNSURF",
     aliases: &["ALIGN"],
     syntax: "ALIGNSURF (surfaces) [G0|G1|G2|G3]",
-    prompt: "Select master and slave surface edges",
+    prompt: "Select the surface to change, then the surface that it must fit",
     options: &["G0", "G1", "G2", "G3"],
     button_style: LARGE_ICON_BUTTON,
     min_picks: 2,
@@ -106,7 +105,7 @@ pub(crate) const ALIGN_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfac
     hydrate_edit: hydrate_align,
     scalars: align_scalars,
     apply_edit: align_edit,
-    panel_request: super::refine_panels::align_request,
+    panel_request: align_panel::align_request,
 });
 
 pub(crate) const REBUILD_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {

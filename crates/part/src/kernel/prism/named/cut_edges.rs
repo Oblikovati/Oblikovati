@@ -30,7 +30,8 @@ pub enum CutEdgeCurve2D {
     },
 }
 
-const MIN_SEGMENT_LEN: f64 = 1e-6;
+/// Twice the distance in which two ends are one sketch point.
+const MIN_SEGMENT_LEN: f64 = 2e-6;
 const DEDUP_TOL: f64 = 1e-5;
 
 impl NamedSolid {
@@ -42,22 +43,25 @@ impl NamedSolid {
         plane: SketchPlane,
     ) -> Result<Vec<CutEdgeCurve2D>, String> {
         let shape = self.native_shape(history, document)?;
-        let origin = plane.recipe().origin;
-        let normal = plane.normal();
-        let dir = Direction3::new(normal[0], normal[1], normal[2])
-            .map_err(|cause| format!("project cut edges plane normal: {cause}"))?;
-        let plane3 = Plane3::new(Point3::new(origin[0], origin[1], origin[2]), dir)
-            .map_err(|cause| format!("project cut edges plane: {cause}"))?;
+        let plane3 = native_section_plane(plane)?;
         let section = BRepAlgoAPISection::from_shape_plane(shape, plane3, true)
-            .map_err(|cause| format!("project cut edges section: {cause}"))?;
+            .map_err(|c| format!("project cut edges section: {c}"))?;
         let raw = section.shape().to_shape();
-        let edges = collect_unique_shapes(&raw, ShapeEnum::Edge, ShapeEnum::Shape)?;
         let mut curves = Vec::new();
-        for edge_shape in edges {
-            extract_edge_curves(&edge_shape, plane, normal, &mut curves)?;
+        for edge in collect_unique_shapes(&raw, ShapeEnum::Edge, ShapeEnum::Shape)? {
+            extract_edge_curves(&edge, plane, plane.normal(), &mut curves)?;
         }
         Ok(dedup_and_sort(curves))
     }
+}
+
+fn native_section_plane(plane: SketchPlane) -> Result<Plane3, String> {
+    let origin = plane.recipe().origin;
+    let normal = plane.normal();
+    let dir = Direction3::new(normal[0], normal[1], normal[2])
+        .map_err(|c| format!("project cut edges plane normal: {c}"))?;
+    Plane3::new(Point3::new(origin[0], origin[1], origin[2]), dir)
+        .map_err(|c| format!("project cut edges plane: {c}"))
 }
 
 fn extract_edge_curves(
@@ -68,81 +72,130 @@ fn extract_edge_curves(
 ) -> Result<(), String> {
     let edge = topods::edge(edge_shape).map_err(|cause| cause.to_string())?;
     let adaptor = BRepAdaptorCurve::with_edge(&edge).map_err(|cause| cause.to_string())?;
-    let first = adaptor
-        .first_parameter()
-        .map_err(|cause| cause.to_string())?;
-    let last = adaptor
-        .last_parameter()
-        .map_err(|cause| cause.to_string())?;
-    if !first.is_finite()
-        || !last.is_finite()
-        || (last - first).abs() < crate::tolerances::DIRECTION_TOL
-    {
+    let Some((first, last)) = curve_parameter_span(&adaptor)? else {
         return Ok(());
-    }
+    };
     match adaptor.get_type().map_err(|cause| cause.to_string())? {
-        CurveType::Line => {
-            let p0 = adaptor.value(first).map_err(|cause| cause.to_string())?;
-            let p1 = adaptor.value(last).map_err(|cause| cause.to_string())?;
-            let start = plane
-                .to_sketch([p0.x(), p0.y(), p0.z()])
-                .map_err(|cause| cause.to_string())?;
-            let end = plane
-                .to_sketch([p1.x(), p1.y(), p1.z()])
-                .map_err(|cause| cause.to_string())?;
-            if dist2(start, end) >= MIN_SEGMENT_LEN {
-                out.push(CutEdgeCurve2D::Line { start, end });
-            }
-        }
-        CurveType::Circle => {
-            let circle = adaptor.circle().map_err(|cause| cause.to_string())?;
-            let loc = circle.location();
-            let center = plane
-                .to_sketch([loc.x(), loc.y(), loc.z()])
-                .map_err(|cause| cause.to_string())?;
-            let radius = circle.radius();
-            if radius < MIN_SEGMENT_LEN {
-                return Ok(());
-            }
-            if (last - first).abs() >= std::f64::consts::TAU - 1e-4 {
-                out.push(CutEdgeCurve2D::Circle { center, radius });
-            } else {
-                let p0 = adaptor.value(first).map_err(|cause| cause.to_string())?;
-                let p1 = adaptor.value(last).map_err(|cause| cause.to_string())?;
-                let start = plane
-                    .to_sketch([p0.x(), p0.y(), p0.z()])
-                    .map_err(|cause| cause.to_string())?;
-                let end = plane
-                    .to_sketch([p1.x(), p1.y(), p1.z()])
-                    .map_err(|cause| cause.to_string())?;
-                let ax = circle.axis().direction();
-                let dot =
-                    ax.x() * plane_normal[0] + ax.y() * plane_normal[1] + ax.z() * plane_normal[2];
-                let counter_clockwise = (dot >= 0.0) == (last > first);
-                out.push(CutEdgeCurve2D::Arc {
-                    center,
-                    start,
-                    end,
-                    counter_clockwise,
-                });
-            }
-        }
-        _ => {
-            let pts = sample_edge_polyline(edge_shape, 1e-3)?;
-            for pair in pts.windows(2) {
-                let start = plane
-                    .to_sketch(pair[0])
-                    .map_err(|cause| cause.to_string())?;
-                let end = plane
-                    .to_sketch(pair[1])
-                    .map_err(|cause| cause.to_string())?;
-                if dist2(start, end) >= MIN_SEGMENT_LEN {
-                    out.push(CutEdgeCurve2D::Line { start, end });
-                }
-            }
-        }
+        CurveType::Line => push_line_curve(&adaptor, (first, last), plane, out),
+        CurveType::Circle => push_circle_curve(&adaptor, (first, last), (plane, plane_normal), out),
+        _ => push_polyline_curves(edge_shape, plane, out),
+    }
+}
+
+fn curve_parameter_span(adaptor: &BRepAdaptorCurve) -> Result<Option<(f64, f64)>, String> {
+    let first = adaptor.first_parameter().map_err(|c| c.to_string())?;
+    let last = adaptor.last_parameter().map_err(|c| c.to_string())?;
+    let valid = first.is_finite()
+        && last.is_finite()
+        && (last - first).abs() >= crate::tolerances::DIRECTION_TOL;
+    Ok(valid.then_some((first, last)))
+}
+
+fn curve_endpoint_2d(
+    adaptor: &BRepAdaptorCurve,
+    param: f64,
+    plane: SketchPlane,
+) -> Result<[f64; 2], String> {
+    let pt = adaptor.value(param).map_err(|c| c.to_string())?;
+    plane
+        .to_sketch([pt.x(), pt.y(), pt.z()])
+        .map_err(|c| c.to_string())
+}
+
+fn push_line_curve(
+    adaptor: &BRepAdaptorCurve,
+    (first, last): (f64, f64),
+    plane: SketchPlane,
+    out: &mut Vec<CutEdgeCurve2D>,
+) -> Result<(), String> {
+    let start = curve_endpoint_2d(adaptor, first, plane)?;
+    let end = curve_endpoint_2d(adaptor, last, plane)?;
+    if dist2(start, end) >= MIN_SEGMENT_LEN {
+        out.push(CutEdgeCurve2D::Line { start, end });
     }
     Ok(())
+}
+
+fn push_circle_curve(
+    adaptor: &BRepAdaptorCurve,
+    span: (f64, f64),
+    (plane, plane_normal): (SketchPlane, [f64; 3]),
+    out: &mut Vec<CutEdgeCurve2D>,
+) -> Result<(), String> {
+    let circle = adaptor.circle().map_err(|c| c.to_string())?;
+    if circle.radius() >= MIN_SEGMENT_LEN {
+        out.push(circle_or_arc(adaptor, span, &circle, plane, plane_normal)?);
+    }
+    Ok(())
+}
+
+fn circle_or_arc(
+    adaptor: &BRepAdaptorCurve,
+    (first, last): (f64, f64),
+    circle: &martensite_tkmath::gp::Circle3,
+    plane: SketchPlane,
+    plane_normal: [f64; 3],
+) -> Result<CutEdgeCurve2D, String> {
+    let center = plane
+        .to_sketch(*circle.location().coordinates())
+        .map_err(|c| c.to_string())?;
+    if (last - first).abs() >= std::f64::consts::TAU - 1e-4 {
+        return Ok(CutEdgeCurve2D::Circle {
+            center,
+            radius: circle.radius(),
+        });
+    }
+    let ax = *circle.axis().direction().coordinates();
+    build_arc_curve(adaptor, (first, last), plane, (ax, plane_normal), center)
+}
+
+fn build_arc_curve(
+    adaptor: &BRepAdaptorCurve,
+    (first, last): (f64, f64),
+    plane: SketchPlane,
+    (ax, plane_normal): ([f64; 3], [f64; 3]),
+    center: [f64; 2],
+) -> Result<CutEdgeCurve2D, String> {
+    let dot = ax[0] * plane_normal[0] + ax[1] * plane_normal[1] + ax[2] * plane_normal[2];
+    let start = curve_endpoint_2d(adaptor, first, plane)?;
+    let end = curve_endpoint_2d(adaptor, last, plane)?;
+    let counter_clockwise = (dot >= 0.0) == (last > first);
+    Ok(CutEdgeCurve2D::Arc {
+        center,
+        start,
+        end,
+        counter_clockwise,
+    })
+}
+
+fn push_polyline_curves(
+    edge_shape: &martensite_tkbrep::topods::Shape,
+    plane: SketchPlane,
+    out: &mut Vec<CutEdgeCurve2D>,
+) -> Result<(), String> {
+    let points = sample_edge_polyline(edge_shape, 1e-3)?.into_iter();
+    let points = points.map(|at| plane.to_sketch(at).map_err(|cause| cause.to_string()));
+    let points: Vec<[f64; 2]> = points.collect::<Result<_, _>>()?;
+    let corners = match straight_ends(&points) {
+        Some(ends) => ends.to_vec(),
+        None => points,
+    };
+    let pairs = corners.windows(2).map(|pair| (pair[0], pair[1]));
+    let long = pairs.filter(|(start, end)| dist2(*start, *end) >= MIN_SEGMENT_LEN);
+    out.extend(long.map(|(start, end)| CutEdgeCurve2D::Line { start, end }));
+    Ok(())
+}
+
+/// The ends of a spline section that is straight. It is one line, and not a row of short lines.
+fn straight_ends(points: &[[f64; 2]]) -> Option<[[f64; 2]; 2]> {
+    let (&start, &end) = (points.first()?, points.last()?);
+    let length = dist2(start, end);
+    let [along, up] = [end[0] - start[0], end[1] - start[1]];
+    let is_on_line = |at: &[f64; 2]| {
+        let twice_area = along * (at[1] - start[1]) - up * (at[0] - start[0]);
+        twice_area.abs() < DEDUP_TOL * length
+    };
+    (length >= MIN_SEGMENT_LEN && points.iter().all(is_on_line)).then_some([start, end])
 }
 
 fn dedup_and_sort(curves: Vec<CutEdgeCurve2D>) -> Vec<CutEdgeCurve2D> {
@@ -157,45 +210,60 @@ fn dedup_and_sort(curves: Vec<CutEdgeCurve2D>) -> Vec<CutEdgeCurve2D> {
 }
 
 fn curves_close(a: CutEdgeCurve2D, b: CutEdgeCurve2D) -> bool {
+    use CutEdgeCurve2D as C;
     match (a, b) {
-        (
-            CutEdgeCurve2D::Line { start: a0, end: a1 },
-            CutEdgeCurve2D::Line { start: b0, end: b1 },
-        ) => {
-            (dist2(a0, b0) < DEDUP_TOL && dist2(a1, b1) < DEDUP_TOL)
-                || (dist2(a0, b1) < DEDUP_TOL && dist2(a1, b0) < DEDUP_TOL)
+        (C::Line { start: a0, end: a1 }, C::Line { start: b0, end: b1 }) => {
+            lines_close((a0, a1), (b0, b1))
         }
         (
-            CutEdgeCurve2D::Circle {
+            C::Circle {
                 center: ca,
                 radius: ra,
             },
-            CutEdgeCurve2D::Circle {
+            C::Circle {
                 center: cb,
                 radius: rb,
             },
         ) => dist2(ca, cb) < DEDUP_TOL && (ra - rb).abs() < DEDUP_TOL,
-        (
-            CutEdgeCurve2D::Arc {
-                center: ca,
-                start: sa,
-                end: ea,
-                counter_clockwise: ccwa,
-            },
-            CutEdgeCurve2D::Arc {
-                center: cb,
-                start: sb,
-                end: eb,
-                counter_clockwise: ccwb,
-            },
-        ) => {
-            ccwa == ccwb
-                && dist2(ca, cb) < DEDUP_TOL
-                && dist2(sa, sb) < DEDUP_TOL
-                && dist2(ea, eb) < DEDUP_TOL
-        }
+        (a @ C::Arc { .. }, b @ C::Arc { .. }) => arcs_match(a, b),
         _ => false,
     }
+}
+
+fn arcs_match(a: CutEdgeCurve2D, b: CutEdgeCurve2D) -> bool {
+    let (Some(a), Some(b)) = (as_arc(a), as_arc(b)) else {
+        return false;
+    };
+    arcs_close(a, b)
+}
+
+type Arc2DParams = ([f64; 2], [f64; 2], [f64; 2], bool);
+
+fn as_arc(c: CutEdgeCurve2D) -> Option<Arc2DParams> {
+    match c {
+        CutEdgeCurve2D::Arc {
+            center,
+            start,
+            end,
+            counter_clockwise,
+        } => Some((center, start, end, counter_clockwise)),
+        _ => None,
+    }
+}
+
+fn lines_close((a0, a1): ([f64; 2], [f64; 2]), (b0, b1): ([f64; 2], [f64; 2])) -> bool {
+    (dist2(a0, b0) < DEDUP_TOL && dist2(a1, b1) < DEDUP_TOL)
+        || (dist2(a0, b1) < DEDUP_TOL && dist2(a1, b0) < DEDUP_TOL)
+}
+
+fn arcs_close(
+    (ca, sa, ea, ccwa): ([f64; 2], [f64; 2], [f64; 2], bool),
+    (cb, sb, eb, ccwb): ([f64; 2], [f64; 2], [f64; 2], bool),
+) -> bool {
+    ccwa == ccwb
+        && dist2(ca, cb) < DEDUP_TOL
+        && dist2(sa, sb) < DEDUP_TOL
+        && dist2(ea, eb) < DEDUP_TOL
 }
 
 fn curve_sort_key(c: CutEdgeCurve2D) -> (u8, i64, i64, i64, i64) {

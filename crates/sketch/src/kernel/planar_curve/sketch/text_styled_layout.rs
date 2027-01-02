@@ -79,24 +79,36 @@ fn styled_lines(style: &SketchTextStyle) -> Vec<Vec<Piece<'_>>> {
     let mut from = 0;
     let content = style.content.as_str();
     for (position, (at, character)) in (0..).zip(content.char_indices()) {
-        let end = at + character.len_utf8();
         if character == '\n' {
             lines.push(Vec::new());
             continue;
         }
-        let run = run_at(runs, position);
-        let line = lines.last_mut();
-        let Some(line) = line else { continue };
-        match line.last_mut() {
-            Some(piece) if piece.run == run => piece.text = &content[from..end],
-            _ => {
-                from = at;
-                let text = &content[at..end];
-                line.push(Piece { text, run });
-            }
+        let end = at + character.len_utf8();
+        if let Some(line) = lines.last_mut() {
+            append_styled_char(line, content, &mut from, at, end, run_at(runs, position));
         }
     }
     lines
+}
+
+fn append_styled_char<'a>(
+    line: &mut Vec<Piece<'a>>,
+    content: &'a str,
+    from: &mut usize,
+    at: usize,
+    end: usize,
+    run: SketchTextRun,
+) {
+    match line.last_mut() {
+        Some(piece) if piece.run == run => piece.text = &content[*from..end],
+        _ => {
+            *from = at;
+            line.push(Piece {
+                text: &content[at..end],
+                run,
+            });
+        }
+    }
 }
 
 /// The style at a position, without the range and the color, which do not change the layout.

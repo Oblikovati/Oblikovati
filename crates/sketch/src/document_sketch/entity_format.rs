@@ -9,7 +9,15 @@ impl DocumentSketches {
         !self.hide_format_display
     }
 
-    /// Update Show Format visibility inside document history so Undo/Redo restores it.
+    /// Show or hide the formats in the next picture. A file does not keep the switch, thus an opened
+    /// document shows its formats. The edit that calls this makes the undo step (#4430).
+    ///
+    /// # Example
+    /// ```
+    /// let mut sketches = oblikovati_sketch::DocumentSketches::default();
+    /// sketches.set_show_format(false);
+    /// assert!(!sketches.show_format());
+    /// ```
     pub fn set_show_format(&mut self, show: bool) {
         self.hide_format_display = !show;
     }

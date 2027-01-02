@@ -4,7 +4,7 @@ mod panel;
 mod wire_add;
 
 use crate::{
-    feature::sketch_rib::{RibDirection, RibThickenSide},
+    feature::sketch_rib::{RibDirection, RibThickenSide, RibThicknessPlane},
     features::{
         arg_edit::{ScalarArg, edit_with_args, scalar_list},
         spec::{FEATURE_WIRE, PartSliceMeta, prelude::*},
@@ -53,37 +53,68 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
     panel_request,
+    selects_result: false,
 };
+
+fn rib_direction_label(dir: RibDirection) -> &'static str {
+    match dir {
+        RibDirection::ParallelToSketchPlane => "ParallelToSketchPlane",
+        RibDirection::NormalToSketchPlane => "NormalToSketchPlane",
+    }
+}
+
+fn rib_side_label(side: RibThickenSide) -> &'static str {
+    match side {
+        RibThickenSide::Symmetric => "Symmetric",
+        RibThickenSide::Side1 => "Side1",
+        RibThickenSide::Side2 => "Side2",
+    }
+}
 
 fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::SketchRib(rib) = def else {
         return InitialPanelValues::new();
     };
-    let sketch = rib.sketch().0;
-    let curves = rib.profile_curves().iter();
-    let curves = curves.map(|curve| format!("sketch:{sketch}/entity/{}", curve.0));
-    let direction = match rib.direction() {
-        RibDirection::ParallelToSketchPlane => "ParallelToSketchPlane",
-        RibDirection::NormalToSketchPlane => "NormalToSketchPlane",
-    };
-    let side = match rib.thicken_side() {
-        RibThickenSide::Symmetric => "Symmetric",
-        RibThickenSide::Side1 => "Side1",
-        RibThickenSide::Side2 => "Side2",
-    };
+    let mut values = rib_panel_values(rib, doc);
+    if let Some(d) = rib.depth() {
+        values.insert("depth".to_owned(), length_value(&d, doc));
+    }
+    values
+}
+
+fn rib_thickness_plane_label(plane: RibThicknessPlane) -> &'static str {
+    match plane {
+        RibThicknessPlane::AtTop => "At Top",
+        RibThicknessPlane::AtRoot => "At Root",
+    }
+}
+
+fn rib_panel_values(
+    rib: &crate::feature::sketch_rib::SketchRibDefinition,
+    doc: &PartDocument,
+) -> InitialPanelValues {
     let extent = if rib.to_next() { "ToNext" } else { "Distance" };
-    let mut values = panel_map([
-        ("profile", sel_val(curves.collect())),
+    let dir = rib_direction_label(rib.direction());
+    let plane = rib_thickness_plane_label(rib.thickness_plane());
+    panel_map([
+        ("profile", sel_val(rib_curve_tags(rib))),
         ("thickness", length_value(&rib.thickness(), doc)),
-        ("side", choice_value(side)),
-        ("direction", choice_value(direction)),
+        ("side", choice_value(rib_side_label(rib.thicken_side()))),
+        ("direction", choice_value(dir)),
         ("flip", PanelValue::Toggle(rib.flip_direction())),
         ("extent", choice_value(extent)),
         ("extend_profile", PanelValue::Toggle(rib.extend_profile())),
-    ]);
-    let depth = rib.depth().map(|depth| length_value(&depth, doc));
-    values.extend(depth.map(|depth| ("depth".to_owned(), depth)));
-    values
+        ("thickness_plane", choice_value(plane)),
+        ("draft", angle_value(&rib.draft(), doc)),
+    ])
+}
+
+fn rib_curve_tags(rib: &crate::feature::sketch_rib::SketchRibDefinition) -> Vec<String> {
+    let sketch = rib.sketch().0;
+    rib.profile_curves()
+        .iter()
+        .map(|c| format!("sketch:{sketch}/entity/{}", c.0))
+        .collect()
 }
 
 fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {

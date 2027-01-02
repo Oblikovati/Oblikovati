@@ -5,6 +5,7 @@ mod app;
 mod archguard;
 mod archive;
 mod bdd;
+mod bdd_crates;
 mod bootstrap;
 mod cargo_tree;
 mod channel;
@@ -113,25 +114,20 @@ fn dev_and_gate_task(arguments: &[&str], root: &Path, runner: &dyn Runner) -> Bu
     }
 }
 
-fn scenario_and_local_task(
-    arguments: &[&str],
-    root: &Path,
-    runner: &dyn Runner,
-) -> BuildResult<()> {
-    match arguments {
+fn scenario_and_local_task(args: &[&str], root: &Path, runner: &dyn Runner) -> BuildResult<()> {
+    match args {
         ["gate-shard", out] => gate_shards::gate_shard(root, runner, Path::new(out)),
+        ["gate-bdd-shard"] => gate_shards::gate_bdd_shard(root, runner),
         ["gate-merge", dir] => gate_shards::gate_merge(root, runner, Path::new(dir)),
         ["scenarios", path] => scenarios::print_inventory(Path::new(path)),
         ["scenario-ledger", p, r] => scenarios::print_ledger(Path::new(p), r, runner),
-        ["scenario-checks", path] => {
-            scenarios::print_checks(Path::new(path), &root.join("crates/bdd"))
-        }
+        ["scenario-checks", p] => scenarios::print_checks(Path::new(p), root),
         ["scenario-local-ledger", path] => scenarios::print_local_ledger(Path::new(path)),
         ["native-validation", d, e] => {
             native_validation::prepare(root, runner, Path::new(d), Path::new(e))
         }
         [task] if is_local_task(task) => local_task(task, root, runner),
-        _ => release_task(arguments, root, runner),
+        _ => release_task(args, root, runner),
     }
 }
 
@@ -247,13 +243,7 @@ fn print_version(root: &Path, runner: &dyn Runner, channel: &str) -> BuildResult
 }
 
 fn ci_native(root: &Path, runner: &dyn Runner, target: &str) -> BuildResult<()> {
-    if matches!(
-        target,
-        "aarch64-pc-windows-msvc" | "x86_64-apple-darwin" | "aarch64-unknown-linux-gnu"
-    ) {
-        quality::run(root, runner, "lint")?;
-        return quality::run(root, runner, "build");
-    }
+    platform::platform(target)?;
     run_native_sequence(root, runner, true)
 }
 

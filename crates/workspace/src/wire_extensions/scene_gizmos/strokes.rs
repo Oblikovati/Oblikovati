@@ -10,7 +10,10 @@ use super::{
     },
 };
 use crate::client_graphics::GraphicsColors;
-use oblikovati_api::{types::TriadSegment, wire::ManipulatorHandleSpec};
+use oblikovati_api::{
+    types::{Matrix, TriadSegment},
+    wire::ManipulatorHandleSpec,
+};
 use oblikovati_foundation::Vec3;
 
 /// A line through model points, its color, and a name at its first point.
@@ -70,22 +73,31 @@ impl SceneGizmosState {
         }
         let delta = self.moved(|grip| matches!(grip, Grip::Triad(_)));
         let length = AXIS_PIXELS * pixel(coordinates(&self.triad.position));
-        let segments = (1..=9).map(TriadSegment);
-        let shown = segments.filter(|segment| self.allows(*segment));
-        let strokes = shown.map(|segment| {
-            let (mut points, axis) = self.segment_points(segment, length);
-            if let Some(delta) = delta {
-                points
-                    .iter_mut()
-                    .for_each(|at| *at = moved_point(delta, *at));
-            }
-            let color = match self.is_lit(&Grip::Triad(segment)) {
-                true => LIT_COLOR,
-                false => AXIS_COLORS[axis],
-            };
-            (points, color, String::new())
-        });
-        strokes.collect()
+        (1..=9)
+            .map(TriadSegment)
+            .filter(|segment| self.allows(*segment))
+            .map(|segment| self.triad_segment_stroke(segment, length, delta))
+            .collect()
+    }
+
+    fn triad_segment_stroke(
+        &self,
+        segment: TriadSegment,
+        length: f64,
+        delta: Option<&Matrix>,
+    ) -> GizmoStroke {
+        let (mut points, axis) = self.segment_points(segment, length);
+        if let Some(delta) = delta {
+            points
+                .iter_mut()
+                .for_each(|at| *at = moved_point(delta, *at));
+        }
+        let color = if self.is_lit(&Grip::Triad(segment)) {
+            LIT_COLOR
+        } else {
+            AXIS_COLORS[axis]
+        };
+        (points, color, String::new())
     }
 
     fn segment_points(&self, segment: TriadSegment, length: f64) -> (Vec<[f64; 3]>, usize) {
@@ -119,14 +131,30 @@ impl SceneGizmosState {
             group: group.clone(),
             handle: handle.id.clone(),
         };
-        let own = coordinates(&handle.position);
-        let delta = self.moved(|one| *one == grip);
-        let at = delta.map_or(own, |delta| moved_point(delta, own));
-        let role = colors.role(&handle.color_role).unwrap_or(HANDLE_COLOR);
-        let color = if self.is_lit(&grip) { LIT_COLOR } else { role };
+        let at = self.handle_point(&grip, handle);
+        let color = self.handle_color(&grip, handle, colors);
         let arms = cross(at, radius_of(handle) * pixel(at));
         strokes.extend(arms.map(|arm| (arm, color, String::new())));
         let line = direction_line(handle, at, DIRECTION_PIXELS * pixel(at));
         strokes.push((line, color, handle.label.clone()));
+    }
+
+    fn handle_point(&self, grip: &Grip, handle: &ManipulatorHandleSpec) -> [f64; 3] {
+        let own = coordinates(&handle.position);
+        self.moved(|one| *one == *grip)
+            .map_or(own, |delta| moved_point(delta, own))
+    }
+
+    fn handle_color(
+        &self,
+        grip: &Grip,
+        handle: &ManipulatorHandleSpec,
+        colors: &dyn GraphicsColors,
+    ) -> [f32; 4] {
+        if self.is_lit(grip) {
+            LIT_COLOR
+        } else {
+            colors.role(&handle.color_role).unwrap_or(HANDLE_COLOR)
+        }
     }
 }

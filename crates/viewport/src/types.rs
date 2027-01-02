@@ -1,4 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
+use std::collections::BTreeSet;
+
 #[derive(Clone, Copy, Debug)]
 pub struct ViewportOptions {
     pub validation: bool,
@@ -24,6 +26,8 @@ pub struct ViewportTriangle {
 #[derive(Clone, Debug, PartialEq)]
 pub struct ViewportScene {
     pub background: [f64; 3],
+    /// Faces of the last valid shape of a feature that does not build now. Their edges are dotted.
+    pub dotted_faces: BTreeSet<usize>,
     pub triangles: Vec<ViewportTriangle>,
 }
 impl ViewportScene {
@@ -95,6 +99,8 @@ pub struct ViewportCamera {
     pub far: f64,
     /// Draw with depth foreshortening; `scale` stays the view's height at the target.
     pub perspective: bool,
+    /// How many times larger the vertical direction of the window is than the horizontal one.
+    pub stretch: f64,
 }
 impl Default for ViewportCamera {
     fn default() -> Self {
@@ -106,6 +112,7 @@ impl Default for ViewportCamera {
             near: 1.,
             far: 100.,
             perspective: false,
+            stretch: 1.,
         }
     }
 }
@@ -125,38 +132,32 @@ impl ViewportCamera {
         2. * (self.scale / 2. / distance).atan().to_degrees()
     }
     pub(crate) fn validate(&self) -> Result<(), String> {
+        if !self.stretch.is_normal() || self.stretch < 0. {
+            return Err(format!(
+                "viewport camera {self:?}: expected a positive finite stretch"
+            ));
+        }
         validate_part_camera(&self.part_view_camera())
             .map_err(|cause| format!("viewport camera {self:?}: {cause}"))
     }
     /// Copy the complete viewport into a part view; example: `camera.part_view_camera()`.
     pub fn part_view_camera(&self) -> oblikovati_api::types::PartDesignViewCamera {
-        use oblikovati_api::types::{
-            ORTHOGRAPHIC_PROJECTION, PERSPECTIVE_PROJECTION, Point, Vector,
+        use oblikovati_api::types as api;
+        let point = |[x, y, z]: [f64; 3]| api::Point { x, y, z };
+        let [x, y, z] = self.up;
+        let projection = if self.perspective {
+            api::PERSPECTIVE_PROJECTION
+        } else {
+            api::ORTHOGRAPHIC_PROJECTION
         };
-        oblikovati_api::types::PartDesignViewCamera {
-            eye: Point {
-                x: self.eye[0],
-                y: self.eye[1],
-                z: self.eye[2],
-            },
-            target: Point {
-                x: self.target[0],
-                y: self.target[1],
-                z: self.target[2],
-            },
-            up: Vector {
-                x: self.up[0],
-                y: self.up[1],
-                z: self.up[2],
-            },
+        api::PartDesignViewCamera {
+            eye: point(self.eye),
+            target: point(self.target),
+            up: api::Vector { x, y, z },
             scale: self.scale,
             near: self.near,
             far: self.far,
-            projection: if self.perspective {
-                PERSPECTIVE_PROJECTION
-            } else {
-                ORTHOGRAPHIC_PROJECTION
-            },
+            projection,
         }
     }
     /// Restore an authored part view; example: `ViewportCamera::from_part_view_camera(&saved)?`.
@@ -172,6 +173,7 @@ impl ViewportCamera {
             near: camera.near,
             far: camera.far,
             perspective: camera.projection == oblikovati_api::types::PERSPECTIVE_PROJECTION,
+            ..Self::default()
         })
     }
 }
@@ -207,13 +209,9 @@ fn valid_camera_vectors(camera: &oblikovati_api::types::PartDesignViewCamera) ->
         return false;
     }
     let dir = [target[0] - eye[0], target[1] - eye[1], target[2] - eye[2]];
-    let dir_sq: f64 = dir.iter().map(|v| v * v).sum();
-    let up_sq: f64 = up.iter().map(|v| v * v).sum();
-    if !dir_sq.is_finite() || dir_sq == 0. || !up_sq.is_finite() || up_sq == 0. {
+    let (Some(d), Some(u)) = (normalize_nonzero(dir), normalize_nonzero(up)) else {
         return false;
-    }
-    let d = dir.map(|v| v / dir_sq.sqrt());
-    let u = up.map(|v| v / up_sq.sqrt());
+    };
     let cross = [
         d[1] * u[2] - d[2] * u[1],
         d[2] * u[0] - d[0] * u[2],
@@ -221,6 +219,11 @@ fn valid_camera_vectors(camera: &oblikovati_api::types::PartDesignViewCamera) ->
     ];
     let mag: f64 = cross.iter().map(|v| v * v).sum();
     mag.is_finite() && mag != 0.
+}
+
+fn normalize_nonzero(vec: [f64; 3]) -> Option<[f64; 3]> {
+    let sq: f64 = vec.iter().map(|v| v * v).sum();
+    (sq.is_finite() && sq != 0.).then(|| vec.map(|v| v / sq.sqrt()))
 }
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub struct ViewportCapture {

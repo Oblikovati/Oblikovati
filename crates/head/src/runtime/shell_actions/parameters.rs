@@ -5,17 +5,14 @@ use super::unavailable;
 use crate::runtime::DesktopRuntime;
 use oblikovati_api::{
     types::USER_PARAM,
-    wire::{
-        DerivedParameterTableAddArgs, DerivedParameterTableDeleteArgs,
-        METHOD_PARAMETERS_DERIVED_TABLES_ADD, METHOD_PARAMETERS_DERIVED_TABLES_DELETE,
-    },
+    wire::{DerivedParameterTableDeleteArgs, METHOD_PARAMETERS_DERIVED_TABLES_DELETE},
 };
 use oblikovati_gui::{
     GuiParameterAction, GuiParameterCreation, GuiParameterGroupAction, GuiParameterInitialValue,
-    GuiParameterLinkEdit, GuiParameterRowOperation, GuiParameterTextEdit, GuiParameterTextField,
-    GuiParameterToggleField,
+    GuiParameterRowOperation, GuiParameterTextEdit, GuiParameterTextField, GuiParameterToggleField,
+    GuiParameterValueType, GuiParameterWindowTool,
 };
-use oblikovati_workspace::{DocumentFiles, ParameterLinkSource, ParameterSheet};
+use oblikovati_workspace::{DocumentFiles, ParameterSheet};
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(in crate::runtime) fn handle_parameter_action(&mut self, action: &GuiParameterAction) {
@@ -28,71 +25,46 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn run_parameter_action(&mut self, action: &GuiParameterAction) -> Result<(), String> {
         self.require_active(action_document(action))?;
-        if let GuiParameterAction::ExportXml {
-            filename, key_only, ..
-        } = action
-        {
-            return self.export_parameters(filename, *key_only);
+        match action {
+            GuiParameterAction::ExportXml {
+                filename, key_only, ..
+            } => self.export_parameters(filename, *key_only),
+            GuiParameterAction::ImportXml { filename, .. } => self.import_parameters(filename),
+            GuiParameterAction::DeleteLinkedTable { table, .. } => {
+                let args = DerivedParameterTableDeleteArgs { id: *table };
+                self.run_wire_change(METHOD_PARAMETERS_DERIVED_TABLES_DELETE, &args)
+            }
+            _ => self.run_window_action(action),
         }
-        if let GuiParameterAction::DeleteLinkedTable { table, .. } = action {
-            let args = DerivedParameterTableDeleteArgs { id: *table };
-            return self.run_wire_change(METHOD_PARAMETERS_DERIVED_TABLES_DELETE, &args);
+    }
+
+    /// The actions that are no change of one parameter, and then the changes.
+    fn run_window_action(&mut self, action: &GuiParameterAction) -> Result<(), String> {
+        match action {
+            GuiParameterAction::Link(edit) => self.link_parameters(edit),
+            GuiParameterAction::Window { tool, .. } => match tool {
+                GuiParameterWindowTool::BrowseLinkSource => self.browse_link_source(),
+                GuiParameterWindowTool::ImmediateUpdate(is_on) => {
+                    self.select_immediate_update(*is_on)
+                }
+            },
+            _ => self.edit_parameter_sheet(action),
         }
-        if let GuiParameterAction::Link(edit) = action {
-            return self.link_parameters(edit);
-        }
+    }
+
+    fn select_immediate_update(&mut self, is_immediate: bool) -> Result<(), String> {
+        self.workspace.set_immediate_update(is_immediate);
+        // The rows have the switch, and it is no change of the document.
+        self.frame.parameter_rows_key = None;
+        self.sync_display_from_workspace().map(|_| ())
+    }
+
+    fn edit_parameter_sheet(&mut self, action: &GuiParameterAction) -> Result<(), String> {
         let label = action_label(action);
         self.workspace
             .edit_parameters(label, |sheet, last_id| apply(sheet, last_id, action))?;
         self.sync_display_from_workspace().map(|_| ())
     }
-
-    /// The picker has identities of the source; a table stores the names.
-    fn link_parameters(&mut self, edit: &GuiParameterLinkEdit) -> Result<(), String> {
-        edit.validate()?;
-        let sources = self.workspace.parameter_link_sources();
-        let source = sources
-            .into_iter()
-            .find(|source| source.document == edit.source_document);
-        let source = source.ok_or_else(|| {
-            format!(
-                "link parameters of document {}: expected an open document with user parameters",
-                edit.source_document
-            )
-        })?;
-        let args = DerivedParameterTableAddArgs {
-            linked: Some(linked_names(&source, &edit.linked)?),
-            source_document: source.reference,
-        };
-        self.run_wire_change(METHOD_PARAMETERS_DERIVED_TABLES_ADD, &args)
-    }
-
-    /// Write the parameters as XML. A relative name is in the folder of the document.
-    fn export_parameters(&self, filename: &str, key_only: bool) -> Result<(), String> {
-        let document = self.workspace.active_document();
-        let Some(sheet) = document.and_then(|document| document.parameters()) else {
-            return Err("parameter export: expected a document that owns parameters".into());
-        };
-        let folder = document
-            .and_then(|document| document.path())
-            .and_then(|path| path.parent());
-        let target = folder.map_or_else(|| filename.into(), |folder| folder.join(filename));
-        std::fs::write(&target, parameters_xml(sheet, key_only)?)
-            .map_err(|cause| format!("export parameters to {target:?}: {cause}"))
-    }
-}
-
-fn linked_names(source: &ParameterLinkSource, linked: &[u64]) -> Result<Vec<String>, String> {
-    let name = |id: &u64| {
-        let found = source.parameters.iter().find(|(known, _)| known == id);
-        found.map(|(_, name)| name.clone()).ok_or_else(|| {
-            format!(
-                "linked parameter {id}: expected a numeric user parameter of {}",
-                source.display_name
-            )
-        })
-    };
-    linked.iter().map(name).collect()
 }
 
 fn action_document(action: &GuiParameterAction) -> u64 {
@@ -104,7 +76,12 @@ fn action_document(action: &GuiParameterAction) -> u64 {
         GuiParameterAction::Choices(edit) => edit.target.document,
         GuiParameterAction::Tolerance(edit) => edit.target.document,
         GuiParameterAction::Group(edit) => edit.target.document,
+        GuiParameterAction::PropertyFormat(edit) => edit.target.document,
         GuiParameterAction::DeleteLinkedTable { document, .. }
+        | GuiParameterAction::Window { document, .. }
+        | GuiParameterAction::ImportXml { document, .. }
+        | GuiParameterAction::PurgeUnused { document, .. }
+        | GuiParameterAction::SetAllValues { document, .. }
         | GuiParameterAction::Row { document, .. }
         | GuiParameterAction::Toggle { document, .. }
         | GuiParameterAction::ExportXml { document, .. } => *document,
@@ -115,6 +92,7 @@ fn action_label(action: &GuiParameterAction) -> &'static str {
     match action {
         GuiParameterAction::Add(_) => "Add Parameter",
         GuiParameterAction::GroupManagement(_) => "Edit Parameter Group",
+        GuiParameterAction::PurgeUnused { .. } => "Purge Unused Parameters",
         GuiParameterAction::Row { operation, .. } => match operation {
             GuiParameterRowOperation::CopyToUser => "Copy Parameter",
             GuiParameterRowOperation::Delete => "Delete Parameter",
@@ -132,48 +110,90 @@ fn apply(
     last_id: &mut u64,
     action: &GuiParameterAction,
 ) -> Result<(), String> {
+    use GuiParameterAction as A;
     match action {
-        GuiParameterAction::GroupManagement(edit) => manage_group(sheet, edit),
-        GuiParameterAction::Add(creation) => add(sheet, next_id(last_id), creation),
-        GuiParameterAction::Row {
+        A::GroupManagement(edit) => manage_group(sheet, edit),
+        A::Add(creation) => add(sheet, next_id(last_id), creation),
+        A::Row {
             parameter,
             operation,
             ..
         } => change_row(sheet, last_id, *parameter, *operation),
-        GuiParameterAction::Text(edit) => change_text(sheet, edit),
-        GuiParameterAction::Toggle {
+        A::Text(edit) => change_text(sheet, edit),
+        other => apply_extended(sheet, other),
+    }
+}
+
+fn apply_extended(sheet: &mut ParameterSheet, action: &GuiParameterAction) -> Result<(), String> {
+    use GuiParameterAction as A;
+    match action {
+        A::Toggle {
             parameter,
             field,
             value,
             ..
         } => toggle(sheet, *parameter, *field, *value),
-        GuiParameterAction::Choices(edit) => {
-            edit.validate()?;
-            let id = edit.target.parameter;
-            let expressions = edit.choices.expressions.clone().unwrap_or_default();
-            sheet
-                .set_expression_list(id, expressions, edit.choices.allow_custom_values)
-                .and_then(|()| sheet.set_custom_order(id, edit.choices.custom_order))
-                .map_err(|cause| cause.to_string())
-        }
-        GuiParameterAction::Tolerance(edit) => {
-            edit.validate()?;
-            let band = edit.tolerance.clone();
-            sheet
-                .edit_tolerance(edit.target.parameter, band, edit.selection, edit.precision)
-                .map_err(|cause| cause.to_string())
-        }
-        GuiParameterAction::Group(edit) => {
-            edit.validate()?;
-            join_group(sheet, edit.target.parameter, &edit.key.0)
-        }
-        GuiParameterAction::DeleteLinkedTable { table, .. } => sheet
-            .delete_derived_table(*table)
-            .map_err(|cause| cause.to_string()),
-        GuiParameterAction::Link(_) | GuiParameterAction::ExportXml { .. } => {
-            Err(unavailable(action))
-        }
+        A::Choices(edit) => apply_choices(sheet, edit),
+        A::Tolerance(edit) => apply_tolerance(sheet, edit),
+        A::Group(edit) => apply_group_join(sheet, edit),
+        other => apply_window_tool(sheet, other),
     }
+}
+
+fn apply_window_tool(
+    sheet: &mut ParameterSheet,
+    action: &GuiParameterAction,
+) -> Result<(), String> {
+    use GuiParameterAction as A;
+    match action {
+        A::PurgeUnused { parameters, .. } => parameters
+            .iter()
+            .try_for_each(|id| sheet.delete_unused(*id)),
+        A::SetAllValues { selection, .. } => sheet
+            .set_all_model_value_type(*selection)
+            .map(|_| ())
+            .map_err(|cause| cause.to_string()),
+        A::PropertyFormat(edit) => sheet
+            .edit_property_format(edit.target.parameter, edit.format.clone())
+            .map_err(|cause| cause.0),
+        _ => Err(unavailable(action)),
+    }
+}
+
+fn apply_group_join(
+    sheet: &mut ParameterSheet,
+    edit: &oblikovati_gui::GuiParameterGroupEdit,
+) -> Result<(), String> {
+    edit.validate()?;
+    join_group(sheet, edit.target.parameter, &edit.key.0)
+}
+
+fn apply_choices(
+    sheet: &mut ParameterSheet,
+    edit: &oblikovati_gui::GuiParameterChoiceEdit,
+) -> Result<(), String> {
+    edit.validate()?;
+    let id = edit.target.parameter;
+    let expressions = edit.choices.expressions.clone().unwrap_or_default();
+    sheet
+        .set_expression_list(id, expressions, edit.choices.allow_custom_values)
+        .and_then(|()| sheet.set_custom_order(id, edit.choices.custom_order))
+        .map_err(|cause| cause.to_string())
+}
+
+fn apply_tolerance(
+    sheet: &mut ParameterSheet,
+    edit: &oblikovati_gui::GuiParameterToleranceEdit,
+) -> Result<(), String> {
+    edit.validate()?;
+    sheet
+        .edit_tolerance(
+            edit.target.parameter,
+            edit.tolerance.clone(),
+            edit.selection,
+            edit.precision,
+        )
+        .map_err(|cause| cause.to_string())
 }
 
 fn next_id(last_id: &mut u64) -> u64 {
@@ -182,10 +202,21 @@ fn next_id(last_id: &mut u64) -> u64 {
 }
 
 fn add(sheet: &mut ParameterSheet, id: u64, creation: &GuiParameterCreation) -> Result<(), String> {
+    sheet.edit_healthy(|sheet| insert_value(sheet, id, creation))
+}
+
+fn insert_value(
+    sheet: &mut ParameterSheet,
+    id: u64,
+    creation: &GuiParameterCreation,
+) -> Result<(), String> {
     let name = &creation.name;
     match &creation.value {
         GuiParameterInitialValue::Numeric(source) => {
             sheet.insert_expression(id, name, USER_PARAM, source)
+        }
+        GuiParameterInitialValue::Quantity { source, dimension } => {
+            return sheet.insert_quantity(id, name, source, *dimension);
         }
         GuiParameterInitialValue::Text(text) => sheet.insert_text(id, name, text),
         GuiParameterInitialValue::Boolean(value) => sheet.insert_boolean(id, name, *value),
@@ -197,29 +228,40 @@ fn change_row(
     sheet: &mut ParameterSheet,
     last_id: &mut u64,
     id: u64,
-    operation: GuiParameterRowOperation,
+    op: GuiParameterRowOperation,
 ) -> Result<(), String> {
-    match operation {
+    match op {
         GuiParameterRowOperation::CopyToUser => sheet.copy_to_user(id, next_id(last_id)),
-        GuiParameterRowOperation::Delete => sheet.remove(id),
+        GuiParameterRowOperation::Delete => return sheet.delete_unused(id),
+        GuiParameterRowOperation::ChangeType(target) => return change_type(sheet, id, target),
         GuiParameterRowOperation::RemoveFromGroups => sheet.remove_from_all_groups(id),
         GuiParameterRowOperation::ClearValueList => sheet.clear_expression_list(id),
-        GuiParameterRowOperation::AddToGroup
-        | GuiParameterRowOperation::EditTolerance
-        | GuiParameterRowOperation::EditValueList => {
+        _ => {
             return Err(format!(
-                "parameter {id} operation {operation:?}: expected the editor to open its own dialog"
+                "parameter {id} operation {op:?}: expected the editor to open its own dialog"
             ));
         }
     }
     .map_err(|cause| cause.to_string())
 }
 
+fn change_type(
+    sheet: &mut ParameterSheet,
+    id: u64,
+    target: GuiParameterValueType,
+) -> Result<(), String> {
+    match target {
+        GuiParameterValueType::Numeric(dimension) => sheet.change_to_number(id, dimension),
+        GuiParameterValueType::Text => sheet.change_to_text(id),
+        GuiParameterValueType::Boolean => sheet.change_to_boolean(id),
+    }
+}
+
 fn change_text(sheet: &mut ParameterSheet, edit: &GuiParameterTextEdit) -> Result<(), String> {
     let id = edit.target.parameter;
     match edit.target.field {
         GuiParameterTextField::Name => sheet.rename(id, &edit.value),
-        GuiParameterTextField::Equation => sheet.set_source(id, &edit.value),
+        GuiParameterTextField::Equation => return sheet.edit_source(id, &edit.value),
         GuiParameterTextField::Comment => {
             sheet.edit_annotations(id, |notes| notes.comment.clone_from(&edit.value))
         }
@@ -251,52 +293,44 @@ fn join_group(sheet: &mut ParameterSheet, id: u64, key: &str) -> Result<(), Stri
 }
 
 fn manage_group(sheet: &mut ParameterSheet, edit: &GuiParameterGroupAction) -> Result<(), String> {
+    use GuiParameterGroupAction as G;
     edit.validate()?;
     match edit {
-        GuiParameterGroupAction::Create {
-            internal_name,
-            display_name,
-            client_id,
+        G::Create {
+            internal_name: n,
+            display_name: d,
+            client_id: c,
             ..
-        } => sheet
-            .add_group(internal_name, display_name, client_id)
-            .map(|_| ()),
-        GuiParameterGroupAction::Rename {
-            internal_name,
-            display_name,
+        } => sheet.add_group(n, d, c).map(|_| ()),
+        G::Rename {
+            internal_name: n,
+            display_name: d,
             ..
-        } => sheet.set_group_display_name(internal_name, display_name),
-        GuiParameterGroupAction::Delete {
-            internal_name,
-            delete_parameters,
-            ..
-        } => sheet.delete_group(internal_name, *delete_parameters),
-        GuiParameterGroupAction::RemoveMember {
-            internal_name,
-            parameter,
-            ..
-        } => sheet.remove_from_group(*parameter, internal_name),
+        } => sheet.set_group_display_name(n, d),
+        other => return remove_from_or_delete_group(sheet, other),
     }
     .map_err(|cause| cause.to_string())
 }
 
-fn parameters_xml(sheet: &ParameterSheet, key_only: bool) -> Result<String, String> {
-    let mut xml = String::from("<?xml version=\"1.0\" encoding=\"UTF-8\"?>\n<parameters>\n");
-    for id in sheet.ids() {
-        let detail = sheet.detail(*id).map_err(|cause| cause.0)?;
-        if key_only && !detail.is_key {
-            continue;
-        }
-        let info = &detail.parameter_info;
-        xml.push_str(&format!(
-            "  <parameter name=\"{}\" kind=\"{}\" expression=\"{}\"/>\n",
-            escaped(&info.name),
-            escaped(&info.kind),
-            escaped(&info.expression),
-        ));
+fn remove_from_or_delete_group(
+    sheet: &mut ParameterSheet,
+    edit: &GuiParameterGroupAction,
+) -> Result<(), String> {
+    use GuiParameterGroupAction as G;
+    match edit {
+        G::Delete {
+            internal_name: n,
+            delete_parameters: del,
+            ..
+        } => sheet.delete_group(n, *del),
+        G::RemoveMember {
+            internal_name: n,
+            parameter: p,
+            ..
+        } => sheet.remove_from_group(*p, n),
+        _ => return Ok(()),
     }
-    xml.push_str("</parameters>\n");
-    Ok(xml)
+    .map_err(|cause| cause.to_string())
 }
 
 /// The text of an XML element or attribute; example: `escaped("a<b")` is `"a&lt;b"`.

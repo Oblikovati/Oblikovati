@@ -59,16 +59,7 @@ impl AddInPanels {
         specs: AddInPanelSpecs,
         registry: &mut DockRegistry,
     ) -> Result<(), String> {
-        let shown = |id: &str| specs.windows.iter().any(|window| window.id == id);
-        self.windows.retain(|id, _| shown(id));
-        for spec in &specs.windows {
-            if let Some(window) = self.windows.get(&spec.id) {
-                window.set_title(spec)?;
-                continue;
-            }
-            let window = AddInWindow::registered(spec, registry)?;
-            self.windows.insert(spec.id.clone(), window);
-        }
+        self.sync_windows(&specs, registry)?;
         let kept = |id: &String| specs.browser_panes.iter().any(|pane| pane.id == *id);
         self.panes.retain(|id, _| kept(id));
         if specs.layout != self.specs.layout {
@@ -77,6 +68,24 @@ impl AddInPanels {
         self.specs = specs;
         let open = draft_owners(&self.specs);
         self.drafts.keep_panels(|id| open.contains(id));
+        Ok(())
+    }
+
+    fn sync_windows(
+        &mut self,
+        specs: &AddInPanelSpecs,
+        registry: &mut DockRegistry,
+    ) -> Result<(), String> {
+        let shown = |id: &str| specs.windows.iter().any(|window| window.id == id);
+        self.windows.retain(|id, _| shown(id));
+        for spec in &specs.windows {
+            if let Some(window) = self.windows.get(&spec.id) {
+                window.set_title(spec)?;
+            } else {
+                let window = AddInWindow::registered(spec, registry)?;
+                self.windows.insert(spec.id.clone(), window);
+            }
+        }
         Ok(())
     }
 
@@ -103,10 +112,11 @@ impl AddInPanels {
         commands: Option<&CommandCatalog>,
         out: &mut Vec<DeclarativeGuiEvent>,
     ) {
+        let area = self.area;
         for spec in &self.specs.windows {
             if let Some(window) = self.windows.get(&spec.id) {
                 let focused = self.layout.focuses(&windows::window_title(spec));
-                window.draw(ui, (spec, focused), (commands, &mut self.drafts), out);
+                window.draw(ui, (spec, focused, area), (commands, &mut self.drafts), out);
             }
         }
         for panel in &self.specs.task_panels {

@@ -24,6 +24,7 @@ pub enum DrawingOverlayLayer {
 impl DrawingOverlayLayer {
     pub const ALL: [Self; 2] = [Self::AsOverlay, Self::AsParts];
 
+    /// Return the display label for this overlay layer mode.
     pub const fn label(self) -> &'static str {
         match self {
             Self::AsOverlay => "As Overlay",
@@ -180,16 +181,7 @@ impl DrawingDocument {
             normalized.name = next_overlay_name(&sheet.views);
         }
         normalized.validate()?;
-        if sheet.views[idx]
-            .overlays
-            .iter()
-            .any(|ov| ov.name == normalized.name)
-        {
-            return Err(DrawingError(format!(
-                "view {:?}: overlay {:?} already exists",
-                parent_view, normalized.name
-            )));
-        }
+        ensure_unique_overlay(&sheet.views[idx].overlays, parent_view, &normalized.name)?;
         let assigned = normalized.name.clone();
         sheet.views[idx].overlays.push(normalized);
         Ok(assigned)
@@ -220,19 +212,31 @@ impl DrawingDocument {
     ) -> Result<(), DrawingError> {
         let sheet = self.sheet_mut(sheet_index)?;
         let idx = view_index(sheet, parent_view)?;
-        let ov_idx = sheet.views[idx]
-            .overlays
+        let overlays = &mut sheet.views[idx].overlays;
+        let ov_idx = overlays
             .iter()
             .position(|ov| ov.name == overlay_name)
             .ok_or_else(|| {
                 DrawingError(format!(
-                    "view {:?}: overlay {:?} not found",
-                    parent_view, overlay_name
+                    "view {parent_view:?}: overlay {overlay_name:?} not found"
                 ))
             })?;
-        sheet.views[idx].overlays.remove(ov_idx);
+        overlays.remove(ov_idx);
         Ok(())
     }
+}
+
+fn ensure_unique_overlay(
+    overlays: &[DrawingOverlaySpec],
+    parent_view: &str,
+    name: &str,
+) -> Result<(), DrawingError> {
+    if overlays.iter().any(|ov| ov.name == name) {
+        return Err(DrawingError(format!(
+            "view {parent_view:?}: overlay {name:?} already exists"
+        )));
+    }
+    Ok(())
 }
 
 fn default_primary() -> String {

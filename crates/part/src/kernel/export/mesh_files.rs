@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! OBJ, PLY, and 3MF files from the triangles of an exchange document. The axes stay as in the
-//! model (Z up). The writers use memory, thus the browser has the same formats as the desktop.
+//! OBJ, PLY, 3MF, and glTF 2.0 files from the triangles of an exchange document. OBJ, PLY, and
+//! 3MF keep the model axes (Z up, mm); glTF 2.0 converts to meters and Y up per the specification.
+//! The writers use memory, thus the browser has the same formats as the desktop.
 use martensite_tkde3mf::rw_3mf::Rw3mfCafWriter;
+use martensite_tkdegltf::rw_gltf::RwGltfCafWriter;
 use martensite_tkdeobj::rw_obj::RwObjCafWriter;
 use martensite_tkdeply::rw_ply::RwPlyCafWriter;
 use martensite_tkernel::{
@@ -42,6 +44,16 @@ pub(super) fn encode_3mf(document: &Document) -> Result<Vec<u8>, String> {
     let progress = ProgressRange::default();
     let written = Rw3mfCafWriter::new().write_stream(&mut bytes, document, &information, &progress);
     require_triangles("3MF", written)?;
+    Ok(bytes)
+}
+
+pub(super) fn encode_gltf(document: &Document, binary: bool) -> Result<Vec<u8>, String> {
+    let mut bytes = Vec::new();
+    let information = IndexedDataMap::default();
+    let progress = ProgressRange::default();
+    let writer = RwGltfCafWriter::new(binary);
+    let written = writer.write_stream(&mut bytes, document, &information, &progress);
+    require_triangles(if binary { "GLB" } else { "glTF" }, written)?;
     Ok(bytes)
 }
 

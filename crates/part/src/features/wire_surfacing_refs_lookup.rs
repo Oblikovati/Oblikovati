@@ -10,12 +10,16 @@ use crate::{
         surfacing_feature::{SurfacingGeometryRef, resolve_curve_ref, sketch2d_curves},
     },
     features::wire_helpers::wire_err,
-    kernel::{NamedSolid, body_queries::hex_key},
+    kernel::{
+        NamedSolid,
+        body_queries::{decode_hex_key, hex_key},
+    },
     sketch::SketchPlane,
     surfacing::ContinuityOrder,
 };
 use oblikovati_api::wire::featureargs::SurfacingEntityRef;
 use oblikovati_foundation::{Dimension, DomainError};
+use std::collections::BTreeSet;
 
 use super::ResolvedCurveInput;
 
@@ -30,7 +34,7 @@ pub(super) fn feature_name(
         .map_err(|_| wire_err(label, format!("existing featureId {}", fid.0)))
 }
 
-pub(super) fn locate_surface_slot(
+pub(in crate::features) fn locate_surface_slot(
     doc: &PartDocument,
     evaluated: &EvaluatedPart,
     selector: &SurfacingEntityRef,
@@ -91,10 +95,7 @@ fn match_surface_solid(evaluated: &EvaluatedPart, solid: &NamedSolid, want: &str
     {
         return Some(0);
     }
-    let faces = solid.face_reference_keys(scope, guid).ok()?;
-    faces
-        .iter()
-        .position(|k| hex_key(k).eq_ignore_ascii_case(want))
+    place_of_key(&solid.face_reference_keys(scope, guid).ok()?, want)
 }
 
 pub(super) fn locate_curve_slot(
@@ -156,11 +157,19 @@ fn match_curve_solid(evaluated: &EvaluatedPart, solid: &NamedSolid, want: &str) 
     {
         return Some(0);
     }
-    let edges = solid.edge_reference_keys(scope, guid).ok()?;
-    edges
-        .iter()
-        .position(|k| hex_key(k).eq_ignore_ascii_case(want))
+    place_of_key(&solid.edge_reference_keys(scope, guid).ok()?, want)
 }
+
+/// The place of the key with the text `want`. A mesh has a face for each triangle, thus the search
+/// compares bytes and makes no text of each key (#4405).
+fn place_of_key(keys: &[Vec<u8>], want: &str) -> Option<usize> {
+    let want = decode_hex_key(want).ok()?;
+    keys.iter().position(|key| *key == want)
+}
+
+#[cfg(test)]
+#[path = "wire_surfacing_refs_lookup_tests.rs"]
+mod tests;
 
 pub(crate) fn resolve_sketch_curve_input(
     doc: &PartDocument,
@@ -180,6 +189,51 @@ pub(crate) fn resolve_sketch_curve_input(
     Ok(ResolvedCurveInput {
         curve,
         geom_ref: Some(geom_ref),
+    })
+}
+
+/// The curve of the text `sketch:<id>/entity/<n>`, as a panel selects it; `None` for other text.
+pub(crate) fn resolve_sketch_item(
+    doc: &PartDocument,
+    item: &str,
+    label: &str,
+) -> Option<Result<ResolvedCurveInput, DomainError>> {
+    let (sketch, entity) = item.strip_prefix("sketch:")?.split_once("/entity/")?;
+    let id = crate::document_sketch::DocumentSketchId(sketch.parse().ok()?);
+    let entity: u64 = entity.parse().ok()?;
+    Some(sketch_entity_curve(doc, id, entity, label))
+}
+
+fn sketch_entity_curve(
+    doc: &PartDocument,
+    id: crate::document_sketch::DocumentSketchId,
+    entity: u64,
+    label: &str,
+) -> Result<ResolvedCurveInput, DomainError> {
+    let geom_ref = sketch_entity_ref(doc, id, entity, label)?;
+    let curve = resolve_curve_ref(&doc.to_eval_snapshot(), &geom_ref);
+    Ok(ResolvedCurveInput {
+        curve: curve.map_err(|e| wire_err(label, e))?,
+        geom_ref: Some(geom_ref),
+    })
+}
+
+fn sketch_entity_ref(
+    doc: &PartDocument,
+    id: crate::document_sketch::DocumentSketchId,
+    entity: u64,
+    label: &str,
+) -> Result<SurfacingGeometryRef, DomainError> {
+    let placed = doc.sketches().get(id).map_err(|e| wire_err(label, e))?;
+    let curves = sketch2d_curves(placed.geometry(), SketchPlane::xy());
+    let curves = curves.map_err(|e| wire_err(label, e))?;
+    let number = curves.iter().position(|(curve, _)| curve.0 == entity);
+    let expected = || format!("a curve of sketch {}, got entity {entity}", id.0);
+    Ok(SurfacingGeometryRef::SketchCurve {
+        sketch: placed.name().to_owned(),
+        sketch_id: Some(id),
+        entity_index: Some(number.ok_or_else(|| wire_err(label, expected()))?),
+        reference_key: Some(format!("entity/{entity}")),
     })
 }
 
@@ -252,26 +306,36 @@ fn verify_feature_match(
     ))
 }
 
+/// Whether the body of `expected_fid` became a body of `start`, also through other features.
 fn has_ancestor_target(doc: &PartDocument, start: FeatureId, expected_fid: u64) -> bool {
-    let mut cursor = start;
-    for _ in 0..32 {
-        let Some(parent) = parent_target_feature(doc, cursor) else {
-            return false;
-        };
-        if parent.0 == expected_fid {
-            return true;
+    let (mut open, mut seen) = (vec![start], BTreeSet::from([start]));
+    while let Some(id) = open.pop() {
+        for source in replaced_features(doc, id) {
+            if source.0 == expected_fid {
+                return true;
+            }
+            if seen.insert(source) {
+                open.push(source);
+            }
         }
-        cursor = parent;
     }
     false
 }
 
-fn parent_target_feature(doc: &PartDocument, id: FeatureId) -> Option<FeatureId> {
-    let feat = doc.features().get(id).ok()?;
-    let PartFeatureDefinition::Surfacing(def) = feat.definition() else {
-        return None;
+/// The features whose bodies `id` replaces: Attach takes the place of two (#4405).
+fn replaced_features(doc: &PartDocument, id: FeatureId) -> Vec<FeatureId> {
+    let feature = doc.features().get(id).ok();
+    let Some(PartFeatureDefinition::Surfacing(def)) = feature.map(|found| found.definition())
+    else {
+        return Vec::new();
     };
-    def.in_place_target_feature_id()
+    let sources = def.replacements();
+    let sources = sources.filter_map(|(_, source)| source.bound_feature_id());
+    let is_replaced = |source: &FeatureId| {
+        let source = doc.features().get(*source);
+        source.is_ok_and(|source| def.can_replace(source.definition()))
+    };
+    sources.filter(is_replaced).collect()
 }
 
 /// Evaluate a required unitless scalar expression string against `doc.parameters()`.

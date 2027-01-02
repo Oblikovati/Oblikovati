@@ -117,6 +117,25 @@ impl GuiParameterDrafts {
         target: GuiParameterTextTarget,
     ) -> Result<Option<GuiParameterTextEdit>, String> {
         self.require_target(target)?;
+        let Some(value) = self.pending_draft_value(target)? else {
+            return Ok(None);
+        };
+        let request = self.admit_request()?;
+        let draft = self.cells.get_mut(&target).expect("admitted changed cell");
+        draft.pending = Some(request);
+        draft.attempted = Some(value.clone());
+        draft.issue = None;
+        Ok(Some(GuiParameterTextEdit {
+            target,
+            request,
+            value,
+        }))
+    }
+
+    fn pending_draft_value(
+        &self,
+        target: GuiParameterTextTarget,
+    ) -> Result<Option<String>, String> {
         let draft = self
             .cells
             .get(&target)
@@ -128,17 +147,7 @@ impl GuiParameterDrafts {
             return Ok(None);
         }
         require_draft_text(&draft.edited, self.byte_limit)?;
-        let value = draft.edited.clone();
-        let request = self.admit_request()?;
-        let draft = self.cells.get_mut(&target).expect("admitted changed cell");
-        draft.pending = Some(request);
-        draft.attempted = Some(value.clone());
-        draft.issue = None;
-        Ok(Some(GuiParameterTextEdit {
-            target,
-            request,
-            value,
-        }))
+        Ok(Some(draft.edited.clone()))
     }
     /// Apply only a matching response; a delayed old response cannot clear another cell.
     /// Example: `drafts.acknowledge(&edit, owner_result)` after the session processes the edit.

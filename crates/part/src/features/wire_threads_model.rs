@@ -61,6 +61,7 @@ const METRIC_SIZES: &[ThreadEntry] = &[
     metric_entry("M5", &[0.8, 0.5]),
     metric_entry("M6", &[1.0, 0.75]),
     metric_entry("M8", &[1.25, 1.0]),
+    metric_entry("M9", &[1.25, 1.0, 0.75, 0.5]),
     metric_entry("M10", &[1.5, 1.25, 1.0]),
     metric_entry("M12", &[1.75, 1.5, 1.25]),
     metric_entry("M16", &[2.0, 1.5]),

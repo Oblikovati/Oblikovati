@@ -4,7 +4,7 @@
 use super::*;
 use crate::surfacing::fillets_blends::{FilletTrimType, SurfaceFilletMode};
 use crate::surfacing::primary_surfaces::{
-    SkinCrownMode, SkinOptions, SkinTopology, primitive_plane,
+    SkinCrownMode, SkinOptions, primitive_plane, skin::SkinTopology,
 };
 
 fn base_plane() -> NurbsSurfacePatch {
@@ -68,6 +68,7 @@ fn s1_s2_s3_primitives_cube_caps_sweep_and_degree_spans() {
         degree: Some(1),
         spans: Some(8),
         sweep: Some(360.0),
+        no_poles: false,
     };
     let sp = sphere.build_patch().expect("rebuilt sphere");
     assert_eq!(sp.u_degree, 1);
@@ -119,11 +120,16 @@ fn s15_s20_fillet_g0_g3_and_normal_hint_error() {
     ] {
         let op = SurfacingOperation::SurfaceFillet {
             spec: Box::new(SurfaceFilletSpec {
+                contact: None,
                 surface_a: sa.clone(),
                 surface_b: sb.clone(),
                 mode,
                 radius: 1.0,
                 radius_law: None,
+                size: Default::default(),
+                curvature_side: Default::default(),
+                crown: Default::default(),
+                spans: Default::default(),
                 form_factor: 1.0,
                 continuity: ContinuityOrder::G1Tangent,
                 trim_type: FilletTrimType::None,
@@ -139,11 +145,16 @@ fn s15_s20_fillet_g0_g3_and_normal_hint_error() {
     // S20: non-meeting surfaces mention flipping surface normals while keeping substring.
     let bad = SurfacingOperation::SurfaceFillet {
         spec: Box::new(SurfaceFilletSpec {
+            contact: None,
             surface_a: sa,
             surface_b: sb,
             mode: SurfaceFilletMode::Circular,
             radius: 1.0,
             radius_law: None,
+            size: Default::default(),
+            curvature_side: Default::default(),
+            crown: Default::default(),
+            spans: Default::default(),
             form_factor: 1.0,
             continuity: ContinuityOrder::G1Tangent,
             trim_type: FilletTrimType::None,
@@ -179,15 +190,16 @@ fn s21_extend_along_edge_and_merge_toggle_and_s28_fair_uv_options() {
         edge: SurfaceBoundaryEdge::UMax,
         distance: Some(1.5),
         percent: None,
-        mode: ExtendMode::Linear,
+        mode: ExtendMode::Extrapolate,
         merge: true,
     };
     let p_merged = merged.build_patch().expect("merge toggle extend");
     assert_eq!(
         p_merged.poles_u(),
         base.poles_u(),
-        "merge preserves pole count"
+        "a merged extrapolation preserves the pole count"
     );
+    assert_linear_merge_has_a_multi_knot(&base);
 
     let mut noisy = base;
     noisy.cv_grid[1][1][2] = 0.8;
@@ -233,4 +245,21 @@ fn s24_trim_divide_produces_two_shells_and_two_faces() {
     let body = op.build_body_model().expect("divide body");
     assert_eq!(body.faces.len(), 2);
     assert_eq!(body.lumps[0].shells.len(), 2);
+}
+
+/// The merge must not replace the linear shape with an extrapolation (#4405).
+fn assert_linear_merge_has_a_multi_knot(base: &NurbsSurfacePatch) {
+    let linear = SurfacingOperation::ExtendSurface {
+        base_surface: base.clone(),
+        edge: SurfaceBoundaryEdge::UMax,
+        distance: Some(1.5),
+        percent: None,
+        mode: ExtendMode::Linear,
+        merge: true,
+    };
+    let made = linear.build_patch().expect("linear merge");
+    let old_edge = base.u_domain().1;
+    let repeats = made.u_knots.iter().filter(|knot| **knot == old_edge);
+    assert_eq!(repeats.count(), base.u_degree);
+    assert_eq!(made.poles_u(), base.poles_u() + base.u_degree);
 }

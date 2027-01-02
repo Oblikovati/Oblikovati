@@ -24,26 +24,35 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         action: &GuiShellAction,
     ) -> Option<Result<(), String>> {
+        use GuiShellAction as A;
         Some(match action {
-            GuiShellAction::OpenFeatureEdit(feature) => self.open_feature_row(feature.0),
-            GuiShellAction::EditFeature { document, edit } => self.edit_feature(*document, edit),
-            GuiShellAction::UpdateBodyProperties { document, body } => {
-                self.measure_body(*document, *body)
-            }
-            GuiShellAction::AssignPartAsset { document, kind, id } => {
+            A::OpenFeatureEdit(feature) => self.open_feature_row(feature.0),
+            A::EditFeature { document, edit } => self.edit_feature(*document, edit),
+            A::UpdateBodyProperties { document, body } => self.measure_body(*document, *body),
+            A::AssignPartAsset { document, kind, id } => {
                 self.assign_part_asset(*document, *kind, id)
             }
-            GuiShellAction::SetBodyAppearance {
+            _ => return self.body_appearance_action(action),
+        })
+    }
+
+    fn body_appearance_action(&mut self, action: &GuiShellAction) -> Option<Result<(), String>> {
+        use GuiShellAction as A;
+        Some(match action {
+            A::SetBodyAppearance {
                 document,
                 key,
                 appearance,
             } => self.set_body_appearance(*document, key, appearance),
-            GuiShellAction::OpenClearBodyAppearance { .. } => Err(no_clear(action)),
+            A::OpenClearBodyAppearance { .. } => Err(no_clear(action)),
             _ => return None,
         })
     }
 
     fn open_feature_row(&mut self, feature: u64) -> Result<(), String> {
+        if self.try_edit_analysis_browser_item(feature) {
+            return Ok(());
+        }
         let id = FeatureId::new(feature).map_err(|cause| cause.to_string())?;
         self.open_feature_edit(id)
     }
@@ -61,24 +70,31 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn feature_requests(&self, edit: &GuiFeatureEdit) -> Result<Vec<WireRequest>, String> {
         let id = edit.feature.0;
-        let row = self
-            .frame
-            .browser_rows
-            .iter()
-            .find(|row| row.id.raw() == id);
-        let row = row.ok_or_else(|| format!("feature {id}: expected a feature of the part"))?;
+        let row = self.part_feature_row(id)?;
         let mut requests = Vec::new();
         if row.name != edit.name {
-            let name = edit.name.clone();
-            let args = RenameFeatureArgs { id, name };
+            let args = RenameFeatureArgs {
+                id,
+                name: edit.name.clone(),
+            };
             requests.push(WireRequest::new(METHOD_FEATURES_RENAME, &args)?);
         }
         if row.suppressed != edit.always_suppressed {
-            let suppressed = edit.always_suppressed;
-            let args = SetFeatureSuppressedArgs { id, suppressed };
+            let args = SetFeatureSuppressedArgs {
+                id,
+                suppressed: edit.always_suppressed,
+            };
             requests.push(WireRequest::new(METHOD_FEATURES_SET_SUPPRESSED, &args)?);
         }
         Ok(requests)
+    }
+
+    fn part_feature_row(&self, id: u64) -> Result<&oblikovati_gui::BrowserFeatureRow, String> {
+        self.frame
+            .browser_rows
+            .iter()
+            .find(|row| row.id.raw() == id)
+            .ok_or_else(|| format!("feature {id}: expected a feature of the part"))
     }
 
     fn measure_body(&mut self, document: u64, body: i64) -> Result<(), String> {
@@ -164,13 +180,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<(), String> {
         self.require_active(document)?;
         if appearance.is_empty() {
-            return Err(no_clear(&"As Part"));
+            self.workspace.clear_body_appearance(key)?;
+            return self.sync_display_from_workspace().map(|_| ());
         }
         self.run_request(&appearance_request("body", key, appearance)?)
     }
 }
 
-fn appearance_request(scope: &str, key: &str, id: &str) -> Result<WireRequest, String> {
+pub(super) fn appearance_request(scope: &str, key: &str, id: &str) -> Result<WireRequest, String> {
     let args = AssignAppearanceArgs {
         scope: scope.into(),
         key: key.into(),

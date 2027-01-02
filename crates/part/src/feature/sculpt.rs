@@ -95,6 +95,84 @@ pub struct ResolvedSculpt {
     pub sides: Vec<SculptSurfaceSide>,
 }
 
+type SculptSurfaceCheck = (
+    Option<oblikovati_foundation::DocumentGuid>,
+    BTreeSet<Vec<u8>>,
+    Vec<FeatureId>,
+);
+
+fn check_one_sculpt_surface(
+    entry: &SculptSurfaceSelection,
+    expected_doc: &mut Option<oblikovati_foundation::DocumentGuid>,
+    seen: &mut BTreeSet<Vec<u8>>,
+) -> Result<FeatureId, String> {
+    let (doc, source) = reference_identity(&entry.body, 4, "sculpt surface body")?;
+    if let Some(first_doc) = expected_doc.replace(doc)
+        && doc != first_doc
+    {
+        return Err(format!(
+            "sculpt surface document {doc:?}: expected document {first_doc:?}"
+        ));
+    }
+    if !seen.insert(entry.body.clone()) {
+        return Err("sculpt surfaces: expected distinct surface bodies".into());
+    }
+    Ok(source)
+}
+
+fn validate_sculpt_surfaces(
+    surfaces: &[SculptSurfaceSelection],
+) -> Result<SculptSurfaceCheck, String> {
+    if surfaces.is_empty() {
+        return Err("sculpt surfaces []: expected at least one bounding surface".into());
+    }
+    let (mut expected_doc, mut seen) = (None, BTreeSet::new());
+    let sources = surfaces
+        .iter()
+        .map(|e| check_one_sculpt_surface(e, &mut expected_doc, &mut seen))
+        .collect::<Result<Vec<_>, _>>()?;
+    Ok((expected_doc, seen, sources))
+}
+
+fn validate_sculpt_target(
+    operation: SculptOperation,
+    target_solid: Option<&Vec<u8>>,
+    expected_doc: Option<oblikovati_foundation::DocumentGuid>,
+    seen: &BTreeSet<Vec<u8>>,
+) -> Result<Option<FeatureId>, String> {
+    match (operation, target_solid) {
+        (SculptOperation::NewSolid, Some(_)) => {
+            Err("sculpt NewSolid target_solid Some: expected no target solid for NewSolid".into())
+        }
+        (SculptOperation::NewSolid, None) => Ok(None),
+        (SculptOperation::Fill | SculptOperation::Remove, None) => Err(format!(
+            "sculpt {operation} target_solid None: expected a target solid body"
+        )),
+        (SculptOperation::Fill | SculptOperation::Remove, Some(solid_key)) => {
+            validate_sculpt_solid_key(solid_key, expected_doc, seen).map(Some)
+        }
+    }
+}
+
+fn validate_sculpt_solid_key(
+    solid_key: &Vec<u8>,
+    expected_doc: Option<oblikovati_foundation::DocumentGuid>,
+    seen: &BTreeSet<Vec<u8>>,
+) -> Result<FeatureId, String> {
+    let (doc, source) = reference_identity(solid_key, 4, "sculpt target solid")?;
+    if let Some(first_doc) = expected_doc
+        && doc != first_doc
+    {
+        return Err(format!(
+            "sculpt target solid document {doc:?}: expected document {first_doc:?}"
+        ));
+    }
+    if seen.contains(solid_key) {
+        return Err("sculpt target solid: expected a solid distinct from selected surfaces".into());
+    }
+    Ok(source)
+}
+
 impl SculptDefinition {
     /// Validate and construct a Sculpt definition from its serialized recipe.
     /// Example: `SculptDefinition::from_recipe(recipe)?`.
@@ -105,60 +183,13 @@ impl SculptDefinition {
                 recipe.version
             ));
         }
-        if recipe.surfaces.is_empty() {
-            return Err("sculpt surfaces []: expected at least one bounding surface".into());
-        }
-        let mut expected_doc = None;
-        let mut seen = BTreeSet::new();
-        let mut surface_sources = Vec::with_capacity(recipe.surfaces.len());
-        for entry in &recipe.surfaces {
-            let (doc, source) = reference_identity(&entry.body, 4, "sculpt surface body")?;
-            if let Some(first_doc) = expected_doc {
-                if doc != first_doc {
-                    return Err(format!(
-                        "sculpt surface document {doc:?}: expected document {first_doc:?}"
-                    ));
-                }
-            } else {
-                expected_doc = Some(doc);
-            }
-            if !seen.insert(entry.body.clone()) {
-                return Err("sculpt surfaces: expected distinct surface bodies".into());
-            }
-            surface_sources.push(source);
-        }
-        let target_solid_source = match (recipe.operation, &recipe.target_solid) {
-            (SculptOperation::NewSolid, Some(_)) => {
-                return Err(
-                    "sculpt NewSolid target_solid Some: expected no target solid for NewSolid"
-                        .into(),
-                );
-            }
-            (SculptOperation::NewSolid, None) => None,
-            (SculptOperation::Fill | SculptOperation::Remove, None) => {
-                return Err(format!(
-                    "sculpt {} target_solid None: expected a target solid body",
-                    recipe.operation
-                ));
-            }
-            (SculptOperation::Fill | SculptOperation::Remove, Some(solid_key)) => {
-                let (doc, source) = reference_identity(solid_key, 4, "sculpt target solid")?;
-                if let Some(first_doc) = expected_doc
-                    && doc != first_doc
-                {
-                    return Err(format!(
-                        "sculpt target solid document {doc:?}: expected document {first_doc:?}"
-                    ));
-                }
-                if seen.contains(solid_key) {
-                    return Err(
-                        "sculpt target solid: expected a solid distinct from selected surfaces"
-                            .into(),
-                    );
-                }
-                Some(source)
-            }
-        };
+        let (expected_doc, seen, surface_sources) = validate_sculpt_surfaces(&recipe.surfaces)?;
+        let target_solid_source = validate_sculpt_target(
+            recipe.operation,
+            recipe.target_solid.as_ref(),
+            expected_doc,
+            &seen,
+        )?;
         Ok(Self {
             recipe,
             surface_sources,

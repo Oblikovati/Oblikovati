@@ -12,7 +12,8 @@ use crate::tests::harness::oblikovati_model::{
     history::{DocumentEditHistory, DocumentSnapshot, HistoryError},
     identity::RecipeIdAllocator,
     parameter::ParameterCollection,
-    surfacing::{ConstructionPlaneAid, NurbsCurve3D},
+    sketch::SketchPlane,
+    surfacing::NurbsCurve3D,
     units::UnitsOfMeasure,
 };
 use crate::tests::harness::oblikovati_persistence::package::DocumentPackage;
@@ -52,15 +53,16 @@ fn surfacing_features_and_promoted_construction_plane_round_trip_in_opd_with_und
     })
     .unwrap();
 
-    // Promote a 3-point ConstructionPlaneAid into a persisted WorkPlaneDefinition.
-    let cplane = ConstructionPlaneAid::from_three_points(
-        "cplane#1",
-        [0.0, 0.0, 2.0],
-        [1.0, 0.0, 2.0],
-        [0.0, 1.0, 2.0],
-    )
-    .unwrap();
-    let promoted_wp: WorkPlaneDefinition = cplane.to_work_plane_definition();
+    // Build a persisted fixed WorkPlaneDefinition at z = 2.0.
+    let promoted_wp = WorkPlaneDefinition::Fixed(
+        SketchPlane::new(
+            [0.0, 0.0, 2.0],
+            [1.0, 0.0, 0.0],
+            [0.0, 1.0, 0.0],
+            Default::default(),
+        )
+        .unwrap(),
+    );
 
     let tok1 = history.begin("Create Skin1").unwrap();
     let skin_id = history
@@ -218,11 +220,16 @@ fn step7b_remaining_surfacing_features_round_trip_in_opd() {
             "SurfaceFillet1",
             SurfacingOperation::SurfaceFillet {
                 spec: Box::new(SurfaceFilletSpec {
+                    contact: None,
                     surface_a: sa,
                     surface_b: sb,
                     mode: SurfaceFilletMode::Circular,
                     radius: 1.0,
                     radius_law: None,
+                    size: Default::default(),
+                    curvature_side: Default::default(),
+                    crown: Default::default(),
+                    spans: Default::default(),
                     form_factor: 1.0,
                     continuity: ContinuityOrder::G1Tangent,
                     trim_type: FilletTrimType::Automatic,
@@ -433,6 +440,7 @@ fn curve_deform_and_mesh_surfacing_features_round_trip_in_opd() {
                 mesh: mesh.clone(),
                 iterations: 2,
                 factor: 0.5,
+                inputs: Default::default(),
             },
         ),
         (
@@ -442,6 +450,7 @@ fn curve_deform_and_mesh_surfacing_features_round_trip_in_opd() {
                 mesh,
                 iterations: 3,
                 factor: 3.0,
+                inputs: Default::default(),
             },
         ),
     ];

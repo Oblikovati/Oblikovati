@@ -26,67 +26,144 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut commands =
             self.shell
                 .build_workspace_commands(active_doc, open_docs, doc_storage, sketch_active);
+        self.apply_frame_chrome_and_settings(&mut commands);
+        self.apply_frame_dialogs_and_menus(&mut commands);
+        self.apply_frame_document_and_sketch(&mut commands);
+        self.apply_frame_assembly_and_tools(&mut commands);
+        self.apply_contextual_authoring(&mut commands, sketch_active);
+        commands
+    }
+
+    fn apply_contextual_authoring(&self, commands: &mut GuiCommandState, sketch_active: bool) {
+        commands.freeform_display = self.frame.freeform_display;
+        commands.shape_generator_mesh_view = self.frame.shape_generator_mesh_view;
+        if sketch_active || commands.document_type != Some(DOCUMENT_PART) {
+            return;
+        }
+        if self.frame.in_shape_generator {
+            commands.authoring = oblikovati_gui::GuiAuthoringContext::ShapeGenerator;
+        } else if self.frame.in_freeform {
+            commands.authoring = oblikovati_gui::GuiAuthoringContext::Freeform;
+        }
+    }
+
+    fn apply_frame_chrome_and_settings(&self, commands: &mut GuiCommandState) {
         commands.prompts = self.effective_frame_prompts();
         commands.window_chrome = self.frame.window_chrome;
         commands.document_pictures_available = self.frame.takes_pictures;
-        self.apply_preferences(&mut commands);
-        self.apply_pick_filter(&mut commands);
-        self.apply_recent_files(&mut commands);
-        self.apply_template_catalog(&mut commands);
+        self.apply_preferences(commands);
+        self.apply_pick_filter(commands);
+        self.apply_recent_files(commands);
+        self.apply_template_catalog(commands);
         commands
             .inspected_file
             .clone_from(&self.frame.inspected_file);
-        self.apply_selection_view(&mut commands);
-        commands.section_view = self.frame.section_view.clone();
-        commands.constraint_dialog = self.frame.constraint_dialog;
-        self.apply_constraint_filters(&mut commands);
+        self.apply_selection_view(commands);
+        self.apply_constraint_filters(commands);
         commands.curvature_settings = self.frame.curvature_settings;
+        self.apply_sketch_windows(commands);
+        commands.sketch_image_window = self.sketch_image_window();
+        commands.sketch_import_window = self.sketch_import_window();
+        commands.theme.clone_from(&self.frame.theme);
+        commands.color_scheme = self.color_scheme().ok();
+    }
+
+    fn apply_sketch_windows(&self, commands: &mut GuiCommandState) {
+        commands.spline_tension = self.shown_spline_tension();
+        commands.close_loop_notice = self.shows_close_loop_notice();
+        commands.sketch_doctor = self.shown_sketch_doctor();
+        commands.curve_format = self.curve_format_window();
+        commands.path_text = self.shown_path_text();
+        commands.only_sketch_shown = self.shows_only_sketch();
+    }
+
+    fn apply_frame_dialogs_and_menus(&self, commands: &mut GuiCommandState) {
+        commands.section_view = self.shown_section_view();
+        commands.analysis_visible = self.surface_shader().is_some();
+        commands.constraint_dialog = self.frame.constraint_dialog;
+        commands.edits_sketch_block = self.edits_sketch_block();
         commands.text_editor = self.shown_text_editor();
-        commands.drawing_prompt = self.frame.drawing_prompt.shown.clone();
-        commands.chooses_model_file = self.frame.drawing_prompt.chooses_model;
+        commands.chooses_model_file = self.chooses_file_of_model();
         commands.document_loading = self.loading_file();
         commands.sketch_move = self.frame.sketch_move;
         commands.viewport_menu = self.viewport_menu();
+        self.offer_text_edit(&mut commands.viewport_menu);
         commands.view_axes = self.view_axes();
-        commands.theme.clone_from(&self.frame.theme);
-        commands.color_scheme = self.color_scheme().ok();
-        self.apply_document_projection(&mut commands);
-        self.apply_shown_sheets(&mut commands);
-        self.apply_deferred_drawing(&mut commands);
-        self.apply_model_selection(&mut commands);
-        self.apply_selection_place(&mut commands);
-        self.apply_sketch_state(&mut commands);
-        self.apply_sketch_grid(&mut commands);
-        self.apply_origin_items(&mut commands);
-        self.apply_sketch_annotations(&mut commands);
-        self.apply_sketch_pick(&mut commands);
-        self.apply_measure(&mut commands);
-        self.apply_gizmo_lines(&mut commands);
-        self.apply_free_move(&mut commands);
-        self.apply_placement(&mut commands);
-        self.apply_select_other(&mut commands);
         commands.suppression_notice = self.frame.waiting_suppression.is_some();
         commands.sheet_notice.clone_from(&self.frame.sheet_notice);
-        self.apply_addin_menu(&mut commands);
-        self.apply_window_state(&mut commands);
-        self.apply_document_windows(&mut commands);
-        self.apply_in_place_edit(&mut commands);
-        self.apply_component_creation(&mut commands);
-        self.apply_component_properties(&mut commands);
+        commands.image_view.clone_from(&self.frame.image_view);
         commands.style_editor = self.shown_style_editor();
         commands.table_editor = self.shown_table_editor();
         commands.table_source_folder = self.table_source_folder();
-        self.apply_dimension_properties(&mut commands);
-        self.apply_relationship_window(&mut commands);
-        self.apply_motion_window(&mut commands);
+        self.apply_editor_windows(commands);
+    }
+
+    /// The file dialog gives the model of a view, or the document of linked parameters.
+    fn chooses_file_of_model(&self) -> bool {
+        self.frame.drawing_prompt.chooses_model || self.frame.chooses_link_source
+    }
+
+    /// The windows that edit one item of the document.
+    fn apply_editor_windows(&self, commands: &mut GuiCommandState) {
+        commands.layout_component = self.shown_layout_file();
+        commands.sketch_text = self.shown_sketch_text_controls();
+        commands.drawing_prompt = self.frame.drawing_prompt.shown.clone();
         commands.appearance.clone_from(&self.frame.appearance.shown);
-        self.apply_pattern_window(&mut commands);
-        self.apply_copy_window(&mut commands);
-        self.apply_simplify(&mut commands);
-        self.apply_pointed_component(&mut commands);
-        self.apply_analysis(&mut commands);
-        self.apply_bill_window(&mut commands);
-        commands
+        let material = self.frame.material_editor.as_ref();
+        commands.material_editor = material.map(|open| open.shown.clone());
+        commands.model_state_table = self.shown_state_table();
+    }
+
+    fn apply_frame_document_and_sketch(&self, commands: &mut GuiCommandState) {
+        self.apply_document_projection(commands);
+        self.apply_shown_sheets(commands);
+        self.apply_deferred_drawing(commands);
+        self.apply_model_selection(commands);
+        commands.can_copy = self.can_copy_picks();
+        self.apply_selection_place(commands);
+        self.apply_sketch_state(commands);
+        self.apply_sketch_grid(commands);
+        self.apply_origin_items(commands);
+        self.apply_sketch_annotations(commands);
+        self.apply_sketch_pick(commands);
+        self.apply_measure(commands);
+        self.apply_gizmo_lines(commands);
+        self.apply_handles(commands);
+        self.apply_split_marks(commands);
+        self.apply_evaluations(commands);
+        self.apply_select_other(commands);
+        self.apply_dimension_properties(commands);
+    }
+
+    fn apply_evaluations(&self, commands: &mut GuiCommandState) {
+        self.apply_continuity_badges(commands);
+        self.apply_locators(commands);
+        self.draw_shown_names(commands);
+        self.apply_subdiv_check(commands);
+        self.draw_grid_marks(commands);
+        self.draw_query_inputs(commands);
+        self.apply_dynamic_section(commands);
+        self.apply_cross_sections(commands);
+    }
+
+    fn apply_frame_assembly_and_tools(&self, commands: &mut GuiCommandState) {
+        self.apply_free_move(commands);
+        self.apply_placement(commands);
+        self.apply_addin_menu(commands);
+        self.apply_window_state(commands);
+        self.apply_document_windows(commands);
+        self.apply_finish_history(commands);
+        self.apply_in_place_edit(commands);
+        self.apply_component_creation(commands);
+        self.apply_component_properties(commands);
+        self.apply_relationship_window(commands);
+        self.apply_motion_window(commands);
+        self.apply_pattern_window(commands);
+        self.apply_copy_window(commands);
+        self.apply_simplify(commands);
+        self.apply_pointed_component(commands);
+        self.apply_analysis(commands);
+        self.apply_bill_window(commands);
     }
 
     fn effective_frame_prompts(&self) -> oblikovati_foundation::PromptPreferences {

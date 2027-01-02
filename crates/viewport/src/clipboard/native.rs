@@ -285,20 +285,10 @@ fn create_hidden_window(
     root: Window,
     window: Window,
 ) -> Result<(), String> {
+    let aux = CreateWindowAux::new().event_mask(EventMask::PROPERTY_CHANGE);
+    let class = WindowClass::INPUT_ONLY;
     connection
-        .create_window(
-            0,
-            window,
-            root,
-            0,
-            0,
-            1,
-            1,
-            0,
-            WindowClass::INPUT_ONLY,
-            0,
-            &CreateWindowAux::new().event_mask(EventMask::PROPERTY_CHANGE),
-        )
+        .create_window(0, window, root, 0, 0, 1, 1, 0, class, 0, &aux)
         .map_err(|cause| clipboard_failure("helper window", cause))?
         .check()
         .map_err(|cause| clipboard_failure("helper window reply", cause))

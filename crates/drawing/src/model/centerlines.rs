@@ -30,11 +30,7 @@ impl DrawingDocument {
     ) -> Result<DrawingAnnotationDefinition, DrawingError> {
         let sheet = self.active_sheet();
         let target = &self.sheets()[sheet];
-        if !target.views.iter().any(|view| view.name == view_name) {
-            return Err(DrawingError(format!(
-                "centerline view {view_name:?}: expected a view on the active sheet"
-            )));
-        }
+        require_view_on_sheet(target, view_name)?;
         let annotation = DrawingAnnotationDefinition::Centerlines {
             name: unique_name(requested_name, &target.annotations),
             view_name: view_name.into(),
@@ -44,6 +40,18 @@ impl DrawingDocument {
         self.add_annotation_definition(sheet, annotation.clone())?;
         Ok(annotation)
     }
+}
+
+fn require_view_on_sheet(
+    sheet: &super::DrawingSheetRecipe,
+    view_name: &str,
+) -> Result<(), DrawingError> {
+    if !sheet.views.iter().any(|view| view.name == view_name) {
+        return Err(DrawingError(format!(
+            "centerline view {view_name:?}: expected a view on the active sheet"
+        )));
+    }
+    Ok(())
 }
 
 /// Orthogonal dash-dot strokes derived from the current view bounds.

@@ -20,7 +20,7 @@ For a reproducible focused run, restore and verify the checkout explicitly:
 
 ```sh
 git clone -c core.autocrlf=false --branch snapshot \
-  "$PWD/test-utilities/benchmarks/scenario-snapshots/mcad-scenarios-2026-12-24-25dab33.bundle" \
+  "$PWD/test-utilities/benchmarks/scenario-snapshots/mcad-scenarios-2026-12-27-8197edb.bundle" \
   /absolute/path/to/scenario-checkout
 python3 tools/bdd/verify_snapshot.py /absolute/path/to/scenario-checkout
 export OBK_BDD_ROOT=/absolute/path/to/scenario-checkout
@@ -179,6 +179,63 @@ cargo xtask bdd run --area sketch --feature pattern-rectangular
 cargo xtask bdd run --area solid-model --feature extrude --scenario "blind"
 ```
 
+A run prints one line for each scenario at its end: `PASS`, or `FAIL` with the
+failed step and its reason. A `TOTAL` line follows for each feature. The same
+text is in `summary.txt` in the report directory. Do not write a script that
+reads the log.
+
+Use `--jobs` for fast feedback. The command builds one time and starts that
+number of processes. Each process has its own Xvfb display, window manager,
+accessibility bus, application, profile, and report directory. The processes
+take the scenarios from one queue. More than one `--feature` is permitted, and
+each one belongs to the `--area` before it:
+
+```sh
+cargo xtask bdd run --area sketch --feature fillet --feature trim \
+  --area solid-model --feature rib --jobs 4
+```
+
+The report directory has the joined reports in the format of a serial run. The
+log and the reports of each process are in `jobs/`. The command fails if one
+scenario fails, if one process stops, or if a scenario has no result. `--jobs`
+needs Linux and the X11 harness; it refuses `--desktop`, `--test`, and the other
+compositors. Without `--jobs` and with one feature, the scenarios run one after
+the other in one `cargo test`, as in the gate.
+
+Each normal run of a commit without changes stores its results in
+`oblikovati-bdd-results` in the common Git directory, by commit and scenario
+revision. Thus no worktree repeats a "before" run of another one:
+
+```sh
+cargo xtask bdd run --area sketch --feature fillet --baseline HEAD --jobs 8
+cargo xtask bdd run --area sketch --feature fillet --compare 7719d60a61
+```
+
+`--baseline <commit>` prints the stored summary and runs only the scenarios
+without a result. It can run them only for `HEAD` in a tree without changes; for
+another commit, or in a changed tree, an absent result is an error. The command
+succeeds when each scenario of the baseline has a stored result, also when that
+result is a failure.
+
+`--compare <commit>` prints the scenarios with a different result: `NOW PASSES`,
+`NOW FAILS`, or `UNSTABLE BEFORE` when the stored runs of that commit do not agree.
+It also operates in a changed tree. Use both options together to compare two
+commits without a new run.
+
+A run does not store its results when the tree has changes or a new commit
+arrives during the run. `--diagnostic`, `--test`, `--desktop`, `--compositor`,
+`--root`, `OBK_BDD_ROOT`, `OBK_BDD_BIN`, and `OBK_BDD_DESKTOP_BINARY` also
+prevent it. A scenario without a result, because its job stopped, stays absent.
+A failure from a computer with too much work stays in the store: run the
+scenario again without `--baseline` to add a second result.
+
+All worktrees share one limit for the scenarios that run at the same time. The
+limit is half of the processor threads; `OBK_BDD_SLOTS` changes it for one
+command. Each scenario of `bdd run` waits for a free slot in
+`oblikovati-bdd-slots` in the common Git directory. The slot is a file lock,
+thus the system releases it when the process ends. The gate and `--test` do not
+use slots.
+
 The command builds the application before the time limit of the first test
 starts. Set `OBK_BDD_BIN` to use an application that you built.
 
@@ -204,6 +261,25 @@ opening a window. It prints each unbound and each ambiguous step, and it writes
 cargo xtask bdd steps --area sketch --feature pattern-rectangular
 cargo xtask bdd steps --area application
 ```
+
+## Where to write a step
+
+| Crate | Contents |
+| --- | --- |
+| `crates/bdd-<area>` | The steps of one area: `application`, `assembly`, `drawing`, `part`, `sketch`, `sketch3d`, `surface` |
+| `crates/bdd-core` | The driver of the application, and the checks and actions that more than one area uses |
+| `crates/bdd` | The runner: it links all areas and has the test programs |
+
+An area must not depend on another area; `archguard` refuses it. When a second
+area needs a function of an area, move the function to the same module path in
+`crates/bdd-core`. A changed step then compiles only its own crate and the test
+program, but a change in `bdd-core` compiles all areas: keep it small.
+
+A new area needs its crate, a line in `tools/build/src/bdd_crates.rs` and in
+`archguard/rules.rs`, a link in `crates/bdd/src/lib.rs`, and its name in
+`KACHE_INCREMENTAL_CRATES` in `.cargo/config.toml`.
+
+## Find steps without a binding
 
 The test `each_pinned_step_has_one_binding` in `crates/bdd` fails for a pinned
 step without a binding or with two. The list

@@ -9,7 +9,7 @@ mod geometry_ops;
 mod lifecycle;
 mod line_types;
 mod pattern_offset;
-mod projection_conics;
+mod projection_axes;
 mod projection_curves;
 pub(crate) mod queries;
 mod session;
@@ -25,7 +25,8 @@ use crate::{
 use oblikovati_api::{
     Error,
     types::{
-        INFERENCE_SCOPE_ALL_GEOMETRY, SketchFormatModes, SketchInferenceScope, SketchSettings,
+        INFERENCE_SCOPE_CURRENT_COMMAND, SketchEntityFormat, SketchFormatModes,
+        SketchInferenceScope, SketchSettings,
     },
     wire::*,
 };
@@ -104,9 +105,15 @@ pub struct SketchWireSession {
     #[serde(skip)]
     pub(super) settings: SketchSettings,
     pub(super) format_modes: SketchFormatModes,
+    /// The line type, the weight, and the color of the next curves.
+    #[serde(skip)]
+    curve_format: SketchEntityFormat,
     pub(super) inference_scopes: BTreeMap<u64, (SketchInferenceScope, Vec<u64>)>,
-    pub(super) shared_sketches: BTreeSet<u64>,
     pub(super) deferred_sketches: BTreeSet<u64>,
+    #[serde(skip)]
+    pub(super) fillets: BTreeMap<u64, super::fillet_memory::FilletMemory>,
+    #[serde(skip)]
+    pub(super) chamfers: BTreeMap<u64, super::chamfer_links::ChamferSizes>,
     #[serde(skip)]
     transient: SketchWireTransient,
 }
@@ -128,9 +135,11 @@ impl Default for SketchWireSession {
             editing_sketch: None,
             settings: SketchSettingsService::default_settings(),
             format_modes: SketchFormatModes::default(),
+            curve_format: SketchEntityFormat::default(),
             inference_scopes: BTreeMap::new(),
-            shared_sketches: BTreeSet::new(),
             deferred_sketches: BTreeSet::new(),
+            fillets: BTreeMap::new(),
+            chamfers: BTreeMap::new(),
             transient: SketchWireTransient::default(),
         }
     }
@@ -169,17 +178,35 @@ pub(super) fn dispatch_extra_wire(
         return None;
     }
     let mut host = take_host_context(session, &units);
-    let mut context = SketchWireContext {
+    let args = (sketches, allocator, guid, units, &mut *session, &mut host);
+    let result = run_extra_wire(args, method, request);
+    store_host_context(session, host);
+    Some(result)
+}
+
+type ExtraWireArgs<'a> = (
+    &'a mut DocumentSketches,
+    &'a mut RecipeIdAllocator,
+    DocumentGuid,
+    UnitsOfMeasure,
+    &'a mut SketchWireSession,
+    &'a mut SketchWireHostContext,
+);
+
+fn run_extra_wire(
+    (sketches, allocator, guid, units, session, host): ExtraWireArgs<'_>,
+    method: &str,
+    request: &[u8],
+) -> Result<Vec<u8>, Error> {
+    let mut ctx = SketchWireContext {
         sketches,
         allocator,
         guid,
         units,
         session,
-        host: &mut host,
+        host,
     };
-    let result = route_extra_wire(&mut context, method, request);
-    store_host_context(session, host);
-    Some(result)
+    route_extra_wire(&mut ctx, method, request)
 }
 
 fn take_host_context(
@@ -334,7 +361,7 @@ pub(super) fn parse_angle_rad(
 }
 
 pub(super) fn default_inference_scope() -> SketchInferenceScope {
-    INFERENCE_SCOPE_ALL_GEOMETRY
+    INFERENCE_SCOPE_CURRENT_COMMAND
 }
 
 pub(super) fn extract_vec2_or_origin(raw: Option<&[f64]>) -> [f64; 2] {

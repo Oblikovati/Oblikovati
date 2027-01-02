@@ -54,6 +54,7 @@ fn disc_part() -> (DocumentEditHistory, Vec<u8>) {
         certified_sketch_regions_with_policy(history.snapshot(), DocumentSketchId(1), policy())
             .unwrap();
     let prism = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(1),
         selection: regions[0].selection(),
@@ -68,6 +69,7 @@ fn disc_part() -> (DocumentEditHistory, Vec<u8>) {
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         extent: None,
@@ -241,6 +243,7 @@ fn add_extrude_cut_and_mirror(history: &mut DocumentEditHistory, body_key: Vec<u
         certified_sketch_regions_with_policy(history.snapshot(), DocumentSketchId(2), policy())
             .unwrap();
     let cut = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(2),
         selection: regions[0].selection(),
@@ -255,6 +258,7 @@ fn add_extrude_cut_and_mirror(history: &mut DocumentEditHistory, body_key: Vec<u
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         extent: None,

@@ -46,13 +46,8 @@ impl TransientBrepRegistry {
     ) -> Result<BrepCreateFromDefinitionResult, String> {
         let issues = validate_definition(def);
         if !issues.is_empty() {
-            return Ok(BrepCreateFromDefinitionResult {
-                handle: 0,
-                stats: BrepBodyStats::default(),
-                issues: Some(issues),
-            });
+            return Ok(invalid_definition_result(issues));
         }
-
         let (shape, face_keys, _) = build_model_definition_shape(def)?;
         if def.faces.iter().any(|f| f.surface.kind == "bspline") {
             certify_shape(&shape, "definition")?;
@@ -63,6 +58,16 @@ impl TransientBrepRegistry {
             stats: adopted.stats,
             issues: None,
         })
+    }
+}
+
+fn invalid_definition_result(
+    issues: Vec<oblikovati_api::types::BrepDefinitionIssue>,
+) -> BrepCreateFromDefinitionResult {
+    BrepCreateFromDefinitionResult {
+        handle: 0,
+        stats: BrepBodyStats::default(),
+        issues: Some(issues),
     }
 }
 
@@ -100,28 +105,49 @@ fn build_faces(
     let mut keys = Vec::with_capacity(def.faces.len());
     let mut cos_edges = Vec::new();
     for (idx, f) in def.faces.iter().enumerate() {
-        let surface =
-            face_surface(f).map_err(|cause| format!("definition face[{idx}]: {cause}"))?;
-        let face = if RecordedTrim::is_complete(f, edges.len()) {
-            let trim = RecordedTrim {
-                face: f,
-                surface: &surface,
-                edges,
-                vertices: verts,
-            };
-            trim.build()
-        } else {
-            face_from_wires(f, &surface, edges)
-        }
-        .map_err(|cause| format!("definition face[{idx}]: {cause}"))?;
-        cos_edges.extend(curves_on_surface(idx, f, &surface)?);
-        faces.push(oriented_face(face, f.param_reversed)?);
-        keys.push(match f.associative_id {
-            0 => format!("face:{idx}"),
-            id => format!("face:{id}"),
-        });
+        let (face, key, cos) = build_single_face(idx, f, verts, edges)?;
+        faces.push(face);
+        keys.push(key);
+        cos_edges.extend(cos);
     }
     Ok((faces, keys, cos_edges))
+}
+
+fn build_single_face(
+    idx: usize,
+    f: &BrepFaceModel,
+    verts: &[Vertex],
+    edges: &[Edge],
+) -> Result<(Face, String, Vec<Edge>), String> {
+    let surface = face_surface(f).map_err(|c| format!("definition face[{idx}]: {c}"))?;
+    let raw = build_trimmed_face(f, &surface, verts, edges)
+        .map_err(|c| format!("definition face[{idx}]: {c}"))?;
+    let cos = curves_on_surface(idx, f, &surface)?;
+    let key = if f.associative_id == 0 {
+        format!("face:{idx}")
+    } else {
+        format!("face:{}", f.associative_id)
+    };
+    Ok((oriented_face(raw, f.param_reversed)?, key, cos))
+}
+
+fn build_trimmed_face(
+    face: &BrepFaceModel,
+    surface: &Handle<dyn GeomSurface>,
+    vertices: &[Vertex],
+    edges: &[Edge],
+) -> Result<Face, String> {
+    if RecordedTrim::is_complete(face, edges.len()) {
+        RecordedTrim {
+            face,
+            surface,
+            edges,
+            vertices,
+        }
+        .build()
+    } else {
+        face_from_wires(face, surface, edges)
+    }
 }
 
 fn face_surface(f: &BrepFaceModel) -> Result<Handle<dyn GeomSurface>, String> {
@@ -180,18 +206,7 @@ fn build_loop_wire(
 ) -> Result<Wire, String> {
     let mut maker = BRepBuilderAPIMakeWire::new();
     for u in &lp.uses {
-        let mut edge = if let (Some(pcurve), Some(surf)) = (&u.pcurve, surface) {
-            build_pcurve_edge(pcurve, surf)?
-        } else {
-            edges[u.edge as usize].clone()
-        };
-        if u.opposed {
-            let mut s = Shape::from(edge);
-            s.reverse();
-            edge = martensite_tkbrep::topods::edge(&s)
-                .map(|ev| ev.to_edge())
-                .map_err(|cause| cause.to_string())?;
-        }
+        let edge = resolve_loop_edge(u, edges, surface)?;
         maker
             .add_edge(&edge)
             .map_err(|cause| format!("definition loop edge {}: {cause}", u.edge))?;
@@ -199,4 +214,23 @@ fn build_loop_wire(
     maker
         .wire()
         .map_err(|cause| format!("definition loop wire: {cause}"))
+}
+
+fn resolve_loop_edge(
+    u: &crate::feature::non_parametric_base::BrepEdgeUseModel,
+    edges: &[Edge],
+    surface: Option<&Handle<dyn GeomSurface>>,
+) -> Result<Edge, String> {
+    let edge = match (&u.pcurve, surface) {
+        (Some(pcurve), Some(surf)) => build_pcurve_edge(pcurve, surf)?,
+        _ => edges[u.edge as usize].clone(),
+    };
+    if !u.opposed {
+        return Ok(edge);
+    }
+    let mut s = Shape::from(edge);
+    s.reverse();
+    martensite_tkbrep::topods::edge(&s)
+        .map(|ev| ev.to_edge())
+        .map_err(|c| c.to_string())
 }

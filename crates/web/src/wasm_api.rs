@@ -48,28 +48,9 @@ impl WebCadRuntime {
         validation: bool,
     ) -> Result<WebCadRuntime, JsValue> {
         install_console_panic_hook();
-        let pool = if max_workers > 0 {
-            Some(
-                init_web_worker_pool_from_url(max_workers, &glue_url)
-                    .await
-                    .map_err(|error| JsValue::from_str(&error))?,
-            )
-        } else {
-            None
-        };
+        let pool = init_worker_pool(max_workers, &glue_url).await?;
         let dpr = normalize_device_pixel_ratio(device_pixel_ratio);
-        let options = ViewportOptions {
-            validation,
-            physical_device: None,
-        };
-        let runtime = ViewportRuntime::new_webgpu_async(options)
-            .await
-            .map_err(|error| JsValue::from_str(&error))?;
-        let view = runtime
-            .open_offscreen_canvas("#viewport", canvas, dpr)
-            .map_err(|error| JsValue::from_str(&error))?;
-        let host = WebDesktopHost::new(runtime, view, validation)
-            .map_err(|error| JsValue::from_str(&error))?;
+        let host = init_web_host(canvas, dpr, validation).await?;
         Ok(Self { host, pool })
     }
 
@@ -95,23 +76,8 @@ impl WebCadRuntime {
         alt: bool,
         meta: bool,
     ) -> Result<i32, JsValue> {
-        let pointer_kind = match kind {
-            0 => WebPointerKind::Down,
-            1 => WebPointerKind::Up,
-            _ => WebPointerKind::Move,
-        };
-        let event = WebPointerEvent {
-            kind: pointer_kind,
-            css_x,
-            css_y,
-            button,
-            modifiers: WebModifiers {
-                shift,
-                control,
-                alt,
-                meta,
-            },
-        };
+        let modifiers = web_modifiers(shift, control, alt, meta);
+        let event = build_pointer_event(kind, css_x, css_y, button, modifiers);
         let dpr = f64::from(self.host.backing_scale());
         if let Some(translated) = translate_web_pointer(event, dpr) {
             self.host.push_event(translated);
@@ -152,17 +118,8 @@ impl WebCadRuntime {
         alt: bool,
         meta: bool,
     ) -> Result<i32, JsValue> {
-        let event = WebKeyEvent {
-            code,
-            key,
-            pressed,
-            modifiers: WebModifiers {
-                shift,
-                control,
-                alt,
-                meta,
-            },
-        };
+        let modifiers = web_modifiers(shift, control, alt, meta);
+        let event = build_key_event(code, key, pressed, modifiers);
         for translated in translate_web_key(&event) {
             self.host.push_event(translated);
         }
@@ -297,6 +254,81 @@ fn encode_wake_ms(outcome: WebStepOutcome) -> i32 {
     match outcome.wake_after_ms {
         Some(ms) => i32::try_from(ms).unwrap_or(i32::MAX),
         None => -1,
+    }
+}
+
+async fn init_worker_pool(
+    max_workers: usize,
+    glue_url: &str,
+) -> Result<Option<WebWorkerPool>, JsValue> {
+    if max_workers == 0 {
+        return Ok(None);
+    }
+    init_web_worker_pool_from_url(max_workers, glue_url)
+        .await
+        .map(Some)
+        .map_err(|error| JsValue::from_str(&error))
+}
+
+async fn init_web_host(
+    canvas: web_sys::OffscreenCanvas,
+    dpr: f64,
+    validation: bool,
+) -> Result<WebDesktopHost, JsValue> {
+    let options = ViewportOptions {
+        validation,
+        physical_device: None,
+    };
+    let runtime = ViewportRuntime::new_webgpu_async(options)
+        .await
+        .map_err(|error| JsValue::from_str(&error))?;
+    let view = runtime
+        .open_offscreen_canvas("#viewport", canvas, dpr)
+        .map_err(|error| JsValue::from_str(&error))?;
+    WebDesktopHost::new(runtime, view, validation).map_err(|error| JsValue::from_str(&error))
+}
+
+fn build_key_event(
+    code: String,
+    key: String,
+    pressed: bool,
+    modifiers: WebModifiers,
+) -> WebKeyEvent {
+    WebKeyEvent {
+        code,
+        key,
+        pressed,
+        modifiers,
+    }
+}
+
+fn web_modifiers(shift: bool, control: bool, alt: bool, meta: bool) -> WebModifiers {
+    WebModifiers {
+        shift,
+        control,
+        alt,
+        meta,
+    }
+}
+
+fn build_pointer_event(
+    kind: u8,
+    css_x: f64,
+    css_y: f64,
+    button: i16,
+    modifiers: WebModifiers,
+) -> WebPointerEvent {
+    let pointer_kind = match kind {
+        0 => WebPointerKind::Down,
+        1 => WebPointerKind::Up,
+        _ => WebPointerKind::Move,
+    };
+    WebPointerEvent {
+        kind: pointer_kind,
+        css_x,
+        css_y,
+        button,
+        modifiers,
     }
 }
 

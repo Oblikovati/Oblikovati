@@ -2,11 +2,19 @@
 //! Choices in the Model browser: visibility, choice, and deletion.
 
 use super::{WireRequest, representations::model_state_request, unavailable};
-use crate::runtime::{DesktopRuntime, model_selection::ClickMode};
+use crate::runtime::{
+    DesktopRuntime,
+    document_projection::hidden_datums::datum_prefix,
+    model_selection::{ClickMode, tool_clicks::ToolPick},
+};
 use oblikovati_api::wire::*;
+use oblikovati_command_core::OriginItem;
 use oblikovati_foundation::{DatumFeatureId, DocumentSketchId};
 use oblikovati_gui::{GuiBrowserChoice, GuiOccurrencePath};
 use oblikovati_workspace::DocumentFiles;
+
+/// The undo step of a deletion.
+pub(super) const DELETE: &str = "Delete";
 
 type Request = Result<WireRequest, String>;
 
@@ -17,68 +25,181 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         choice: &GuiBrowserChoice,
     ) -> Result<(), String> {
         self.require_active(document)?;
-        let request = model_state_request(choice)
-            .or_else(|| visibility_request(choice))
-            .or_else(|| scan_request(choice));
-        if let Some(request) = request {
-            return self.run_request(&request?);
+        if let GuiBrowserChoice::EditSketchPattern(id) = choice {
+            return self.edit_sketch_pattern(*id);
+        }
+        let delegated = self.curve_choice(choice);
+        let delegated = delegated.or_else(|| self.take_pick_for_open_tool(ToolPick::Row(choice)));
+        let delegated = delegated.or_else(|| self.locator_choice(choice));
+        let delegated = delegated.or_else(|| self.camera_choice(choice));
+        let delegated = delegated.or_else(|| self.block_choice(choice));
+        let delegated = delegated.or_else(|| self.try_delegated_browser_choice(document, choice));
+        if let Some(done) = delegated {
+            return done;
+        }
+        self.run_direct_browser_choice(document, choice)
+    }
+
+    fn curve_choice(&mut self, choice: &GuiBrowserChoice) -> Option<Result<(), String>> {
+        match choice {
+            GuiBrowserChoice::EditEquationCurve(id) => Some(self.edit_equation_curve(*id)),
+            GuiBrowserChoice::SpatialCurve(id) => Some(self.select_spatial_curve(*id)),
+            _ => None,
+        }
+    }
+
+    fn try_delegated_browser_choice(
+        &mut self,
+        document: u64,
+        choice: &GuiBrowserChoice,
+    ) -> Option<Result<(), String>> {
+        if let Some(req) = simple_browser_request(choice) {
+            return Some(req.and_then(|r| self.run_request(&r)));
         }
         if let Some(done) = self.run_component_choice(document, choice) {
-            return done;
+            return Some(done);
         }
-        if let Some((path, request)) = occurrence_request(choice) {
-            let id = self.occurrence_id(path)?;
-            return self.run_request(&request(id)?);
+        if let Some((path, req)) = occurrence_request(choice) {
+            let id = self.occurrence_id(path);
+            return Some(id.and_then(|id| self.run_request(&req(id)?)));
         }
-        if let Some(done) = self.run_design_view_choice(choice) {
-            return done;
-        }
+        self.run_design_view_choice(choice)
+            .or_else(|| self.group_choice(choice))
+            .or_else(|| self.layer_choice(choice))
+    }
+
+    fn run_direct_browser_choice(
+        &mut self,
+        document: u64,
+        choice: &GuiBrowserChoice,
+    ) -> Result<(), String> {
+        use GuiBrowserChoice as C;
         match choice {
-            GuiBrowserChoice::DatumVisible { feature, visible } => {
-                self.show_datum(*feature, *visible)
+            C::DatumVisible { feature, visible } => self.show_datum(*feature, *visible),
+            C::PlaneAutoResize { .. } | C::PlaneGrounded { .. } => self.run_plane_choice(choice),
+            C::OriginAutoResize { item, automatic } => {
+                let changed = self.workspace.set_origin_auto_resize(*item, *automatic);
+                changed.map_err(|cause| cause.to_string())
             }
-            GuiBrowserChoice::ActivateIpartMember(member) => self.activate_ipart_member(*member),
-            GuiBrowserChoice::BodyVisible { key, visible } => self.show_body(key, *visible),
-            GuiBrowserChoice::DeleteItems { sketches, features } => {
-                self.delete_browser_items(sketches, features)
+            C::ActivateIpartMember(m) => self.activate_ipart_member(*m),
+            C::BodyVisible { key, visible } => self.show_body(key, *visible),
+            C::DeleteItems { sketches, features } => self.delete_rows(sketches, features),
+            _ => self.run_selection_browser_choice(document, choice),
+        }
+    }
+
+    fn run_plane_choice(&mut self, choice: &GuiBrowserChoice) -> Result<(), String> {
+        use GuiBrowserChoice as C;
+        let resized = |automatic: bool| RedefineWorkPlaneArgs {
+            auto_resize: Some(Box::new(automatic)),
+            ..Default::default()
+        };
+        let (plane, change) = match choice {
+            C::PlaneAutoResize { feature, automatic } => {
+                (self.datum_reference(*feature)?, resized(*automatic))
             }
-            GuiBrowserChoice::Body { key, toggle, .. } => self.choose_body(document, key, *toggle),
-            GuiBrowserChoice::Origin(item) => {
-                self.click_row(document, item.reference().into(), ClickMode::Replace)
+            C::PlaneGrounded { feature, grounded } => {
+                (self.datum_reference(*feature)?, grounded_plane(*grounded))
             }
-            GuiBrowserChoice::ToggleFeatureSelection(feature) => self.click_row(
-                document,
-                format!("feature:{}", feature.0),
-                ClickMode::Toggle,
-            ),
-            GuiBrowserChoice::Root => {
-                self.select_whole_document();
-                Ok(())
+            _ => return Err(unavailable(choice)),
+        };
+        self.change_plane(&plane, change)
+    }
+
+    fn run_selection_browser_choice(
+        &mut self,
+        document: u64,
+        choice: &GuiBrowserChoice,
+    ) -> Result<(), String> {
+        use GuiBrowserChoice as C;
+        match choice {
+            C::Body { key, toggle, .. } => self.choose_body(document, key, *toggle),
+            C::Origin(it) => self.click_row(document, it.reference().into(), ClickMode::Replace),
+            C::UcsItem { feature, item } => {
+                self.click_row(document, ucs_item(*feature, *item), ClickMode::Replace)
             }
-            GuiBrowserChoice::Occurrence(path) => {
-                let item = format!("occurrence/{}", self.occurrence_id(path)?);
-                self.click_row(document, item, ClickMode::Replace)
+            C::ToggleFeatureSelection(f) => {
+                self.click_row(document, format!("feature:{}", f.0), ClickMode::Toggle)
             }
-            GuiBrowserChoice::OccurrenceOrigin { path, item } => {
-                let component = self.occurrence_id(path)?;
-                let item = format!("occurrence/{component}/{}", item.reference());
-                self.click_row(document, item, ClickMode::Replace)
+            C::Root => self.select_root(),
+            C::Nothing => self.clear_browser_selection(),
+            _ => self.run_assembly_browser_choice(document, choice),
+        }
+    }
+
+    fn select_root(&mut self) -> Result<(), String> {
+        self.select_whole_document();
+        Ok(())
+    }
+
+    fn clear_browser_selection(&mut self) -> Result<(), String> {
+        self.clear_layer_rows();
+        self.clear_model_items();
+        Ok(())
+    }
+
+    fn run_assembly_browser_choice(
+        &mut self,
+        document: u64,
+        choice: &GuiBrowserChoice,
+    ) -> Result<(), String> {
+        use GuiBrowserChoice as C;
+        match choice {
+            C::Occurrence(p) => self.click_occurrence(document, p, None),
+            C::OccurrenceOrigin { path, item } => {
+                self.click_occurrence(document, path, Some(item.reference()))
             }
-            GuiBrowserChoice::Relationship { id, choice } => self.relationship_choice(*id, *choice),
-            GuiBrowserChoice::AssemblyFeature { id, choice } => {
-                self.assembly_feature_choice(*id, *choice)
+            C::OccurrenceUcs { path, id } => {
+                self.click_occurrence(document, path, Some(&format!("ucs/{}", id.0)))
             }
-            GuiBrowserChoice::ComponentPattern { id, choice } => self.pattern_choice(*id, *choice),
-            GuiBrowserChoice::Nothing => {
-                self.clear_model_items();
-                Ok(())
+            C::Relationship { id, choice } => self.relationship_choice(*id, *choice),
+            C::AssemblyFeature { id, choice } => self.assembly_feature_choice(*id, *choice),
+            C::ComponentPattern { id, choice } => self.pattern_choice(*id, *choice),
+            _ => self.run_passive_browser_choice(choice),
+        }
+    }
+
+    fn run_passive_browser_choice(&mut self, choice: &GuiBrowserChoice) -> Result<(), String> {
+        match choice {
+            GuiBrowserChoice::SketchDimensionsShown { sketch, shown } => {
+                self.show_sketch_dimensions(*sketch, *shown)
             }
-            // Each right click asks to hide the dimensions, and none are shown.
-            GuiBrowserChoice::ShowFeatureDimensions(None) => Ok(()),
-            // The pointer crosses a row; there is no command to refuse.
+            GuiBrowserChoice::ShareSketch { sketch, shared } => {
+                self.set_sketch_property(*sketch, "shared", shared.to_string())
+            }
+            GuiBrowserChoice::RenameSketch { sketch, name } => {
+                self.set_sketch_property(*sketch, "name", name.clone())
+            }
+            GuiBrowserChoice::ShowFeatureDimensions(feature) => {
+                self.show_feature_dimensions(*feature)
+            }
             GuiBrowserChoice::HoverDatumFeature(_) => Ok(()),
             other => Err(unavailable(other)),
         }
+    }
+
+    fn set_sketch_property(
+        &mut self,
+        sketch: DocumentSketchId,
+        property: &str,
+        value: String,
+    ) -> Result<(), String> {
+        let request = self.sketch_property_request(sketch, property, value)?;
+        self.run_request(&request)
+    }
+
+    fn click_occurrence(
+        &mut self,
+        document: u64,
+        path: &GuiOccurrencePath,
+        suffix: Option<&str>,
+    ) -> Result<(), String> {
+        let id = self.occurrence_id(path)?;
+        let item = match suffix {
+            Some(s) => format!("occurrence/{id}/{s}"),
+            None => format!("occurrence/{id}"),
+        };
+        self.click_row(document, item, ClickMode::Replace)
     }
 
     fn show_datum(&mut self, feature: DatumFeatureId, visible: bool) -> Result<(), String> {
@@ -87,27 +208,42 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.run_request(&WireRequest::new(METHOD_WORK_FEATURES_SET_VISIBLE, &args)?)
     }
 
+    /// The API has the display settings of a plane at its place in the list.
+    fn change_plane(&mut self, wanted: &str, change: RedefineWorkPlaneArgs) -> Result<(), String> {
+        let list = WireRequest::new(METHOD_WORK_PLANES_LIST, &serde_json::json!({}))?;
+        let reply = self.request_reply(&list)?;
+        let reply: ListWorkPlanesResult = serde_json::from_slice(&reply)
+            .map_err(|cause| format!("{METHOD_WORK_PLANES_LIST} reply: {cause}"))?;
+        let mut planes = reply.planes.into_iter().flatten();
+        let plane = planes.find(|plane| plane.ref_ == wanted);
+        let plane = plane.ok_or_else(|| format!("{wanted}: expected a work plane of the part"))?;
+        let args = RedefineWorkPlaneArgs {
+            index: plane.index,
+            ..change
+        };
+        self.run_request(&WireRequest::new(METHOD_WORK_PLANES_REDEFINE, &args)?)
+    }
+
     /// The API text of a work feature, such as `plane/4`.
-    fn datum_reference(&self, feature: DatumFeatureId) -> Result<String, String> {
+    pub(in crate::runtime) fn datum_reference(
+        &self,
+        feature: DatumFeatureId,
+    ) -> Result<String, String> {
         let rows = self.frame.projection.browser_features();
         let row = rows.iter().find(|row| row.id == feature);
         let kind = row.map(|row| row.kind);
-        let prefix = match kind {
-            Some("Work Plane") => "plane",
-            Some("Work Axis") => "axis",
-            Some("Work Point") => "point",
-            other => {
-                return Err(format!(
-                    "feature {} of kind {other:?}: expected a work plane, axis, or point",
-                    feature.0
-                ));
-            }
-        };
+        let prefix = kind.and_then(datum_prefix).ok_or_else(|| {
+            let number = feature.0;
+            format!(
+                "feature {number} of kind {kind:?}: expected a work plane, axis, point, or \
+                 coordinate system"
+            )
+        })?;
         Ok(format!("{prefix}/{}", feature.0))
     }
 
     /// An assembly has only work features in the rows that can be deleted (#4428).
-    fn feature_deletion(&self, feature: DatumFeatureId) -> Request {
+    pub(super) fn feature_deletion(&self, feature: DatumFeatureId) -> Request {
         if self.is_active_part() {
             let args = FeatureRefArgs { id: feature.0 };
             return WireRequest::new(METHOD_FEATURES_DELETE, &args);
@@ -138,8 +274,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn show_body(&mut self, key: &str, visible: bool) -> Result<(), String> {
+        let body_index = self.body_index(key)?;
+        self.record_body_visibility_in_active_view(key, visible)?;
         let args = BodySetVisibleArgs {
-            body_index: self.body_index(key)?,
+            body_index,
             visible,
         };
         self.run_request(&WireRequest::new(METHOD_BODY_SET_VISIBLE, &args)?)
@@ -163,9 +301,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// One deletion is one undo step.
-    fn delete_browser_items(
+    fn delete_rows(
         &mut self,
+        sketches: &[DocumentSketchId],
+        features: &[DatumFeatureId],
+    ) -> Result<(), String> {
+        self.delete_browser_items(DELETE, sketches, features)
+    }
+
+    /// One deletion is one undo step with the name `step`.
+    pub(super) fn delete_browser_items(
+        &mut self,
+        step: &str,
         sketches: &[DocumentSketchId],
         features: &[DatumFeatureId],
     ) -> Result<(), String> {
@@ -179,7 +326,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .into_iter()
             .chain(sketches)
             .collect::<Result<Vec<_>, _>>()?;
-        self.run_as_one_step("Delete", &requests)
+        self.run_as_one_step(step, &requests)
     }
 }
 
@@ -205,6 +352,22 @@ fn scan_request(choice: &GuiBrowserChoice) -> Option<Request> {
     })
 }
 
+fn layer_request(choice: &GuiBrowserChoice) -> Option<Request> {
+    let (id, visible, locked) = match choice {
+        GuiBrowserChoice::LayerVisible { id, visible } => (id, Some(*visible), None),
+        GuiBrowserChoice::LayerLocked { id, locked } => (id, None, Some(*locked)),
+        _ => return None,
+    };
+    let args = CollectionsSetPropertiesArgs {
+        id: id.clone(),
+        visible: visible.map(Box::new),
+        color: None,
+        reference_lock: locked.map(Box::new),
+        ..Default::default()
+    };
+    Some(WireRequest::new(METHOD_COLLECTIONS_SET_PROPERTIES, &args))
+}
+
 fn visibility_request(choice: &GuiBrowserChoice) -> Option<Request> {
     let (ref_, visible) = match choice {
         GuiBrowserChoice::OriginVisible { item, visible } => {
@@ -216,67 +379,99 @@ fn visibility_request(choice: &GuiBrowserChoice) -> Option<Request> {
     Some(WireRequest::new(METHOD_WORK_FEATURES_SET_VISIBLE, &args))
 }
 
+/// The items of a coordinate system have the names of the origin items, such as
+/// `ucs/3/plane/xy` for `origin/plane/xy`.
+fn ucs_item(feature: DatumFeatureId, item: OriginItem) -> String {
+    let own = item.reference().trim_start_matches("origin/");
+    format!("ucs/{}/{own}", feature.0)
+}
+
+fn grounded_plane(grounded: bool) -> RedefineWorkPlaneArgs {
+    RedefineWorkPlaneArgs {
+        grounded: Some(Box::new(grounded)),
+        ..Default::default()
+    }
+}
+
 type OccurrenceRequest = Box<dyn FnOnce(u64) -> Request>;
+
+fn simple_browser_request(choice: &GuiBrowserChoice) -> Option<Request> {
+    model_state_request(choice)
+        .or_else(|| visibility_request(choice))
+        .or_else(|| scan_request(choice))
+        .or_else(|| layer_request(choice))
+}
+
+fn occ_req(
+    path: &GuiOccurrencePath,
+    f: impl FnOnce(u64) -> Request + 'static,
+) -> Option<(&GuiOccurrencePath, OccurrenceRequest)> {
+    Some((path, Box::new(f)))
+}
 
 fn occurrence_request(
     choice: &GuiBrowserChoice,
 ) -> Option<(&GuiOccurrencePath, OccurrenceRequest)> {
+    use GuiBrowserChoice as C;
     match choice {
-        GuiBrowserChoice::SetOccurrenceStructure { path, structure } => {
-            let structure = structure.clone();
-            Some((
-                path,
-                Box::new(move |occurrence| {
-                    let args = SetBOMStructureArgs {
-                        occurrence,
-                        structure,
-                    };
-                    WireRequest::new(METHOD_ASSEMBLY_SET_BOM_STRUCTURE, &args)
-                }),
-            ))
+        C::SetOccurrenceStructure { path, structure } => {
+            let s = structure.clone();
+            occ_req(path, move |occurrence| bom_structure_req(occurrence, s))
         }
-        GuiBrowserChoice::SetOccurrenceVisible { path, visible } => {
-            let visible = *visible;
-            Some((
-                path,
-                Box::new(move |id| {
-                    let args = SetVisibleOccurrenceArgs { id, visible };
-                    WireRequest::new(METHOD_ASSEMBLY_SET_VISIBLE, &args)
-                }),
-            ))
+        C::SetOccurrenceVisible { path, visible } => {
+            let v = *visible;
+            occ_req(path, move |id| visible_occ_req(id, v))
         }
         _ => occurrence_state_request(choice),
     }
 }
 
+fn visible_occ_req(id: u64, visible: bool) -> Request {
+    WireRequest::new(
+        METHOD_ASSEMBLY_SET_VISIBLE,
+        &SetVisibleOccurrenceArgs { id, visible },
+    )
+}
+
+fn bom_structure_req(occurrence: u64, structure: oblikovati_api::types::BOMStructure) -> Request {
+    WireRequest::new(
+        METHOD_ASSEMBLY_SET_BOM_STRUCTURE,
+        &SetBOMStructureArgs {
+            occurrence,
+            structure,
+        },
+    )
+}
+
 fn occurrence_state_request(
     choice: &GuiBrowserChoice,
 ) -> Option<(&GuiOccurrencePath, OccurrenceRequest)> {
+    use GuiBrowserChoice as C;
     match choice {
-        GuiBrowserChoice::SetOccurrenceEnabled { path, enabled } => {
-            let enabled = Some(Box::new(*enabled));
-            Some((
-                path,
-                Box::new(move |id| {
-                    let args = SetOccurrenceStateArgs {
-                        id,
-                        enabled,
-                        ..Default::default()
-                    };
-                    WireRequest::new(METHOD_ASSEMBLY_SET_OCCURRENCE_STATE, &args)
-                }),
-            ))
+        C::SetOccurrenceEnabled { path, enabled } => {
+            let e = *enabled;
+            occ_req(path, move |id| enabled_state_req(id, e))
         }
-        GuiBrowserChoice::SetOccurrenceGrounded { path, grounded } => {
-            let grounded = *grounded;
-            Some((
-                path,
-                Box::new(move |id| {
-                    let args = GroundOccurrenceArgs { id, grounded };
-                    WireRequest::new(METHOD_ASSEMBLY_GROUND, &args)
-                }),
-            ))
+        C::SetOccurrenceGrounded { path, grounded } => {
+            let g = *grounded;
+            occ_req(path, move |id| ground_occ_req(id, g))
         }
         _ => None,
     }
+}
+
+fn ground_occ_req(id: u64, grounded: bool) -> Request {
+    WireRequest::new(
+        METHOD_ASSEMBLY_GROUND,
+        &GroundOccurrenceArgs { id, grounded },
+    )
+}
+
+fn enabled_state_req(id: u64, enabled: bool) -> Request {
+    let args = SetOccurrenceStateArgs {
+        id,
+        enabled: Some(Box::new(enabled)),
+        ..Default::default()
+    };
+    WireRequest::new(METHOD_ASSEMBLY_SET_OCCURRENCE_STATE, &args)
 }

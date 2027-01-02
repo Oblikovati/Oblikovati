@@ -41,31 +41,41 @@ fn compile_with_spans(
     units: &UnitsOfMeasure,
     fold_constants: bool,
 ) -> Result<ParsedSource, ExpressionError> {
-    let mut parser = Parser {
-        fold_constants,
-        literal_spans: Vec::new(),
-        tokens: tokenize(source)?,
-        position: 0,
-        nodes: Vec::new(),
-        references: Vec::new(),
-        spans: Vec::new(),
-        reference_indices: BTreeMap::new(),
-        units,
-    };
+    let mut parser = Parser::new(tokenize(source)?, units, fold_constants);
     let root = parser.binary(0, 0)?;
     if parser.peek().kind != TokenKind::End {
         return Err(parser.peek().expected("the end of the expression"));
     }
-    Ok((
-        Expression {
-            source: source.into(),
-            nodes: parser.nodes,
-            references: parser.references,
-            spans: parser.spans,
-            root,
-        },
-        parser.literal_spans,
-    ))
+    Ok(parser.finish(source, root))
+}
+
+impl<'a> Parser<'a> {
+    fn new(tokens: Vec<Token<'a>>, units: &'a UnitsOfMeasure, fold_constants: bool) -> Self {
+        Self {
+            fold_constants,
+            literal_spans: Vec::new(),
+            tokens,
+            position: 0,
+            nodes: Vec::new(),
+            references: Vec::new(),
+            spans: Vec::new(),
+            reference_indices: BTreeMap::new(),
+            units,
+        }
+    }
+
+    fn finish(self, source: &str, root: usize) -> ParsedSource {
+        (
+            Expression {
+                source: source.into(),
+                nodes: self.nodes,
+                references: self.references,
+                spans: self.spans,
+                root,
+            },
+            self.literal_spans,
+        )
+    }
 }
 
 impl Parser<'_> {

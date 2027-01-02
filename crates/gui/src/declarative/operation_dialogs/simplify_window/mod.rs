@@ -61,23 +61,31 @@ impl SimplifyWindowUi {
             return;
         };
         Self::fit_dockable(ui, DOCK, POSITION, SIZE);
-        let mut draft = window.draft.clone();
-        let mut asked = Vec::new();
-        let mut open = true;
+        let (mut draft, mut asked, mut open) = (window.draft.clone(), Vec::new(), true);
         Self::dockable_window(ui, DOCK, &mut open).build(|| {
             crate::accessibility::record_dialog(ui, DOCK);
             preset(ui, &mut draft);
             body(ui, window, &mut draft);
             footer(ui, window, &mut asked);
         });
-        if draft != window.draft {
-            asked.insert(0, GuiSimplifyAction::Change(Box::new(draft)));
-        }
-        if !open {
-            asked.push(GuiSimplifyAction::Close);
-        }
-        actions.extend(asked.into_iter().map(GuiShellAction::SimplifyAssembly));
+        finish_simplify_window(window, draft, open, asked, actions);
     }
+}
+
+fn finish_simplify_window(
+    window: &GuiSimplifyWindow,
+    draft: GuiSimplifyDraft,
+    open: bool,
+    mut asked: Vec<GuiSimplifyAction>,
+    actions: &mut Vec<GuiShellAction>,
+) {
+    if draft != window.draft {
+        asked.insert(0, GuiSimplifyAction::Change(Box::new(draft)));
+    }
+    if !open {
+        asked.push(GuiSimplifyAction::Close);
+    }
+    actions.extend(asked.into_iter().map(GuiShellAction::SimplifyAssembly));
 }
 
 fn message(ui: &Ui, actions: &mut Vec<GuiShellAction>) {

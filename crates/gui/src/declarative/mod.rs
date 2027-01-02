@@ -11,25 +11,32 @@ pub(crate) mod accessible_widget;
 mod action_rules;
 pub(crate) mod addin_menu;
 mod addin_panels;
+mod alias_notice;
 mod assembly_feature_specs;
 mod assembly_panel_specs;
 pub mod assembly_panels;
 mod asset_panel;
 mod browser_assembly_features;
+pub(crate) mod browser_cameras;
 mod browser_component_menu;
 mod browser_component_patterns;
 pub(crate) mod browser_components;
 pub(crate) mod browser_edited_in;
+pub(crate) mod browser_layers;
+pub(crate) mod browser_locators;
 mod browser_relationship_rows;
 pub(crate) mod browser_relationship_types;
+pub(crate) mod browser_rename_field;
 pub(crate) mod browser_representations;
+pub(crate) mod browser_representations_dialogs;
 pub(crate) mod browser_scans;
+mod browser_view_options;
 pub mod catalog_chrome;
 pub mod catalog_search;
 pub(crate) mod command_help;
-pub(crate) mod command_search_sketch3d;
+pub(crate) mod command_illustration;
 pub mod command_window;
-pub mod customize;
+mod constraint_settings_panel;
 mod detached_drawing;
 pub(crate) mod disabled_reason;
 mod display_options;
@@ -51,15 +58,19 @@ mod marking_commands;
 pub(crate) mod measure_panel;
 pub mod model_browser;
 pub(crate) mod model_pick_cue;
+pub(crate) mod model_state_table;
 pub mod operation_dialogs;
 mod overlay_colors;
 pub mod panel_presets;
 pub mod part_panel_interaction;
+mod part_panel_meta;
 pub mod part_panels;
 pub(crate) mod preview_picture;
 pub(crate) mod prompt_frequency;
 pub mod property_panel;
+mod reference_line;
 pub(crate) mod ribbon;
+pub(crate) mod row_room;
 pub(crate) mod select_other;
 mod sheet_box;
 pub(crate) mod sheet_canvas;
@@ -72,23 +83,27 @@ pub mod sketch3d_interaction;
 pub mod sketch3d_panels;
 mod sketch_options_panel;
 pub(crate) mod sketch_pick_cue;
+mod snap_spacing;
 pub mod software_update;
+pub(crate) mod source_breadcrumb;
+pub(crate) mod subdiv_check_window;
 pub mod view_models;
 mod viewport_legends;
 pub(crate) mod window_tiles;
 
-pub use action_rules::drawing_command_needs_model;
+pub use action_rules::{BASE_FEATURE_KIND, drawing_command_needs_model};
 pub(crate) use addin_panels::AddInPanels;
 pub use assembly_panels::{AssemblyPanelKind, AssemblyViewportAction, AssemblyViewportInteraction};
 pub use asset_panel::{ChosenAssets, asset_panel_sections, read_asset_panel};
+pub use browser_locators::GuiBrowserLocator;
 pub use browser_scans::GuiBrowserScan;
-pub use catalog_chrome::{
-    DeclarativeQuickAccess, DeclarativeRibbon, QatEntry, RibbonPanelGroup, RibbonTabGroup,
-    qat_key_tip_for_index,
-};
+pub use catalog_chrome::{QatEntry, qat_key_tip_for_index};
 pub use catalog_search::{CatalogCommandSearch, CatalogSearchMatch};
 pub use command_window::DeclarativeCommandWindow;
-pub use customize::{CustomizeRow, DeclarativeCustomize};
+pub use constraint_settings_panel::{
+    ConstraintSettings, fill_constraint_settings, follow_constraint_settings_edit,
+    read_constraint_settings,
+};
 pub use detached_drawing::{GuiDetachedDrawing, GuiDetachedDrawingFrame, GuiDrawingWindowFrame};
 pub use document_settings_panel::{
     GuiDocumentSettings, document_settings_pages, read_document_settings,
@@ -103,12 +118,14 @@ pub use drawing_sheet::{
 pub use engine_host::DeclarativeFrameContext;
 pub use freedom_marks::GuiFreedomMark;
 pub use in_place_return::GuiInPlaceReturns;
-pub use line_choice::GuiLineChoice;
+pub use line_choice::{GuiLineChoice, GuiOffsetChoice, GuiPatternMenuChoice};
 pub use marking_commands::marking_commands;
 pub use model_browser::{BrowserFeatureRow, DeclarativeModelBrowser};
+pub use model_state_table::{GuiModelStateTable, GuiModelStateTableRequest};
 pub use operation_dialogs::appearance::{
     GuiAppearanceAction, GuiAppearanceBrowser, GuiAppearanceEditor, GuiAppearanceWindows,
-    GuiSaveAnswer, GuiTextureEditor,
+    GuiMaterial, GuiMaterialAction, GuiMaterialAppearance, GuiMaterialBehavior, GuiMaterialEditor,
+    GuiMaterialPhysics, GuiSaveAnswer, GuiTextureEditor,
 };
 pub use operation_dialogs::bom_window::{
     GuiBillAction, GuiBillExport, GuiBillExportOptions, GuiBillFormat, GuiBillNotice, GuiBillWindow,
@@ -126,23 +143,47 @@ pub use operation_dialogs::constraint_dialog::{
 pub use operation_dialogs::constraint_visibility::GuiConstraintFilters;
 pub use operation_dialogs::copy_window::*;
 pub use operation_dialogs::curvature_settings::GuiCurvatureChange;
+pub use operation_dialogs::curve_format::{
+    GuiCurveFormatAction, GuiCurveFormatWindow, GuiLineTypeRow,
+};
 pub use operation_dialogs::dimension_properties::{
     GuiDimensionChange, GuiDimensionProperties, GuiDimensionPropertiesChange,
 };
 pub use operation_dialogs::drawing_prompt::GuiDrawingPrompt;
 pub use operation_dialogs::format_text::{
-    GuiRichText, GuiTextChoice, GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextRun,
+    GuiNewTextPreset, GuiRichText, GuiSketchTextChoice, GuiSketchTextControls, GuiTextChoice,
+    GuiTextEdit, GuiTextEditor, GuiTextEmphasis, GuiTextField, GuiTextPresetOrder, GuiTextPresets,
+    GuiTextRun,
+    path_text::{GuiPathFollow, GuiPathTextAction, GuiPathTextChoice, GuiPathTextWindow},
 };
+pub use operation_dialogs::image_viewer::{GuiImageChannel, GuiImageView};
+pub use operation_dialogs::layout_component::GuiLayoutAnswer;
 pub use operation_dialogs::motion_windows::*;
 pub use operation_dialogs::pattern_window::*;
 pub use operation_dialogs::place_component::GuiPlacementAction;
 pub use operation_dialogs::relationship_window::*;
 pub use operation_dialogs::section_view::types::*;
+pub use operation_dialogs::sheet_notice::{
+    CLEAN_UP_TITLE, DELETE_ACTIVE_TITLE, DELETE_CANVASES_TITLE, DELETE_LAYERS_TITLE,
+    DELETE_LIGHTS_TITLE, DELETE_MODEL_TITLE, EXPAND_INSTANCES_TITLE, FACTORY_RESET_TITLE,
+    OPEN_CHECKPOINT_TITLE, OUTDATED_COMPONENT_TITLE, notice_command,
+};
 pub use operation_dialogs::simplify_window::*;
+pub use operation_dialogs::sketch_doctor::{
+    GuiDoctorPage, GuiDoctorStep, GuiDoctorTreatment, GuiSketchDoctor,
+};
+pub use operation_dialogs::sketch_image::{
+    GuiImageProperties, GuiImageTurn, GuiMissingImage, GuiSketchImageAction, GuiSketchImageWindow,
+};
+pub use operation_dialogs::sketch_import::{
+    GuiDrawingImport, GuiPointForm, GuiSketchImportAction, GuiSketchImportPage,
+    GuiSketchImportWindow,
+};
 pub use operation_dialogs::sketch_move::{
     GuiSketchMoveAction, GuiSketchMoveDimPolicy, GuiSketchMoveGeomPolicy, GuiSketchMoveStage,
     GuiSketchMoveStatus,
 };
+pub use operation_dialogs::spline_tension::GuiTensionChange;
 pub use operation_dialogs::style_editor::{GuiStyleEditor, GuiStyleEditorAction};
 pub use operation_dialogs::table_editor::{
     GuiTableAction, GuiTableEditor, GuiTableExport, GuiTableFormat,
@@ -150,10 +191,17 @@ pub use operation_dialogs::table_editor::{
 pub use operation_dialogs::viewport_menu::{GuiMarkingSector, GuiViewportMenu, GuiViewportMenuRow};
 pub use overlay_colors::overlay_role_rgba;
 pub use part_panels::{PartPanelInteraction, PartPanelKind};
-pub use property_panel::{GenericPropertyPanel, PropertyPanelEvent, PropertyPanelRenderer};
+pub use prompt_frequency::{QUESTION_FREQUENCY, question_frequency_view};
+pub use property_panel::{
+    GenericPropertyPanel, LAST_ANSWER, PropertyPanelEvent, PropertyPanelRenderer, QuantityTool,
+};
+pub use reference_line::reference_line_view;
 pub use sheet_motion::GuiSheetDrag;
 pub use shell_panels::{ShellDockEdge, ShellPanelAction, ShellPanelInteraction, ShellPanelKind};
-pub use sketch_options_panel::{read_sketch_options, sketch_options_sections};
+pub(crate) use sketch_options_panel::sketch_application_switches;
+pub use sketch_options_panel::{
+    DocumentSketchOptions, fill_sketch_options, read_sketch_options, sketch_options_sections,
+};
 pub use sketch3d_equation::{EQUATION_SYSTEM, equation_in_system};
 pub use sketch3d_interaction::{
     Sketch3DPanelInteraction, Sketch3DTriadAxis, Sketch3DTriadDrag, Sketch3DViewportAction,
@@ -162,6 +210,7 @@ pub use sketch3d_panels::Sketch3DPanelKind;
 pub use software_update::{
     DECLARATIVE_SOFTWARE_UPDATE_TITLE, DeclarativeSoftwareUpdate, SoftwareUpdateSnapshot,
 };
+pub use source_breadcrumb::GuiSourceBreadcrumb;
 pub use viewport_legends::GuiViewportLegend;
 pub(crate) use viewport_legends::ViewportLegends;
 pub use window_tiles::{GuiWindowArrangement, GuiWindowTile};
@@ -223,12 +272,8 @@ pub(crate) struct EngineDeclarativeDocks {
     pub(crate) model_browser: DeclarativeModelBrowser,
     pub(crate) software_update: DeclarativeSoftwareUpdate,
     pub(crate) measure: measure_panel::MeasureWindow,
-    pub(crate) command_search: CatalogCommandSearch,
-    pub(crate) quick_access: DeclarativeQuickAccess,
-    pub(crate) ribbon: DeclarativeRibbon,
-    pub(crate) customize: DeclarativeCustomize,
+    pub(crate) subdiv_check: subdiv_check_window::SubdivCheckWindow,
     pub(crate) show_key_tips: bool,
-    pub(crate) customize_open: bool,
     pub(crate) shell_panels: ShellPanelInteraction,
     pub(crate) last_committed_shell_spec: Option<oblikovati_command_core::PropertyPanelSpec>,
     pub(crate) last_cancelled_shell_panel: Option<ShellPanelKind>,
@@ -250,6 +295,7 @@ impl EngineDeclarativeDocks {
         self.command_window.register_dockable(registry)?;
         self.model_browser.register_dockable(registry)?;
         self.measure.register_dockable(registry)?;
+        self.subdiv_check.register_dockable(registry)?;
         self.software_update.register_dockable(registry)
     }
 }

@@ -100,25 +100,24 @@ fn consume_publish_arg(args: &[&str], idx: usize, draft: &mut PublishDraft) -> B
     Ok(idx + 2)
 }
 
-fn finalize_publish_options(channel: &str, draft: PublishDraft) -> BuildResult<PublishOptions> {
-    let version = draft.version.ok_or("publish: expected --version <ver>")?;
-    let revision = draft.revision.ok_or("publish: expected --revision <sha>")?;
+fn finalize_publish_options(channel: &str, d: PublishDraft) -> BuildResult<PublishOptions> {
+    let version = d.version.ok_or("publish: expected --version <ver>")?;
+    let revision = d.revision.ok_or("publish: expected --revision <sha>")?;
     let default_m = PathBuf::from("target/release-publish/pkg-manifests");
+    let repo_base_url = d.repo_base_url.unwrap_or_else(|| DEFAULT_REPO_BASE.into());
     Ok(PublishOptions {
         channel: channel.to_owned(),
-        platform: draft.platform,
+        platform: d.platform,
         version,
         revision,
-        input: draft.input,
-        output: draft.output.unwrap_or_else(|| PathBuf::from("dist")),
-        manifests_out: draft.manifests_out.unwrap_or(default_m),
-        repo_out: draft.repo_out,
-        repo_base_url: draft
-            .repo_base_url
-            .unwrap_or_else(|| DEFAULT_REPO_BASE.into()),
-        signing_key_file: draft.signing_key_file,
-        gpg_key: draft.gpg_key,
-        keyring_pub: draft.keyring_pub,
+        input: d.input,
+        output: d.output.unwrap_or_else(|| PathBuf::from("dist")),
+        manifests_out: d.manifests_out.unwrap_or(default_m),
+        repo_out: d.repo_out,
+        repo_base_url,
+        signing_key_file: d.signing_key_file,
+        gpg_key: d.gpg_key,
+        keyring_pub: d.keyring_pub,
     })
 }
 
@@ -220,27 +219,7 @@ fn append_to_existing_github_release(
     tag: &str,
     out_dir: &Path,
 ) -> BuildResult<()> {
-    let peer_dir = root.join("target/release-publish/peer-manifests");
-    if peer_dir.exists() {
-        fs::remove_dir_all(&peer_dir).map_err(|e| format!("{}: {e}", peer_dir.display()))?;
-    }
-    fs::create_dir_all(&peer_dir).map_err(|e| format!("{}: {e}", peer_dir.display()))?;
-    let peer_str = peer_dir.to_string_lossy().into_owned();
-    let _ = execute(
-        runner,
-        root,
-        &[
-            "gh",
-            "release",
-            "download",
-            tag,
-            "--pattern",
-            "*-manifest-*.json",
-            "--dir",
-            &peer_str,
-            "--clobber",
-        ],
-    );
+    let peer_dir = download_peer_manifests(root, runner, tag)?;
     let seed = resolve_signing_seed(root, opts.signing_key_file.as_deref())?;
     merge_peer_manifests_into_out_dir(&peer_dir, out_dir, opts.platform, &seed)?;
     refresh_checksums(out_dir)?;
@@ -249,6 +228,26 @@ fn append_to_existing_github_release(
     let refs: Vec<&str> = upload.iter().map(String::as_str).collect();
     execute(runner, root, &refs)?;
     finalize_github_release(root, runner, tag)
+}
+
+fn download_peer_manifests(root: &Path, runner: &dyn Runner, tag: &str) -> BuildResult<PathBuf> {
+    let peer_dir = root.join("target/release-publish/peer-manifests");
+    if peer_dir.exists() {
+        fs::remove_dir_all(&peer_dir).map_err(|e| format!("{}: {e}", peer_dir.display()))?;
+    }
+    fs::create_dir_all(&peer_dir).map_err(|e| format!("{}: {e}", peer_dir.display()))?;
+    let peer_str = peer_dir.to_string_lossy().into_owned();
+    let mut args = vec![
+        "gh",
+        "release",
+        "download",
+        tag,
+        "--pattern",
+        "*-manifest-*.json",
+    ];
+    args.extend(["--dir", &peer_str, "--clobber"]);
+    let _ = execute(runner, root, &args);
+    Ok(peer_dir)
 }
 
 fn require_release_assets(out_dir: &Path) -> BuildResult<Vec<PathBuf>> {

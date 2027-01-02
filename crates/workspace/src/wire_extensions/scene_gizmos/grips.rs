@@ -160,13 +160,9 @@ impl SceneGizmosState {
     ) -> (bool, GizmoEvents) {
         let now = self.grip_at(pointer, pixel);
         let before = std::mem::replace(&mut self.hovered, now.clone());
-        let segment = |grip: &Option<Grip>| match grip {
-            Some(Grip::Triad(segment)) => Some(*segment),
-            _ => None,
-        };
-        let shown = segment(&now);
+        let shown = triad_segment(&now);
         let mut events = GizmoEvents::new();
-        if segment(&before) != shown {
+        if triad_segment(&before) != shown {
             events.push(json!(TriadSegmentEvent {
                 type_: EVENT_TRIAD_SEGMENT.into(),
                 segment: shown.unwrap_or(TRIAD_ORIGIN),
@@ -174,6 +170,13 @@ impl SceneGizmosState {
             }));
         }
         (now.is_some(), events)
+    }
+}
+
+fn triad_segment(grip: &Option<Grip>) -> Option<TriadSegment> {
+    match grip {
+        Some(Grip::Triad(segment)) => Some(*segment),
+        _ => None,
     }
 }
 

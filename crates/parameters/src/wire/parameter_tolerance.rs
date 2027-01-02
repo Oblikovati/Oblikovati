@@ -22,23 +22,32 @@ fn apply_band(
     id: u64,
     request: &ParameterToleranceArgs,
 ) -> Result<(), Error> {
-    let dimension = parameters
+    let dim = parameters
         .model_value(id)
-        .map_err(|error| Error(error.to_string()))?
+        .map_err(|e| Error(e.to_string()))?
         .dimension;
-    let upper = operand(parameters, dimension, &request.upper, "upper")?;
-    if request.mode == "symmetric" {
-        return parameters
-            .set_symmetric(id, upper)
-            .map_err(|error| Error(error.to_string()));
-    }
-    let lower = operand(parameters, dimension, &request.lower, "lower")?;
-    let result = if request.mode == "limits" {
+    let upper = operand(parameters, dim, &request.upper, "upper")?;
+    let res = if request.mode == "symmetric" {
+        parameters.set_symmetric(id, upper)
+    } else {
+        let lower = operand(parameters, dim, &request.lower, "lower")?;
+        apply_two_sided_band(parameters, id, &request.mode, upper, lower)
+    };
+    res.map_err(|e| Error(e.to_string()))
+}
+
+fn apply_two_sided_band(
+    parameters: &mut ParameterCollection<u64>,
+    id: u64,
+    mode: &str,
+    upper: f64,
+    lower: f64,
+) -> Result<(), crate::parameter::ParameterError<u64>> {
+    if mode == "limits" {
         parameters.set_limits(id, upper, lower)
     } else {
         parameters.set_deviation(id, upper, lower)
-    };
-    result.map_err(|error| Error(error.to_string()))
+    }
 }
 
 fn apply_annotation(
@@ -69,24 +78,30 @@ fn operand(
     field: &str,
 ) -> Result<f64, Error> {
     // Match the Go resolver: only a same-dimension expression bypasses literal parsing.
-    if let Ok(quantity) = parameters.evaluate_expression(source)
-        && quantity.dimension == dimension
+    if let Ok(q) = parameters.evaluate_expression(source)
+        && q.dimension == dimension
     {
-        return Ok(quantity.value);
+        return Ok(q.value);
     }
-    let quantity = parameters
-        .units()
-        .parse(source, dimension)
-        .map_err(|error| {
-            Error(format!(
-                "tolerance {field} {source:?}: expected a {dimension:?} quantity: {error}"
-            ))
-        })?;
-    if quantity.dimension != dimension {
+    parse_tolerance_literal(parameters, dimension, source, field)
+}
+
+fn parse_tolerance_literal(
+    parameters: &ParameterCollection<u64>,
+    dimension: Dimension,
+    source: &str,
+    field: &str,
+) -> Result<f64, Error> {
+    let q = parameters.units().parse(source, dimension).map_err(|err| {
+        Error(format!(
+            "tolerance {field} {source:?}: expected a {dimension:?} quantity: {err}"
+        ))
+    })?;
+    if q.dimension != dimension {
         return Err(Error(format!(
             "tolerance {field} {source:?}: expected {dimension:?}, found {:?}",
-            quantity.dimension
+            q.dimension
         )));
     }
-    Ok(quantity.value)
+    Ok(q.value)
 }

@@ -1,24 +1,20 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire-backed atomic commit execution for all 17 declarative [`Sketch3DPanelKind`] panels on
+//! Wire-backed atomic commit execution for the declarative [`Sketch3DPanelKind`] panels on
 //! [`DesktopRuntime`] (#4303).
 
 use super::{
     DesktopRuntime,
-    assembly_panels_helpers::{spec_choice, spec_qty_expr, spec_toggle},
+    assembly_panels_helpers::{spec_choice, spec_toggle},
+    sketch3d_helix_request::build_helix_entity_args,
     sketch3d_panels_helpers::{
         Sketch3DPicks, basic_entity_payload, build_bend_entity_args, build_equation_entity_args,
-        build_helix_entity_args, build_surface_curve_requests, is_non_point_entity_ref,
-        picked_entity_ids,
+        build_surface_curve_requests, is_non_point_entity_ref, picked_entity_ids,
     },
 };
-use oblikovati_api::{
-    types::{DIM3_D_LINE_LENGTH, DIM3_D_TWO_LINE_ANGLE},
-    wire::{
-        AddSketch3DConstraintArgs, AddSketch3DDimensionArgs, AddSketch3DEntityArgs,
-        IncludeSketch3DArgs, METHOD_SKETCH3_D_ADD_CONSTRAINT, METHOD_SKETCH3_D_ADD_DIMENSION,
-        METHOD_SKETCH3_D_ADD_ENTITY, METHOD_SKETCH3_D_ADD_SURFACE_CURVE, METHOD_SKETCH3_D_INCLUDE,
-        METHOD_SKETCH3_D_TRANSFORM, Transform3DArgs,
-    },
+use oblikovati_api::wire::{
+    AddSketch3DConstraintArgs, AddSketch3DEntityArgs, IncludeSketch3DArgs,
+    METHOD_SKETCH3_D_ADD_CONSTRAINT, METHOD_SKETCH3_D_ADD_ENTITY,
+    METHOD_SKETCH3_D_ADD_SURFACE_CURVE, METHOD_SKETCH3_D_INCLUDE,
 };
 use oblikovati_command_core::{
     PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind, ToolLaunchMode, ToolPick,
@@ -38,37 +34,62 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         picks: &Sketch3DPicks<'_>,
         triad_delta: [f64; 3],
     ) -> Result<String, String> {
+        self.ensure_part_for_sketch3d(kind)?;
+        let spec = self.active_sketch3d_spec_or_default(kind);
+        match kind {
+            Sketch3DPanelKind::Dimension => self.commit_spatial_dimension(&spec, picks),
+            Sketch3DPanelKind::Transform => self.commit_spatial_transform(),
+            Sketch3DPanelKind::ProjectTo3DSketch => self.commit_planar_projection(picks),
+            Sketch3DPanelKind::Mirror => self.commit_spatial_mirror(picks),
+            _ => self.commit_panel_batch(kind, &spec, picks, triad_delta),
+        }
+    }
+
+    fn commit_panel_batch(
+        &mut self,
+        kind: Sketch3DPanelKind,
+        spec: &PropertyPanelSpec,
+        picks: &Sketch3DPicks<'_>,
+        triad_delta: [f64; 3],
+    ) -> Result<String, String> {
+        let label = format!("Commit {}", kind.title());
+        let build = |sid| {
+            build_sketch3d_panel_commands((sid, kind), spec, picks, triad_delta)
+                .map_err(WorkspaceError::Invalid)
+        };
+        let needs_host = needs_host_context_for(kind);
+        let replies = self
+            .workspace
+            .commit_sketch3d_batch(&label, needs_host, build);
+        let replies = replies.map_err(|e| e.to_string())?;
+        self.maybe_infer_line_coincident(kind, picks, &replies);
+        Ok(commit_text(kind, &replies))
+    }
+
+    fn ensure_part_for_sketch3d(&self, kind: Sketch3DPanelKind) -> Result<(), String> {
         let is_part = self
             .workspace
             .active_document()
             .is_some_and(|d| d.kind() == DocumentKind::Part);
-        if !is_part {
-            return Err(format!(
+        is_part.then_some(()).ok_or_else(|| {
+            format!(
                 "{}: a 3D sketch needs a part, but the active document is not a part",
                 kind.title()
-            ));
-        }
-        let spec = self
-            .shell
+            )
+        })
+    }
+
+    fn active_sketch3d_spec_or_default(&self, kind: Sketch3DPanelKind) -> PropertyPanelSpec {
+        self.shell
             .property_panel()
             .active_spec()
             .cloned()
-            .unwrap_or_else(|| kind.panel_spec(ToolLaunchMode::Create));
-        let label = format!("Commit {}", kind.title());
-        let needs_host = needs_host_context_for(kind);
-        let replies = self
-            .workspace
-            .commit_sketch3d_batch(&label, needs_host, |sid| {
-                build_sketch3d_panel_commands(sid, kind, &spec, picks, triad_delta)
-                    .map_err(WorkspaceError::Invalid)
-            })
-            .map_err(|e| e.to_string())?;
-        Ok(commit_text(kind, &replies))
+            .unwrap_or_else(|| kind.panel_spec(ToolLaunchMode::Create))
     }
 }
 
 /// A reply is not healthy when the command did not find one of its references.
-fn commit_text(kind: Sketch3DPanelKind, replies: &[Vec<u8>]) -> String {
+pub(super) fn commit_text(kind: Sketch3DPanelKind, replies: &[Vec<u8>]) -> String {
     let is_lost = |reply: &&Vec<u8>| {
         let reply: serde_json::Value = serde_json::from_slice(reply).unwrap_or_default();
         reply["healthy"] == false
@@ -92,8 +113,7 @@ fn needs_host_context_for(kind: Sketch3DPanelKind) -> bool {
 }
 
 fn build_sketch3d_panel_commands(
-    sid: i64,
-    kind: Sketch3DPanelKind,
+    (sid, kind): (i64, Sketch3DPanelKind),
     spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
     triad_delta: [f64; 3],
@@ -101,7 +121,7 @@ fn build_sketch3d_panel_commands(
     use Sketch3DPanelKind as K;
     match kind {
         K::Point | K::Line | K::Arc | K::Circle | K::Spline | K::ControlPointSpline => {
-            build_basic_entity_batch(sid, kind, spec, picks, triad_delta)
+            build_basic_entity_batch((sid, kind), spec, picks, triad_delta)
         }
         K::Bend | K::HelicalCurve | K::EquationCurve => {
             build_parametric_entity_batch(sid, kind, spec, picks)
@@ -109,29 +129,25 @@ fn build_sketch3d_panel_commands(
         K::IntersectionCurve | K::ProjectToSurface | K::CurveOnFace | K::SilhouetteCurve => {
             build_surface_curve_batch(sid, kind, spec, picks)
         }
-        _ => build_relation_or_transform_batch(sid, kind, spec, picks, triad_delta),
+        _ => build_relation_batch(sid, kind, picks),
     }
 }
 
 fn build_basic_entity_batch(
-    sid: i64,
-    kind: Sketch3DPanelKind,
+    (sketch_index, kind): (i64, Sketch3DPanelKind),
     spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
     triad_delta: [f64; 3],
 ) -> Result<WireBatch, String> {
-    let construction = spec_toggle(spec, "construction", false);
-    let closed = spec_toggle(spec, "closed", false);
     let (wire_kind, points, radius) = basic_entity_payload(kind, spec, picks, triad_delta)?;
-    let axis = circle_axis_arg(kind, spec, picks);
     let args = AddSketch3DEntityArgs {
-        sketch_index: sid,
+        sketch_index,
         kind: wire_kind.into(),
         points: Some(points.into_iter().map(|p| Some(p.to_vec())).collect()),
         radius,
-        axis,
-        construction,
-        closed,
+        axis: circle_axis_arg(kind, spec, picks),
+        construction: spec_toggle(spec, "construction", false),
+        closed: spec_toggle(spec, "closed", false),
         ..Default::default()
     };
     Ok(vec![encode_wire_cmd(METHOD_SKETCH3_D_ADD_ENTITY, &args)?])
@@ -184,18 +200,18 @@ fn build_surface_curve_batch(
         .collect()
 }
 
-fn build_relation_or_transform_batch(
+fn build_relation_batch(
     sid: i64,
     kind: Sketch3DPanelKind,
-    spec: &PropertyPanelSpec,
     picks: &Sketch3DPicks<'_>,
-    triad_delta: [f64; 3],
 ) -> Result<WireBatch, String> {
     match kind {
         Sketch3DPanelKind::SmoothG2 => build_smooth_batch(sid, picks),
         Sketch3DPanelKind::IncludeGeometry => build_include_batch(sid, picks),
-        Sketch3DPanelKind::Dimension => build_dimension_batch(sid, spec, picks),
-        _ => build_transform_batch(sid, spec, picks, triad_delta),
+        _ => Err(format!(
+            "{}: expected a relation or a reference",
+            kind.title()
+        )),
     }
 }
 
@@ -233,50 +249,10 @@ fn build_include_batch(sid: i64, picks: &Sketch3DPicks<'_>) -> Result<WireBatch,
     Ok(vec![encode_wire_cmd(METHOD_SKETCH3_D_INCLUDE, &args)?])
 }
 
-fn build_dimension_batch(
-    sid: i64,
-    spec: &PropertyPanelSpec,
-    picks: &Sketch3DPicks<'_>,
-) -> Result<WireBatch, String> {
-    let ids = picked_entity_ids(picks.for_selector("entities"), "General Dimension", 1)?;
-    let kind = if ids.len() >= 2 {
-        DIM3_D_TWO_LINE_ANGLE.0.as_ref()
-    } else {
-        DIM3_D_LINE_LENGTH.0.as_ref()
-    };
-    let args = AddSketch3DDimensionArgs {
-        sketch_index: sid,
-        kind: kind.into(),
-        entities: Some(ids),
-        expression: spec_qty_expr(spec, "expression", "25 mm"),
-        ..Default::default()
-    };
-    Ok(vec![encode_wire_cmd(
-        METHOD_SKETCH3_D_ADD_DIMENSION,
-        &args,
-    )?])
-}
-
-fn build_transform_batch(
-    sid: i64,
-    spec: &PropertyPanelSpec,
-    picks: &Sketch3DPicks<'_>,
-    triad_delta: [f64; 3],
-) -> Result<WireBatch, String> {
-    let ids = picked_entity_ids(picks.for_selector("entities"), "3D Transform", 1)?;
-    let args = Transform3DArgs {
-        sketch_index: sid,
-        op: spec_choice(spec, "op", "Move").to_ascii_lowercase(),
-        entities: Some(ids),
-        vector: Some(triad_delta.to_vec()),
-        center: Some(vec![0.0, 0.0, 0.0]),
-        axis: Some(vec![0.0, 0.0, 1.0]),
-        angle: spec_qty_expr(spec, "angle", "0 deg"),
-    };
-    Ok(vec![encode_wire_cmd(METHOD_SKETCH3_D_TRANSFORM, &args)?])
-}
-
-fn encode_wire_cmd<T: Serialize>(method: &str, args: &T) -> Result<(String, Vec<u8>), String> {
+pub(super) fn encode_wire_cmd<T: Serialize>(
+    method: &str,
+    args: &T,
+) -> Result<(String, Vec<u8>), String> {
     let json = serde_json::to_vec(args).map_err(|e| {
         format!("encode {method}: {e} (expected valid JSON-serializable wire args)")
     })?;
@@ -287,6 +263,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn prepare_sketch3d_repl_line(&mut self, line: &str) -> bool {
         let trimmed = line.trim();
         if trimmed.is_empty() && self.should_swallow_empty_repl_enter() {
+            if self.has_typed_dynamic_sketch3d_input() {
+                drop(self.commit_sketch3d_panel(true));
+            }
             return true;
         }
         let first = trimmed.split_whitespace().next().unwrap_or("");
@@ -318,21 +297,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.active_sketch3d_panel() != Some(kind) {
             self.open_sketch3d_panel_preserving_repl(kind, ToolLaunchMode::Create);
         }
+        self.seed_sketch3d_panel_points(seeded);
+        if !err_msg.is_empty() {
+            self.status_message = err_msg.to_owned();
+        }
+        true
+    }
+
+    fn seed_sketch3d_panel_points(&mut self, seeded: Vec<[f64; 3]>) {
         let has_points = self
             .shell
             .property_panel()
             .active_spec()
             .is_some_and(|s| selector_slots(s).iter().any(|c| c.id == "points"));
-        if has_points {
-            let existing = self.sketch3d_panels.selector_picks("points").len();
-            for (idx, pt) in seeded.into_iter().enumerate().skip(existing) {
-                drop(self.record_sketch3d_panel_pick(&format!("point:{}", idx + 1), pt));
-            }
+        if !has_points {
+            return;
         }
-        if !err_msg.is_empty() {
-            self.status_message = err_msg.to_owned();
+        let existing = self.sketch3d_panels.selector_picks("points").len();
+        for (idx, pt) in seeded.into_iter().enumerate().skip(existing) {
+            drop(self.record_sketch3d_panel_pick(&format!("point:{}", idx + 1), pt));
         }
-        true
+    }
+
+    fn active_repl_matches(&self, kind: Sketch3DPanelKind) -> bool {
+        self.workspace
+            .repl()
+            .active_tool()
+            .is_some_and(|t| t.command_id() == kind.command_id())
     }
 
     pub(super) fn forward_sketch3d_field_to_repl(
@@ -341,19 +332,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field_id: &str,
         value: PanelValue,
     ) {
-        let matches = self
-            .workspace
-            .repl()
-            .active_tool()
-            .is_some_and(|t| t.command_id() == kind.command_id());
-        if !matches {
+        if !self.active_repl_matches(kind) {
             return;
         }
         let forwarded = match (field_id, &value) {
-            ("points", PanelValue::Selection(_)) => {
-                let encoded = encode_selector_points(self.sketch3d_panels.selector_picks("points"));
-                PanelValue::Text(encoded)
-            }
+            ("points", PanelValue::Selection(_)) => PanelValue::Text(encode_selector_points(
+                self.sketch3d_panels.selector_picks("points"),
+            )),
             _ => value,
         };
         let _ = self.workspace.edit_active_tool_field(field_id, forwarded);
@@ -364,12 +349,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         kind: Sketch3DPanelKind,
         delta: [f64; 3],
     ) {
-        let matches = self
-            .workspace
-            .repl()
-            .active_tool()
-            .is_some_and(|t| t.command_id() == kind.command_id());
-        if !matches {
+        if !self.active_repl_matches(kind) {
             return;
         }
         let raw = format!("{},{},{}", delta[0], delta[1], delta[2]);
@@ -385,25 +365,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         entity: &str,
         point: [f64; 3],
     ) {
-        let pick = if target_id == Some("points") && !is_non_point_entity_ref(entity) {
-            ToolPick::Point3D(point)
-        } else {
-            ToolPick::Entity {
-                id: entity.to_owned(),
-                role: target_id.unwrap_or("entity").to_owned(),
-            }
-        };
-        let committed = match self.workspace.repl_mut().active_tool_mut() {
-            Some(tool) if tool.command_id() == kind.command_id() => {
-                matches!(
-                    tool.on_viewport_pick(pick),
-                    ToolStepOutcome::Committed { .. }
-                )
-            }
-            _ => false,
-        };
+        let pick = sketch3d_tool_pick(target_id, entity, point);
+        let committed = self
+            .workspace
+            .repl_mut()
+            .active_tool_mut()
+            .is_some_and(|t| {
+                t.command_id() == kind.command_id()
+                    && matches!(t.on_viewport_pick(pick), ToolStepOutcome::Committed { .. })
+            });
         if committed {
-            drop(self.commit_sketch3d_panel(false));
+            self.finish_repl_pick_commit(kind, entity, point);
         }
     }
 
@@ -462,25 +434,35 @@ pub(super) fn selector_slots(spec: &PropertyPanelSpec) -> Vec<SelectorSlot> {
 }
 
 fn selector_slot_from_control(control: &PanelControlSpec) -> Option<SelectorSlot> {
-    let PanelControlSpec::Selector {
-        id,
-        label,
-        kind,
-        min_count,
-        max_count,
-        selected_count,
-    } = control
-    else {
-        return None;
-    };
-    Some(SelectorSlot {
-        id: id.clone(),
-        label: label.clone(),
-        kind: *kind,
-        min_count: *min_count,
-        max_count: *max_count,
-        selected_count: *selected_count,
-    })
+    match control {
+        PanelControlSpec::Selector {
+            id,
+            label,
+            kind,
+            min_count,
+            max_count,
+            selected_count,
+        } => Some(SelectorSlot {
+            id: id.clone(),
+            label: label.clone(),
+            kind: *kind,
+            min_count: *min_count,
+            max_count: *max_count,
+            selected_count: *selected_count,
+        }),
+        _ => None,
+    }
+}
+
+fn sketch3d_tool_pick(target_id: Option<&str>, entity: &str, point: [f64; 3]) -> ToolPick {
+    if target_id == Some("points") && !is_non_point_entity_ref(entity) {
+        ToolPick::Point3D(point)
+    } else {
+        ToolPick::Entity {
+            id: entity.to_owned(),
+            role: target_id.unwrap_or("entity").to_owned(),
+        }
+    }
 }
 
 fn encode_selector_points(picks: &[([f64; 3], String)]) -> String {

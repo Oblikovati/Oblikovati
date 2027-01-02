@@ -154,29 +154,79 @@ fn collect_faulty_details(
     value_mm: f64,
 ) -> Vec<String> {
     let mut details = Vec::new();
-    let nb_faulty = builder.nb_faulty_contours().max(0);
-    for i in 1..=nb_faulty {
+    for i in 1..=builder.nb_faulty_contours().max(0) {
         let ic = builder.faulty_contour(i);
-        let reason = describe_error_status(builder.stripe_status(ic).ok(), operation, value_mm);
-        let nb_edges = local.nb_edges(ic).unwrap_or(0).max(0);
-        let mut contour_edges = Vec::new();
-        for j in 1..=nb_edges.min(4) {
-            if let Ok(edge) = local.edge(ic, j) {
-                contour_edges.push(format_shape_from_sources(&edge.to_shape(), sources));
-            }
-        }
-        if nb_edges > 4 {
-            contour_edges.push(format!("... +{} more", nb_edges - 4));
-        }
-        let edge_text = if contour_edges.is_empty() {
-            format!("contour#{ic}")
-        } else {
-            contour_edges.join(", ")
-        };
-        details.push(format!("limiting [{edge_text}]: {reason}"));
+        details.push(format_faulty_contour(
+            builder, local, sources, operation, value_mm, ic,
+        ));
     }
-    let nb_verts = builder.nb_faulty_vertices().max(0);
-    for iv in 1..=nb_verts.min(4) {
+    append_faulty_vertices(builder, &mut details);
+    details
+}
+
+fn format_faulty_contour(
+    builder: &ChFi3dBuilder,
+    local: &impl BRepFilletAPILocalOperation,
+    sources: &[(Vec<u8>, Shape)],
+    operation: &str,
+    value_mm: f64,
+    ic: i32,
+) -> String {
+    let reason = describe_error_status(builder.stripe_status(ic).ok(), operation, value_mm);
+    let edge_text = format_contour_edges(local, sources, ic);
+    format!("limiting [{edge_text}]: {reason}")
+}
+
+fn format_contour_edges(
+    local: &impl BRepFilletAPILocalOperation,
+    sources: &[(Vec<u8>, Shape)],
+    ic: i32,
+) -> String {
+    let nb_edges = local.nb_edges(ic).unwrap_or(0).max(0);
+    let mut edges: Vec<String> = (1..=nb_edges.min(4))
+        .filter_map(|j| local.edge(ic, j).ok())
+        .map(|e| format_shape_from_sources(&e.to_shape(), sources))
+        .collect();
+    if nb_edges > 4 {
+        edges.push(format!("... +{} more", nb_edges - 4));
+    }
+    if edges.is_empty() {
+        format!("contour#{ic}")
+    } else {
+        edges.join(", ")
+    }
+}
+
+/// The names of the edges in the contours that failed, or all selected edges when the kernel names
+/// no contour.
+fn limiting_edges(
+    builder: &ChFi3dBuilder,
+    local: &impl BRepFilletAPILocalOperation,
+    sources: &[(Vec<u8>, Shape)],
+    selected: &[Vec<u8>],
+) -> Vec<Vec<u8>> {
+    let contours = (1..=builder.nb_faulty_contours().max(0)).map(|i| builder.faulty_contour(i));
+    let edges = contours.flat_map(|ic| {
+        let count = local.nb_edges(ic).unwrap_or(0).max(0);
+        (1..=count).filter_map(move |j| local.edge(ic, j).ok())
+    });
+    let names = edges.filter_map(|edge| name_of(&edge.to_shape(), sources));
+    let mut names: Vec<Vec<u8>> = names.collect();
+    names.sort();
+    names.dedup();
+    match names.is_empty() {
+        true => selected.to_vec(),
+        false => names,
+    }
+}
+
+fn name_of(shape: &Shape, sources: &[(Vec<u8>, Shape)]) -> Option<Vec<u8>> {
+    let mut named = sources.iter().filter(|(_, source)| source.is_same(shape));
+    named.next().map(|(key, _)| key.clone())
+}
+
+fn append_faulty_vertices(builder: &ChFi3dBuilder, details: &mut Vec<String>) {
+    for iv in 1..=builder.nb_faulty_vertices().clamp(0, 4) {
         if let Ok(v) = builder.faulty_vertex(iv) {
             details.push(format!(
                 "limiting vertex ({})",
@@ -184,61 +234,101 @@ fn collect_faulty_details(
             ));
         }
     }
-    details
 }
 
-fn finish_with_diagnostics<M>(
+fn finish_with_diagnostics<M: BRepBuilderAPIMakeShape + BRepFilletAPILocalOperation>(
     maker: &mut M,
     builder_fn: impl Fn(&M) -> &ChFi3dBuilder,
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
-    operation: &str,
-    distance_cm: f64,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String>
-where
-    M: BRepBuilderAPIMakeShape + BRepFilletAPILocalOperation,
-{
-    let value_mm = distance_cm * CM_TO_MM;
-    let param = if operation == "fillet" {
+    (operation, distance_cm): (&str, f64),
+) -> Result<(Shape, Vec<BlendHistoryRecord>), BlendRefusal> {
+    let meta = (
+        operation,
+        blend_param_label(operation),
+        distance_cm * CM_TO_MM,
+    );
+    let shape = extract_blend_shape(maker, builder_fn, (sources, edges), meta)?;
+    require_blend_geometry(&shape, sources, edges, meta)?;
+    let history = sources
+        .iter()
+        .map(|(n, s)| history_record(maker, n, s))
+        .collect::<Result<_, _>>()?;
+    Ok((shape, history))
+}
+
+fn blend_param_label(operation: &str) -> &'static str {
+    if operation == "fillet" {
         "radius"
     } else {
         "distance"
-    };
+    }
+}
+
+type SourcesAndEdges<'a> = (&'a [(Vec<u8>, Shape)], &'a [Vec<u8>]);
+
+fn extract_blend_shape<M: BRepBuilderAPIMakeShape + BRepFilletAPILocalOperation>(
+    maker: &mut M,
+    builder_fn: impl Fn(&M) -> &ChFi3dBuilder,
+    (sources, edges): SourcesAndEdges<'_>,
+    meta: (&str, &str, f64),
+) -> Result<Shape, BlendRefusal> {
     if maker.nb_contours() == 0 {
-        let edge_list = format_selected_edge_list(edges, sources);
-        return Err(format!(
-            "{operation} {param} {value_mm:.2} mm failed: no suitable sharp edges (edges may be smooth/tangent or non-manifold) on [{edge_list}]"
-        ));
+        let text = no_contours_error(meta.0, meta.1, meta.2, edges, sources);
+        return Err(BlendRefusal::on_edges(text, edges));
     }
-    let shape = match maker.shape() {
-        Ok(s) => s.clone(),
-        Err(cause) => {
-            let details =
-                collect_faulty_details(builder_fn(maker), maker, sources, operation, value_mm);
-            let summary = if details.is_empty() {
-                format!(
-                    "limiting [{}]: {operation} {param} {value_mm:.2} mm exceeds local geometry or adjacent face clearance",
-                    format_selected_edge_list(edges, sources)
-                )
-            } else {
-                details.join("; ")
-            };
-            return Err(format!(
-                "{operation} {param} {value_mm:.2} mm failed: {summary} ({cause})"
-            ));
-        }
+    maker.shape().cloned().map_err(|c| {
+        let builder = builder_fn(maker);
+        let cause = c.to_string();
+        let text = format_shape_failure(builder, maker, sources, edges, meta, &cause);
+        BlendRefusal::on_edges(text, &limiting_edges(builder, maker, sources, edges))
+    })
+}
+
+fn require_blend_geometry(
+    shape: &Shape,
+    sources: &[(Vec<u8>, Shape)],
+    edges: &[Vec<u8>],
+    (operation, param, value_mm): (&str, &str, f64),
+) -> Result<(), BlendRefusal> {
+    crate::kernel::checked_shape::require_geometry(shape, operation).map_err(|cause| {
+        let edge_list = format_selected_edge_list(edges, sources);
+        let text = format!("{operation} {param} {value_mm:.2} mm failed on [{edge_list}]: {cause}");
+        BlendRefusal::on_edges(text, edges)
+    })
+}
+
+fn no_contours_error(
+    operation: &str,
+    param: &str,
+    value_mm: f64,
+    edges: &[Vec<u8>],
+    sources: &[(Vec<u8>, Shape)],
+) -> String {
+    let edge_list = format_selected_edge_list(edges, sources);
+    format!(
+        "{operation} {param} {value_mm:.2} mm failed: no suitable sharp edges (edges may be smooth/tangent or non-manifold) on [{edge_list}]"
+    )
+}
+
+fn format_shape_failure(
+    builder: &ChFi3dBuilder,
+    local: &impl BRepFilletAPILocalOperation,
+    sources: &[(Vec<u8>, Shape)],
+    edges: &[Vec<u8>],
+    (operation, param, value_mm): (&str, &str, f64),
+    cause: &str,
+) -> String {
+    let details = collect_faulty_details(builder, local, sources, operation, value_mm);
+    let summary = if details.is_empty() {
+        format!(
+            "limiting [{}]: {operation} {param} {value_mm:.2} mm exceeds local geometry or adjacent face clearance",
+            format_selected_edge_list(edges, sources)
+        )
+    } else {
+        details.join("; ")
     };
-    if let Err(cause) = crate::kernel::checked_shape::require_geometry(&shape, operation) {
-        let edge_list = format_selected_edge_list(edges, sources);
-        return Err(format!(
-            "{operation} {param} {value_mm:.2} mm failed on [{edge_list}]: {cause}"
-        ));
-    }
-    let history = sources
-        .iter()
-        .map(|(name, source)| history_record(maker, name, source))
-        .collect::<Result<_, _>>()?;
-    Ok((shape, history))
+    format!("{operation} {param} {value_mm:.2} mm failed: {summary} ({cause})")
 }
 
 /// Complete a fillet build and attach limiting-edge diagnostics on failure.
@@ -247,14 +337,13 @@ pub(super) fn finish_fillet_blend(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     radius_cm: f64,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+) -> Result<(Shape, Vec<BlendHistoryRecord>), BlendRefusal> {
     finish_with_diagnostics(
         maker,
         |m| m.builder_of_fillets().builder_base(),
         sources,
         edges,
-        "fillet",
-        radius_cm,
+        ("fillet", radius_cm),
     )
 }
 
@@ -264,14 +353,13 @@ pub(super) fn finish_chamfer_blend(
     sources: &[(Vec<u8>, Shape)],
     edges: &[Vec<u8>],
     distance_cm: f64,
-) -> Result<(Shape, Vec<BlendHistoryRecord>), String> {
+) -> Result<(Shape, Vec<BlendHistoryRecord>), BlendRefusal> {
     finish_with_diagnostics(
         maker,
         |m| m.builder_of_chamfers().builder_base(),
         sources,
         edges,
-        "chamfer",
-        distance_cm,
+        ("chamfer", distance_cm),
     )
 }
 
@@ -284,34 +372,58 @@ pub(super) fn check_blend_tolerance_budget(
     edges: &[Vec<u8>],
     operation: &str,
     distance_cm: f64,
-) -> Result<Option<PrismAchievedTolerance>, String> {
+) -> Result<Option<PrismAchievedTolerance>, BlendRefusal> {
     let Some(res) = resolution else {
         return Ok(None);
     };
-    let validated = res.validate()?;
-    match tolerances::check_budget(source, result, Some(validated), operation) {
-        Ok(achieved) => Ok(Some(achieved)),
-        Err(cause) => {
-            let value_mm = distance_cm * CM_TO_MM;
-            let param = if operation == "fillet" {
-                "radius"
-            } else {
-                "distance"
-            };
-            let edge_list = format_selected_edge_list(edges, sources);
-            let max_mm = validated.maximum_tolerance * CM_TO_MM;
-            let detail = match tolerances::measure(result, operation) {
-                Ok(m) => format!(
-                    "result tolerance (vertex {:.4} mm, edge {:.4} mm, face {:.4} mm) exceeds maximum {max_mm:.4} mm",
-                    m.vertex * CM_TO_MM,
-                    m.edge * CM_TO_MM,
-                    m.face * CM_TO_MM,
-                ),
-                Err(_) => format!("result exceeds maximum tolerance {max_mm:.4} mm"),
-            };
-            Err(format!(
-                "{operation} {param} {value_mm:.2} mm failed on [{edge_list}]: {detail} ({cause})"
-            ))
-        }
+    let args = (
+        (source, result),
+        res,
+        (sources, edges),
+        (operation, distance_cm),
+    );
+    check_validated_budget(args).map(Some)
+}
+
+type ValidatedBudgetArgs<'a> = (
+    (&'a Shape, &'a Shape),
+    PrismResolution,
+    (&'a [(Vec<u8>, Shape)], &'a [Vec<u8>]),
+    (&'a str, f64),
+);
+
+fn check_validated_budget(
+    args: ValidatedBudgetArgs<'_>,
+) -> Result<PrismAchievedTolerance, BlendRefusal> {
+    let ((source, result), res, inputs, op) = args;
+    let val = res.validate()?;
+    let max_mm = val.maximum_tolerance * CM_TO_MM;
+    tolerances::check_budget(source, result, Some(val), op.0)
+        .map_err(|c| format_tolerance_failure(result, max_mm, op, inputs, &c))
+        .map_err(|text| BlendRefusal::on_edges(text, inputs.1))
+}
+
+fn format_tolerance_failure(
+    result: &Shape,
+    max_mm: f64,
+    (operation, distance_cm): (&str, f64),
+    (sources, edges): SourcesAndEdges<'_>,
+    cause: &str,
+) -> String {
+    let (value_mm, param) = (distance_cm * CM_TO_MM, blend_param_label(operation));
+    let edge_list = format_selected_edge_list(edges, sources);
+    let detail = tolerance_measure_detail(result, operation, max_mm);
+    format!("{operation} {param} {value_mm:.2} mm failed on [{edge_list}]: {detail} ({cause})")
+}
+
+fn tolerance_measure_detail(result: &Shape, operation: &str, max_mm: f64) -> String {
+    match tolerances::measure(result, operation) {
+        Ok(m) => format!(
+            "result tolerance (vertex {:.4} mm, edge {:.4} mm, face {:.4} mm) exceeds maximum {max_mm:.4} mm",
+            m.vertex * CM_TO_MM,
+            m.edge * CM_TO_MM,
+            m.face * CM_TO_MM,
+        ),
+        Err(_) => format!("result exceeds maximum tolerance {max_mm:.4} mm"),
     }
 }

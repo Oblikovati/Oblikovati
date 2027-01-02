@@ -171,7 +171,7 @@ fn the_part_takes_a_material_and_an_appearance_from_the_lists() {
 }
 
 #[test]
-fn a_body_takes_an_appearance_and_the_removal_is_refused() {
+fn a_body_takes_and_clears_an_appearance_while_open_clear_is_refused() {
     let _guard = lock_gui_runtime();
     let (mut rt, document) = part_with_block();
     let shown = browser(&mut rt);
@@ -184,17 +184,14 @@ fn a_body_takes_an_appearance_and_the_removal_is_refused() {
     };
     rt.handle_shell_action(&set(appearance.clone()));
     assert_eq!(browser(&mut rt).bodies[0].appearance, appearance);
-    for removal in [
-        set(String::new()),
-        GuiShellAction::OpenClearBodyAppearance { document },
-    ] {
-        rt.handle_shell_action(&removal);
-        assert!(
-            rt.status_message()
-                .ends_with("use Undo to remove an appearance")
-        );
-        assert_eq!(browser(&mut rt).bodies[0].appearance, appearance);
-    }
+    rt.handle_shell_action(&GuiShellAction::OpenClearBodyAppearance { document });
+    assert!(
+        rt.status_message()
+            .ends_with("use Undo to remove an appearance")
+    );
+    assert_eq!(browser(&mut rt).bodies[0].appearance, appearance);
+    rt.handle_shell_action(&set(String::new()));
+    assert!(browser(&mut rt).bodies[0].appearance.is_empty());
 }
 
 #[test]

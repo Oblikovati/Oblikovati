@@ -69,6 +69,100 @@ fn the_fillet_panel_changes_the_radius_along_one_edge() {
 }
 
 #[test]
+fn the_fillet_panel_builds_conic_and_g2_sections() {
+    let mut part = box_part();
+    let edge = vertical(&mut part);
+    let conic = [
+        ("edges", selected([&edge])),
+        ("radius", typed("2 mm")),
+        ("section", chosen("Conic")),
+        ("rho", typed("0.3")),
+    ];
+    part.panel(Kind::Fillet, &conic);
+    let conic_vol = part.volume();
+    let mut part = box_part();
+    let edge = vertical(&mut part);
+    let g2 = [
+        ("edges", selected([&edge])),
+        ("radius", typed("2 mm")),
+        ("section", chosen("G2")),
+    ];
+    part.panel(Kind::Fillet, &g2);
+    assert!(conic_vol < 2.0 && part.volume() < 2.0);
+    assert!((conic_vol - part.volume()).abs() > 1e-4);
+    let id = part.doc.features().features().last().unwrap().id();
+    let edited = [
+        ("section".to_owned(), chosen("Conic")),
+        ("rho".to_owned(), typed("0.3")),
+    ]
+    .into();
+    assert_eq!(
+        super::PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &edited),
+        Ok(true)
+    );
+    assert!((part.volume() - conic_vol).abs() < 1e-5);
+}
+
+#[test]
+fn the_fillet_panel_builds_and_edits_corner_setback() {
+    let mut part = box_part();
+    let eval = part.eval.evaluate(&mut part.doc).unwrap();
+    let body = eval.evaluation().ordered_bodies().next().unwrap();
+    let (scope, guid) = (eval.scope(), eval.document_guid());
+    let corner = body
+        .subentity_reference_keys(scope, guid)
+        .unwrap()
+        .into_iter()
+        .find(|k| {
+            body.resolve_topology_point(scope, guid, k).is_ok_and(|p| {
+                (p[0] - 1.0).abs() < 1e-4 && p[1].abs() < 1e-4 && (p[2] - 2.0).abs() < 1e-4
+            })
+        })
+        .expect("corner vertex at (1, 0, 2)");
+    let vertex = format!("vertex:{}", crate::kernel::body_queries::hex_key(&corner));
+    let edges: Vec<String> = [[1.0, 0.0, 1.0], [1.5, 0.0, 2.0], [1.0, 0.5, 2.0]]
+        .into_iter()
+        .map(|pt| format!("edge:{}", part.edge(pt)))
+        .collect();
+    let values = [
+        (
+            "edges",
+            selected([edges[0].as_str(), edges[1].as_str(), edges[2].as_str()]),
+        ),
+        ("radius", typed("1 mm")),
+        ("type", chosen("Corner Setback")),
+        ("setback_vertex", selected([&vertex])),
+        ("setback_minimal", OFF),
+        ("setback_edge_1", typed("2.5 mm")),
+        ("setback_edge_2", typed("2 mm")),
+        ("setback_edge_3", typed("2 mm")),
+        ("chain", OFF),
+    ];
+    part.panel(Kind::Fillet, &values);
+    let vol_explicit = part.volume();
+    assert!(vol_explicit < 2.0 && vol_explicit > 1.9);
+    let id = part.doc.features().features().last().unwrap().id();
+    let edit = |part: &mut Fixture, map| {
+        assert_eq!(
+            super::PartFeatureSlice::edit_from_panel(&mut part.doc, &mut part.eval, id, &map),
+            Ok(true)
+        );
+    };
+    edit(&mut part, [("setback_edge_1".into(), typed("3 mm"))].into());
+    assert_eq!(part.shown("setback_edge_1"), typed("3 mm"));
+    edit(&mut part, [("setback_minimal".into(), ON)].into());
+    let eq = [
+        ("radius".into(), typed("2 mm")),
+        ("setback_minimal".into(), OFF),
+        ("setback_edge_1".into(), typed("3 mm")),
+        ("setback_edge_2".into(), typed("2 mm")),
+        ("setback_edge_3".into(), typed("2 mm")),
+    ];
+    edit(&mut part, eq.into());
+    assert!(part.volume() < 2.0 && part.volume() > 1.8);
+}
+
+#[test]
 fn the_chamfer_panel_uses_the_values_of_its_mode() {
     let edge = |part: &mut Fixture| ("edges", selected([&vertical(part)]));
     let cases = [
@@ -348,14 +442,14 @@ fn the_thicken_panel_makes_each_kind_of_output() {
             ("faces", selected([&side])),
             ("distance", typed("5 mm")),
             ("direction", chosen(direction)),
-            ("output", chosen(output)),
+            ("boolean", chosen(output)),
         ];
         part.panel(Kind::ThickenOffset, &values);
         assert_eq!(part.body_count(), bodies, "{output}");
         part.assert_volume(volume);
         let id = part.doc.features().features().last().unwrap().id();
         let (_, shown) = super::panel_edit::shown_values(&part.doc, id).unwrap();
-        assert_eq!(shown["output"], chosen(output));
+        assert_eq!(shown["boolean"], chosen(output));
     }
 }
 
@@ -366,7 +460,7 @@ fn only_a_surface_offset_can_have_a_distance_of_zero() {
         let slice = super::PartFeatureSlice::new(Kind::ThickenOffset);
         let tool = slice.start_tool(ToolLaunchMode::Create).into_option();
         let mut tool = tool.unwrap();
-        let _ = tool.on_panel_edit("output", chosen(output));
+        let _ = tool.on_panel_edit("boolean", chosen(output));
         tool.on_panel_edit("distance", typed(distance))
     };
     let refused = |outcome| matches!(outcome, ToolStepOutcome::Rejected { .. });
@@ -393,7 +487,7 @@ fn the_positive_direction_of_each_face_is_away_from_the_solid() {
         let values = [
             ("faces", selected([&side])),
             ("distance", typed("5 mm")),
-            ("output", chosen("Join")),
+            ("boolean", chosen("Join")),
         ];
         part.panel(Kind::ThickenOffset, &values);
         part.assert_volume(2.0 + 0.5 * area);

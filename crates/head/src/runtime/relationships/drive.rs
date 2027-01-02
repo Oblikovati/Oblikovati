@@ -21,6 +21,8 @@ use std::collections::{BTreeMap, VecDeque};
 const MOST_STEPS: f64 = 10_000.0;
 /// The time of one step; a drive without a pause is then still visible.
 const STEP_SECONDS: f64 = 0.05;
+const UNSOLVED_DRIVE: &str = "The assembly cannot solve at or near this point. \
+    Check drive parameters and adaptivity settings.";
 
 /// The open window that moves components, and the inputs of the earlier drives.
 #[derive(Default)]
@@ -58,6 +60,13 @@ impl Motion {
     }
 }
 
+#[derive(Default)]
+struct DriveTiming {
+    waited: f64,
+    last_step: Option<std::time::Instant>,
+    pause: f64,
+}
+
 /// The open Drive window.
 pub(super) struct Drive {
     assembly: DocumentId,
@@ -68,8 +77,7 @@ pub(super) struct Drive {
     position: f64,
     /// The positions that the play still has to show.
     queue: VecDeque<f64>,
-    waited: f64,
-    pause: f64,
+    timing: DriveTiming,
     /// A moved component is in another one at the shown position.
     collides: bool,
     change: Option<RelationshipChange>,
@@ -102,9 +110,8 @@ impl Range {
 
 impl Drive {
     /// A drive that did not move a component yet.
-    const fn at_rest(
-        (assembly, key): (DocumentId, RelationshipKey),
-        name: String,
+    fn at_rest(
+        (assembly, key, name): (DocumentId, RelationshipKey, String),
         parameters: Vec<Parameter>,
         inputs: GuiDriveInputs,
     ) -> Self {
@@ -116,8 +123,7 @@ impl Drive {
             inputs,
             position: 0.0,
             queue: VecDeque::new(),
-            waited: 0.0,
-            pause: 0.0,
+            timing: DriveTiming::default(),
             collides: false,
             change: None,
             refusal: String::new(),
@@ -146,9 +152,12 @@ impl Drive {
         matches!(self.key, RelationshipKey::Joint(_))
     }
 
-    /// A position outside the limits can be shown but not stored.
     fn is_permitted(&self) -> bool {
-        self.is_joint() || self.parameter().permits(self.position)
+        let own = self.parameter();
+        self.is_joint()
+            || !(own.unit == "deg"
+                && own.limits[0].is_some_and(|min| min > 0.0)
+                && self.position.abs() < 1e-9)
     }
 
     /// A joint that stops past its limits loses them; a constraint cannot stop there.
@@ -181,15 +190,12 @@ impl Drive {
 
     fn play(&mut self, range: &Range, play: GuiDrivePlay) {
         self.queue.clear();
+        self.timing.last_step = Some(std::time::Instant::now());
         let target = self.target(range, play);
         if !matches!(play, GuiDrivePlay::Forward | GuiDrivePlay::Reverse) {
             return self.queue.push_back(target);
         }
-        let other = if target == range.start {
-            range.end
-        } else {
-            range.start
-        };
+        let other = [range.start, range.end][usize::from(target == range.start)];
         let between = (self.position - range.start) * (self.position - range.end) < 0.0;
         let mut from = if between { self.position } else { other };
         for _ in 0..range.count {
@@ -230,7 +236,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let earlier = self.frame.motion.inputs.get(&(assembly, id_of(key)));
         let earlier = earlier.and_then(|earlier| earlier.for_parameters(&found));
         let inputs = earlier.unwrap_or_else(|| first_inputs(first));
-        let drive = Drive::at_rest((assembly, key), name, found, inputs);
+        let drive = Drive::at_rest((assembly, key, name), found, inputs);
         let position = drive.parameter().value;
         self.frame.relationship = None;
         self.frame.motion.modify = None;
@@ -241,21 +247,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     pub(in crate::runtime) fn motion_action(&mut self, action: &GuiMotionAction) {
         let done = match action {
-            GuiMotionAction::Drive(inputs) => {
-                self.change_drive(inputs);
-                Ok(())
-            }
-            GuiMotionAction::Play(play) => self.play_drive(*play),
-            GuiMotionAction::Field(index, text) => {
-                self.change_modify_field(*index, text);
-                Ok(())
-            }
-            GuiMotionAction::Accept if self.frame.motion.modify.is_some() => self.accept_modify(),
-            GuiMotionAction::Accept => self.accept_drive(),
+            GuiMotionAction::Drive(inputs) => return self.change_drive(inputs),
+            GuiMotionAction::Field(index, text) => return self.change_modify_field(*index, text),
             GuiMotionAction::Close => {
                 let _ = self.close_motion_window();
-                Ok(())
+                return;
             }
+            GuiMotionAction::Play(play) => self.play_drive(*play),
+            GuiMotionAction::Accept if self.frame.motion.modify.is_some() => self.accept_modify(),
+            GuiMotionAction::Accept => self.accept_drive(),
         };
         if let Err(reason) = done {
             self.status_message = reason;
@@ -272,7 +272,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             let own = drive.parameter();
             let first = first_inputs(&own);
             (drive.inputs.start, drive.inputs.end) = (first.start, first.end);
-            // A number of steps has no unit, but an amount has the unit of the parameter.
             if !drive.inputs.counts_steps {
                 drive.inputs.increment = first.increment;
             }
@@ -288,7 +287,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         drive.refusal.clear();
         match range {
             Ok((range, pause)) => {
-                drive.pause = pause;
+                drive.timing.pause = pause;
                 drive.play(&range, play);
                 Ok(())
             }
@@ -299,7 +298,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// The inputs as numbers, and the pause between two steps.
     fn drive_range(&self) -> Result<(Range, f64), String> {
         let drive = self.frame.motion.drive.as_ref();
         let drive = drive.ok_or("Drive: expected an open window, got none")?;
@@ -320,48 +318,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok((range, read(&inputs.pause, "s")?))
     }
 
-    /// Show the next position when its time has come; true while the drive plays.
     fn advance_drive(&mut self, seconds: f64) -> bool {
         let Some(drive) = &mut self.frame.motion.drive else {
             return false;
         };
-        drive.waited += seconds;
-        if drive.waited < drive.pause.max(STEP_SECONDS) {
-            return !drive.queue.is_empty();
-        }
-        drive.waited = 0.0;
-        if let Some(next) = drive.queue.pop_front() {
+        if let Some(next) = pop_drive_step(drive, seconds) {
             self.show_position(next);
         }
         let drive = self.frame.motion.drive.as_ref();
         drive.is_some_and(|drive| !drive.queue.is_empty())
     }
 
-    /// Solve one position on a copy. A position that the solver cannot reach ends the drive, and
-    /// a new collision ends it at this position. The next play can then move the component out.
     fn show_position(&mut self, position: f64) {
         let Some(mut drive) = self.frame.motion.drive.take() else {
             return;
         };
         let wanted = change(drive.key, &[(drive.parameter(), position)]);
-        match self.try_motion(drive.assembly, wanted, drive.inputs.finds_collisions) {
-            Ok(SolvedMotion {
-                change, collides, ..
-            }) => {
-                drive.position = position;
-                drive.change = Some(change);
-                if collides && !drive.collides {
-                    let at = value_text(position, drive.parameter().unit);
-                    drive.queue.clear();
-                    drive.refusal = format!("Collision detected at {at}");
-                }
-                drive.collides = collides;
-            }
-            Err(reason) => {
-                drive.queue.clear();
-                drive.refusal = reason;
-            }
-        }
+        let result = self.try_motion(drive.assembly, wanted, drive.inputs.finds_collisions);
+        apply_drive_position(&mut drive, position, result);
         self.frame.motion.drive = Some(drive);
     }
 
@@ -378,7 +352,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .relationship_motion(assembly, &change, finds_collisions);
         let (solved, picture) = solved.map_err(|cause| cause.to_string())?;
         if !solved.conflicts.is_empty() {
-            return Err("The other relationships do not permit this position".into());
+            return Err(UNSOLVED_DRIVE.into());
         }
         self.show_scene_of(&picture);
         Ok(SolvedMotion {
@@ -455,26 +429,71 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-/// The present position, and the farther limit or ten units after it.
+fn pop_drive_step(drive: &mut Drive, seconds: f64) -> Option<f64> {
+    let t = &mut drive.timing;
+    let fast = !drive.inputs.finds_collisions && t.pause <= 0.0;
+    let wall = t.last_step.map_or(0.0, |at| at.elapsed().as_secs_f64());
+    t.waited += if fast { seconds.max(wall) } else { seconds };
+    let step_time = t.pause.max(STEP_SECONDS);
+    if t.waited < step_time {
+        return None;
+    }
+    let count = if fast {
+        (t.waited / step_time) as usize
+    } else {
+        1
+    };
+    (t.waited, t.last_step) = (0.0, Some(std::time::Instant::now()));
+    (0..count.max(1))
+        .filter_map(|_| drive.queue.pop_front())
+        .last()
+}
+
+fn apply_drive_position(drive: &mut Drive, position: f64, result: Result<SolvedMotion, String>) {
+    match result {
+        Ok(solved) => {
+            drive.position = position;
+            drive.change = Some(solved.change);
+            if solved.collides && !drive.collides {
+                let at = value_text(position, drive.parameter().unit);
+                drive.queue.clear();
+                drive.refusal = format!("Collision detected at {at}");
+            }
+            drive.collides = solved.collides;
+        }
+        Err(reason) => {
+            drive.position = position;
+            drive.change = None;
+            drive.queue.clear();
+            drive.refusal = reason;
+        }
+    }
+}
+
 fn first_inputs(own: &Parameter) -> GuiDriveInputs {
     let ten = match own.unit {
         "deg" => 10.0_f64.to_radians(),
         "mm" => 1.0,
         _ => 10.0,
     };
-    let away = |limit: &f64| (limit - own.value).abs();
-    let limits = own.limits.into_iter().flatten();
-    let farthest = limits.max_by(|a, b| away(a).total_cmp(&away(b)));
-    // Only a joint has a motion between its limits; the limits of a constraint hold its value. One
-    // limit gives no range, but a motion past it goes back to it (#4378).
-    let has_range = own.limits.iter().all(Option::is_some) || !own.permits(own.value);
-    let end = farthest.filter(|limit| own.is_motion() && has_range && away(limit) > 0.0);
+    let end = first_drive_end(own).unwrap_or(own.value + ten);
     GuiDriveInputs {
         start: value_text(own.value, own.unit),
-        end: value_text(end.unwrap_or(own.value + ten), own.unit),
+        end: value_text(end, own.unit),
         pause: "0.000 s".into(),
         increment: value_text(ten / 10.0, own.unit),
         repetitions: "1".into(),
         ..GuiDriveInputs::default()
     }
+}
+
+fn first_drive_end(own: &Parameter) -> Option<f64> {
+    let away = |limit: &f64| (limit - own.value).abs();
+    let farthest = own
+        .limits
+        .into_iter()
+        .flatten()
+        .max_by(|a, b| away(a).total_cmp(&away(b)));
+    let has_range = own.limits.iter().all(Option::is_some) || !own.permits(own.value);
+    farthest.filter(|limit| own.is_motion() && has_range && away(limit) > 0.0)
 }

@@ -23,24 +23,28 @@ impl ScriptExecution {
         arguments: Vec<u8>,
         host: &C,
     ) -> Result<Option<ScriptReport>, String> {
+        if let Err(error) = self.count_host_call() {
+            return self.fail(error);
+        }
+        let Some(reply) = invoke_host(host, &method, &arguments) else {
+            return self.fail(format!(
+                "host method {method:?} panicked: expected a normal result; new script calls stopped"
+            ));
+        };
+        if let Err(error) = self.require_live().and_then(|()| self.write_reply(reply)) {
+            return self.fail(error);
+        }
+        Ok(None)
+    }
+    fn count_host_call(&mut self) -> Result<(), String> {
         self.host_calls += 1;
         if self.host_calls > self.limits.host_calls {
-            return self.fail(format!(
+            return Err(format!(
                 "host calls {}: expected at most {}",
                 self.host_calls, self.limits.host_calls
             ));
         }
-        let reply = match invoke_host(host, &method, &arguments) {
-            Some(reply) => reply,
-            None => return self.fail(format!("host method {method:?} panicked: expected a normal result; new script calls stopped")),
-        };
-        if let Err(error) = self.require_live() {
-            return self.fail(error);
-        }
-        if let Err(error) = self.write_reply(reply) {
-            return self.fail(error);
-        }
-        Ok(None)
+        Ok(())
     }
     fn write_reply(&self, reply: Result<Vec<u8>, String>) -> Result<(), String> {
         self.worker

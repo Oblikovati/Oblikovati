@@ -6,11 +6,12 @@ use super::eval_ext::{DeformSurfaceInput, eval_deform_surface};
 use super::eval_helpers::{apply_crown_and_mode, resolve_extend_distance};
 use super::eval_mesh::eval_mesh_surface;
 use super::eval_primitives::body_only_err;
+use super::eval_rail::eval_rail_op;
 use super::eval_square::{SquarePatchInput, elevate_curve_min_degree, eval_square_with_options};
 use super::{MeshFeatureOptions, SquareBoundaryOptions, SurfacingEvalOptions, SurfacingOperation};
 use crate::surfacing::advanced_ops::offset_surface;
 use crate::surfacing::align_rebuild::{
-    align_surface_edge_with_options, fair_surface_with_options, rebuild_surface_with_options,
+    align_sides, fair_surface_with_options, rebuild_surface_with_options,
 };
 use crate::surfacing::fillets_blends::{
     FilletTrimType, SurfaceFilletSpec, build_flange, build_freeform_blend, build_surface_fillet,
@@ -19,10 +20,10 @@ use crate::surfacing::primary_surfaces::basis::{
     basis_functions, find_span, greville_abscissae, solve_linear_system,
 };
 use crate::surfacing::primary_surfaces::{
-    NurbsSurfacePatch, PrimarySurfaceError, rail_surface, revolve_nurbs_surface, skin_surface,
-    skin_surface_with_options, square_coons_patch,
+    NurbsSurfacePatch, PrimarySurfaceError, SquareFill, revolve_nurbs_surface, skin_surface,
+    skin_surface_with_options, square_coons_patch, turned_surface,
 };
-use crate::surfacing::trim_extend::{ExtendMode, extend_surface_edge};
+use crate::surfacing::trim_extend::{ExtendMode, extend_surface_edge, extension_of_edge};
 use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
 use crate::vec3;
 
@@ -47,7 +48,7 @@ pub(super) fn eval_primary(
             sections,
             options: None,
         } => skin_surface(sections),
-        SurfacingOperation::Rail { .. } => eval_rail_op(op),
+        SurfacingOperation::Rail { .. } => eval_rail_op(op, opts.boundary_options.as_ref()),
         SurfacingOperation::Square { .. } => eval_square_op(op, opts.boundary_options.as_ref()),
         SurfacingOperation::Revolve { .. } => eval_revolve_op(op),
         _ => unexpected_variant_err("primary"),
@@ -60,6 +61,7 @@ pub(super) fn eval_dressup(
     match op {
         SurfacingOperation::SurfaceOffset {
             base_surface,
+            base_body: None,
             distance,
         } => offset_surface(base_surface, *distance).map_err(PrimarySurfaceError::InvalidInput),
         SurfacingOperation::FreeformBlend { spec } => {
@@ -112,32 +114,11 @@ pub(super) fn eval_deform_mesh_or_sculpt_op(
             mesh,
             iterations,
             factor,
+            ..
         } => eval_mesh_surface(*kind, mesh, *iterations, *factor, mesh_options),
-        SurfacingOperation::CvSculpt {
-            base_surface,
-            offsets,
-        } => eval_cv_sculpt(base_surface, offsets),
+        SurfacingOperation::CvSculpt { .. } => eval_cv_sculpt(op),
         _ => unexpected_variant_err("deform/mesh/sculpt"),
     }
-}
-
-fn eval_rail_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    let SurfacingOperation::Rail {
-        profile,
-        rail_1,
-        rail_2,
-        crown,
-        parallel,
-        ..
-    } = op
-    else {
-        return unexpected_variant_err("rail");
-    };
-    let mut patch = rail_surface(profile, rail_1, rail_2.as_ref())?;
-    if crown.abs() > crate::tolerances::CONFUSION_TOL || *parallel {
-        apply_crown_and_mode(&mut patch, *crown, *parallel);
-    }
-    Ok(patch)
 }
 
 fn eval_square_op(
@@ -147,44 +128,45 @@ fn eval_square_op(
     let Some(input) = extract_square_input(op) else {
         return unexpected_variant_err("square");
     };
-    if let Some(opts) = boundary_options.filter(|o| o.has_eval_constraints()) {
-        return eval_square_with_options(&input, opts);
+    match boundary_options.filter(|it| it.has_eval_constraints()) {
+        Some(options) => eval_square_with_options(&input, options),
+        None if input.fill.is_plain() => eval_standalone_square(&input),
+        None => eval_square_with_options(&input, &SquareBoundaryOptions::default()),
     }
-    eval_standalone_square(&input)
 }
 
 fn extract_square_input(op: &SurfacingOperation) -> Option<SquarePatchInput<'_>> {
-    let SurfacingOperation::Square {
-        c0,
-        c1,
-        d0,
-        d1,
+    let ([c0, c1, d0, d1], fill) = square_sides(op)?;
+    let &SurfacingOperation::Square {
         crown,
         boundary_continuity,
+        ..
     } = op
     else {
         return None;
     };
-    Some(square_input((c0, c1, d0, d1), *crown, *boundary_continuity))
-}
-
-fn square_input<'a>(
-    (c0, c1, d0, d1): (
-        &'a NurbsCurve3D,
-        &'a NurbsCurve3D,
-        &'a NurbsCurve3D,
-        &'a NurbsCurve3D,
-    ),
-    crown: f64,
-    boundary_continuity: Option<ContinuityOrder>,
-) -> SquarePatchInput<'a> {
-    SquarePatchInput {
+    Some(SquarePatchInput {
         c0,
         c1,
         d0,
         d1,
         crown,
         boundary_continuity,
+        fill,
+    })
+}
+
+fn square_sides(op: &SurfacingOperation) -> Option<([&NurbsCurve3D; 4], &SquareFill)> {
+    match op {
+        SurfacingOperation::Square {
+            c0,
+            c1,
+            d0,
+            d1,
+            fill,
+            ..
+        } => Some(([c0, c1, d0, d1], fill)),
+        _ => None,
     }
 }
 
@@ -371,11 +353,15 @@ fn eval_revolve_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, Primary
         axis_origin,
         axis_dir,
         angle_rad,
+        turn,
     } = op
     else {
         return unexpected_variant_err("revolve");
     };
-    revolve_nurbs_surface(profile, *axis_origin, *axis_dir, *angle_rad)
+    match turn {
+        Some(turn) => turned_surface(profile, (*axis_origin, *axis_dir), *angle_rad, turn),
+        None => revolve_nurbs_surface(profile, *axis_origin, *axis_dir, *angle_rad),
+    }
 }
 
 fn eval_extend_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
@@ -392,9 +378,11 @@ fn eval_extend_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimaryS
     };
     let dist = resolve_extend_distance(base_surface, *edge, *distance, *percent)
         .map_err(PrimarySurfaceError::InvalidInput)?;
-    let effective = if *merge { ExtendMode::Merge } else { *mode };
-    extend_surface_edge(base_surface, *edge, dist, effective)
-        .map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))
+    let made = match *merge || *mode == ExtendMode::Merge {
+        true => extend_surface_edge(base_surface, *edge, dist, mode.merged()),
+        false => extension_of_edge(base_surface, *edge, dist, *mode),
+    };
+    made.map_err(|e| PrimarySurfaceError::InvalidInput(e.to_string()))
 }
 
 fn eval_align_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
@@ -411,7 +399,7 @@ fn eval_align_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, PrimarySu
         return unexpected_variant_err("align");
     };
     validate_align_gap(*gap)?;
-    align_surface_edge_with_options(m, *me, s, *se, *c, opts.unwrap_or_default())
+    align_sides((m, *me), (s, *se), *c, opts.unwrap_or_default())
         .map_err(PrimarySurfaceError::InvalidInput)
 }
 

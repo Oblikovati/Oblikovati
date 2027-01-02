@@ -3,8 +3,10 @@
 mod background;
 pub use background::ViewportBackground;
 mod clipboard;
+#[cfg(any(target_os = "linux", target_os = "windows", test))]
+mod display_identity;
 mod window_frame;
-pub use window_frame::ViewportWindowAction;
+pub use window_frame::{LEAST_WINDOW_SIZE, ViewportWindowAction};
 mod input;
 pub mod win32_frame_math;
 pub use clipboard::ViewportClipboard;
@@ -28,6 +30,8 @@ mod live_clipping;
 mod plane_frame;
 pub use plane_frame::{VIEWPORT_PROJECTION_MIN_NORMAL_COSINE, ViewportPlaneFrame};
 mod presentation;
+#[cfg(any(target_os = "linux", target_os = "windows", target_os = "macos"))]
+mod press_clock;
 mod scene_placement;
 pub use live_clipping::clip_scene_with_planes;
 mod view_ray;
@@ -60,6 +64,8 @@ pub use diagnostic_shader::{
     ViewportDiagnosticShader, ZebraColorScheme, ZebraDirection, ZebraShaderConfig, zebra_band_rgba,
 };
 pub use extrude_arrow::{EXTRUDE_ARROW_COLOR, extrude_direction_arrow_triangles};
+mod sketch_grid;
+pub use sketch_grid::ViewportGridLines;
 mod types;
 pub use types::{
     ViewportCamera, ViewportCapture, ViewportEvent, ViewportGuiSubmission, ViewportOptions,
@@ -76,8 +82,8 @@ pub use web_clipboard::WebClipboard;
 mod macos_input;
 pub use macos_input::{
     MACOS_FLAG_COMMAND, MACOS_FLAG_CONTROL, MACOS_FLAG_OPTION, MACOS_FLAG_SHIFT, ScrollAccumulator,
-    appkit_point_to_physical, is_supported_open_document, macos_keycode_to_physical,
-    macos_modifier_flags, macos_text_chars, physical_to_logical_size,
+    appkit_point_to_physical, is_supported_open_document, macos_event_milliseconds,
+    macos_keycode_to_physical, macos_modifier_flags, macos_text_chars, physical_to_logical_size,
 };
 #[cfg(target_os = "linux")]
 mod linux;
@@ -219,13 +225,3 @@ mod sketch_camera_tests;
 pub use camera_transition::ViewportCameraTransition;
 
 pub mod assembly_presentation;
-
-#[cfg(all(target_os = "linux", any(test, feature = "test-support")))]
-#[doc(hidden)]
-#[allow(dead_code)]
-pub mod test_private_x11;
-
-#[cfg(any(test, feature = "test-support"))]
-#[doc(hidden)]
-#[allow(dead_code)]
-pub mod test_gui_fixture;

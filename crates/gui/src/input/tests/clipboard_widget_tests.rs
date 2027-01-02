@@ -1,16 +1,64 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::*;
 use crate::GuiClipboard;
-use oblikovati_viewport::test_private_x11 as private_server;
 use oblikovati_viewport::{
     NativeClipboardEndpoint, NativeClipboardOptions, ViewportClipboard, ViewportWake,
 };
+use rustix::event::{PollFd, PollFlags, Timespec, poll};
 use std::{
+    io::{BufRead, BufReader},
+    process::{Child, Command, Stdio},
     rc::Rc,
     sync::mpsc,
     thread,
     time::{Duration, Instant},
 };
+
+struct PrivateX11Display {
+    child: Child,
+    display: String,
+}
+
+impl PrivateX11Display {
+    fn open() -> Self {
+        let program = std::env::var_os("OBLIKOVATI_XVFB_BINARY").unwrap_or_else(|| "Xvfb".into());
+        let mut child = Command::new(&program)
+            .args([
+                "-displayfd",
+                "1",
+                "-screen",
+                "0",
+                "640x480x24",
+                "-nolisten",
+                "tcp",
+                "-noreset",
+            ])
+            .stdin(Stdio::null())
+            .stdout(Stdio::piped())
+            .stderr(Stdio::null())
+            .spawn()
+            .expect("expected Xvfb or OBLIKOVATI_XVFB_BINARY");
+        let output = child.stdout.take().expect("expected Xvfb stdout pipe");
+        let timeout = Timespec::try_from(Duration::from_secs(3)).unwrap();
+        let mut fds = [PollFd::new(&output, PollFlags::IN)];
+        poll(&mut fds, Some(&timeout)).expect("expected ready Xvfb pipe");
+        assert!(fds[0].revents().contains(PollFlags::IN));
+        let mut line = String::new();
+        BufReader::new(output).read_line(&mut line).unwrap();
+        let number: u32 = line.trim().parse().expect("expected Xvfb display number");
+        Self {
+            child,
+            display: format!(":{number}"),
+        }
+    }
+}
+
+impl Drop for PrivateX11Display {
+    fn drop(&mut self) {
+        let _ = self.child.kill();
+        let _ = self.child.wait();
+    }
+}
 enum WidgetPeerCommand {
     Read(mpsc::SyncSender<Result<Option<String>, String>>),
     Stop,
@@ -124,10 +172,10 @@ fn hold_widget_shortcut(context: &mut Context, text: &mut String, key: GuiKey) {
 }
 #[test]
 fn real_text_widget_pastes_copies_and_cuts_native_unicode_without_touching_the_desktop_clipboard() {
-    let server = private_server::PrivateX11Server::open_compose_fixture().unwrap();
-    let peer = NativeWidgetClipboardPeer::open(server.display().into(), "é🙂".into());
+    let server = PrivateX11Display::open();
+    let peer = NativeWidgetClipboardPeer::open(server.display.clone(), "é🙂".into());
     let endpoint = Rc::new(
-        NativeClipboardEndpoint::connect(Some(server.display()), widget_clipboard_options())
+        NativeClipboardEndpoint::connect(Some(&server.display), widget_clipboard_options())
             .unwrap(),
     );
     let clipboard = GuiClipboard::new(endpoint.clone(), 4096).unwrap();

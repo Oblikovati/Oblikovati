@@ -78,24 +78,30 @@ pub(super) fn readout(pen: &mut PanelPen, control: &PanelControlSpec) {
 pub(super) fn progress_bar(pen: &mut PanelPen, control: &PanelControlSpec) {
     let ui = pen.ui;
     pen.caption(control);
-    let [left, top] = ui.cursor_screen_pos();
+    let origin = ui.cursor_screen_pos();
     let size = [pen.width, ui.text_line_height()];
-    let paint = |[from, to]: [f32; 2], slot: StyleColor| {
-        let ends = [left + from * size[0], left + to * size[0]];
-        let color = ImColor32::from(ui.style_color(slot));
-        crate::widget_abi::filled_rect(ui, [ends[0], top], [ends[1], top + size[1]], color);
-    };
-    paint([0., 1.], StyleColor::FrameBg);
-    paint(
-        filled_part(control.progress, ui.time()),
-        StyleColor::PlotHistogram,
-    );
+    paint_bar_segment(ui, origin, size, [0., 1.], StyleColor::FrameBg);
+    let filled = filled_part(control.progress, ui.time());
+    paint_bar_segment(ui, origin, size, filled, StyleColor::PlotHistogram);
     crate::widget_abi::dummy(ui, size);
-    let state = match control.progress < 0. {
-        true => "In progress".to_owned(),
-        false => format!("{:.0} %", control.progress.min(1.) * 100.),
+    let state = if control.progress < 0. {
+        "In progress".to_owned()
+    } else {
+        format!("{:.0} %", control.progress.min(1.) * 100.)
     };
     crate::accessibility::record_last_item(ui, Role::StatusBar, &state, true);
+}
+
+fn paint_bar_segment(
+    ui: &Ui,
+    [left, top]: [f32; 2],
+    size: [f32; 2],
+    [from, to]: [f32; 2],
+    slot: StyleColor,
+) {
+    let ends = [left + from * size[0], left + to * size[0]];
+    let color = ImColor32::from(ui.style_color(slot));
+    crate::widget_abi::filled_rect(ui, [ends[0], top], [ends[1], top + size[1]], color);
 }
 
 /// The filled part of the bar. A negative progress has no end, thus a short part moves.

@@ -62,6 +62,12 @@ fn check_plot(control: &PanelControlSpec) -> Result<(), String> {
 }
 
 fn check_series(series: &PlotSeriesSpec) -> Result<(), String> {
+    check_series_kind(series)?;
+    series.validate().map_err(|cause| cause.to_string())?;
+    check_series_columns(series)
+}
+
+fn check_series_kind(series: &PlotSeriesSpec) -> Result<(), String> {
     let kinds = [
         PLOT_SERIES_LINE,
         PLOT_SERIES_SCATTER,
@@ -76,7 +82,10 @@ fn check_series(series: &PlotSeriesSpec) -> Result<(), String> {
             series.id, series.kind.0
         ));
     }
-    series.validate().map_err(|cause| cause.to_string())?;
+    Ok(())
+}
+
+fn check_series_columns(series: &PlotSeriesSpec) -> Result<(), String> {
     let count = |values: &Option<Vec<f64>>| values.as_ref().map_or(0, Vec::len);
     let points = count(&series.x);
     let columns = [&series.y, &series.y_low, &series.y_high];
@@ -103,6 +112,10 @@ fn check_canvas(canvas: Option<&PanelCanvas2DSpec>) -> Result<(), String> {
             canvas.kind.0, CANVAS2_D_SCALAR_GRID.0, CANVAS2_D_SCHEMATIC_SVG.0
         ));
     }
+    check_scalar_grid_canvas(canvas)
+}
+
+fn check_scalar_grid_canvas(canvas: &PanelCanvas2DSpec) -> Result<(), String> {
     let count = canvas.scalars.as_ref().map_or(0, Vec::len);
     let cells = canvas.width.checked_mul(canvas.height);
     if canvas.width <= 0 || cells != i64::try_from(count).ok() {

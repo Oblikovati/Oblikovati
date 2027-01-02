@@ -38,18 +38,31 @@ pub(super) fn finish(family: &str, values: &Values<'_>) -> Finish {
         "Glazing" | "Solid Glass" => glass(values),
         "Metal" => metal(color, named, values),
         "Metallic Paint" => paint(color, values),
-        "Mirror" => Finish {
-            metalness: 1.0,
-            mirrored: [0.95, 1.0],
-            ..matte(color, 0.0)
-        },
-        "Plastic" if values.choice("type") == Some("Plastic (Transparent)") => Finish {
-            opacity: 0.45,
-            ..matte(color, named)
-        },
+        "Mirror" => mirror(color),
+        "Plastic" => plastic(color, named, values),
         "Water" => water(values),
         "Wood" => matte(stain(values), named),
         _ => matte(color, named),
+    }
+}
+
+fn mirror(color: [u8; 3]) -> Finish {
+    Finish {
+        metalness: 1.0,
+        mirrored: [0.95, 1.0],
+        ..matte(color, 0.0)
+    }
+}
+
+fn plastic(color: [u8; 3], named: f64, values: &Values<'_>) -> Finish {
+    let opacity = if values.choice("type") == Some("Plastic (Transparent)") {
+        0.45
+    } else {
+        1.0
+    };
+    Finish {
+        opacity,
+        ..matte(color, named)
     }
 }
 
@@ -82,22 +95,24 @@ fn concrete(color: [u8; 3], values: &Values<'_>) -> Finish {
         Some("Smooth") => 0.7,
         _ => 0.95,
     };
-    let (share, coat) = match values.choice("sealant") {
-        Some("Epoxy") => (0.2, 0.9),
-        Some("Acrylic") => (0.55, 0.4),
-        _ => (1.0, 0.0),
-    };
+    let (share, coat) = concrete_sealant(values.choice("sealant"));
     let weathered = if values.is_on("weathering") {
         0.92
     } else {
         1.0
     };
+    let tinted = color.map(|it| (f64::from(it) * weathered) as u8);
     Finish {
         coat,
-        ..matte(
-            color.map(|it| (f64::from(it) * weathered) as u8),
-            bare * share,
-        )
+        ..matte(tinted, bare * share)
+    }
+}
+
+fn concrete_sealant(sealant: Option<&str>) -> (f64, f64) {
+    match sealant {
+        Some("Epoxy") => (0.2, 0.9),
+        Some("Acrylic") => (0.55, 0.4),
+        _ => (1.0, 0.0),
     }
 }
 
@@ -163,7 +178,15 @@ fn water(values: &Values<'_>) -> Finish {
     } else {
         kind
     };
-    let color = match name {
+    Finish {
+        mirrored: [0.06, 1.0],
+        opacity: 0.75,
+        ..matte(water_color(name, values), 0.05)
+    }
+}
+
+fn water_color(name: &str, values: &Values<'_>) -> [u8; 3] {
+    match name {
         "Swimming Pool" => [90, 190, 215],
         "Tropical" => [40, 170, 180],
         "Algae/Green" => [70, 110, 60],
@@ -173,11 +196,6 @@ fn water(values: &Values<'_>) -> Finish {
         "Generic Pond/Lake" => [55, 85, 85],
         "Generic Sea/Ocean" => [25, 65, 100],
         _ => values.color("color").unwrap_or([40, 110, 140]),
-    };
-    Finish {
-        mirrored: [0.06, 1.0],
-        opacity: 0.75,
-        ..matte(color, 0.05)
     }
 }
 

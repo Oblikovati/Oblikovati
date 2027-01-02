@@ -32,38 +32,47 @@ pub enum ExpressionError {
 }
 
 impl fmt::Display for ExpressionError {
-    fn fmt(&self, formatter: &mut fmt::Formatter<'_>) -> fmt::Result {
+    fn fmt(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
         match self {
-            Self::InputContext { found, expected } => write!(
-                formatter,
-                "scalar expression context {found}: expected {expected}"
-            ),
+            Self::InputContext { found, expected } => {
+                write!(f, "scalar expression context {found}: expected {expected}")
+            }
+            Self::Reference { name, expected } => {
+                write!(f, "reference {name:?}: expected {expected}")
+            }
+            Self::Arithmetic(error) => error.fmt(f),
+            _ => self.fmt_detail(f),
+        }
+    }
+}
+
+impl ExpressionError {
+    fn fmt_detail(&self, f: &mut fmt::Formatter<'_>) -> fmt::Result {
+        match self {
             Self::Syntax {
                 position,
                 found,
                 expected,
             } => write!(
-                formatter,
+                f,
                 "expression at byte {position}: found {found:?}; expected {expected}"
             ),
-            Self::Reference { name, expected } => {
-                write!(formatter, "reference {name:?}: expected {expected}")
-            }
             Self::Function {
                 name,
                 found,
                 expected,
-            } => write!(
-                formatter,
-                "function {name:?}: found {found}; expected {expected}"
-            ),
-            Self::Arithmetic(error) => error.fmt(formatter),
-            Self::NonFinite { source, value } => write!(
-                formatter,
-                "expression {source:?} produced {value:?}: expected a finite numeric result"
-            ),
+            } => write!(f, "function {name:?}: found {found}; expected {expected}"),
+            Self::NonFinite { source, value } => fmt_non_finite(f, source, *value),
+            _ => unreachable!("handled in Display::fmt"),
         }
     }
+}
+
+fn fmt_non_finite(f: &mut fmt::Formatter<'_>, source: &str, value: Quantity) -> fmt::Result {
+    write!(
+        f,
+        "expression {source:?} produced {value:?}: expected a finite numeric result"
+    )
 }
 
 impl std::error::Error for ExpressionError {}

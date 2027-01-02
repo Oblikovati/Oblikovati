@@ -31,7 +31,7 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(!Workspace::new(MemoryDocumentFiles::default()).has_refused_dimension());
     /// ```
     pub fn has_refused_dimension(&self) -> bool {
-        let refused = self.state.session_scalars.refused_dimension.as_ref();
+        let refused = self.state.session_scalars.sketch.refused_dimension.as_ref();
         refused.is_some_and(|refused| Some(refused.document) == self.active_document_id())
     }
 
@@ -45,24 +45,32 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.make_refused_dimension_driven().is_err());
     /// ```
     pub fn make_refused_dimension_driven(&mut self) -> Result<String, WorkspaceError> {
-        let refused = self.state.session_scalars.refused_dimension.take();
-        let refused = refused.filter(|refused| Some(refused.document) == self.active_document_id());
-        let refused = refused.ok_or_else(|| {
-            WorkspaceError::Invalid(
-                "driven dimension: expected a refused dimension of the active document, got none"
-                    .into(),
-            )
-        })?;
+        let refused = self.take_active_refused_dimension()?;
         let tool = (refused.command.as_str(), &refused.values);
-        let driven = OVER_CONSTRAINED_APPLY_DRIVEN;
         let done = self.state.on_sketch_owner(refused.document, |state| {
-            commit_with(state, refused.document, tool, driven)
-        });
-        done?.unwrap_or_else(|| {
+            commit_with(state, refused.document, tool, OVER_CONSTRAINED_APPLY_DRIVEN)
+        })?;
+        done.unwrap_or_else(|| {
             Err(WorkspaceError::Invalid(format!(
                 "driven dimension: expected a sketch tool, got {:?}",
                 refused.command
             )))
         })
+    }
+
+    fn take_active_refused_dimension(&mut self) -> Result<RefusedDimension, WorkspaceError> {
+        let active = self.active_document_id();
+        self.state
+            .session_scalars
+            .sketch
+            .refused_dimension
+            .take()
+            .filter(|r| Some(r.document) == active)
+            .ok_or_else(|| {
+                WorkspaceError::Invalid(
+                    "driven dimension: expected a refused dimension of the active document, got none"
+                        .into(),
+                )
+            })
     }
 }

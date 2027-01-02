@@ -19,65 +19,76 @@ impl Drop for SketchStructure {
     }
 }
 
+macro_rules! dispatch_primitive {
+    ($viewer:expr, $primitive:expr) => {{
+        use SketchRenderPrimitive as P;
+        let viewer = $viewer;
+        match $primitive {
+            P::Point2D {
+                plane,
+                position,
+                style,
+                color,
+                transient,
+            } => point(
+                viewer,
+                plane_frame(plane)?,
+                *position,
+                glyph(*style),
+                color,
+                *transient,
+            ),
+            P::Point3D {
+                position,
+                style,
+                color,
+                transient,
+            } => point_3d(viewer, *position, glyph(*style), color, *transient),
+            P::Paths2D {
+                plane,
+                paths,
+                color,
+                line_style,
+                width,
+                transient,
+            } => curve_paths_styled(
+                viewer,
+                plane_frame(plane)?,
+                paths,
+                color,
+                line_kind(*line_style),
+                *width,
+                *transient,
+            ),
+            P::Image2D { extent, .. } => Err(format!(
+                "image {extent:?}: expected it in a committed sketch, got it at the pointer"
+            )),
+            P::Paths3D {
+                paths,
+                color,
+                line_style,
+                width,
+                transient,
+            } => curve_paths_3d_styled(
+                viewer,
+                paths,
+                color,
+                line_kind(*line_style),
+                *width,
+                *transient,
+            ),
+        }
+    }};
+}
+
 pub(super) fn build_primitive(
     viewer: &V3dViewer,
     primitive: &SketchRenderPrimitive,
 ) -> Result<SketchStructure, String> {
-    match primitive {
-        SketchRenderPrimitive::Point2D {
-            plane,
-            position,
-            style,
-            color,
-            transient,
-        } => point(
-            viewer,
-            plane_frame(plane)?,
-            *position,
-            glyph(*style),
-            color,
-            *transient,
-        ),
-        SketchRenderPrimitive::Point3D {
-            position,
-            style,
-            color,
-            transient,
-        } => point_3d(viewer, *position, glyph(*style), color, *transient),
-        SketchRenderPrimitive::Paths2D {
-            plane,
-            paths,
-            color,
-            line_style,
-            width,
-            transient,
-        } => curve_paths_styled(
-            viewer,
-            plane_frame(plane)?,
-            paths,
-            color,
-            line_kind(*line_style),
-            *width,
-            *transient,
-        ),
-        SketchRenderPrimitive::Paths3D {
-            paths,
-            color,
-            line_style,
-            width,
-            transient,
-        } => curve_paths_3d_styled(
-            viewer,
-            paths,
-            color,
-            line_kind(*line_style),
-            *width,
-            *transient,
-        ),
-    }
+    dispatch_primitive!(viewer, primitive)
 }
 
-fn plane_frame(plane: &SketchRenderPlane) -> Result<ViewportPlaneFrame, String> {
+pub(super) fn plane_frame(plane: &SketchRenderPlane) -> Result<ViewportPlaneFrame, String> {
     ViewportPlaneFrame::new(plane.origin, plane.x_axis, plane.y_axis)
 }
 
@@ -101,6 +112,14 @@ pub(super) fn grouped_structure(
     viewer: &V3dViewer,
     transient: bool,
 ) -> Result<(SketchStructure, Handle<dyn Graphic3dGroup>), String> {
+    layered_structure(viewer, transient, GRAPHIC3D_ZLAYER_ID_TOPMOST)
+}
+
+pub(super) fn layered_structure(
+    viewer: &V3dViewer,
+    transient: bool,
+    layer: Graphic3dZLayerId,
+) -> Result<(SketchStructure, Handle<dyn Graphic3dGroup>), String> {
     let structure = SketchStructure(
         Graphic3dStructure::new(&viewer.structure_manager(), &Handle::default())
             .map_err(|cause| cause.to_string())?,
@@ -108,7 +127,7 @@ pub(super) fn grouped_structure(
     // Transient geometry must not change Fit/Home or take part in model depth tests.
     // Committed geometry participates in framing; both paths share depth-independent drawing.
     structure.0.set_infinite_state(transient);
-    structure.0.set_z_layer(GRAPHIC3D_ZLAYER_ID_TOPMOST);
+    structure.0.set_z_layer(layer);
     let group = structure.0.new_group().map_err(|cause| cause.to_string())?;
     Ok((structure, group))
 }

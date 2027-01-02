@@ -19,18 +19,25 @@ pub(super) fn intersect_pair(
         (Seg2D::Arc { center, radius, .. }, Seg2D::Line { .. }) => {
             intersect_line_circle(next, *center, *radius, prev, next, orig_turn, res)
         }
-        (
-            Seg2D::Arc {
-                center: c1,
-                radius: r1,
-                ..
-            },
-            Seg2D::Arc {
-                center: c2,
-                radius: r2,
-                ..
-            },
-        ) => intersect_circles([(*c1, *r1), (*c2, *r2)], prev, next, orig_turn, res),
+        (Seg2D::Arc { .. }, Seg2D::Arc { .. }) => intersect_arc_pair(prev, next, orig_turn, res),
+        _ => None,
+    }
+}
+
+fn intersect_arc_pair(
+    prev: &Seg2D,
+    next: &Seg2D,
+    orig_turn: Option<f64>,
+    res: Resolution,
+) -> Option<[f64; 2]> {
+    let c1 = arc_circle(prev)?;
+    let c2 = arc_circle(next)?;
+    intersect_circles([c1, c2], prev, next, orig_turn, res)
+}
+
+fn arc_circle(seg: &Seg2D) -> Option<([f64; 2], f64)> {
+    match seg {
+        Seg2D::Arc { center, radius, .. } => Some((*center, *radius)),
         _ => None,
     }
 }
@@ -103,16 +110,21 @@ fn select_certified_root(
         return Some(pts[0]);
     }
     let expected = orig_turn?;
-    let mut certified = pts.iter().copied().filter(|&q| {
-        let (Some(tp), Some(tn)) = (prev.tangent_at(q, weld), next.tangent_at(q, weld)) else {
-            return false;
-        };
-        cross2d(tp, tn) * expected > 0.0
-    });
+    let mut certified = pts
+        .iter()
+        .copied()
+        .filter(|&q| root_matches_turn(q, prev, next, expected, weld));
     match (certified.next(), certified.next()) {
         (Some(root), None) => Some(root),
         _ => None,
     }
+}
+
+fn root_matches_turn(q: [f64; 2], prev: &Seg2D, next: &Seg2D, expected: f64, weld: f64) -> bool {
+    let (Some(tp), Some(tn)) = (prev.tangent_at(q, weld), next.tangent_at(q, weld)) else {
+        return false;
+    };
+    cross2d(tp, tn) * expected > 0.0
 }
 
 fn collect_intersections(inter: &AnaIntersection) -> Option<Vec<[f64; 2]>> {

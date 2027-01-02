@@ -130,6 +130,7 @@ fn update_and_delete_collections(
             visible: Some(Box::new(false)),
             color: Some(Box::new(Color::default())),
             reference_lock: Some(Box::new(true)),
+            ..Default::default()
         },
     );
     assert_eq!(props["collection"]["visible"], false);

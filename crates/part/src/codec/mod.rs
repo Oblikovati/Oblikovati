@@ -16,7 +16,7 @@ use oblikovati_sketch::SketchCodec;
 use oblikovati_storage::{
     DocumentPackageCodec, PackageCodecError, RawDocumentPackage, is_ole_compound_file,
 };
-use sections::PartPackage;
+use sections::{PartPackage, body_visibility::BodyVisibility};
 use serde_yaml_ng::Value;
 
 /// Public `.opd` / `.obk` / `.ipt` codec facade for [`PartDocument`].
@@ -46,20 +46,14 @@ impl PartCodec {
 
 impl DocumentPackageCodec for PartDocument {
     fn encode_package(&self) -> Result<RawDocumentPackage, PackageCodecError> {
-        let base_pkg = self.preserved_package().cloned().unwrap_or_else(|| {
-            RawDocumentPackage::empty(DocumentKind::Part, &self.base().metadata().display_name)
-        });
+        let base_pkg = self.base_package_for_encode();
         let pkg = encode_core_sections(&base_pkg, self)?;
         let pkg = encode_part_sections(pkg, self)?;
         let pkg = capture_parameter_ids_after_schema_upgrade(pkg, self)?;
-        let shown = self
-            .parameters()
-            .with_exposed_properties(&self.base().metadata().properties)
-            .map_err(|cause| PackageCodecError::new(cause.to_string()))?;
+        let shown = self.exposed_properties_for_encode()?;
         let mut pkg = metadata::capture_from_base(
             &pkg,
             (self.base(), &shown),
-            self.named_views(),
             self.preview_picture(),
             self.preview_picture_raw(),
         )?;
@@ -70,25 +64,61 @@ impl DocumentPackageCodec for PartDocument {
     fn decode_package(package: &RawDocumentPackage) -> Result<Self, PackageCodecError> {
         require_part_kind(package)?;
         let part_pkg = PartPackage::from_raw(package.clone());
-        let params = ParameterCodec::restore_document_parameters(package)?;
-        let decoded = decode_sketches_compat(package)?;
-        let sketches = decoded.sketches;
-        let (features, feature_hw) = decode_features_compat(&part_pkg)?;
-        let hw = feature_hw.max(decoded.high_water);
-        let mut base = build_restored_base(package, &params.ids, &sketches, &features, hw)?;
-        let meta = metadata::restore_into_base(package, &mut base)?;
-        let properties = &mut base.metadata_mut().properties;
-        params.parameters.remove_exposed_properties(properties);
-        let assets = AssetCodec::restore_assets(package)?;
-        let core = DecodedCore {
-            base,
-            parameters: params.parameters,
-            sketches,
-            dimension_names: decoded.dimension_names,
-            features,
-            assets,
-        };
+        let (core, meta) = decode_core(package, &part_pkg)?;
         decode_part_fields(&part_pkg, core, meta, package.clone())
+    }
+}
+
+impl PartDocument {
+    fn base_package_for_encode(&self) -> RawDocumentPackage {
+        self.preserved_package().cloned().unwrap_or_else(|| {
+            RawDocumentPackage::empty(DocumentKind::Part, &self.base().metadata().display_name)
+        })
+    }
+
+    fn exposed_properties_for_encode(
+        &self,
+    ) -> Result<oblikovati_foundation::DocumentProperties, PackageCodecError> {
+        self.parameters()
+            .with_exposed_properties(&self.base().metadata().properties)
+            .map_err(|cause| PackageCodecError::new(cause.to_string()))
+    }
+}
+
+fn decode_core(
+    package: &RawDocumentPackage,
+    part_pkg: &PartPackage,
+) -> Result<(DecodedCore, metadata::RestoredBaseMetadata), PackageCodecError> {
+    let params = ParameterCodec::restore_document_parameters(package)?;
+    let decoded = decode_sketches_compat(package)?;
+    let (features, feature_hw) = decode_features_compat(part_pkg)?;
+    let hw = feature_hw.max(decoded.high_water);
+    let mut base = build_restored_base(package, &params.ids, &decoded.sketches, &features, hw)?;
+    let meta = metadata::restore_into_base(package, &mut base)?;
+    params
+        .parameters
+        .remove_exposed_properties(&mut base.metadata_mut().properties);
+    let assets = AssetCodec::restore_assets(package)?;
+    Ok((
+        assemble_decoded_core(base, params.parameters, decoded, features, assets),
+        meta,
+    ))
+}
+
+fn assemble_decoded_core(
+    base: DocumentBase,
+    parameters: oblikovati_parameters::ParameterSheet,
+    decoded: DecodedSketches,
+    features: FeatureSequence<PartFeatureDefinition>,
+    assets: oblikovati_assets::DocumentAssets,
+) -> DecodedCore {
+    DecodedCore {
+        base,
+        parameters,
+        sketches: decoded.sketches,
+        dimension_names: decoded.dimension_names,
+        features,
+        assets,
     }
 }
 
@@ -132,7 +162,8 @@ fn encode_part_sections(
     part_pkg = part_pkg
         .with_model_states(Some(doc.model_states()))?
         .with_part_design_views(Some(doc.design_views()))?
-        .with_origin_visibility(doc.origin_visibility())?;
+        .with_origin_visibility(doc.origin_visibility())?
+        .with_origin_sizes(doc.origin_fixed_sizes())?;
     encode_optional_sections(part_pkg, doc)
 }
 
@@ -150,6 +181,23 @@ fn encode_optional_sections(
     if !doc.body_names().is_empty() {
         part_pkg = part_pkg.with_body_names(doc.body_names())?;
     }
+    encode_extras(part_pkg, doc)
+}
+
+fn encode_extras(
+    part_pkg: PartPackage,
+    doc: &PartDocument,
+) -> Result<RawDocumentPackage, PackageCodecError> {
+    let extras = &doc.extras;
+    let shown = BodyVisibility::to_save(&extras.body_visibility, &extras.surface_visibility);
+    let part_pkg = part_pkg
+        .with_body_visibility(&shown)?
+        .with_freeform_cages(&extras.freeform_cages)?
+        .with_collections(&extras.collections)?
+        .with_locators(&extras.locators)?
+        .with_hidden_blend_points(&doc.saved_hidden_blend_points())?
+        .with_object_pivots(&doc.saved_object_pivots())?
+        .with_dynamic_section(extras.dynamic_section.as_ref())?;
     let raw = with_dimension_names(part_pkg.raw, doc)?;
     SketchCodec::with_sketch_settings(&raw, doc.extras.sketch_settings.as_ref())
 }
@@ -236,11 +284,29 @@ fn build_restored_extras(
 fn apply_pkg_sections(pkg: &PartPackage, extras: &mut PartExtras) -> Result<(), PackageCodecError> {
     extras.model_states = pkg.restore_model_states()?.unwrap_or_default();
     extras.origin_visibility = pkg.restore_origin_visibility()?;
+    extras.origin_fixed_sizes = pkg.restore_origin_sizes()?;
     extras.ipart_factory = pkg.restore_ipart_factory()?;
     extras.export_objects = pkg.restore_export_objects()?;
     extras.shape_generator = pkg.restore_shape_generator()?;
     extras.body_names = pkg.restore_body_names()?;
+    let visibility = pkg.restore_body_visibility()?;
+    extras.body_visibility = visibility.bodies;
+    extras.surface_visibility = visibility.surfaces;
+    extras.freeform_cages = pkg.restore_freeform_cages()?;
+    extras.collections = pkg.restore_collections()?;
+    extras.next_collection_id = sections::collections::next_collection_id_from(&extras.collections);
     extras.sketch_settings = SketchCodec::restore_sketch_settings(&pkg.raw)?;
+    apply_surfacing_sections(pkg, extras)
+}
+
+fn apply_surfacing_sections(
+    pkg: &PartPackage,
+    extras: &mut PartExtras,
+) -> Result<(), PackageCodecError> {
+    extras.locators = pkg.restore_locators()?;
+    extras.hidden_blend_points = pkg.restore_hidden_blend_points()?;
+    extras.object_pivots = pkg.restore_object_pivots()?;
+    extras.dynamic_section = pkg.restore_dynamic_section()?;
     Ok(())
 }
 
@@ -249,7 +315,6 @@ fn apply_meta_sections(
     preserved: RawDocumentPackage,
     extras: &mut PartExtras,
 ) {
-    extras.named_views = meta.named_views;
     extras.preview_picture = meta.preview_picture;
     extras.preview_picture_raw = meta.preview_picture_raw;
     extras.preserved_package = Some(preserved);

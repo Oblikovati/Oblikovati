@@ -120,24 +120,33 @@ impl WorkspaceState {
     /// Read the open sources of one document again. A closed source leaves the last copy.
     fn refresh_from_sources(&mut self, reader: DocumentId) -> Result<(), WorkspaceError> {
         self.refresh_derived_bodies(reader);
-        let document = self.require_document(reader)?;
-        let Some(sheet) = document.parameters() else {
+        let Some(sheet) = self.require_document(reader)?.parameters() else {
             return Ok(());
         };
+        let Some(updated) = self.synced_derived_sheet(reader, sheet)? else {
+            return Ok(());
+        };
+        Ok(self
+            .require_document_mut(reader)?
+            .sync_parameters_in_place(updated)?)
+    }
+
+    fn synced_derived_sheet(
+        &self,
+        reader: DocumentId,
+        sheet: &oblikovati_parameters::ParameterSheet,
+    ) -> Result<Option<oblikovati_parameters::ParameterSheet>, WorkspaceError> {
         let mut updated = sheet.clone();
         for table in sheet.derived_tables() {
             if let Some(source) = self.link_source(reader, &table.source_document) {
                 let values = self.linkable_values(source);
-                let synced = updated.sync_derived_table(table.id, Some(&values));
-                synced.map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
+                updated
+                    .sync_derived_table(table.id, Some(&values))
+                    .map_err(|cause| WorkspaceError::Invalid(cause.to_string()))?;
             }
         }
         // An equal sheet must not start a new evaluation of the reader.
-        if updated.same_evaluated_state(sheet) {
-            return Ok(());
-        }
-        let document = self.require_document_mut(reader)?;
-        Ok(document.sync_parameters_in_place(updated)?)
+        Ok((!updated.same_evaluated_state(sheet)).then_some(updated))
     }
 
     fn refresh_derived_bodies(&mut self, reader: DocumentId) {

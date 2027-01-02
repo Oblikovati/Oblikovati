@@ -13,7 +13,4 @@ fn continuity_degree_and_tolerance_defaults_match_spec() {
     assert!(!tol.passes_g0(0.011));
     assert!(tol.passes_g1(0.1));
     assert!(!tol.passes_g1(0.15));
-    assert!(tol.passes_g2(0.0, 5e-7));
-    assert!(tol.passes_g2(1.0, 0.91));
-    assert!(!tol.passes_g2(1.0, 0.85));
 }

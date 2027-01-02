@@ -55,10 +55,8 @@ pub(super) fn restore_diagnostic(
     parameters: &mut ParameterCollection<u64>,
     schema: u32,
 ) -> Result<bool, PackageCodecError> {
-    let failed = !matches!(
-        parameters.get(id).expect("restored ID").health,
-        ParameterHealth::Healthy
-    );
+    let health = &parameters.get(id).expect("restored ID").health;
+    let failed = !matches!(health, ParameterHealth::Healthy);
     if record.last_good.is_some() && (schema < 3 || !failed) {
         return Err(PackageCodecError(format!(
             "parameter {:?} lastGood: expected a failed numeric parameter in schema 3",
@@ -68,24 +66,44 @@ pub(super) fn restore_diagnostic(
     if !failed {
         return Ok(false);
     }
+    apply_numeric_diagnostic(id, record, parameters)
+}
+
+fn apply_numeric_diagnostic(
+    id: u64,
+    record: &ParameterRecipe,
+    parameters: &mut ParameterCollection<u64>,
+) -> Result<bool, PackageCodecError> {
     let diagnostic = record
         .last_good
         .as_ref()
         .map(NumericDiagnostic::quantity)
         .transpose()?;
-    let tolerance = record
-        .tolerance
-        .as_ref()
-        .map(tolerance::ToleranceRecipe::restore)
-        .transpose()?
-        .unwrap_or_default();
-    let selection = if record.model_value_type.is_empty() {
-        oblikovati_api::types::MODEL_VALUE_NOMINAL
-    } else {
-        tolerance::model_selection(&record.model_value_type)?
-    };
+    let tolerance = restore_optional_tolerance(record)?;
+    let selection = diagnostic_selection(&record.model_value_type)?;
     parameters
         .restore_numeric_diagnostics(id, diagnostic, tolerance, selection)
         .map_err(parameter_error)?;
     Ok(true)
+}
+
+fn restore_optional_tolerance(
+    record: &ParameterRecipe,
+) -> Result<oblikovati_api::types::Tolerance, PackageCodecError> {
+    record
+        .tolerance
+        .as_ref()
+        .map(tolerance::ToleranceRecipe::restore)
+        .transpose()
+        .map(Option::unwrap_or_default)
+}
+
+fn diagnostic_selection(
+    model_value_type: &str,
+) -> Result<oblikovati_api::types::ModelValueType, PackageCodecError> {
+    if model_value_type.is_empty() {
+        Ok(oblikovati_api::types::MODEL_VALUE_NOMINAL)
+    } else {
+        tolerance::model_selection(model_value_type)
+    }
 }

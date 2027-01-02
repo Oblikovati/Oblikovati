@@ -12,6 +12,12 @@ pub enum DatumLength {
     Constant(f64),
     Parameter(u64),
 }
+
+impl Default for DatumLength {
+    fn default() -> Self {
+        Self::Constant(0.0)
+    }
+}
 impl DatumLength {
     /// Resolve current length without a stored callback; example: `DatumLength::Parameter(1).resolve(&parameters)?`.
     pub fn resolve(self, parameters: &ParameterCollection<u64>) -> Result<f64, DatumLengthError> {

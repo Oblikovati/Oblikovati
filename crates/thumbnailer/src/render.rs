@@ -83,22 +83,31 @@ pub fn scale_picture(
     let [sw, sh] = picture.extent;
     validate_source(sw, sh, picture.rgb.len())?;
     let (dw, dh) = fit_dimensions(sw, sh, max_size);
-    let byte_len = checked_rgba_len(dw, dh)?;
-    let mut pixels = Vec::with_capacity(byte_len);
-    for dy in 0..dh {
-        let sy = map_coord(dy, dh, sh);
-        for dx in 0..dw {
-            let sx = map_coord(dx, dw, sw);
-            let rgb = sample_bilinear(picture, sx, sy);
-            push_pixel(&mut pixels, rgb, format);
-        }
-    }
+    let pixels = render_scaled_pixels(picture, dw, dh, format)?;
     Ok(RenderedThumbnail {
         width: dw,
         height: dh,
         format,
         pixels,
     })
+}
+
+fn render_scaled_pixels(
+    picture: &SavedPicture,
+    dw: u32,
+    dh: u32,
+    format: PixelFormat,
+) -> Result<Vec<u8>, ThumbnailError> {
+    let [sw, sh] = picture.extent;
+    let mut pixels = Vec::with_capacity(checked_rgba_len(dw, dh)?);
+    for dy in 0..dh {
+        let sy = map_coord(dy, dh, sh);
+        for dx in 0..dw {
+            let sx = map_coord(dx, dw, sw);
+            push_pixel(&mut pixels, sample_bilinear(picture, sx, sy), format);
+        }
+    }
+    Ok(pixels)
 }
 
 /// Encode a `StraightRgba8` thumbnail as a standard 8-bit RGBA PNG.

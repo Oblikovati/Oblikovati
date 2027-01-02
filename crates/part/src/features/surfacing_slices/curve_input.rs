@@ -52,6 +52,17 @@ impl<'a> CurveInputs<'a> {
     /// The curve of argument `key`. A value with control points is the curve itself.
     pub(super) fn curve(&mut self, key: &str) -> Result<NurbsCurve3D, DomainError> {
         let given = self.args.get(key).cloned().unwrap_or(Value::Null);
+        self.read_curve(key, given)
+    }
+
+    /// The curves of the list in argument `key`; none when the request has no such list.
+    pub(super) fn listed_curves(&mut self, key: &str) -> Result<Vec<NurbsCurve3D>, DomainError> {
+        let given = self.args.get(key).and_then(Value::as_array);
+        let given = given.cloned().unwrap_or_default().into_iter();
+        given.map(|curve| self.read_curve(key, curve)).collect()
+    }
+
+    fn read_curve(&mut self, key: &str, given: Value) -> Result<NurbsCurve3D, DomainError> {
         let label = format!("{} {key} {given}", self.kind);
         self.count += 1;
         let read = |cause| {
@@ -91,6 +102,40 @@ impl<'a> CurveInputs<'a> {
             ..Default::default()
         })
     }
+}
+
+/// The first curve of `keys`, and the references of all of them. The new curve follows its sources,
+/// thus a curve that is not in the part is refused.
+pub(super) fn followed_curves(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    source: SourceArgs<'_>,
+    (first, others): (&str, &[&str]),
+) -> Result<(NurbsCurve3D, SurfacingInputRefs), DomainError> {
+    let mut curves = CurveInputs::new(doc, eval, source.args, source.kind);
+    let curve = curves.curve(first)?;
+    for key in others {
+        curves.curve(key)?;
+    }
+    let refs = curves.references()?;
+    match refs.sketch_curve_refs.is_empty() {
+        true => Err(no_reference(source, first)),
+        false => Ok((curve, refs)),
+    }
+}
+
+/// The refusal of a curve that the new feature could not follow.
+pub(super) fn no_reference(source: SourceArgs<'_>, key: &str) -> DomainError {
+    wire_err(source.label(key), "a reference to a curve of the part")
+}
+
+/// The selection of all curves that the feature follows.
+pub(super) fn shown_curves(def: &PartFeatureDefinition) -> PanelValue {
+    let PartFeatureDefinition::Surfacing(surface) = def else {
+        return sel_val(Vec::new());
+    };
+    let curves = surface.input_refs().sketch_curve_refs.iter();
+    sel_val(curves.filter_map(shown_reference).collect())
 }
 
 /// The selection of the curve at `position`; it is empty when the feature has no such reference.

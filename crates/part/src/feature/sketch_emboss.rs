@@ -124,11 +124,7 @@ impl ResolvedSketchEmboss<'_> {
     pub(crate) fn prism(&self, signed_depth: f64) -> ResolvedSketchPrism<'_> {
         let letters = self.letters.as_deref();
         ResolvedSketchPrism {
-            sketch: ResolvedDocumentSketch {
-                sketch: letters.map_or(self.sketch.sketch, |letters| &letters.sketch),
-                plane: self.sketch.plane,
-                verification: self.sketch.verification,
-            },
+            sketch: self.sketch_of_profiles(),
             sweep_start: self.sketch.plane,
             selection: letters.map_or(self.selection, |letters| &letters.first),
             additional_outputs: letters.map_or(&[], |letters| &letters.others),
@@ -137,7 +133,19 @@ impl ResolvedSketchEmboss<'_> {
             second_taper_radians: 0.0,
             neutral: None,
             flip_side_to_cut: false,
+            surface: false,
             thin_feature: None,
+            end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
+        }
+    }
+
+    /// The sketch of the feature, or the outlines of its letters on the same plane.
+    fn sketch_of_profiles(&self) -> ResolvedDocumentSketch<'_> {
+        let letters = self.letters.as_deref();
+        ResolvedDocumentSketch {
+            sketch: letters.map_or(self.sketch.sketch, |letters| &letters.sketch),
+            plane: self.sketch.plane,
+            verification: self.sketch.verification,
         }
     }
 
@@ -150,40 +158,52 @@ impl ResolvedSketchEmboss<'_> {
     }
 }
 
+fn validate_emboss_inputs(recipe: &SketchEmbossRecipe) -> Result<(), String> {
+    if recipe.version != 1 {
+        return Err(format!(
+            "emboss recipe version {}: expected 1",
+            recipe.version
+        ));
+    }
+    if recipe.selection.outer.is_empty() != recipe.text.is_some() {
+        let (sel, txt) = (&recipe.selection, recipe.text);
+        return Err(format!(
+            "emboss profile {sel:?} with text {txt:?}: expected outer boundary or text"
+        ));
+    }
+    validate_emboss_scalars(recipe)?;
+    validate_emboss_wrap(recipe)
+}
+
+fn validate_emboss_scalars(recipe: &SketchEmbossRecipe) -> Result<(), String> {
+    recipe
+        .depth
+        .validate_source()
+        .map_err(|c| format!("emboss depth: {c}"))?;
+    recipe
+        .taper
+        .validate_source()
+        .map_err(|c| format!("emboss taper: {c}"))
+}
+
+fn validate_emboss_wrap(recipe: &SketchEmbossRecipe) -> Result<(), String> {
+    if !recipe.wrap_to_face {
+        return Ok(());
+    }
+    if recipe.emboss_type == EmbossType::EmbossEngraveFromPlane {
+        return Err("emboss: Wrap to Face is not supported for Emboss/Engrave from Plane".into());
+    }
+    let face = recipe
+        .wrap_face
+        .as_deref()
+        .ok_or("emboss: Wrap to Face requires a selected face")?;
+    reference_identity(face, 1, "emboss wrap face").map(|_| ())
+}
+
 impl SketchEmbossDefinition {
     /// Validate and construct an Emboss definition from its versioned recipe.
     pub fn from_recipe(recipe: &SketchEmbossRecipe) -> Result<Self, String> {
-        if recipe.version != 1 {
-            return Err(format!(
-                "emboss recipe version {}: expected 1",
-                recipe.version
-            ));
-        }
-        if recipe.selection.outer.is_empty() != recipe.text.is_some() {
-            return Err(format!(
-                "emboss profile {:?} with text {:?}: expected a nonempty outer boundary, or a text",
-                recipe.selection, recipe.text
-            ));
-        }
-        recipe
-            .depth
-            .validate_source()
-            .map_err(|cause| format!("emboss depth: {cause}"))?;
-        recipe
-            .taper
-            .validate_source()
-            .map_err(|cause| format!("emboss taper: {cause}"))?;
-        if recipe.wrap_to_face {
-            if recipe.emboss_type == EmbossType::EmbossEngraveFromPlane {
-                return Err(
-                    "emboss: Wrap to Face is not supported for Emboss/Engrave from Plane".into(),
-                );
-            }
-            let Some(face) = &recipe.wrap_face else {
-                return Err("emboss: Wrap to Face requires a selected face".into());
-            };
-            reference_identity(face, 1, "emboss wrap face")?;
-        }
+        validate_emboss_inputs(recipe)?;
         let (_, target_feature) = reference_identity(&recipe.target_body, 4, "emboss target body")?;
         Ok(Self {
             sketch: recipe.sketch,
@@ -200,6 +220,7 @@ impl SketchEmbossDefinition {
         })
     }
 
+    /// Capture the exact versioned emboss recipe.
     pub fn recipe(&self) -> SketchEmbossRecipe {
         SketchEmbossRecipe {
             version: 1,
@@ -216,10 +237,12 @@ impl SketchEmbossDefinition {
         }
     }
 
+    /// Return the driving sketch identifier.
     pub fn sketch(&self) -> DocumentSketchId {
         self.sketch
     }
 
+    /// Return the selected sketch profile loops for the emboss.
     pub fn selection(&self) -> &SketchPrismSelection {
         &self.selection
     }
@@ -230,34 +253,42 @@ impl SketchEmbossDefinition {
         self.text
     }
 
+    /// Return the emboss depth length.
     pub fn depth(&self) -> DatumLength {
         self.depth
     }
 
+    /// Return the emboss operation kind (emboss from face, engrave from face, or emboss/engrave from plane).
     pub fn emboss_type(&self) -> EmbossType {
         self.emboss_type
     }
 
+    /// Return whether the emboss direction is reversed relative to the sketch normal.
     pub fn direction_reversed(&self) -> bool {
         self.direction_reversed
     }
 
+    /// Return the emboss draft taper angle.
     pub fn taper(&self) -> DatumAngle {
         self.taper
     }
 
+    /// Return whether the emboss wraps onto a target face.
     pub fn wrap_to_face(&self) -> bool {
         self.wrap_to_face
     }
 
+    /// Return the optional encoded wrap-target face reference.
     pub fn wrap_face(&self) -> Option<&[u8]> {
         self.wrap_face.as_deref()
     }
 
+    /// Return the encoded target body reference and its producing feature identifier.
     pub fn target_body(&self) -> (&[u8], FeatureId) {
         (&self.target_body, self.target_feature)
     }
 
+    /// Return whether `other` has an identical emboss recipe.
     pub fn same_recipe(&self, other: &Self) -> bool {
         self.sketch == other.sketch
             && self.selection == other.selection
@@ -271,6 +302,7 @@ impl SketchEmbossDefinition {
             && self.target_body == other.target_body
     }
 
+    /// Return the direct parameter and target-body read footprint for this emboss.
     pub fn source_reads(&self) -> FeatureReadFootprint {
         let mut keys = Vec::new();
         if let Some(id) = self.depth.parameter() {
@@ -283,6 +315,7 @@ impl SketchEmbossDefinition {
         FeatureReadFootprint::new(keys, false)
     }
 
+    /// Return the combined sketch, parameter, and target-body read footprint for this emboss.
     pub fn reads<S: crate::eval_source::PartEvalSource + ?Sized>(
         &self,
         snapshot: &S,
@@ -301,6 +334,7 @@ impl SketchEmbossDefinition {
         ))
     }
 
+    /// Resolve the sketch, parameters, and optional lettering for emboss feature replay.
     pub fn resolve_for_replay<'a>(
         &'a self,
         snapshot: &'a DocumentSnapshot,
@@ -309,35 +343,75 @@ impl SketchEmbossDefinition {
         let sketch = snapshot
             .require_converged_sketch_with_datums(self.sketch, datums)
             .map_err(|cause| format!("emboss sketch {}: {cause}", self.sketch.0))?;
-        let depth = self
-            .depth
-            .resolve(&snapshot.parameters)
-            .map_err(|cause| format!("emboss depth: {cause}"))?;
-        if !depth.is_finite() || depth <= 0.0 {
-            return Err(format!("emboss depth {depth}: expected a positive length"));
-        }
-        let taper = self
-            .taper
-            .resolve(&snapshot.parameters)
-            .map_err(|cause| format!("emboss taper: {cause}"))?;
-        if !taper.is_finite() || taper.abs() >= std::f64::consts::FRAC_PI_2 {
-            return Err(format!(
-                "emboss taper {taper}: expected an angle within (-90, 90) deg"
-            ));
-        }
-        let letters = self.text.map(|text| EmbossLetters::of(sketch.sketch, text));
-        Ok(ResolvedSketchEmboss {
+        let (depth, taper) = self.resolve_scalars(&snapshot.parameters)?;
+        let letters = self.resolve_letters(sketch.sketch)?;
+        Ok(self.build_resolved(sketch, letters, depth, taper))
+    }
+
+    fn resolve_letters(&self, sketch: &PlacedSketch) -> Result<Option<Box<EmbossLetters>>, String> {
+        self.text
+            .map(|t| EmbossLetters::of(sketch, t))
+            .transpose()
+            .map(|o| o.map(Box::new))
+    }
+
+    fn build_resolved<'a>(
+        &'a self,
+        sketch: ResolvedDocumentSketch<'a>,
+        letters: Option<Box<EmbossLetters>>,
+        depth: f64,
+        taper: f64,
+    ) -> ResolvedSketchEmboss<'a> {
+        ResolvedSketchEmboss {
             sketch,
             selection: &self.selection,
-            letters: letters.transpose()?.map(Box::new),
+            letters,
             depth,
             emboss_type: self.emboss_type,
             direction_reversed: self.direction_reversed,
             taper,
             wrap_to_face: self.wrap_to_face,
             wrap_face: self.wrap_face.as_deref(),
-        })
+        }
     }
+
+    fn resolve_scalars(
+        &self,
+        params: &oblikovati_parameters::ParameterCollection<u64>,
+    ) -> Result<(f64, f64), String> {
+        Ok((
+            resolve_emboss_depth(self.depth, params)?,
+            resolve_emboss_taper(self.taper, params)?,
+        ))
+    }
+}
+
+fn resolve_emboss_depth(
+    length: DatumLength,
+    params: &oblikovati_parameters::ParameterCollection<u64>,
+) -> Result<f64, String> {
+    let depth = length
+        .resolve(params)
+        .map_err(|c| format!("emboss depth: {c}"))?;
+    if !depth.is_finite() || depth <= 0.0 {
+        return Err(format!("emboss depth {depth}: expected a positive length"));
+    }
+    Ok(depth)
+}
+
+fn resolve_emboss_taper(
+    angle: DatumAngle,
+    params: &oblikovati_parameters::ParameterCollection<u64>,
+) -> Result<f64, String> {
+    let taper = angle
+        .resolve(params)
+        .map_err(|c| format!("emboss taper: {c}"))?;
+    if !taper.is_finite() || taper.abs() >= std::f64::consts::FRAC_PI_2 {
+        return Err(format!(
+            "emboss taper {taper}: expected an angle within (-90, 90) deg"
+        ));
+    }
+    Ok(taper)
 }
 
 impl PartialEq for SketchEmbossDefinition {

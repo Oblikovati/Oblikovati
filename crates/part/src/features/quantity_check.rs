@@ -27,6 +27,19 @@ pub(crate) fn rows_error(
     })
 }
 
+fn sorted_last_column<'a>(
+    rows: &'a [Vec<String>],
+    parameters: &ParameterSheet,
+) -> Vec<(f64, &'a String)> {
+    let mut sizes: Vec<_> = rows
+        .iter()
+        .filter_map(|row| row.last())
+        .filter_map(|text| Some((eval_quantity_expression(parameters, text).ok()?.value, text)))
+        .collect();
+    sizes.sort_by(|a, b| a.0.total_cmp(&b.0));
+    sizes
+}
+
 /// Show the smallest and the largest size of the last column below the table.
 pub(crate) fn range_note(
     panel: &mut PropertyPanelSpec,
@@ -35,12 +48,7 @@ pub(crate) fn range_note(
     rows: &[Vec<String>],
     parameters: &ParameterSheet,
 ) {
-    let size = |text: &String| eval_quantity_expression(parameters, text).map(|q| q.value);
-    let sizes = rows.iter().filter_map(|row| row.last());
-    let mut sizes: Vec<_> = sizes
-        .filter_map(|text| Some((size(text).ok()?, text)))
-        .collect();
-    sizes.sort_by(|a, b| a.0.total_cmp(&b.0));
+    let sizes = sorted_last_column(rows, parameters);
     let ([(_, least), .., (_, most)], Some((title, _))) = (&sizes[..], spec.columns.last()) else {
         return;
     };

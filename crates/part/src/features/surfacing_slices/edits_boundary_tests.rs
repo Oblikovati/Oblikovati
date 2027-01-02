@@ -21,8 +21,8 @@ use crate::{
     features::wire_surfacing_curves::{wire_add_cv_curve, wire_add_edit_point_curve},
     kernel::body_queries::hex_key,
     surfacing::{
-        ContinuityOrder, NurbsCurve3D, keypoint_circle, primary_surfaces::primitive_plane,
-        symmetry::SurfaceBoundaryEdge,
+        ContinuityOrder, NurbsCurve3D, keypoint_curves::keypoint_circle,
+        primary_surfaces::primitive_plane, symmetry::SurfaceBoundaryEdge,
     },
     vec3,
 };
@@ -76,6 +76,7 @@ fn constrained_boundary_options() -> SquareBoundaryOptions {
         guide_rails: vec![rail],
         guide_rail_refs: Vec::new(),
         side_curve_refs: Vec::new(),
+        edge_orders: Vec::new(),
     }
 }
 
@@ -88,6 +89,7 @@ fn constrained_square_def(crown: f64) -> (PartFeatureDefinition, SquareBoundaryO
         d1: NurbsCurve3D::line([6.0, 0.0, 0.0], [6.0, 6.0, 0.0]),
         crown,
         boundary_continuity: Some(ContinuityOrder::G1Tangent),
+        fill: Default::default(),
     };
     let eval_opts = SurfacingEvalOptions {
         mesh_options: None,
@@ -151,6 +153,7 @@ fn planar_circle_def(planarity_tol: f64) -> PartFeatureDefinition {
     let boundary = keypoint_circle([0.0; 3], [0.0, 0.0, 1.0], 2.0).expect("circle");
     let op = SurfacingOperation::SetPlanar {
         boundary,
+        more_loops: Vec::new(),
         planarity_tol,
     };
     PartFeatureDefinition::Surfacing(Box::new(

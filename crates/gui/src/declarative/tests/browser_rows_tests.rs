@@ -8,7 +8,7 @@ use crate::declarative::view_models::part_views::{GuiModelStateMembers, GuiPartD
 use crate::*;
 
 pub(super) struct Probe {
-    engine: GuiFrameEngine,
+    pub(super) engine: GuiFrameEngine,
     pub(super) request: GuiFrameRequest,
 }
 
@@ -119,6 +119,7 @@ pub(super) fn bolt() -> GuiBrowserOccurrence {
         bom_override: String::new(),
         deferred: false,
         error: None,
+        ucs: Vec::new(),
         relationships: Vec::new(),
         children: Vec::new(),
     }
@@ -157,6 +158,7 @@ fn mate() -> crate::GuiBrowserRelationship {
         healthy: true,
         other_half: None,
         guards: None,
+        lock_rotation: None,
     }
 }
 
@@ -342,7 +344,7 @@ pub(super) fn open_branch(probe: &mut Probe, label: &str) {
 fn a_model_state_can_be_activated_and_duplicated() {
     let _lease = crate::test_context::acquire();
     let mut probe = part();
-    open_branch(&mut probe, "Model State");
+    open_branch(&mut probe, "Model State: Primary");
     let actions = probe.choose("Short", "Activate");
     assert!(asks(&actions, &GuiBrowserChoice::ActivateModelState(2)));
     let actions = probe.choose("Short", "Duplicate");
@@ -367,7 +369,7 @@ fn the_member_table_of_an_ipart_opens_and_activates_a_member() {
 fn a_design_view_can_be_activated_saved_and_locked() {
     let _lease = crate::test_context::acquire();
     let mut probe = part();
-    open_branch(&mut probe, "View");
+    open_branch(&mut probe, "View: Primary");
     let actions = probe.choose("Front", "Activate");
     assert!(asks(&actions, &GuiBrowserChoice::ActivatePartView(3)));
     let actions = probe.choose("Front", "Save Camera");
@@ -377,6 +379,21 @@ fn a_design_view_can_be_activated_saved_and_locked() {
         locked: true,
     };
     assert!(asks(&probe.choose("Front", "Lock"), &lock));
+    if let Some(views) = probe
+        .request
+        .commands
+        .browser
+        .as_mut()
+        .and_then(|b| b.part_design_views.as_mut())
+    {
+        for view in views.views.iter_mut() {
+            if view.id == 3 {
+                view.locked = true;
+            }
+        }
+    }
+    let locked_note = probe.find("Front (Locked)");
+    assert_eq!(locked_note.value.as_deref(), Some("Locked"));
 }
 
 #[test]
@@ -463,4 +480,18 @@ fn a_scan_row_shows_its_points_or_that_it_cannot_be_read() {
     assert!(asks(&probe.choose(row, "Visibility"), &hide));
     let delete = GuiBrowserChoice::DeleteScan("Cloud1".into());
     assert!(asks(&probe.choose(row, "Delete"), &delete));
+}
+
+#[test]
+fn an_occurrence_ucs_row_emits_occurrence_ucs_choice() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    let occ = &mut probe.request.commands.browser.as_mut().unwrap().occurrences[0];
+    let id = oblikovati_foundation::DatumFeatureId(4);
+    occ.ucs.push((id, "UCS1".into()));
+    let path = occ.path.clone();
+    open_branch(&mut probe, "Bolt:1");
+    let actions = probe.press("UCS1", GuiPointerButton::Left);
+    let expected = GuiBrowserChoice::OccurrenceUcs { path, id };
+    assert!(asks(&actions, &expected));
 }

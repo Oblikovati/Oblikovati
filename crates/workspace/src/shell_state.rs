@@ -17,17 +17,19 @@ use oblikovati_api::{
 };
 use oblikovati_command_core::SketchApplicationOptions;
 use oblikovati_foundation::DocumentId;
+use oblikovati_storage::ViewOptics;
 use std::collections::BTreeMap;
 
-/// Per-document view tabs, layout, and named camera snapshots.
+/// Per-document view tabs and layout.
 #[derive(Clone, Debug)]
 pub(crate) struct DocumentViewsState {
     pub(crate) views: Vec<ViewInfo>,
     /// The window number of each view; it stays when another view closes.
     pub(crate) numbers: Vec<u32>,
+    /// The scales and the planes of each view, which the wire form of its camera does not have.
+    pub(crate) optics: Vec<ViewOptics>,
     pub(crate) active_index: usize,
     pub(crate) layout: ViewLayout,
-    pub(crate) named: BTreeMap<String, CameraView>,
 }
 
 impl DocumentViewsState {
@@ -35,21 +37,21 @@ impl DocumentViewsState {
         camera: CameraView,
         display_mode: oblikovati_api::types::DisplayModeEnum,
     ) -> Self {
-        let initial = ViewInfo {
-            index: 0,
-            name: "View 1".into(),
-            active: true,
-            view_type: GRAPHICS_VIEW_TYPE,
-            camera,
-            display_mode,
-        };
         Self {
-            views: vec![initial],
+            views: vec![first_view(camera, display_mode)],
             numbers: vec![1],
+            optics: vec![ViewOptics::default()],
             active_index: 0,
             layout: LAYOUT_SINGLE,
-            named: BTreeMap::new(),
         }
+    }
+
+    /// Add a view at the end, with the next free window number.
+    pub(crate) fn push_view(&mut self, view: ViewInfo, optics: ViewOptics) {
+        let number = self.numbers.iter().max().map_or(1, |highest| highest + 1);
+        self.numbers.push(number);
+        self.optics.push(optics);
+        self.views.push(view);
     }
 
     pub(crate) fn bring_to_front(&mut self, index: usize) {
@@ -58,6 +60,20 @@ impl DocumentViewsState {
             view.index = place as i64;
             view.active = place == index;
         }
+    }
+}
+
+fn first_view(
+    camera: CameraView,
+    display_mode: oblikovati_api::types::DisplayModeEnum,
+) -> ViewInfo {
+    ViewInfo {
+        index: 0,
+        name: "View 1".into(),
+        active: true,
+        view_type: GRAPHICS_VIEW_TYPE,
+        camera,
+        display_mode,
     }
 }
 

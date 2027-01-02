@@ -48,21 +48,7 @@ pub(crate) fn inventory(root: &Path, runner: &dyn Runner) -> BuildResult<Vec<Met
         .filter(|path| path.file_name().is_some_and(|name| name == "Cargo.toml"));
     let mut workspaces = BTreeMap::new();
     for manifest in manifests {
-        let output = runner.output(
-            root,
-            "cargo",
-            &[
-                "metadata",
-                "--locked",
-                "--no-deps",
-                "--format-version",
-                "1",
-                "--manifest-path",
-                &manifest.to_string_lossy(),
-            ],
-        )?;
-        let metadata: Metadata = serde_json::from_str(&output)
-            .map_err(|error| format!("Cargo metadata for {}: {error}", manifest.display()))?;
+        let metadata = load_manifest_metadata(root, runner, &manifest)?;
         workspaces.insert(metadata.workspace_root.clone(), metadata);
     }
     if workspaces.is_empty() {
@@ -77,7 +63,40 @@ pub(crate) fn inventory(root: &Path, runner: &dyn Runner) -> BuildResult<Vec<Met
     Ok(workspaces.into_values().collect())
 }
 
+fn load_manifest_metadata(
+    root: &Path,
+    runner: &dyn Runner,
+    manifest: &Path,
+) -> BuildResult<Metadata> {
+    let path = manifest.to_string_lossy();
+    let args = [
+        "metadata",
+        "--locked",
+        "--no-deps",
+        "--format-version",
+        "1",
+        "--manifest-path",
+        &path,
+    ];
+    let output = runner.output(root, "cargo", &args)?;
+    serde_json::from_str(&output)
+        .map_err(|error| format!("Cargo metadata for {}: {error}", manifest.display()))
+}
+
 fn validate_workspace(root: &Path, workspace: &Metadata) -> BuildResult<()> {
+    check_workspace_root_and_lock(root, workspace)?;
+    let members = workspace.workspace_members.iter().collect::<BTreeSet<_>>();
+    for package in workspace
+        .packages
+        .iter()
+        .filter(|p| members.contains(&p.id))
+    {
+        validate_package(root, package)?;
+    }
+    Ok(())
+}
+
+fn check_workspace_root_and_lock(root: &Path, workspace: &Metadata) -> BuildResult<()> {
     if !path_within(&workspace.workspace_root, root) {
         return Err(format!(
             "workspace {}: expected a workspace inside {}",
@@ -92,14 +111,6 @@ fn validate_workspace(root: &Path, workspace: &Metadata) -> BuildResult<()> {
             lock.display()
         ));
     }
-    let members = workspace.workspace_members.iter().collect::<BTreeSet<_>>();
-    for package in workspace
-        .packages
-        .iter()
-        .filter(|package| members.contains(&package.id))
-    {
-        validate_package(root, package)?;
-    }
     Ok(())
 }
 
@@ -110,18 +121,14 @@ fn validate_package(root: &Path, package: &Package) -> BuildResult<()> {
             package.name, package.license
         ));
     }
-    for dependency in &package.dependencies {
-        if dependency
-            .path
-            .as_ref()
-            .is_some_and(|path| !path_within(path, root))
-        {
+    for dep in &package.dependencies {
+        if dep.path.as_ref().is_some_and(|p| !path_within(p, root)) {
             return Err(format!(
                 "{} dependency {}: expected a released dependency, found sibling path {:?}",
-                package.name, dependency.name, dependency.path
+                package.name, dep.name, dep.path
             ));
         }
-        validate_dependency(package, dependency)?;
+        validate_dependency(package, dep)?;
     }
     Ok(())
 }
@@ -136,33 +143,30 @@ fn path_within(path: &Path, root: &Path) -> bool {
     }
 }
 
+const KERNEL_CONSUMERS: &[&str] = &[
+    "oblikovati-viewport",
+    "oblikovati-sketch",
+    "oblikovati-part",
+    "oblikovati-assembly",
+    "oblikovati-drawing",
+];
+
 fn validate_dependency(package: &Package, dependency: &Dependency) -> BuildResult<()> {
-    if dependency.name.starts_with("rustycad-") {
+    let (pkg, dep) = (&package.name, &dependency.name);
+    if dep.starts_with("rustycad-") {
         return Err(format!(
-            "{} dependency {}: expected the released Martensite backend, not the retired RustyCAD namespace",
-            package.name, dependency.name
+            "{pkg} dependency {dep}: expected the released Martensite backend, not the retired RustyCAD namespace"
         ));
     }
-    let kernel = dependency.name.starts_with("martensite-");
-    if kernel
-        && ![
-            "oblikovati-viewport",
-            "oblikovati-sketch",
-            "oblikovati-part",
-            "oblikovati-assembly",
-            "oblikovati-drawing",
-        ]
-        .contains(&package.name.as_str())
-    {
+    let kernel = dep.starts_with("martensite-");
+    if kernel && !KERNEL_CONSUMERS.contains(&pkg.as_str()) {
         return Err(format!(
-            "{} imports {}: expected a Martensite Shared Kernel consumer or viewport boundary",
-            package.name, dependency.name
+            "{pkg} imports {dep}: expected a Martensite Shared Kernel consumer or viewport boundary"
         ));
     }
-    if (kernel || dependency.name == "oblikovati-api") && dependency.source.is_none() {
+    if (kernel || dep == "oblikovati-api") && dependency.source.is_none() {
         return Err(format!(
-            "{} dependency {}: expected a released Git or registry source",
-            package.name, dependency.name
+            "{pkg} dependency {dep}: expected a released Git or registry source"
         ));
     }
     Ok(())

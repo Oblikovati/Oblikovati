@@ -28,91 +28,150 @@ pub fn freeform_to_subd_cage<S: crate::eval_source::PartEvalSource + ?Sized>(
     def: &FreeformDefinition,
 ) -> Result<SubdCage, String> {
     let part = snapshot.to_part_eval_snapshot();
-    let snapshot = &part;
-    let resolve_plane = |reference: &WorkPlaneReference| freeform_plane(snapshot, reference);
-    let mut all_verts: Vec<[f64; 3]> = Vec::new();
-    let mut all_faces: Vec<Vec<usize>> = Vec::new();
+    let mut all_verts = Vec::new();
+    let mut all_faces = Vec::new();
     for prim in &def.recipe().primitives {
-        let (plane, center_cm, local_cage) = match prim {
-            FreeformPrimitive::Box(s) => {
-                let (z0, z1) = match s.direction {
-                    FreeformBoxDirection::OneSide => (0.0, s.height_cm),
-                    FreeformBoxDirection::Symmetric => (-0.5 * s.height_cm, 0.5 * s.height_cm),
-                };
-                let cage = box_subd_cage(
-                    s.length_cm,
-                    s.width_cm,
-                    z0,
-                    z1,
-                    (s.length_faces as usize).max(2),
-                    (s.width_faces as usize).max(2),
-                    (s.height_faces as usize).max(2),
-                )?;
-                (resolve_plane(&s.plane)?, s.center_cm, cage)
-            }
-            FreeformPrimitive::Sphere(s) => {
-                let segs = (s.longitude / 4).max(2) as usize;
-                let cage = subd_sphere_cage(s.radius_cm, segs).map_err(|e| e.to_string())?;
-                (resolve_plane(&s.plane)?, s.center_cm, cage)
-            }
-            FreeformPrimitive::Quadball(s) => {
-                let segs = (s.faces as usize).max(2);
-                let cage = subd_sphere_cage(s.radius_cm, segs).map_err(|e| e.to_string())?;
-                (resolve_plane(&s.plane)?, s.center_cm, cage)
-            }
-            FreeformPrimitive::Cylinder(s) => {
-                let (z0, z1) = match s.direction {
-                    FreeformCylinderDirection::OneSide => (0.0, s.height_cm),
-                    FreeformCylinderDirection::Symmetric => (-0.5 * s.height_cm, 0.5 * s.height_cm),
-                };
-                let segs = (s.diameter_faces as usize).max(6);
-                let prof = [[s.radius_cm, 0.0, z0], [s.radius_cm, 0.0, z1]];
-                let cage = subd_revolve(&prof, [0.0; 3], [0.0, 0.0, 1.0], segs)
-                    .map_err(|e| e.to_string())?;
-                (resolve_plane(&s.plane)?, s.center_cm, cage)
-            }
-            FreeformPrimitive::Torus(s) => {
-                let u_segs = (s.radius_faces as usize).max(6);
-                let v_segs = (s.ring_faces as usize).max(4);
-                let cage = subd_torus_cage(s.radius_cm, s.ring_cm, u_segs, v_segs)
-                    .map_err(|e| e.to_string())?;
-                (resolve_plane(&s.plane)?, s.center_cm, cage)
-            }
-            FreeformPrimitive::Plane(s) => {
-                let cage = plane_subd_cage(
-                    s.length_cm,
-                    s.width_cm,
-                    (s.length_faces as usize).max(2),
-                    (s.width_faces as usize).max(2),
-                )?;
-                (resolve_plane(&s.plane)?, s.center_cm, cage)
-            }
-        };
-        let base_idx = all_verts.len();
-        let rec = plane.recipe();
-        let n = plane.normal();
-        let origin_world = vec3::add(
-            rec.origin,
-            vec3::add(
-                vec3::scale(rec.x_axis, center_cm[0]),
-                vec3::scale(rec.y_axis, center_cm[1]),
-            ),
-        );
-        for v in local_cage.vertices {
-            let world = vec3::add(
-                origin_world,
-                vec3::add(
-                    vec3::add(vec3::scale(rec.x_axis, v[0]), vec3::scale(rec.y_axis, v[1])),
-                    vec3::scale(n, v[2]),
-                ),
-            );
-            all_verts.push(world);
-        }
-        for face in local_cage.faces {
-            all_faces.push(face.into_iter().map(|i| i + base_idx).collect());
-        }
+        let (plane, center_cm, local_cage) = primitive_local_cage(&part, prim)?;
+        append_world_cage(plane, center_cm, local_cage, &mut all_verts, &mut all_faces);
     }
     SubdCage::new(all_verts, all_faces).map_err(|e| e.to_string())
+}
+
+fn primitive_local_cage(
+    snap: &PartEvalSnapshot,
+    prim: &FreeformPrimitive,
+) -> Result<(SketchPlane, [f64; 2], SubdCage), String> {
+    use FreeformPrimitive as P;
+    match prim {
+        P::Box(s) => box_local_cage(snap, s),
+        P::Sphere(s) => sphere_spec_cage(snap, s),
+        P::Quadball(s) => quadball_spec_cage(snap, s),
+        P::Cylinder(s) => cylinder_local_cage(snap, s),
+        P::Torus(s) => torus_local_cage(snap, s),
+        P::Plane(s) => plane_local_cage(snap, s),
+    }
+}
+
+fn sphere_spec_cage(
+    snap: &PartEvalSnapshot,
+    s: &crate::feature::freeform::FreeformSphereSpec,
+) -> Result<(SketchPlane, [f64; 2], SubdCage), String> {
+    sphere_local_cage(
+        snap,
+        &s.plane,
+        s.center_cm,
+        s.radius_cm,
+        (s.longitude / 4).max(2) as usize,
+    )
+}
+
+fn quadball_spec_cage(
+    snap: &PartEvalSnapshot,
+    s: &crate::feature::freeform::FreeformQuadballSpec,
+) -> Result<(SketchPlane, [f64; 2], SubdCage), String> {
+    sphere_local_cage(
+        snap,
+        &s.plane,
+        s.center_cm,
+        s.radius_cm,
+        (s.faces as usize).max(2),
+    )
+}
+
+fn sphere_local_cage(
+    snapshot: &PartEvalSnapshot,
+    plane: &WorkPlaneReference,
+    center_cm: [f64; 2],
+    radius_cm: f64,
+    segs: usize,
+) -> Result<(SketchPlane, [f64; 2], SubdCage), String> {
+    let cage = subd_sphere_cage(radius_cm, segs).map_err(|e| e.to_string())?;
+    Ok((freeform_plane(snapshot, plane)?, center_cm, cage))
+}
+
+fn box_local_cage(
+    snapshot: &PartEvalSnapshot,
+    s: &crate::feature::freeform::FreeformBoxSpec,
+) -> Result<(SketchPlane, [f64; 2], SubdCage), String> {
+    let (z0, z1) = match s.direction {
+        FreeformBoxDirection::OneSide => (0.0, s.height_cm),
+        FreeformBoxDirection::Symmetric => (-0.5 * s.height_cm, 0.5 * s.height_cm),
+    };
+    let counts = (
+        (s.length_faces as usize).max(2),
+        (s.width_faces as usize).max(2),
+        (s.height_faces as usize).max(2),
+    );
+    let cage = box_subd_cage((s.length_cm, s.width_cm, z0, z1), counts)?;
+    Ok((freeform_plane(snapshot, &s.plane)?, s.center_cm, cage))
+}
+
+fn plane_local_cage(
+    snapshot: &PartEvalSnapshot,
+    s: &crate::feature::freeform::FreeformPlaneSpec,
+) -> Result<(SketchPlane, [f64; 2], SubdCage), String> {
+    let cage = plane_subd_cage(
+        s.length_cm,
+        s.width_cm,
+        (s.length_faces as usize).max(2),
+        (s.width_faces as usize).max(2),
+    )?;
+    Ok((freeform_plane(snapshot, &s.plane)?, s.center_cm, cage))
+}
+
+fn cylinder_local_cage(
+    snapshot: &PartEvalSnapshot,
+    s: &crate::feature::freeform::FreeformCylinderSpec,
+) -> Result<(SketchPlane, [f64; 2], SubdCage), String> {
+    let (z0, z1) = match s.direction {
+        FreeformCylinderDirection::OneSide => (0.0, s.height_cm),
+        FreeformCylinderDirection::Symmetric => (-0.5 * s.height_cm, 0.5 * s.height_cm),
+    };
+    let prof = [[s.radius_cm, 0.0, z0], [s.radius_cm, 0.0, z1]];
+    let cage = subd_revolve(
+        &prof,
+        [0.0; 3],
+        [0.0, 0.0, 1.0],
+        (s.diameter_faces as usize).max(6),
+    )
+    .map_err(|e| e.to_string())?;
+    Ok((freeform_plane(snapshot, &s.plane)?, s.center_cm, cage))
+}
+
+fn torus_local_cage(
+    snapshot: &PartEvalSnapshot,
+    s: &crate::feature::freeform::FreeformTorusSpec,
+) -> Result<(SketchPlane, [f64; 2], SubdCage), String> {
+    let u = (s.radius_faces as usize).max(6);
+    let v = (s.ring_faces as usize).max(4);
+    let cage = subd_torus_cage(s.radius_cm, s.ring_cm, u, v).map_err(|e| e.to_string())?;
+    Ok((freeform_plane(snapshot, &s.plane)?, s.center_cm, cage))
+}
+
+fn append_world_cage(
+    plane: SketchPlane,
+    center_cm: [f64; 2],
+    local_cage: SubdCage,
+    all_verts: &mut Vec<[f64; 3]>,
+    all_faces: &mut Vec<Vec<usize>>,
+) {
+    let base_idx = all_verts.len();
+    let (rec, n) = (plane.recipe(), plane.normal());
+    let origin_world = plane_xy(rec.origin, rec.x_axis, rec.y_axis, center_cm);
+    for v in local_cage.vertices {
+        let on_plane = plane_xy(origin_world, rec.x_axis, rec.y_axis, [v[0], v[1]]);
+        all_verts.push(vec3::add(on_plane, vec3::scale(n, v[2])));
+    }
+    for face in local_cage.faces {
+        all_faces.push(face.into_iter().map(|i| i + base_idx).collect());
+    }
+}
+
+fn plane_xy(origin: [f64; 3], x_axis: [f64; 3], y_axis: [f64; 3], xy: [f64; 2]) -> [f64; 3] {
+    vec3::add(
+        origin,
+        vec3::add(vec3::scale(x_axis, xy[0]), vec3::scale(y_axis, xy[1])),
+    )
 }
 
 /// The plane of a freeform shape. A plane that has no position here is refused: a shape on another
@@ -181,59 +240,78 @@ pub(crate) fn promote_brep_body_face(
         let has_trims = body.faces.iter().any(|f| !f.loops.is_empty());
         return Ok((patch, has_trims.then(|| body.clone())));
     }
-    let origin = slice_to_pt3(face.surface.origin.as_deref(), [0.0; 3]);
-    let normal = slice_to_pt3(face.surface.normal.as_deref(), [0.0, 0.0, 1.0]);
-    let axis = slice_to_pt3(face.surface.axis.as_deref(), normal);
-    let patch = match face.surface.kind.as_str() {
-        "plane" => {
-            let (u_ax, v_ax) = orthonormal_basis(normal);
-            let (lo, hi) = brep_body_bounds(body);
-            let w = vec3::dot(vec3::sub(hi, lo), u_ax).abs().max(1.0);
-            let h = vec3::dot(vec3::sub(hi, lo), v_ax).abs().max(1.0);
-            primitive_plane(origin, u_ax, v_ax, w, h).map_err(|e| e.to_string())?
-        }
-        "cylinder" => {
-            let (lo, hi) = brep_body_bounds(body);
-            let h = vec3::dot(vec3::sub(hi, lo), axis).abs().max(1.0);
-            let cyl = primitive_cylinder_with_options(
-                origin,
-                axis,
-                face.surface.radius.max(1e-3),
-                h,
-                None,
-                None,
-                None,
-                None,
-            )
+    promote_analytic_surface(body, &face.surface, name).map(|p| (p, None))
+}
+
+fn promote_analytic_surface(
+    body: &BrepBodyModel,
+    surface: &crate::feature::non_parametric_base::BrepSurfaceModel,
+    name: &str,
+) -> Result<NurbsSurfacePatch, String> {
+    let origin = slice_to_pt3(surface.origin.as_deref(), [0.0; 3]);
+    let normal = slice_to_pt3(surface.normal.as_deref(), [0.0, 0.0, 1.0]);
+    let axis = slice_to_pt3(surface.axis.as_deref(), normal);
+    match surface.kind.as_str() {
+        "plane" => promote_plane_surface(body, origin, normal),
+        "cylinder" => promote_cylinder_surface(body, origin, axis, surface.radius),
+        "cone" => promote_cone_surface(body, origin, axis, surface.radius, surface.half_angle),
+        "sphere" => primitive_sphere(origin, surface.radius.max(1e-3)).map_err(|e| e.to_string()),
+        "torus" => promote_torus_surface(origin, axis, surface.major_radius, surface.minor_radius),
+        other => Err(format!(
+            "referenced feature {name:?}: unsupported analytic face surface kind {other:?}"
+        )),
+    }
+}
+
+fn promote_torus_surface(
+    origin: [f64; 3],
+    axis: [f64; 3],
+    major: f64,
+    minor: f64,
+) -> Result<NurbsSurfacePatch, String> {
+    primitive_torus(origin, axis, major.max(1e-3), minor.max(1e-4)).map_err(|e| e.to_string())
+}
+
+fn promote_plane_surface(
+    body: &BrepBodyModel,
+    origin: [f64; 3],
+    normal: [f64; 3],
+) -> Result<NurbsSurfacePatch, String> {
+    let (u_ax, v_ax) = orthonormal_basis(normal);
+    let (lo, hi) = brep_body_bounds(body);
+    let w = vec3::dot(vec3::sub(hi, lo), u_ax).abs().max(1.0);
+    let h = vec3::dot(vec3::sub(hi, lo), v_ax).abs().max(1.0);
+    primitive_plane(origin, u_ax, v_ax, w, h).map_err(|e| e.to_string())
+}
+
+fn promote_cylinder_surface(
+    body: &BrepBodyModel,
+    origin: [f64; 3],
+    axis: [f64; 3],
+    radius: f64,
+) -> Result<NurbsSurfacePatch, String> {
+    let (lo, hi) = brep_body_bounds(body);
+    let h = vec3::dot(vec3::sub(hi, lo), axis).abs().max(1.0);
+    let cyl =
+        primitive_cylinder_with_options(origin, axis, radius.max(1e-3), h, None, None, None, None)
             .map_err(|e| e.to_string())?;
-            first_bspline_patch(&cyl)?
-        }
-        "cone" => {
-            let (lo, hi) = brep_body_bounds(body);
-            let h = vec3::dot(vec3::sub(hi, lo), axis).abs().max(1.0);
-            let r0 = face.surface.radius.max(1e-3);
-            let r1 = (r0 + h * face.surface.half_angle.tan()).max(0.0);
-            let cone = primitive_cone_with_options(origin, axis, r0, r1, h, None, None, None, None)
-                .map_err(|e| e.to_string())?;
-            first_bspline_patch(&cone)?
-        }
-        "sphere" => {
-            primitive_sphere(origin, face.surface.radius.max(1e-3)).map_err(|e| e.to_string())?
-        }
-        "torus" => primitive_torus(
-            origin,
-            axis,
-            face.surface.major_radius.max(1e-3),
-            face.surface.minor_radius.max(1e-4),
-        )
-        .map_err(|e| e.to_string())?,
-        other => {
-            return Err(format!(
-                "referenced feature {name:?}: unsupported analytic face surface kind {other:?}"
-            ));
-        }
-    };
-    Ok((patch, None))
+    first_bspline_patch(&cyl)
+}
+
+fn promote_cone_surface(
+    body: &BrepBodyModel,
+    origin: [f64; 3],
+    axis: [f64; 3],
+    radius: f64,
+    half_angle: f64,
+) -> Result<NurbsSurfacePatch, String> {
+    let (lo, hi) = brep_body_bounds(body);
+    let h = vec3::dot(vec3::sub(hi, lo), axis).abs().max(1.0);
+    let r0 = radius.max(1e-3);
+    let r1 = (r0 + h * half_angle.tan()).max(0.0);
+    let cone = primitive_cone_with_options(origin, axis, r0, r1, h, None, None, None, None)
+        .map_err(|e| e.to_string())?;
+    first_bspline_patch(&cone)
 }
 
 pub(crate) fn first_bspline_patch(body: &BrepBodyModel) -> Result<NurbsSurfacePatch, String> {
@@ -282,79 +360,123 @@ fn brep_body_bounds(body: &BrepBodyModel) -> ([f64; 3], [f64; 3]) {
     (lo, hi)
 }
 
-fn box_subd_cage(
-    lx: f64,
-    ly: f64,
-    z0: f64,
-    z1: f64,
-    nx: usize,
-    ny: usize,
-    nz: usize,
-) -> Result<SubdCage, String> {
-    let (hx, hy) = (0.5 * lx, 0.5 * ly);
-    let mut verts: Vec<[f64; 3]> = Vec::new();
-    let mut idx_map = std::collections::BTreeMap::<(usize, usize, usize), usize>::new();
-    let mut vert_id = |ix: usize, iy: usize, iz: usize| -> usize {
-        if let Some(&id) = idx_map.get(&(ix, iy, iz)) {
+struct BoxGrid {
+    dims: (f64, f64, f64, f64),
+    counts: (usize, usize, usize),
+    verts: Vec<[f64; 3]>,
+    idx_map: std::collections::BTreeMap<(usize, usize, usize), usize>,
+}
+
+impl BoxGrid {
+    fn vert(&mut self, ix: usize, iy: usize, iz: usize) -> usize {
+        if let Some(&id) = self.idx_map.get(&(ix, iy, iz)) {
             return id;
         }
-        let id = verts.len();
-        verts.push([
-            -hx + lx * (ix as f64 / nx as f64),
-            -hy + ly * (iy as f64 / ny as f64),
+        let (lx, ly, z0, z1) = self.dims;
+        let (nx, ny, nz) = self.counts;
+        let id = self.verts.len();
+        self.verts.push([
+            -0.5 * lx + lx * (ix as f64 / nx as f64),
+            -0.5 * ly + ly * (iy as f64 / ny as f64),
             z0 + (z1 - z0) * (iz as f64 / nz as f64),
         ]);
-        idx_map.insert((ix, iy, iz), id);
+        self.idx_map.insert((ix, iy, iz), id);
         id
+    }
+
+    fn push_quad(&mut self, faces: &mut Vec<Vec<usize>>, corners: [(usize, usize, usize); 4]) {
+        faces.push(corners.map(|(x, y, z)| self.vert(x, y, z)).to_vec());
+    }
+
+    fn push_quad_pair(
+        &mut self,
+        faces: &mut Vec<Vec<usize>>,
+        a: [(usize, usize, usize); 4],
+        b: [(usize, usize, usize); 4],
+    ) {
+        self.push_quad(faces, a);
+        self.push_quad(faces, b);
+    }
+}
+
+fn box_subd_cage(
+    dims: (f64, f64, f64, f64),
+    counts: (usize, usize, usize),
+) -> Result<SubdCage, String> {
+    let mut g = BoxGrid {
+        dims,
+        counts,
+        verts: Vec::new(),
+        idx_map: Default::default(),
     };
     let mut faces = Vec::new();
+    push_box_z_faces(&mut g, &mut faces);
+    push_box_xz_faces(&mut g, &mut faces);
+    push_box_yz_faces(&mut g, &mut faces);
+    SubdCage::new(g.verts, faces).map_err(|e| e.to_string())
+}
+
+fn push_box_z_faces(g: &mut BoxGrid, faces: &mut Vec<Vec<usize>>) {
+    let (nx, ny, nz) = g.counts;
     for iy in 0..ny {
         for ix in 0..nx {
-            faces.push(vec![
-                vert_id(ix, iy, 0),
-                vert_id(ix, iy + 1, 0),
-                vert_id(ix + 1, iy + 1, 0),
-                vert_id(ix + 1, iy, 0),
-            ]);
-            faces.push(vec![
-                vert_id(ix, iy, nz),
-                vert_id(ix + 1, iy, nz),
-                vert_id(ix + 1, iy + 1, nz),
-                vert_id(ix, iy + 1, nz),
-            ]);
+            let bot = [
+                (ix, iy, 0),
+                (ix, iy + 1, 0),
+                (ix + 1, iy + 1, 0),
+                (ix + 1, iy, 0),
+            ];
+            let top = [
+                (ix, iy, nz),
+                (ix + 1, iy, nz),
+                (ix + 1, iy + 1, nz),
+                (ix, iy + 1, nz),
+            ];
+            g.push_quad_pair(faces, bot, top);
         }
     }
+}
+
+fn push_box_xz_faces(g: &mut BoxGrid, faces: &mut Vec<Vec<usize>>) {
+    let (nx, ny, nz) = g.counts;
     for iz in 0..nz {
         for ix in 0..nx {
-            faces.push(vec![
-                vert_id(ix, 0, iz),
-                vert_id(ix + 1, 0, iz),
-                vert_id(ix + 1, 0, iz + 1),
-                vert_id(ix, 0, iz + 1),
-            ]);
-            faces.push(vec![
-                vert_id(ix, ny, iz),
-                vert_id(ix, ny, iz + 1),
-                vert_id(ix + 1, ny, iz + 1),
-                vert_id(ix + 1, ny, iz),
-            ]);
-        }
-        for iy in 0..ny {
-            faces.push(vec![
-                vert_id(0, iy, iz),
-                vert_id(0, iy, iz + 1),
-                vert_id(0, iy + 1, iz + 1),
-                vert_id(0, iy + 1, iz),
-            ]);
-            faces.push(vec![
-                vert_id(nx, iy, iz),
-                vert_id(nx, iy + 1, iz),
-                vert_id(nx, iy + 1, iz + 1),
-                vert_id(nx, iy, iz + 1),
-            ]);
+            let a = [
+                (ix, 0, iz),
+                (ix + 1, 0, iz),
+                (ix + 1, 0, iz + 1),
+                (ix, 0, iz + 1),
+            ];
+            let b = [
+                (ix, ny, iz),
+                (ix, ny, iz + 1),
+                (ix + 1, ny, iz + 1),
+                (ix + 1, ny, iz),
+            ];
+            g.push_quad_pair(faces, a, b);
         }
     }
-    SubdCage::new(verts, faces).map_err(|e| e.to_string())
+}
+
+fn push_box_yz_faces(g: &mut BoxGrid, faces: &mut Vec<Vec<usize>>) {
+    let (nx, ny, nz) = g.counts;
+    for iz in 0..nz {
+        for iy in 0..ny {
+            let a = [
+                (0, iy, iz),
+                (0, iy, iz + 1),
+                (0, iy + 1, iz + 1),
+                (0, iy + 1, iz),
+            ];
+            let b = [
+                (nx, iy, iz),
+                (nx, iy + 1, iz),
+                (nx, iy + 1, iz + 1),
+                (nx, iy, iz + 1),
+            ];
+            g.push_quad_pair(faces, a, b);
+        }
+    }
 }
 
 fn plane_subd_cage(lx: f64, ly: f64, nx: usize, ny: usize) -> Result<SubdCage, String> {
@@ -362,18 +484,14 @@ fn plane_subd_cage(lx: f64, ly: f64, nx: usize, ny: usize) -> Result<SubdCage, S
     for iy in 0..=ny {
         let y = -0.5 * ly + ly * (iy as f64 / ny as f64);
         for ix in 0..=nx {
-            let x = -0.5 * lx + lx * (ix as f64 / nx as f64);
-            verts.push([x, y, 0.0]);
+            verts.push([-0.5 * lx + lx * (ix as f64 / nx as f64), y, 0.0]);
         }
     }
     let mut faces = Vec::with_capacity(nx * ny);
     for iy in 0..ny {
         for ix in 0..nx {
             let a = iy * (nx + 1) + ix;
-            let b = a + 1;
-            let c = b + (nx + 1);
-            let d = a + (nx + 1);
-            faces.push(vec![a, b, c, d]);
+            faces.push(vec![a, a + 1, a + nx + 2, a + nx + 1]);
         }
     }
     SubdCage::new(verts, faces).map_err(|e| e.to_string())

@@ -229,15 +229,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         origin: [f64; 2],
         points: &[[f64; 2]],
     ) -> Result<(), String> {
-        let run = self.frame.sheet_tool.baseline.as_ref();
-        let added = if run.is_some_and(BaselineRun::is_ordinate) {
-            self.workspace.place_ordinates(&layout, origin, points)
-        } else {
-            self.workspace.place_baseline(&layout, origin, points)
-        };
-        layout
-            .joins
-            .extend(added.map_err(|cause| cause.to_string())?);
+        let added = self.place_baseline_points(&layout, origin, points)?;
+        layout.joins.extend(added);
         self.sync_display_from_workspace()?;
         self.frame.sheet_tool.forget_picks();
         if let Some(run) = &mut self.frame.sheet_tool.baseline {
@@ -246,23 +239,37 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    fn place_baseline_points(
+        &mut self,
+        layout: &BaselineLayout,
+        origin: [f64; 2],
+        points: &[[f64; 2]],
+    ) -> Result<Vec<String>, String> {
+        let is_ord = self
+            .frame
+            .sheet_tool
+            .baseline
+            .as_ref()
+            .is_some_and(BaselineRun::is_ordinate);
+        let added = match is_ord {
+            true => self.workspace.place_ordinates(layout, origin, points),
+            false => self.workspace.place_baseline(layout, origin, points),
+        };
+        added.map_err(|cause| cause.to_string())
+    }
+
     /// A location beside the view measures heights, and one above or below it measures widths.
     pub(super) fn plan_baseline(&self, run: &BaselineRun, at: [f64; 2]) -> Result<Plan, String> {
         let picks = &self.frame.sheet_tool.picks;
-        let first = picks.first().ok_or(SELECT)?;
-        let scene = self
-            .active_sheet()
-            .ok_or("expected a sheet in the window")?;
-        let view = first.view.and_then(|view| scene.views.get(view));
-        let (view, corners) = view.ok_or("expected geometry of a view")?;
-        let vertical = is_beside(*corners, at);
+        let (view, corners) = self.baseline_view_bounds(picks)?;
+        let vertical = is_beside(corners, at);
         let mut points: Vec<_> = picks
             .iter()
             .flat_map(|pick| measured_points(pick, vertical, at))
             .collect();
         let origin = run.origin.unwrap_or_else(|| points.remove(0));
         let layout = BaselineLayout {
-            view: view.clone(),
+            view,
             vertical,
             line_mm: at,
             is_set: run.is_set(),
@@ -270,6 +277,18 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             turned: run.turned.clone(),
         };
         Ok((layout, origin, points))
+    }
+
+    fn baseline_view_bounds(&self, picks: &[SheetPick]) -> Result<(String, [[f64; 2]; 2]), String> {
+        let first = picks.first().ok_or(SELECT)?;
+        let scene = self
+            .active_sheet()
+            .ok_or("expected a sheet in the window")?;
+        let (view, corners) = first
+            .view
+            .and_then(|view| scene.views.get(view))
+            .ok_or("expected geometry of a view")?;
+        Ok((view.clone(), *corners))
     }
 
     pub(super) fn places_baseline(&self) -> bool {
@@ -290,11 +309,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Ok((layout, origin, points)) = self.plan_baseline(run, at) else {
             return Vec::new();
         };
-        let kind = if layout.vertical {
-            "vertical"
-        } else {
-            "horizontal"
-        };
+        let kind = ["horizontal", "vertical"][usize::from(layout.vertical)];
         let lines = self.workspace.baseline_preview(&layout, origin, &points);
         let ghost = |(ends, text)| dimension::ghost(Dimension::Linear { kind, ends }, text);
         lines.into_iter().map(ghost).collect()

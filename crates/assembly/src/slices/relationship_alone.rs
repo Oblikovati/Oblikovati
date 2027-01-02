@@ -25,26 +25,18 @@ impl AssemblyCommandSlice {
         sources: &AssemblySources,
         change: &RelationshipChange,
     ) -> Result<bool, DomainError> {
-        let active = |request: &RelationshipRequest| RelationshipRequest {
+        let active = |r: &RelationshipRequest| RelationshipRequest {
             suppressed: false,
-            ..request.clone()
+            ..r.clone()
         };
         let alone = match change {
-            RelationshipChange::Add(request) => RelationshipChange::Add(active(request)),
-            RelationshipChange::Replace(key, request) => {
-                RelationshipChange::Replace(*key, active(request))
-            }
+            RelationshipChange::Add(r) => RelationshipChange::Add(active(r)),
+            RelationshipChange::Replace(k, r) => RelationshipChange::Replace(*k, active(r)),
             _ => return Ok(false),
         };
-        doc.mutate_wire_state(|state| {
-            state
-                .constraints
-                .iter_mut()
-                .for_each(|row| row.suppressed = true);
-            state
-                .joints
-                .iter_mut()
-                .for_each(|row| row.suppressed = true);
+        doc.mutate_wire_state(|s| {
+            s.constraints.iter_mut().for_each(|r| r.suppressed = true);
+            s.joints.iter_mut().for_each(|r| r.suppressed = true);
         });
         Self::change_relationship(doc, sources, &alone).map(|_| true)
     }

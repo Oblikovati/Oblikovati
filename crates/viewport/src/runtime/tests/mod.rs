@@ -12,6 +12,7 @@ use recorded_device::{RecordingDevice, ResizeDuringDraw, runtime};
 fn scene() -> ViewportScene {
     ViewportScene {
         background: [0., 0., 1.],
+        dotted_faces: Default::default(),
         triangles: vec![ViewportTriangle {
             face_index: None,
             positions: [[-8., -8., 0.], [8., -8., 0.], [0., 8., 0.]],
@@ -95,6 +96,7 @@ fn scene_replacement_and_removal_do_not_accumulate_rendered_structures() {
     view.submit(&scene()).unwrap();
     view.submit(&ViewportScene {
         background: [0., 1., 0.],
+        dotted_faces: Default::default(),
         triangles: Vec::new(),
     })
     .unwrap();
@@ -467,7 +469,7 @@ mod overlay_tests;
 #[path = "projection_resize.rs"]
 mod projection_resize_tests;
 
-use crate::test_gui_fixture as gui_fixture;
+mod gui_fixture;
 #[path = "gui_recorded.rs"]
 mod gui_tests;
 

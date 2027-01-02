@@ -61,9 +61,15 @@ fn a_line_that_is_only_near_a_direction_stays_free_and_does_not_move() {
     assert_eq!(points, json!([[1.0, 1.0], [7.0, 1.1]]));
 }
 
+fn allow_all_geometry(bench: &mut SketchBench) {
+    let scope = json!({"sketchIndex": bench.sketch, "scope": "allGeometry", "entities": []});
+    bench.ok(METHOD_SKETCH_SET_INFERENCE_SCOPE, scope);
+}
+
 #[test]
 fn an_exact_parallel_wins_over_a_near_horizontal() {
     let mut bench = SketchBench::new();
+    allow_all_geometry(&mut bench);
     let first = line(&mut bench, [[0.0, 0.0], [10.0, 0.1]]);
     let second = line(&mut bench, [[0.0, 3.0], [20.0, 3.2]]);
     assert_eq!(inferred(&second), ["parallel"]);
@@ -74,6 +80,7 @@ fn an_exact_parallel_wins_over_a_near_horizontal() {
 #[test]
 fn a_closed_loop_gets_no_redundant_relation() {
     let mut bench = SketchBench::new();
+    allow_all_geometry(&mut bench);
     let corners = [[1.0, 1.0], [5.0, 2.0], [4.0, 6.0], [0.0, 5.0]];
     let kinds: Vec<_> = (0..4)
         .map(|i| line(&mut bench, [corners[i], corners[(i + 1) % 4]]))
@@ -113,6 +120,7 @@ fn the_options_turn_the_inference_off() {
 #[test]
 fn the_priority_selects_the_family_of_the_relation() {
     let mut bench = SketchBench::new();
+    allow_all_geometry(&mut bench);
     line(&mut bench, [[0.0, 0.0], [4.0, 0.0]]);
     let mut options = bench.ok(METHOD_SKETCH_GET_INFERENCE_OPTIONS, json!({}));
     options["priority"] = json!("parallelPerpendicular");

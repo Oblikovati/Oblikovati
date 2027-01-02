@@ -34,11 +34,8 @@ const FAMILIES: [&str; 22] = [
 
 /// Commands of the scenario steps that this version does not have, in sorted order (#4395).
 const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
-    "Part.Decal",
-    "Part.ExtractIFeature",
-    "Part.InsertIFeature",
-    "Part.ShapeGenerator",
-    "Surface.CenterPivot",
+    "Manage.ExtractIFeature",
+    "Manage.InsertIFeature",
     "Surface.LocalAxes",
 ];
 
@@ -46,14 +43,18 @@ const STEP_COMMANDS_WITHOUT_WORK: &[&str] = &[
 fn command_names(sources: &str, families: &[&str]) -> BTreeSet<String> {
     let root = Path::new(env!("CARGO_MANIFEST_DIR")).join(sources);
     let mut names = BTreeSet::new();
-    let mut folders = vec![root];
+    let mut folders = vec![root.clone()];
     while let Some(folder) = folders.pop() {
         for entry in std::fs::read_dir(folder).unwrap() {
             let path = entry.unwrap().path();
-            let text = path.to_string_lossy().into_owned();
+            let rel = path
+                .strip_prefix(&root)
+                .unwrap_or(&path)
+                .to_string_lossy()
+                .into_owned();
             if path.is_dir() {
                 folders.push(path);
-            } else if text.ends_with(".rs") && !text.contains("test") {
+            } else if rel.ends_with(".rs") && !rel.contains("test") {
                 let source = std::fs::read_to_string(path).unwrap();
                 names.extend(quoted_names(&source, families));
             }
@@ -133,12 +134,43 @@ fn a_command_with_a_choice_opens_its_panel_with_the_choice() {
     }
 }
 
+/// The command names in the steps of all areas; each area has its own crate (#4429).
+fn step_command_names() -> BTreeSet<String> {
+    let crates = Path::new(env!("CARGO_MANIFEST_DIR")).join("..");
+    let folders = std::fs::read_dir(crates).unwrap();
+    let folders = folders.map(|entry| entry.unwrap().file_name().into_string().unwrap());
+    let areas = folders.filter(|name| name.starts_with("bdd-"));
+    areas
+        .flat_map(|area| command_names(&format!("../{area}/src/steps"), &FAMILIES))
+        .collect()
+}
+
 /// A scenario with a wrong command name must fail here, and not in the live run (#4395).
 #[test]
 fn each_command_name_of_a_scenario_step_starts_work_or_is_listed_as_missing() {
     let _guard = lock_gui_runtime();
-    let names = command_names("../bdd/src/steps", &FAMILIES);
+    let names = step_command_names();
     assert!(names.len() > 80, "found only {} names", names.len());
     let missing = names_without_work(&names);
     assert_eq!(missing, STEP_COMMANDS_WITHOUT_WORK, "commands without work");
+}
+
+#[test]
+fn every_live_catalog_command_starts_work() {
+    let _guard = lock_gui_runtime();
+    let names: BTreeSet<String> = {
+        let rt = DesktopRuntime::new(MemoryDocumentFiles::default(), "0.171.0").unwrap();
+        rt.workspace()
+            .catalog()
+            .descriptors()
+            .iter()
+            .map(|d| d.id.clone())
+            .collect()
+    };
+    let missing = names_without_work(&names);
+    assert_eq!(
+        missing,
+        ["Tools.MaterialBrowser"],
+        "unexpected live catalog commands without work in DesktopRuntime"
+    );
 }

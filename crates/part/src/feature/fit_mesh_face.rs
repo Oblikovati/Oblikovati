@@ -129,6 +129,52 @@ pub struct ResolvedFitMeshFace {
     pub tolerance_cm: f64,
 }
 
+fn validate_one_fit_facet<'a>(
+    facet: &'a [u8],
+    document: oblikovati_foundation::DocumentGuid,
+    seen: &mut BTreeSet<&'a [u8]>,
+) -> Result<(), String> {
+    let (facet_doc, _) = reference_identity(facet, 1, "fit mesh face facet")?;
+    if facet_doc != document {
+        return Err(format!(
+            "fit mesh face facet document {facet_doc:?}: expected body document {document:?}"
+        ));
+    }
+    if !seen.insert(facet) {
+        return Err(format!(
+            "fit mesh face facet {facet:?}: expected distinct selected facets"
+        ));
+    }
+    Ok(())
+}
+
+fn validate_fit_facets(
+    facets: &[Vec<u8>],
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<(), String> {
+    if facets.is_empty() {
+        return Err("fit mesh face facets []: expected at least one selected mesh facet".into());
+    }
+    let mut seen = BTreeSet::new();
+    facets
+        .iter()
+        .try_for_each(|f| validate_one_fit_facet(f, document, &mut seen))
+}
+
+fn validate_fit_params(brush_size: u32, tolerance_cm: f64) -> Result<(), String> {
+    if brush_size == 0 {
+        return Err(format!(
+            "fit mesh face brush_size {brush_size}: expected a strictly positive integer brush size"
+        ));
+    }
+    if !tolerance_cm.is_finite() || tolerance_cm <= 0.0 {
+        return Err(format!(
+            "fit mesh face tolerance_cm {tolerance_cm}: expected a strictly positive finite tolerance"
+        ));
+    }
+    Ok(())
+}
+
 impl FitMeshFaceDefinition {
     /// Validate and construct a Fit Mesh Face definition from its serialized recipe.
     /// Example: `FitMeshFaceDefinition::from_recipe(recipe)?`.
@@ -141,37 +187,8 @@ impl FitMeshFaceDefinition {
         }
         let (document, body_source) =
             reference_identity(&recipe.target_body, 4, "fit mesh face body")?;
-        if recipe.facets.is_empty() {
-            return Err(
-                "fit mesh face facets []: expected at least one selected mesh facet".into(),
-            );
-        }
-        let mut seen = BTreeSet::new();
-        for facet in &recipe.facets {
-            let (facet_doc, _) = reference_identity(facet, 1, "fit mesh face facet")?;
-            if facet_doc != document {
-                return Err(format!(
-                    "fit mesh face facet document {facet_doc:?}: expected body document {document:?}"
-                ));
-            }
-            if !seen.insert(facet.as_slice()) {
-                return Err(format!(
-                    "fit mesh face facet {facet:?}: expected distinct selected facets"
-                ));
-            }
-        }
-        if recipe.brush_size == 0 {
-            return Err(format!(
-                "fit mesh face brush_size {}: expected a strictly positive integer brush size",
-                recipe.brush_size
-            ));
-        }
-        if !recipe.tolerance_cm.is_finite() || recipe.tolerance_cm <= 0.0 {
-            return Err(format!(
-                "fit mesh face tolerance_cm {}: expected a strictly positive finite tolerance",
-                recipe.tolerance_cm
-            ));
-        }
+        validate_fit_facets(&recipe.facets, document)?;
+        validate_fit_params(recipe.brush_size, recipe.tolerance_cm)?;
         Ok(Self {
             recipe,
             body_source,

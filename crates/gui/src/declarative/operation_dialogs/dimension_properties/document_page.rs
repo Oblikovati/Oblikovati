@@ -71,22 +71,36 @@ fn draw_table(ui: &Ui, table: (&str, &str, i64), draft: &mut ToleranceTable) -> 
 
 fn draw_row(ui: &Ui, title: &str, index: usize, draft: &mut ToleranceTable) -> bool {
     let number = index + 1;
-    let is_selected = draft.selected == Some(index);
-    let sign = if is_selected { ">" } else { " " };
-    let header = format!("{sign}##header-{index}");
-    if ui.sign_button(header, &format!("{title} Row {number} Header"), HEADER_SIZE) {
+    let sign = if draft.selected == Some(index) {
+        ">"
+    } else {
+        " "
+    };
+    let header_name = format!("{title} Row {number} Header");
+    if ui.sign_button(format!("{sign}##header-{index}"), &header_name, HEADER_SIZE) {
         draft.selected = Some(index);
     }
     ui.same_line();
+    draw_row_fields(ui, title, index, draft)
+}
+
+fn draw_row_fields(ui: &Ui, title: &str, index: usize, draft: &mut ToleranceTable) -> bool {
+    let (number, row) = (index + 1, &mut draft.rows[index]);
     ui.set_next_item_width(PRECISION_WIDTH);
-    let row = &mut draft.rows[index];
-    let label = format!("##{title} Row {number} Precision");
-    let mut changed = choose_precision(ui, &label, &mut row.precision);
+    let prec_label = format!("##{title} Row {number} Precision");
+    let mut changed = choose_precision(ui, &prec_label, &mut row.precision);
     ui.same_line();
     ui.set_next_item_width(TOLERANCE_WIDTH);
-    let input = ui.input_text(format!("##tolerance-{index}"), &mut row.tolerance);
-    changed |= input.auto_select_all(true).build();
-    let name = format!("{title} Row {number} Tolerance");
-    record_input(ui, &name, &row.tolerance, true);
+    let tol_id = format!("##tolerance-{index}");
+    changed |= ui
+        .input_text(tol_id, &mut row.tolerance)
+        .auto_select_all(true)
+        .build();
+    record_input(
+        ui,
+        &format!("{title} Row {number} Tolerance"),
+        &row.tolerance,
+        true,
+    );
     changed
 }

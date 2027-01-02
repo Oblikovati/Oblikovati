@@ -73,20 +73,26 @@ pub fn eval_curvature_color_rgba(
     is_gaussian: bool,
     config: &CurvatureColorConfig,
 ) -> [f32; 4] {
+    if let Some([least, greatest]) = config.value_range {
+        return curvature_false_color_rgba(k, least, greatest);
+    }
     if let Some(hue) = radius_limit_hue(k, config) {
         return hsv_to_rgba(hue, CURVATURE_SATURATION, CURVATURE_VALUE);
     }
+    let hue = scaled_hue(k, is_gaussian, config);
+    hsv_to_rgba(hue, CURVATURE_SATURATION, CURVATURE_VALUE)
+}
+
+fn scaled_hue(k: f64, is_gaussian: bool, config: &CurvatureColorConfig) -> f64 {
     let raw_hue = if is_gaussian {
         gaussian_curvature_hue_deg(k, config.color_scale)
     } else {
         curvature_hue_deg(k, config.color_scale)
     };
-    let hue = if config.use_bands {
-        quantize_curvature_hue_deg(raw_hue)
-    } else {
-        raw_hue
-    };
-    hsv_to_rgba(hue, CURVATURE_SATURATION, CURVATURE_VALUE)
+    if config.use_bands {
+        return quantize_curvature_hue_deg(raw_hue);
+    }
+    raw_hue
 }
 
 fn radius_limit_hue(k: f64, config: &CurvatureColorConfig) -> Option<f64> {

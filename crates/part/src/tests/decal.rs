@@ -104,6 +104,7 @@ fn decal_validates_image_and_face_refuses_planar_wrap_and_reopens_v49() {
         holes: Vec::new(),
     };
     let prism = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(1),
         selection,
@@ -116,6 +117,7 @@ fn decal_validates_image_and_face_refuses_planar_wrap_and_reopens_v49() {
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         taper: None,

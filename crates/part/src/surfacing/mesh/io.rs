@@ -127,23 +127,7 @@ impl TriangleMesh {
         let mut vertices = Vec::new();
         let mut triangles = Vec::new();
         for (idx, raw) in input.lines().enumerate() {
-            let line_no = idx + 1;
-            let trimmed = raw.trim();
-            if trimmed.is_empty() || trimmed.starts_with('#') {
-                continue;
-            }
-            let mut parts = trimmed.split_whitespace();
-            let Some(tag) = parts.next() else {
-                continue;
-            };
-            match tag {
-                "v" => vertices.push(parse_obj_vertex(parts, line_no)?),
-                "f" => {
-                    let corners = parse_obj_face(parts, vertices.len(), line_no)?;
-                    triangles.extend(polygon_triangles(&vertices, &corners, line_no)?);
-                }
-                _ => {}
-            }
+            parse_obj_line(raw, idx + 1, &mut vertices, &mut triangles)?;
         }
         Self::new(vertices, triangles)
     }
@@ -163,86 +147,6 @@ impl TriangleMesh {
     }
 }
 
-/// 3D point cloud parsed from or serialized to ASCII `.xyz` scan files.
-#[derive(Clone, Debug, Default, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct PointCloud3D {
-    pub points: Vec<[f64; 3]>,
-}
-
-impl PointCloud3D {
-    /// Construct and validate a 3D point cloud ensuring all coordinates are finite.
-    ///
-    /// Example: `let cloud = PointCloud3D::new(vec![[0.0, 0.0, 0.0], [1.0, 2.0, 3.0]])?;`
-    pub fn new(points: Vec<[f64; 3]>) -> Result<Self, MeshError> {
-        for (idx, p) in points.iter().enumerate() {
-            if p.iter().any(|c| !c.is_finite()) {
-                return Err(MeshError::InvalidXyz {
-                    line: idx + 1,
-                    message: format!("non-finite point coordinate: {p:?}"),
-                });
-            }
-        }
-        Ok(Self { points })
-    }
-
-    /// Compute axis-aligned bounding box `(min, max)`, or `None` if the cloud is empty.
-    ///
-    /// Example: `let bounds = cloud.bounding_box();`
-    pub fn bounding_box(&self) -> Option<([f64; 3], [f64; 3])> {
-        let first = *self.points.first()?;
-        let mut lo = first;
-        let mut hi = first;
-        for p in &self.points[1..] {
-            for k in 0..3 {
-                lo[k] = lo[k].min(p[k]);
-                hi[k] = hi[k].max(p[k]);
-            }
-        }
-        Some((lo, hi))
-    }
-
-    /// Parse an ASCII `.xyz` point cloud, ignoring blank lines and `#` comment lines.
-    ///
-    /// Example: `let cloud = PointCloud3D::from_xyz_str("# scan\n0.0 1.0 2.0\n")?;`
-    pub fn from_xyz_str(input: &str) -> Result<Self, MeshError> {
-        let mut points = Vec::new();
-        for (idx, raw) in input.lines().enumerate() {
-            let line_no = idx + 1;
-            let trimmed = raw.trim();
-            if trimmed.is_empty() || trimmed.starts_with('#') {
-                continue;
-            }
-            let tokens: Vec<&str> = trimmed
-                .split(|c: char| c.is_whitespace() || c == ',')
-                .filter(|s| !s.is_empty())
-                .collect();
-            if tokens.len() < 3 {
-                return Err(MeshError::InvalidXyz {
-                    line: line_no,
-                    message: format!("expected at least 3 XYZ coordinates, got {}", tokens.len()),
-                });
-            }
-            let x = parse_finite_xyz(tokens[0], "x", line_no)?;
-            let y = parse_finite_xyz(tokens[1], "y", line_no)?;
-            let z = parse_finite_xyz(tokens[2], "z", line_no)?;
-            points.push([x, y, z]);
-        }
-        Ok(Self { points })
-    }
-
-    /// Serialize this point cloud to a deterministic ASCII `.xyz` string.
-    ///
-    /// Example: `let xyz = cloud.to_xyz_str();`
-    pub fn to_xyz_str(&self) -> String {
-        let mut out = String::new();
-        for p in &self.points {
-            let _ = writeln!(out, "{:.9} {:.9} {:.9}", p[0], p[1], p[2]);
-        }
-        out
-    }
-}
-
 pub(crate) fn triangle_normal(
     vertices: &[[f64; 3]],
     a: usize,
@@ -255,29 +159,46 @@ pub(crate) fn triangle_normal(
     vec_normalize(vec_cross(vec_sub(pb, pa), vec_sub(pc, pa)))
 }
 
+fn parse_obj_line(
+    raw: &str,
+    line_no: usize,
+    verts: &mut Vec<[f64; 3]>,
+    tris: &mut Vec<[usize; 3]>,
+) -> Result<(), MeshError> {
+    let mut parts = raw.split_whitespace();
+    match parts.next() {
+        Some("v") => verts.push(parse_obj_vertex(parts, line_no)?),
+        Some("f") => {
+            let c = parse_obj_face(parts, verts.len(), line_no)?;
+            tris.extend(polygon_triangles(verts, &c, line_no)?);
+        }
+        _ => {}
+    }
+    Ok(())
+}
+
 fn parse_obj_vertex<'a>(
     mut parts: impl Iterator<Item = &'a str>,
     line: usize,
 ) -> Result<[f64; 3], MeshError> {
     let mut coords = [0.0; 3];
     for (axis, slot) in coords.iter_mut().enumerate() {
-        let tok = parts.next().ok_or_else(|| MeshError::InvalidObj {
-            line,
-            message: format!("vertex missing coordinate {axis}"),
-        })?;
-        let val: f64 = tok.parse().map_err(|_| MeshError::InvalidObj {
-            line,
-            message: format!("invalid float '{tok}'"),
-        })?;
-        if !val.is_finite() {
-            return Err(MeshError::InvalidObj {
-                line,
-                message: format!("non-finite float '{tok}'"),
-            });
-        }
-        *slot = val;
+        let tok = parts
+            .next()
+            .ok_or_else(|| obj_err(line, format!("vertex missing coordinate {axis}")))?;
+        *slot = parse_finite_obj_f64(tok, line)?;
     }
     Ok(coords)
+}
+
+fn parse_finite_obj_f64(tok: &str, line: usize) -> Result<f64, MeshError> {
+    let val: f64 = tok
+        .parse()
+        .map_err(|_| obj_err(line, format!("invalid float '{tok}'")))?;
+    if !val.is_finite() {
+        return Err(obj_err(line, format!("non-finite float '{tok}'")));
+    }
+    Ok(val)
 }
 
 fn parse_obj_face<'a>(
@@ -285,23 +206,24 @@ fn parse_obj_face<'a>(
     vertex_count: usize,
     line: usize,
 ) -> Result<Vec<usize>, MeshError> {
-    let mut indices = Vec::new();
-    for tok in parts {
-        let raw_idx = tok.split('/').next().unwrap_or("");
-        let signed: isize = raw_idx.parse().map_err(|_| MeshError::InvalidObj {
-            line,
-            message: format!("invalid face vertex index '{tok}'"),
-        })?;
-        let resolved = resolve_obj_index(signed, vertex_count, line)?;
-        indices.push(resolved);
-    }
+    let indices: Vec<usize> = parts
+        .map(|tok| parse_obj_face_index(tok, vertex_count, line))
+        .collect::<Result<_, _>>()?;
     if indices.len() < 3 {
-        return Err(MeshError::InvalidObj {
+        return Err(obj_err(
             line,
-            message: format!("face needs at least 3 vertices, got {}", indices.len()),
-        });
+            format!("face needs at least 3 vertices, got {}", indices.len()),
+        ));
     }
     Ok(indices)
+}
+
+fn parse_obj_face_index(tok: &str, vertex_count: usize, line: usize) -> Result<usize, MeshError> {
+    let raw = tok.split('/').next().unwrap_or("");
+    let signed: isize = raw
+        .parse()
+        .map_err(|_| obj_err(line, format!("invalid face vertex index '{tok}'")))?;
+    resolve_obj_index(signed, vertex_count, line)
 }
 
 /// Divide one polygon with the only triangulator of the application (#4400).
@@ -340,41 +262,32 @@ fn flat_view(points: &[[f64; 3]]) -> Vec<[f64; 2]> {
 }
 
 fn resolve_obj_index(signed: isize, vertex_count: usize, line: usize) -> Result<usize, MeshError> {
-    let idx = if signed > 0 {
-        (signed - 1) as usize
-    } else if signed < 0 {
-        let abs = signed.unsigned_abs();
-        vertex_count
-            .checked_sub(abs)
-            .ok_or_else(|| MeshError::InvalidObj {
-                line,
-                message: format!("relative index {signed} exceeds vertex count {vertex_count}"),
-            })?
-    } else {
-        return Err(MeshError::InvalidObj {
-            line,
-            message: "OBJ vertex index 0 is invalid (1-based indexing)".into(),
-        });
-    };
+    let idx = resolve_signed_index(signed, vertex_count, line)?;
     if idx >= vertex_count {
-        return Err(MeshError::InvalidObj {
+        return Err(obj_err(
             line,
-            message: format!("vertex index {signed} out of range for {vertex_count} vertices"),
-        });
+            format!("vertex index {signed} out of range for {vertex_count} vertices"),
+        ));
     }
     Ok(idx)
 }
 
-fn parse_finite_xyz(tok: &str, axis: &str, line: usize) -> Result<f64, MeshError> {
-    let val: f64 = tok.parse().map_err(|_| MeshError::InvalidXyz {
-        line,
-        message: format!("invalid {axis} float '{tok}'"),
-    })?;
-    if !val.is_finite() {
-        return Err(MeshError::InvalidXyz {
+fn resolve_signed_index(signed: isize, count: usize, line: usize) -> Result<usize, MeshError> {
+    match signed.cmp(&0) {
+        std::cmp::Ordering::Greater => Ok((signed - 1) as usize),
+        std::cmp::Ordering::Less => count.checked_sub(signed.unsigned_abs()).ok_or_else(|| {
+            obj_err(
+                line,
+                format!("relative index {signed} exceeds vertex count {count}"),
+            )
+        }),
+        std::cmp::Ordering::Equal => Err(obj_err(
             line,
-            message: format!("non-finite {axis} coordinate '{tok}'"),
-        });
+            "OBJ vertex index 0 is invalid (1-based indexing)".into(),
+        )),
     }
-    Ok(val)
+}
+
+fn obj_err(line: usize, message: String) -> MeshError {
+    MeshError::InvalidObj { line, message }
 }

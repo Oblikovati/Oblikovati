@@ -66,8 +66,8 @@ fn application_lock_consumes_the_pinned_kernel_modeling_release() {
     tree.put("Cargo.lock", include_str!("../../../Cargo.lock"));
     let pin = crate::release_config::load(tree.root()).unwrap().kernel;
     let names = locked_crates(&tree.root().join("Cargo.lock"), &pin).unwrap();
-    assert_eq!(pin.version, "0.19.1");
-    assert_eq!(pin.revision, "c6582986d8235e839567710c32eab9aa05aa4322");
+    assert_eq!(pin.version, "0.20.0");
+    assert_eq!(pin.revision, "d2298fa61b136870286abbe8c209256e8612ea7f");
     for name in [
         "martensite-tkprim",
         "martensite-tkbrep",
@@ -177,6 +177,6 @@ fn application_lock_consumes_the_api_release_named_by_packaging() {
     let pin = crate::release_config::load(tree.root()).unwrap().api;
     let names = locked_crates(&tree.root().join("Cargo.lock"), &pin).unwrap();
     assert_eq!(names, ["oblikovati-api"]);
-    assert_eq!(pin.version, "0.172.0");
-    assert_eq!(pin.revision, "d494a8f8438789168ddeaa8b261202f1a2e4727b");
+    assert_eq!(pin.version, "0.174.0");
+    assert_eq!(pin.revision, "bbabb31d9ba524f58311ddd81a5829a9ac7d74ad");
 }

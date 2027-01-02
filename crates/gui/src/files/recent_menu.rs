@@ -31,6 +31,7 @@ impl RecentMenu {
         for row in rows.into_iter().take(RECENT_MENU_ROWS) {
             self.row(ui, row, actions, icons);
         }
+        draw_clear_history(ui, state, actions);
     }
     fn controls(&mut self, ui: &Ui) {
         let ordering = if self.by_date {
@@ -63,28 +64,23 @@ impl RecentMenu {
         let measure = |text: &str| ui.calc_text_size(text)[0];
         let name = fit_recent_cell(&row.name, width - 54., measure);
         if document_button(ui, row, &name, width, icons) {
-            actions.push(GuiShellAction::OpenDocument(
-                oblikovati_api::wire::OpenDocumentArgs {
-                    full_document_name: row.path.clone(),
-                    ..Default::default()
-                },
-            ));
+            actions.push(open_recent_action(&row.path));
         }
-        ui.same_line_with_spacing(0., PIN_GUTTER);
-        let (label, glyph) = if row.pinned {
-            ("Unpin", IconGlyph::RecentPinned)
-        } else {
-            ("Pin", IconGlyph::RecentPin)
-        };
-        if icons.navigation_button(ui, label, glyph, [PIN_WIDTH, ROW_HEIGHT]) {
-            actions.push(GuiShellAction::Recent(crate::GuiRecentAction::SetPinned {
-                path: row.path.clone(),
-                pinned: !row.pinned,
-            }));
-        }
+        draw_pin_button(ui, row, actions, icons);
         if self.with_locations {
             ui.muted_text(fit_recent_cell(&row.location, width - 12., measure));
         }
+    }
+}
+
+/// A pinned file stays in the list, thus the button needs a file without a pin (#4405).
+fn draw_clear_history(ui: &Ui, state: &GuiCommandState, actions: &mut Vec<GuiShellAction>) {
+    let can_clear = state.recent_documents.iter().any(|row| !row.pinned);
+    ui.separator();
+    let _gray = ui.begin_disabled(!can_clear);
+    if ui.push_button("Clear History") {
+        let clear = crate::GuiRecentAction::ClearUnpinned;
+        actions.push(GuiShellAction::Recent(clear));
     }
 }
 
@@ -92,6 +88,33 @@ const RECENT_MENU_ROWS: usize = 8;
 const ROW_HEIGHT: f32 = 36.;
 const PIN_WIDTH: f32 = 26.;
 const PIN_GUTTER: f32 = 12.;
+
+fn open_recent_action(path: &str) -> GuiShellAction {
+    GuiShellAction::OpenDocument(oblikovati_api::wire::OpenDocumentArgs {
+        full_document_name: path.to_owned(),
+        ..Default::default()
+    })
+}
+
+fn draw_pin_button(
+    ui: &Ui,
+    row: &crate::GuiRecentDocument,
+    actions: &mut Vec<GuiShellAction>,
+    icons: &GuiRibbonIcons,
+) {
+    ui.same_line_with_spacing(0., PIN_GUTTER);
+    let (label, glyph) = if row.pinned {
+        ("Unpin", IconGlyph::RecentPinned)
+    } else {
+        ("Pin", IconGlyph::RecentPin)
+    };
+    if icons.navigation_button(ui, label, glyph, [PIN_WIDTH, ROW_HEIGHT]) {
+        actions.push(GuiShellAction::Recent(crate::GuiRecentAction::SetPinned {
+            path: row.path.clone(),
+            pinned: !row.pinned,
+        }));
+    }
+}
 
 fn document_button(
     ui: &Ui,
@@ -104,13 +127,10 @@ fn document_button(
     let _padding = ui.push_style_var(StyleVar::FramePadding([28., 4.]));
     let clicked =
         crate::widget_abi::button(ui, &format!("{name}###recent-open"), [width, ROW_HEIGHT]);
-    super::menu_art::paint_glyph(
-        ui,
-        icons,
-        crate::icons::document_glyph(row.kind),
-        ui.item_rect_min()[0] + 6.,
-        1.,
-    );
+    let role = crate::GuiAccessibleRole::Button;
+    crate::declarative::accessible_values::record_last_value(ui, role, name, &row.name, true);
+    let glyph = crate::icons::document_glyph(row.kind);
+    super::menu_art::paint_glyph(ui, icons, glyph, ui.item_rect_min()[0] + 6., 1.);
     if name != row.name && ui.is_item_hovered() {
         ui.tip_text(&row.name);
     }

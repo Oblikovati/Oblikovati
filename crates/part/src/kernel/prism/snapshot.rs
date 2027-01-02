@@ -75,11 +75,7 @@ fn copied_prism_entities(
     lineage: &[(PrismFaceRole, Shape)],
     subentities: &[Shape],
 ) -> Result<PrismCopy, EvaluationFailure> {
-    let mut copier = crate::kernel::checked_shape::copy_shape(shape, "prism copy")?;
-    let copied = copier
-        .shape()
-        .map_err(|error| Phase::Copy.native(Entity::Body, String::new(), error))?
-        .clone();
+    let (mut copier, copied) = copy_prism_root(shape)?;
     let faces = lineage
         .iter()
         .map(|(role, source)| Ok((*role, copied_role(&mut copier, *role, source)?)))
@@ -93,29 +89,36 @@ fn copied_prism_entities(
     let report = report::checked_report(&copied, &faces)?;
     Ok((copied, faces, subentities, report))
 }
+
+fn copy_prism_root(
+    shape: &Shape,
+) -> Result<
+    (
+        martensite_tktopalgo::brep_builder_api::BRepBuilderAPICopy,
+        Shape,
+    ),
+    EvaluationFailure,
+> {
+    let mut copier = crate::kernel::checked_shape::copy_shape(shape, "prism copy")?;
+    let copied = copier
+        .shape()
+        .map_err(|error| Phase::Copy.native(Entity::Body, String::new(), error))?
+        .clone();
+    Ok((copier, copied))
+}
+
 fn copied_subentity(
     copier: &mut martensite_tktopalgo::brep_builder_api::BRepBuilderAPICopy,
     index: usize,
     source: &Shape,
 ) -> Result<Shape, EvaluationFailure> {
-    let mapped = copier.modified(source).map_err(|cause| {
-        Phase::Copy.native(
-            Entity::Body,
-            format!("prism subentity {index} copy history"),
-            cause,
-        )
-    })?;
-    if mapped.len() != 1 {
-        return Err(Phase::Copy.refused(
-            Kind::IncompleteHistory,
-            Entity::Body,
-            format!(
-                "prism subentity {index} copied {} shapes: expected exactly one",
-                mapped.len()
-            ),
-        ));
-    }
-    Ok(mapped.first().expect("one copy").clone())
+    copy_unique_mapped(
+        copier,
+        source,
+        Entity::Body,
+        format!("prism subentity {index} copy history"),
+        |n| format!("prism subentity {index} copied {n} shapes: expected exactly one"),
+    )
 }
 
 fn copied_role(
@@ -123,22 +126,27 @@ fn copied_role(
     role: PrismFaceRole,
     source: &Shape,
 ) -> Result<Shape, EvaluationFailure> {
-    let mapped = copier.modified(source).map_err(|cause| {
-        Phase::Copy.native(
-            Entity::Face(role),
-            format!("prism {role:?}: expected copy history"),
-            cause,
-        )
-    })?;
+    copy_unique_mapped(
+        copier,
+        source,
+        Entity::Face(role),
+        format!("prism {role:?}: expected copy history"),
+        |n| format!("prism {role:?} copied {n} shapes: expected one preserved role"),
+    )
+}
+
+fn copy_unique_mapped(
+    copier: &mut martensite_tktopalgo::brep_builder_api::BRepBuilderAPICopy,
+    source: &Shape,
+    entity: Entity,
+    history_msg: String,
+    count_msg: impl FnOnce(usize) -> String,
+) -> Result<Shape, EvaluationFailure> {
+    let mapped = copier
+        .modified(source)
+        .map_err(|cause| Phase::Copy.native(entity.clone(), history_msg, cause))?;
     if mapped.len() != 1 {
-        return Err(Phase::Copy.refused(
-            Kind::IncompleteHistory,
-            Entity::Face(role),
-            format!(
-                "prism {role:?} copied {} shapes: expected one preserved role",
-                mapped.len()
-            ),
-        ));
+        return Err(Phase::Copy.refused(Kind::IncompleteHistory, entity, count_msg(mapped.len())));
     }
     Ok(mapped.first().expect("one copy").clone())
 }
@@ -193,71 +201,82 @@ pub(super) fn capture_certified_prism_with_subentities(
     ))
 }
 fn verify_subentities(shape: &Shape, subentities: &[Shape]) -> Result<(), EvaluationFailure> {
-    use martensite_tkbrep::{topexp, toptools::IndexedMapOfShape};
     use martensite_tkg3d::top_abs::ShapeEnum;
-    for entity in subentities {
-        let kind = entity.shape_type().map_err(|cause| {
-            Phase::Copy.native(Entity::Body, "copied prism subentity kind".into(), cause)
-        })?;
-        if !matches!(kind, ShapeEnum::Edge | ShapeEnum::Vertex) {
-            return Err(Phase::Copy.refused(
-                Kind::IncompleteHistory,
-                Entity::Body,
-                format!("copied prism subentity {kind:?}: expected edge or vertex"),
-            ));
-        }
+    let typed = subentities
+        .iter()
+        .map(subentity_kind)
+        .collect::<Result<Vec<_>, _>>()?;
+    verify_subentity_kind(shape, &typed, ShapeEnum::Edge)?;
+    verify_subentity_kind(shape, &typed, ShapeEnum::Vertex)
+}
+
+fn subentity_kind(
+    entity: &Shape,
+) -> Result<(&Shape, martensite_tkg3d::top_abs::ShapeEnum), EvaluationFailure> {
+    use martensite_tkg3d::top_abs::ShapeEnum;
+    let kind = entity
+        .shape_type()
+        .map_err(|c| Phase::Copy.native(Entity::Body, "copied prism subentity kind".into(), c))?;
+    if !matches!(kind, ShapeEnum::Edge | ShapeEnum::Vertex) {
+        let msg = format!("copied prism subentity {kind:?}: expected edge or vertex");
+        return Err(Phase::Copy.refused(Kind::IncompleteHistory, Entity::Body, msg));
     }
-    for kind in [ShapeEnum::Edge, ShapeEnum::Vertex] {
-        let mut census = IndexedMapOfShape::default();
-        topexp::map_shapes_of_type(shape, kind, &mut census).map_err(|cause| {
-            Phase::Copy.native(Entity::Body, "copied prism topology".into(), cause)
+    Ok((entity, kind))
+}
+
+fn verify_subentity_kind(
+    shape: &Shape,
+    typed: &[(&Shape, martensite_tkg3d::top_abs::ShapeEnum)],
+    kind: martensite_tkg3d::top_abs::ShapeEnum,
+) -> Result<(), EvaluationFailure> {
+    let census = map_subentity_census(shape, kind)?;
+    let matching: Vec<_> = typed
+        .iter()
+        .filter_map(|&(e, k)| (k == kind).then_some(e))
+        .collect();
+    if matching.len() != census.extent() {
+        return Err(subentity_count_mismatch(
+            kind,
+            matching.len(),
+            census.extent(),
+        ));
+    }
+    verify_unique_census_matches(&census, &matching, kind)
+}
+
+fn map_subentity_census(
+    shape: &Shape,
+    kind: martensite_tkg3d::top_abs::ShapeEnum,
+) -> Result<martensite_tkbrep::toptools::IndexedMapOfShape, EvaluationFailure> {
+    let mut census = martensite_tkbrep::toptools::IndexedMapOfShape::default();
+    martensite_tkbrep::topexp::map_shapes_of_type(shape, kind, &mut census)
+        .map_err(|c| Phase::Copy.native(Entity::Body, "copied prism topology".into(), c))?;
+    Ok(census)
+}
+
+fn subentity_count_mismatch(
+    kind: martensite_tkg3d::top_abs::ShapeEnum,
+    names: usize,
+    topology: usize,
+) -> EvaluationFailure {
+    let msg = format!(
+        "copied prism {kind:?} names={names}, topology={topology}: expected complete coverage"
+    );
+    Phase::Copy.refused(Kind::IncompleteHistory, Entity::Body, msg)
+}
+
+fn verify_unique_census_matches(
+    census: &martensite_tkbrep::toptools::IndexedMapOfShape,
+    matching: &[&Shape],
+    kind: martensite_tkg3d::top_abs::ShapeEnum,
+) -> Result<(), EvaluationFailure> {
+    for index in 1..=census.extent() {
+        let entity = census.find_key(index).map_err(|c| {
+            Phase::Copy.native(Entity::Body, "copied prism topology member".into(), c)
         })?;
-        let typed = subentities
-            .iter()
-            .map(|entity| {
-                entity
-                    .shape_type()
-                    .map(|actual| (entity, actual))
-                    .map_err(|cause| {
-                        Phase::Copy.native(
-                            Entity::Body,
-                            "copied prism subentity kind".into(),
-                            cause,
-                        )
-                    })
-            })
-            .collect::<Result<Vec<_>, _>>()?;
-        let matching: Vec<_> = typed
-            .into_iter()
-            .filter_map(|(entity, actual)| (actual == kind).then_some(entity))
-            .collect();
-        if matching.len() != census.extent() {
-            return Err(Phase::Copy.refused(
-                Kind::IncompleteHistory,
-                Entity::Body,
-                format!(
-                    "copied prism {kind:?} names={}, topology={}: expected complete coverage",
-                    matching.len(),
-                    census.extent()
-                ),
-            ));
-        }
-        for index in 1..=census.extent() {
-            let entity = census.find_key(index).map_err(|cause| {
-                Phase::Copy.native(Entity::Body, "copied prism topology member".into(), cause)
-            })?;
-            if matching
-                .iter()
-                .filter(|candidate| candidate.is_same(entity))
-                .count()
-                != 1
-            {
-                return Err(Phase::Copy.refused(
-                    Kind::IncompleteHistory,
-                    Entity::Body,
-                    format!("copied prism {kind:?} {index}: expected exactly one mapped source"),
-                ));
-            }
+        if matching.iter().filter(|c| c.is_same(entity)).count() != 1 {
+            let msg = format!("copied prism {kind:?} {index}: expected exactly one mapped source");
+            return Err(Phase::Copy.refused(Kind::IncompleteHistory, Entity::Body, msg));
         }
     }
     Ok(())
@@ -298,6 +317,7 @@ impl PrismProbeSnapshot {
         }
         Ok(nearest)
     }
+    /// Derive a display mesh presentation for this prism snapshot using `options`.
     pub fn presentation(&self, options: PrismMeshOptions) -> Result<PrismPresentation, String> {
         mesh::derive_presentation(self, options)
     }
@@ -323,40 +343,53 @@ fn ray_intersects_face_bounds(
     face: &Shape,
     line: &Line3,
 ) -> Result<bool, martensite_tkernel::standard::Failure> {
+    let Some((min, max)) = padded_face_aabb(face)? else {
+        return Ok(false);
+    };
+    let (l, d) = (line.location(), line.direction());
+    Ok(ray_hits_aabb(
+        [l.x(), l.y(), l.z()],
+        [d.x(), d.y(), d.z()],
+        min,
+        max,
+    ))
+}
+
+type FaceAabb = ([f64; 3], [f64; 3]);
+
+fn padded_face_aabb(
+    face: &Shape,
+) -> Result<Option<FaceAabb>, martensite_tkernel::standard::Failure> {
     use martensite_tkmath::bnd::BoundingBox3;
     use martensite_tktopalgo::brep_bnd_lib::BRepBndLib;
     let mut bounds = BoundingBox3::default();
     BRepBndLib::add_close(face, &mut bounds)?;
     if bounds.is_void() {
-        return Ok(false);
+        return Ok(None);
     }
-    let lim = bounds.limits();
-    let pad = (PICK_TOLERANCE * 100.0).max(1e-4);
+    let (lim, pad) = (bounds.limits(), (PICK_TOLERANCE * 100.0).max(1e-4));
     let min = [lim.x_min - pad, lim.y_min - pad, lim.z_min - pad];
     let max = [lim.x_max + pad, lim.y_max + pad, lim.z_max + pad];
-    let loc = line.location();
-    let dir = line.direction();
-    let origin = [loc.x(), loc.y(), loc.z()];
-    let d = [dir.x(), dir.y(), dir.z()];
-    let mut enter = 0.0_f64;
-    let mut exit = f64::MAX / 2.0;
-    for axis in 0..3 {
-        if d[axis].abs() <= crate::tolerances::MACHINE_GUARD_TOL {
-            if origin[axis] < min[axis] || origin[axis] > max[axis] {
-                return Ok(false);
+    Ok(Some((min, max)))
+}
+
+fn ray_hits_aabb(origin: [f64; 3], d: [f64; 3], min: [f64; 3], max: [f64; 3]) -> bool {
+    let (mut enter, mut exit) = (0.0_f64, f64::MAX / 2.0);
+    for i in 0..3 {
+        if d[i].abs() <= crate::tolerances::MACHINE_GUARD_TOL {
+            if origin[i] < min[i] || origin[i] > max[i] {
+                return false;
             }
             continue;
         }
-        let inv = 1.0 / d[axis];
-        let t0 = (min[axis] - origin[axis]) * inv;
-        let t1 = (max[axis] - origin[axis]) * inv;
+        let (t0, t1) = ((min[i] - origin[i]) / d[i], (max[i] - origin[i]) / d[i]);
         enter = enter.max(t0.min(t1));
         exit = exit.min(t0.max(t1));
         if enter > exit {
-            return Ok(false);
+            return false;
         }
     }
-    Ok(true)
+    true
 }
 impl PrismProbeSnapshot {
     /// Integrate this retained diagnostic solid; example: `snapshot.physical_properties()?` uses no display mesh.

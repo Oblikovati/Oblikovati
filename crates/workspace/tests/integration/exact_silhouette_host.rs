@@ -74,6 +74,33 @@ fn a_cylinder_from_the_side_gives_two_lines() {
     });
 }
 
+/// Before this link, the silhouette kept the shape of the model at the time of the command (#4405).
+#[test]
+fn the_silhouette_follows_the_model_and_tells_when_it_cannot() {
+    cylinder(|host| {
+        let made = outline(host, "xz", json!({"faceRef": "all"}));
+        let feature = call(host, METHOD_MODEL_TREE, json!({}))["features"][0]["id"].clone();
+        let longer = json!({"id": feature, "scalars": [{"index": 0, "value": "30 mm"}]});
+        call(host, METHOD_FEATURES_EDIT, longer);
+        let listed = call(host, METHOD_SKETCH_ENTITIES, json!({"sketchIndex": 1}));
+        let entities = listed["entities"].as_array().unwrap();
+        let of_line = |line: &&Value| made.iter().any(|old| old["id"] == line["id"]);
+        let lines: Vec<&Value> = entities.iter().filter(of_line).collect();
+        assert_eq!(lines.len(), 2, "the same lines: {listed}");
+        for line in lines {
+            let height = |end: usize| line["points"][end][1].as_f64().unwrap();
+            assert!(((height(0) - height(1)).abs() - 3.0).abs() < 1e-9, "{line}");
+        }
+        let is_healthy = || {
+            let all = call(host, METHOD_SKETCH_LIST, json!({}));
+            all["sketches"][1]["healthy"].clone()
+        };
+        assert_eq!(is_healthy(), true);
+        call(host, METHOD_FEATURES_DELETE, json!({"id": feature}));
+        assert_eq!(is_healthy(), false, "the body of the silhouette is gone");
+    });
+}
+
 #[test]
 fn the_proximity_point_selects_one_line_of_a_cylinder() {
     cylinder(|host| {

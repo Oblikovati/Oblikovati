@@ -78,13 +78,7 @@ impl Expression {
         if unit.is_empty() || !expression.references.is_empty() {
             return Ok(expression);
         }
-        let Ok(value) = expression.evaluate() else {
-            return Ok(expression);
-        };
-        if value.dimension != oblikovati_foundation::Dimension::Unitless {
-            return Ok(expression);
-        }
-        let Some(value) = value.value.is_finite().then_some(value.value) else {
+        let Some(value) = bare_unitless_value(&expression) else {
             return Ok(expression);
         };
         let mut converted = Self::parse(&format!("{value} {unit}"), units)?;
@@ -132,6 +126,14 @@ impl Expression {
             bindings,
         }
     }
+}
+
+fn bare_unitless_value(expression: &Expression) -> Option<f64> {
+    let value = expression.evaluate().ok()?;
+    if value.dimension != oblikovati_foundation::Dimension::Unitless {
+        return None;
+    }
+    value.value.is_finite().then_some(value.value)
 }
 
 #[cfg(test)]

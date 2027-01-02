@@ -107,3 +107,47 @@ fn modify_shows_the_last_position_that_the_joint_can_have() {
     let past_the_limit = give(turn, "30 deg");
     assert_eq!(past_the_limit, ["15.000 deg", "10.000 mm"]);
 }
+
+#[test]
+fn modify_reverts_annotation_when_typing_invalid_angle_past_valid_prefix() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_two_boxes();
+    center_joint(&mut rt);
+    choose_kind(&mut rt, GuiJointKind::Rotational);
+    change(&mut rt, |draft| {
+        (draft.joint.angular.start, draft.joint.angular.end) =
+            (Some("0 deg".into()), Some("-30 deg".into()));
+    });
+    rt.handle_shell_action(&GuiShellAction::Relationship(GuiRelationshipAction::Accept));
+    let id = GuiRelationshipId::Joint(1);
+    choose(
+        &mut rt,
+        GuiBrowserChoice::Relationship {
+            id,
+            choice: GuiRelationshipChoice::Modify,
+        },
+    );
+    let Some(oblikovati_gui::GuiMotionWindow::Modify(window)) =
+        rt.build_frame_commands().motion_window
+    else {
+        panic!("expected the Modify window");
+    };
+    let turn = window
+        .fields
+        .iter()
+        .position(|field| field.caption == "Angular")
+        .unwrap();
+    let mut give = |text: &str| {
+        rt.handle_shell_action(&GuiShellAction::Motion(GuiMotionAction::Field(
+            turn,
+            text.into(),
+        )));
+        values(&mut rt)
+    };
+    assert_eq!(give("-15 deg"), ["-15.000 deg"]);
+    assert_eq!(give(""), ["-15.000 deg"]);
+    assert_eq!(give("-"), ["-15.000 deg"]);
+    assert_eq!(give("-6"), ["-6.000 deg"]);
+    assert_eq!(give("-60"), ["-15.000 deg"]);
+    assert_eq!(give("-60 deg"), ["-15.000 deg"]);
+}

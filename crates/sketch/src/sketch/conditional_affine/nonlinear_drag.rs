@@ -394,7 +394,17 @@ fn map_active_preferences_and_bounds(
     raw_prefs: &[(usize, f64)],
     full_bounds: &[[f64; 2]],
 ) -> (Vec<(usize, f64)>, Vec<[f64; 2]>) {
-    let active_prefs = raw_prefs
+    (
+        map_active_preferences(prepared, raw_prefs),
+        map_active_bounds(prepared, full_bounds),
+    )
+}
+
+fn map_active_preferences(
+    prepared: &grounded::GroundedSketch,
+    raw_prefs: &[(usize, f64)],
+) -> Vec<(usize, f64)> {
+    raw_prefs
         .iter()
         .filter_map(
             |&(col, target)| match prepared.preference_slot(col, target) {
@@ -402,14 +412,19 @@ fn map_active_preferences_and_bounds(
                 _ => None,
             },
         )
-        .collect();
-    let active_bounds = prepared
+        .collect()
+}
+
+fn map_active_bounds(
+    prepared: &grounded::GroundedSketch,
+    full_bounds: &[[f64; 2]],
+) -> Vec<[f64; 2]> {
+    prepared
         .active_slots()
         .iter()
         .zip(full_bounds)
         .filter_map(|(slot, &bound)| slot.map(|_| bound))
-        .collect();
-    (active_prefs, active_bounds)
+        .collect()
 }
 
 fn solve_component_and_verify(

@@ -163,10 +163,7 @@ impl GuiSimplifyDraft {
             by_size: false,
             max_diagonal: String::new(),
             picks_parts: false,
-            details: RANGES.map(|max| GuiDetailFilter {
-                rule: GuiDetailRule::All,
-                max: max.into(),
-            }),
+            details: default_detail_filters(),
             name: name.into(),
             location: location.into(),
             fill_voids: true,
@@ -187,20 +184,7 @@ impl GuiSimplifyDraft {
     /// assert_eq!(draft.max_diagonal, "200 mm");
     /// ```
     pub fn apply(&mut self, preset: GuiSimplifyPreset) {
-        let (size, rule, envelope) = match preset {
-            GuiSimplifyPreset::NoPreset | GuiSimplifyPreset::Moderate => {
-                (None, GuiDetailRule::All, GuiEnvelopeScope::None)
-            }
-            GuiSimplifyPreset::Least => {
-                (Some("200 mm"), GuiDetailRule::Range, GuiEnvelopeScope::None)
-            }
-            GuiSimplifyPreset::Most => {
-                (Some("400 mm"), GuiDetailRule::All, GuiEnvelopeScope::Parts)
-            }
-            GuiSimplifyPreset::NoSimplification => {
-                (None, GuiDetailRule::None, GuiEnvelopeScope::None)
-            }
-        };
+        let (size, rule, envelope) = preset_defaults(preset);
         self.preset = preset;
         self.by_size = size.is_some();
         self.max_diagonal = size.unwrap_or("100 mm").into();
@@ -225,6 +209,26 @@ impl GuiSimplifyDraft {
     /// The preset with envelopes for all parts has no features to remove.
     pub(crate) fn removes_features(&self) -> bool {
         self.preset != GuiSimplifyPreset::Most
+    }
+}
+
+fn default_detail_filters() -> [GuiDetailFilter; 6] {
+    RANGES.map(|max| GuiDetailFilter {
+        rule: GuiDetailRule::All,
+        max: max.into(),
+    })
+}
+
+const fn preset_defaults(
+    preset: GuiSimplifyPreset,
+) -> (Option<&'static str>, GuiDetailRule, GuiEnvelopeScope) {
+    match preset {
+        GuiSimplifyPreset::NoPreset | GuiSimplifyPreset::Moderate => {
+            (None, GuiDetailRule::All, GuiEnvelopeScope::None)
+        }
+        GuiSimplifyPreset::Least => (Some("200 mm"), GuiDetailRule::Range, GuiEnvelopeScope::None),
+        GuiSimplifyPreset::Most => (Some("400 mm"), GuiDetailRule::All, GuiEnvelopeScope::Parts),
+        GuiSimplifyPreset::NoSimplification => (None, GuiDetailRule::None, GuiEnvelopeScope::None),
     }
 }
 

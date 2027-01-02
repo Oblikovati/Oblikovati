@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Import/restore validation and conflict checking for `Keymap` overlays.
-use super::{Keymap, KeymapContext, chord, validate_optional_chord};
+use super::{Keymap, KeymapAction, KeymapContext, chord, validate_optional_chord};
 use oblikovati_api::wire::KeymapExport;
 use std::collections::{BTreeMap, BTreeSet};
 
@@ -26,40 +26,18 @@ impl Keymap {
     /// Example: `keymap.restore_saved(&store.keymap())?`.
     pub fn restore_saved(&mut self, delta: &KeymapExport) -> Result<(), String> {
         let known = KeymapExport {
-            chords: delta.chords.as_ref().map(|entries| {
-                entries
-                    .iter()
-                    .filter(|(id, _)| self.has_action(id))
-                    .map(|(id, value)| (id.clone(), value.clone()))
-                    .collect()
-            }),
-            aliases: delta.aliases.as_ref().map(|entries| {
-                entries
-                    .iter()
-                    .filter(|(id, _)| self.has_action(id))
-                    .map(|(id, value)| (id.clone(), value.clone()))
-                    .collect()
-            }),
+            chords: filter_known(delta.chords.as_ref(), |id| self.has_action(id)),
+            aliases: filter_known(delta.aliases.as_ref(), |id| self.has_action(id)),
         };
         let mut candidate = Self::new(self.actions.clone())?;
         candidate.default_aliases = self.default_aliases;
         candidate.restore_known(&known)?;
-        for (id, value) in delta
-            .chords
-            .iter()
-            .flatten()
-            .filter(|(id, _)| !self.has_action(id))
-        {
-            candidate.chords.insert(id.clone(), value.clone());
-        }
-        for (id, value) in delta
-            .aliases
-            .iter()
-            .flatten()
-            .filter(|(id, _)| !self.has_action(id))
-        {
-            candidate.aliases.insert(id.clone(), value.clone());
-        }
+        retain_unknown(&mut candidate.chords, delta.chords.as_ref(), |id| {
+            self.has_action(id)
+        });
+        retain_unknown(&mut candidate.aliases, delta.aliases.as_ref(), |id| {
+            self.has_action(id)
+        });
         *self = candidate;
         Ok(())
     }
@@ -96,34 +74,75 @@ impl Keymap {
     }
 
     pub(super) fn check_conflicts(&self) -> Result<(), String> {
-        let mut seen: BTreeMap<(KeymapContext, String), &str> = BTreeMap::new();
+        let mut seen: BTreeMap<(Place, String), &str> = BTreeMap::new();
         for action in &self.actions {
             let chord = self.effective(action);
             if chord.is_empty() {
                 continue;
             }
             let norm = chord::comparison(chord);
-            let mut others = seen.iter();
-            let conflict = others.find(|((context, other), _)| {
-                *other == norm && contexts_overlap(*context, action.context)
-            });
-            if let Some((_, previous)) = conflict {
+            if let Some(previous) = find_conflict(&seen, place_of(action), &norm) {
                 return Err(format!(
                     "key chord {chord:?} of {:?}: expected no conflict with action {previous:?}",
                     action.id
                 ));
             }
-            seen.insert((action.context, norm), action.id.as_str());
+            seen.insert((place_of(action), norm), action.id.as_str());
         }
         Ok(())
     }
 }
 
-fn contexts_overlap(a: KeymapContext, b: KeymapContext) -> bool {
+fn filter_known(
+    entries: Option<&BTreeMap<String, String>>,
+    has_action: impl Fn(&str) -> bool,
+) -> Option<BTreeMap<String, String>> {
+    entries.map(|map| {
+        map.iter()
+            .filter(|(id, _)| has_action(id))
+            .map(|(id, value)| (id.clone(), value.clone()))
+            .collect()
+    })
+}
+
+fn retain_unknown(
+    target: &mut BTreeMap<String, String>,
+    entries: Option<&BTreeMap<String, String>>,
+    has_action: impl Fn(&str) -> bool,
+) {
+    for (id, value) in entries
+        .iter()
+        .copied()
+        .flatten()
+        .filter(|(id, _)| !has_action(id))
+    {
+        target.insert(id.clone(), value.clone());
+    }
+}
+
+/// Where a chord works, and whether the router drops it while a sketch is open.
+type Place = (KeymapContext, bool);
+
+fn place_of(action: &KeymapAction) -> Place {
+    (action.context, action.stops_in_sketch)
+}
+
+fn find_conflict<'a>(
+    seen: &BTreeMap<(Place, String), &'a str>,
+    context: Place,
+    norm: &str,
+) -> Option<&'a str> {
+    seen.iter()
+        .find(|((other_ctx, other), _)| *other == norm && contexts_overlap(*other_ctx, context))
+        .map(|(_, &previous)| previous)
+}
+
+fn contexts_overlap((a, a_stops): Place, (b, b_stops): Place) -> bool {
     if a == b || a == KeymapContext::Global || b == KeymapContext::Global {
         return true;
     }
     // A part can be active below each sketch, but a 2D and a 3D sketch are never open together.
     let is_sketch = |ctx| matches!(ctx, KeymapContext::Sketch2D | KeymapContext::Sketch3D);
-    (a == KeymapContext::Part && is_sketch(b)) || (b == KeymapContext::Part && is_sketch(a))
+    (a == KeymapContext::Part && !a_stops && is_sketch(b))
+        || (b == KeymapContext::Part && !b_stops && is_sketch(a))
 }

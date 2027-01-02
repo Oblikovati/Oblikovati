@@ -78,6 +78,23 @@ pub enum ResolvedBodyMotion {
         normal: [f64; 3],
     },
 }
+fn normalize_move_metadata(
+    metadata: Vec<MoveBodyOperationMeta>,
+    op_count: usize,
+) -> Result<Vec<MoveBodyOperationMeta>, String> {
+    if !metadata.is_empty() && metadata.len() != op_count {
+        return Err(format!(
+            "move body metadata length {}: expected 0 or {op_count}",
+            metadata.len()
+        ));
+    }
+    Ok(if metadata.iter().any(|e| !e.is_default()) {
+        metadata
+    } else {
+        Vec::new()
+    })
+}
+
 impl MoveBodyDefinition {
     /// Validate an ordered motion; example: `MoveBodyDefinition::new(body_key, operations)?`.
     pub fn new(body: Vec<u8>, operations: Vec<MoveBodyOperation>) -> Result<Self, String> {
@@ -93,26 +110,13 @@ impl MoveBodyDefinition {
         if operations.is_empty() {
             return Err("move body operations []: expected at least one rigid operation".into());
         }
-        for operation in &operations {
-            validate(*operation)?;
-        }
-        if !metadata.is_empty() && metadata.len() != operations.len() {
-            return Err(format!(
-                "move body metadata length {}: expected 0 or {}",
-                metadata.len(),
-                operations.len()
-            ));
-        }
-        let normalized_meta = if metadata.iter().any(|entry| !entry.is_default()) {
-            metadata
-        } else {
-            Vec::new()
-        };
+        operations.iter().try_for_each(|op| validate(*op))?;
+        let metadata = normalize_move_metadata(metadata, operations.len())?;
         Ok(Self {
             body,
             body_source,
             operations,
-            metadata: normalized_meta,
+            metadata,
         })
     }
     /// Restore a validated recipe; example: `MoveBodyDefinition::from_recipe(recipe)?`.

@@ -2,12 +2,15 @@
 //! The exact geometry that a reference of an assembly names on an evaluated part (#4380).
 
 use super::evaluated::{EvaluatedPart, eval_err};
-use crate::kernel::{ReferenceShape, body_queries::decode_hex_key};
+use crate::{
+    feature::{ucs_member::UcsMember, work_axis::WorkAxisLine},
+    kernel::{ReferenceShape, body_queries::decode_hex_key},
+};
 use oblikovati_foundation::{DatumFeatureId, DomainError};
 
 impl EvaluatedPart {
     /// Read the geometry of `entity`: the reference key of a face, an edge, or a vertex, or a work
-    /// feature such as `plane/4`, `axis/5`, or `point/6`.
+    /// feature such as `plane/4`, `axis/5`, `point/6`, or `ucs/7/xy`.
     ///
     /// # Example
     /// ```
@@ -38,27 +41,65 @@ impl EvaluatedPart {
         kind: &str,
         number: &str,
     ) -> Result<ReferenceShape, DomainError> {
-        let id = number
-            .parse()
-            .map(DatumFeatureId)
-            .map_err(|cause| not_found(entity, &cause.to_string()))?;
+        if kind == "ucs" {
+            return self.ucs_feature_shape(entity, number);
+        }
+        let id = parse_datum_id(entity, number)?;
         let found = match kind {
-            "plane" => self.datum_plane(id).map(|plane| {
-                let recipe = plane.recipe();
-                ReferenceShape::Plane {
-                    at: recipe.origin,
-                    normal: plane.normal(),
-                    across: recipe.x_axis,
-                }
-            }),
-            "axis" => self.datum_axis(id).map(|line| ReferenceShape::Line {
-                at: line.origin(),
-                along: line.direction(),
-            }),
+            "plane" => self.datum_plane(id).map(plane_reference_shape),
+            "axis" => self.datum_axis(id).map(axis_reference_shape),
             "point" => self.datum_point(id).map(|at| ReferenceShape::Point { at }),
             _ => return Err(not_found(entity, "unknown kind of work feature")),
         };
         found.map_err(|cause| not_found(entity, &cause.to_string()))
+    }
+
+    fn ucs_feature_shape(&self, entity: &str, rest: &str) -> Result<ReferenceShape, DomainError> {
+        let (number, part) = rest
+            .split_once('/')
+            .ok_or_else(|| not_found(entity, "expected ucs/<id>/<plane|axis|point>"))?;
+        let id = parse_datum_id(entity, number)?;
+        let ucs = self
+            .datum_ucs(id)
+            .map_err(|cause| not_found(entity, &cause.to_string()))?;
+        ucs_subentity_shape(ucs, part).map_err(|cause| not_found(entity, &cause))
+    }
+}
+
+fn ucs_subentity_shape(
+    ucs: crate::feature::ucs::ResolvedUcs,
+    part: &str,
+) -> Result<ReferenceShape, String> {
+    let member = UcsMember::parse(part).ok_or("unknown UCS sub-entity")?;
+    match member {
+        UcsMember::Plane(plane) => ucs.plane(plane).map(plane_reference_shape),
+        UcsMember::Axis(axis) => ucs.axis(axis).map(axis_reference_shape),
+        UcsMember::Center => Ok(ReferenceShape::Point {
+            at: ucs.center_point(),
+        }),
+    }
+}
+
+fn axis_reference_shape(line: WorkAxisLine) -> ReferenceShape {
+    ReferenceShape::Line {
+        at: line.origin(),
+        along: line.direction(),
+    }
+}
+
+fn parse_datum_id(entity: &str, number: &str) -> Result<DatumFeatureId, DomainError> {
+    number
+        .parse()
+        .map(DatumFeatureId)
+        .map_err(|cause| not_found(entity, &cause.to_string()))
+}
+
+fn plane_reference_shape(plane: crate::sketch::SketchPlane) -> ReferenceShape {
+    let recipe = plane.recipe();
+    ReferenceShape::Plane {
+        at: recipe.origin,
+        normal: plane.normal(),
+        across: recipe.x_axis,
     }
 }
 

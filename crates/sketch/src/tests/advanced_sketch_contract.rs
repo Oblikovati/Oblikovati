@@ -263,6 +263,7 @@ fn sketch_images_and_orientations_validate_and_mutate_on_document_sketches() {
 
     docs.add_image(sk_id, img.clone()).unwrap();
     assert_eq!(docs.get(sk_id).unwrap().images().len(), 1);
+    assert_eq!(docs.get(sk_id).unwrap().image_freedom(), 4);
     assert!(docs.get(sk_id).unwrap().image(SketchEntityId(50)).is_some());
     assert_eq!(docs.get(sk_id).unwrap().next_image_ordinal(), 2);
     docs.translate_image(sk_id, SketchEntityId(50), [2.0, -1.0])
@@ -275,4 +276,19 @@ fn sketch_images_and_orientations_validate_and_mutate_on_document_sketches() {
     .unwrap();
     docs.remove_image(sk_id, SketchEntityId(50)).unwrap();
     assert!(docs.get(sk_id).unwrap().images().is_empty());
+}
+
+#[test]
+fn the_edges_of_an_image_turn_about_its_anchor() {
+    let (id, place) = (SketchEntityId(1), [1.0, 2.0]);
+    let half_turn = std::f64::consts::PI;
+    let image = SketchImage::new(id, "a.png".into(), place, 3.0, 1.0, half_turn, 1.0);
+    let [(start, end), ..] = image.boundary_edges();
+    assert_eq!(start, place);
+    let wanted = [-2.0, 2.0];
+    let is_near = end
+        .iter()
+        .zip(wanted)
+        .all(|(at, to)| (at - to).abs() < 1e-12);
+    assert!(is_near, "expected {wanted:?}, got {end:?}");
 }

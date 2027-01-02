@@ -120,20 +120,15 @@ fn box_scalars(min: &[f64; 3], max: &[f64; 3]) -> Vec<FeatureScalar> {
 }
 
 fn handle_add_revolve(doc: &mut AssemblyDocument, json: &str) -> Result<String, DomainError> {
-    const METHOD: &str = METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE;
-    let args: AddAssemblyRevolveArgs = decode_json(METHOD, json)?;
-    let operation = validate_sketch_op(
-        METHOD,
-        &args.operation,
-        args.sketch_index,
-        args.profile_index,
-    )?;
-    let axis = normalize_vec3(args.axis, METHOD)?;
-    validate_revolve_angle(METHOD, args.angle)?;
+    const M: &str = METHOD_ASSEMBLY_FEATURES_ADD_REVOLVE;
+    let args: AddAssemblyRevolveArgs = decode_json(M, json)?;
+    let operation = validate_sketch_op(M, &args.operation, args.sketch_index, args.profile_index)?;
+    let axis = normalize_vec3(args.axis, M)?;
+    validate_revolve_angle(M, args.angle)?;
     let scalars = vec![make_scalar(0, "Angle", "deg", args.angle.to_degrees())];
     let op = StoredAssemblyFeatureOp::Revolve {
         operation,
-        sketch: sketch_of(doc, METHOD, args.sketch_index)?,
+        sketch: sketch_of(doc, M, args.sketch_index)?,
         profile_index: args.profile_index,
         origin: args.origin,
         axis,
@@ -300,13 +295,8 @@ fn push_feature(
         let id = st.next_feature_id;
         st.next_feature_id = id.saturating_add(1);
         let ordinal = st.features.iter().filter(|f| f.kind == spec.kind).count() + 1;
-        let info = build_feature_info(
-            id,
-            spec.kind,
-            format!("{}{ordinal}", spec.prefix),
-            spec.participants,
-            spec.scalars,
-        );
+        let name = format!("{}{ordinal}", spec.prefix);
+        let info = build_feature_info(id, spec.kind, name, spec.participants, spec.scalars);
         st.features.push(info.clone());
         st.feature_ops.insert(id, spec.op);
         info
@@ -419,7 +409,7 @@ pub(super) fn build_features_result(doc: &AssemblyDocument) -> AssemblyFeaturesR
 pub(super) fn build_eof_result(doc: &AssemblyDocument) -> EndOfFeaturesResult {
     let st = doc.wire_state();
     let len = st.features.len();
-    let pos = st.end_of_features.unwrap_or(len).min(len);
+    let pos = st.aux.end_of_features.unwrap_or(len).min(len);
     EndOfFeaturesResult {
         position: pos as i64,
         rolled_back: pos < len,

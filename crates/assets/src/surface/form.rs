@@ -81,10 +81,7 @@ impl Source<'_> {
     fn control(&self, field: &Field) -> SurfaceControl {
         let selected = || self.values.choice(field.id).unwrap_or_default().to_owned();
         match field.kind {
-            Kind::Choice(options, _) => SurfaceControl::Choice {
-                options: options.iter().map(|it| (*it).to_owned()).collect(),
-                selected: selected(),
-            },
+            Kind::Choice(options, _) => choice_control(options, selected()),
             Kind::Color(first) => {
                 SurfaceControl::Color(self.values.color(field.id).unwrap_or(first))
             }
@@ -117,6 +114,13 @@ impl Source<'_> {
             is_file: texture.is_some_and(|it| it.picture.is_some()),
             kinds: TEXTURES[1..].iter().map(|it| it.name.to_owned()).collect(),
         }
+    }
+}
+
+fn choice_control(options: &[&str], selected: String) -> SurfaceControl {
+    SurfaceControl::Choice {
+        options: options.iter().map(|it| (*it).to_owned()).collect(),
+        selected,
     }
 }
 

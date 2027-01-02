@@ -53,27 +53,41 @@ fn build_edge(def: &BrepEdgeModel, verts: &[Vertex]) -> Result<Edge, String> {
         return build_nurbs_edge(payload.ok_or("expected a bspline curve or vertices")?);
     }
     let bounded = bounded_curve(&def.curve)?;
-    let ends = [def.start_vertex, def.end_vertex].map(|index| &verts[index as usize]);
-    let mut edge = Edge::default();
-    let failed = |cause: martensite_tkernel::standard::Failure| cause.to_string();
+    let ends = [def.start_vertex, def.end_vertex].map(|i| &verts[i as usize]);
+    assemble_bounded_edge(&bounded, ends)
+}
+
+fn assemble_bounded_edge(bounded: &BoundedCurve, ends: [&Vertex; 2]) -> Result<Edge, String> {
+    let failed = |c: martensite_tkernel::standard::Failure| c.to_string();
     let builder = BRepBuilder::default();
+    let mut edge = Edge::default();
     builder
         .make_edge_with_curve(&mut edge, &bounded.curve, CONFUSION_TOL)
         .map_err(failed)?;
-    let bounds = [
-        (bounded.first, Orientation::Forward),
-        (bounded.last, Orientation::Reversed),
-    ];
-    for (vertex, (parameter, orientation)) in ends.into_iter().zip(bounds) {
-        cover_curve_end(&builder, vertex, &bounded.curve, parameter)?;
-        builder
-            .add(&mut edge, &vertex.oriented(orientation))
-            .map_err(failed)?;
-    }
+    attach_edge_ends(&builder, &mut edge, bounded, ends)?;
     builder
         .range(&edge, bounded.first, bounded.last, false)
         .map_err(failed)?;
     Ok(edge)
+}
+
+fn attach_edge_ends(
+    builder: &BRepBuilder,
+    edge: &mut Edge,
+    bounded: &BoundedCurve,
+    ends: [&Vertex; 2],
+) -> Result<(), String> {
+    let bounds = [
+        (bounded.first, Orientation::Forward),
+        (bounded.last, Orientation::Reversed),
+    ];
+    for (vertex, (param, orient)) in ends.into_iter().zip(bounds) {
+        cover_curve_end(builder, vertex, &bounded.curve, param)?;
+        builder
+            .add(edge, &vertex.oriented(orient))
+            .map_err(|c| c.to_string())?;
+    }
+    Ok(())
 }
 
 /// Raise the vertex tolerance to the measured gap, or refuse a gap that is not a tolerance.

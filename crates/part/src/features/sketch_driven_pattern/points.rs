@@ -49,30 +49,40 @@ fn list<T: serde::de::DeserializeOwned>(v: &Value, key: &str) -> Result<Vec<T>, 
     Ok(items.unwrap_or_default())
 }
 
-fn in_sketch(
-    doc: &PartDocument,
-    sketch: DocumentSketchId,
+fn resolve_sketch_points(
+    geometry: &Sketch2D,
     entities: &[u64],
-) -> Result<SketchPoints, DomainError> {
-    let placed = doc.sketches().get(sketch);
-    let placed = placed.map_err(|cause| wire_err("patternSketchDriven sketchIndex", cause))?;
-    let geometry = placed.geometry();
+) -> Result<Vec<SketchEntityId>, DomainError> {
     let ids = entities.iter().copied().map(SketchEntityId);
     if let Some(wrong) = ids.clone().find(|id| geometry.point(*id).is_err()) {
         let subject = format!("patternSketchDriven pointEntities item {}", wrong.0);
         return Err(wire_err(subject, "a point of the sketch"));
     }
-    let points: Vec<_> = match entities.is_empty() {
-        true => single_points(geometry),
-        false => ids.collect(),
-    };
-    match points.is_empty() {
-        true => Err(wire_err(
-            format!("patternSketchDriven sketch {}", sketch.0),
+    Ok(if entities.is_empty() {
+        single_points(geometry)
+    } else {
+        ids.collect()
+    })
+}
+
+fn in_sketch(
+    doc: &PartDocument,
+    sketch: DocumentSketchId,
+    entities: &[u64],
+) -> Result<SketchPoints, DomainError> {
+    let placed = doc
+        .sketches()
+        .get(sketch)
+        .map_err(|cause| wire_err("patternSketchDriven sketchIndex", cause))?;
+    let points = resolve_sketch_points(placed.geometry(), entities)?;
+    if points.is_empty() {
+        let subj = format!("patternSketchDriven sketch {}", sketch.0);
+        return Err(wire_err(
+            subj,
             "a sketch with at least one point that is not a part of a curve",
-        )),
-        false => Ok((sketch, points)),
+        ));
     }
+    Ok((sketch, points))
 }
 
 /// The points that the user drew as points: no curve uses them.
@@ -100,28 +110,50 @@ fn at_positions(
     only: Option<DocumentSketchId>,
     positions: &[[f64; 3]],
 ) -> Result<SketchPoints, DomainError> {
+    let mut found = matching_sketches(doc, part, only, positions);
+    if found.len() == 1 {
+        return Ok(found.remove(0));
+    }
+    let msg = format!(
+        "points of exactly one sketch, got {} sketches; use sketchIndex",
+        found.len()
+    );
+    Err(wire_err(
+        format!("patternSketchDriven points {positions:?}"),
+        msg,
+    ))
+}
+
+fn matching_sketches(
+    doc: &PartDocument,
+    part: &EvaluatedPart,
+    only: Option<DocumentSketchId>,
+    positions: &[[f64; 3]],
+) -> Vec<SketchPoints> {
     let snapshot = doc.to_eval_snapshot();
     let datums = part.evaluation().datum_evaluation();
-    let sketches = doc.sketches().sketches().iter();
-    let sketches = sketches.filter(|placed| only.is_none_or(|only| only == placed.id()));
-    let found = sketches.filter_map(|placed| {
-        let id = placed.id();
-        // A sketch that has no plane now has no positions in space.
-        let plane = snapshot
-            .resolve_sketch_plane_with_datums(id, &datums)
-            .ok()?;
-        let points = positions.iter();
-        let points = points.map(|at| point_at(placed.geometry(), plane, *at));
-        Some((id, points.collect::<Option<Vec<_>>>()?))
-    });
-    let mut found: Vec<SketchPoints> = found.collect();
-    match found.len() {
-        1 => Ok(found.remove(0)),
-        count => Err(wire_err(
-            format!("patternSketchDriven points {positions:?}"),
-            format!("points of exactly one sketch, got {count} sketches; use sketchIndex"),
-        )),
-    }
+    doc.sketches()
+        .sketches()
+        .iter()
+        .filter(|p| only.is_none_or(|only| only == p.id()))
+        .filter_map(|p| match_sketch_positions(p, &snapshot, &datums, positions))
+        .collect()
+}
+
+fn match_sketch_positions(
+    placed: &oblikovati_sketch::PlacedSketch,
+    snapshot: &crate::history::DocumentSnapshot,
+    datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
+    positions: &[[f64; 3]],
+) -> Option<SketchPoints> {
+    let id = placed.id();
+    // A sketch that has no plane now has no positions in space.
+    let plane = snapshot.resolve_sketch_plane_with_datums(id, datums).ok()?;
+    let points: Option<Vec<_>> = positions
+        .iter()
+        .map(|at| point_at(placed.geometry(), plane, *at))
+        .collect();
+    Some((id, points?))
 }
 
 fn point_at(sketch: &Sketch2D, plane: SketchPlane, at: [f64; 3]) -> Option<SketchEntityId> {

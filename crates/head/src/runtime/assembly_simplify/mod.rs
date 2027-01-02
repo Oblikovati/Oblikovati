@@ -143,14 +143,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn open_simplify(&mut self, assembly: DocumentId, file: PathBuf) -> Result<(), String> {
         let parts = self.simplify_sources(assembly)?;
-        let stem = file.file_stem().unwrap_or_default().to_string_lossy();
-        let folder = file.parent().unwrap_or(Path::new("")).to_string_lossy();
-        let mut draft = GuiSimplifyDraft::new(&format!("{stem}_Simplified"), &folder);
-        draft.sections = self
-            .frame
-            .simplify_memory
-            .sections
-            .unwrap_or(draft.sections);
+        let draft = initial_simplify_draft(&file, self.frame.simplify_memory.sections);
         let items = self.simplify_items(assembly, &parts, false)?;
         self.frame.simplify = Some(SimplifyWindow {
             assembly,
@@ -186,24 +179,32 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(mut window) = self.frame.simplify.take() else {
             return Ok(());
         };
-        let is_top = |draft: &GuiSimplifyDraft| draft.envelope == GuiEnvelopeScope::Top;
-        let has_new_items = is_top(draft) != is_top(&window.draft);
+        let is_top = draft.envelope == GuiEnvelopeScope::Top;
+        let has_new_items = is_top != (window.draft.envelope == GuiEnvelopeScope::Top);
         if has_new_items || draft.preset != window.draft.preset {
             window.picked.clear();
         }
         if draft.picks_parts != window.draft.picks_parts {
             self.status_message = PROMPT.into();
         }
-        let items = match has_new_items {
-            true => self.simplify_items(window.assembly, &window.parts, is_top(draft)),
-            false => Ok(std::mem::take(&mut window.items)),
-        };
+        let items = self.next_simplify_items(&mut window, is_top, has_new_items);
         window.draft = draft.clone();
-        let items = items.map(|items| window.items = items);
         self.frame.simplify = Some(window);
         items?;
         self.frame.simplify_memory.sections = Some(draft.sections);
         self.solve_simplify()
+    }
+
+    fn next_simplify_items(
+        &mut self,
+        window: &mut SimplifyWindow,
+        is_top: bool,
+        has_new_items: bool,
+    ) -> Result<(), String> {
+        if has_new_items {
+            window.items = self.simplify_items(window.assembly, &window.parts, is_top)?;
+        }
+        Ok(())
     }
 
     /// Bring the refusal, the envelopes, and the view up to date with the inputs.
@@ -230,30 +231,41 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn simplify_limits(&self, window: &SimplifyWindow) -> Result<Limits, String> {
         let draft = &window.draft;
-        let size = |field: &str, text: &str| {
-            // The value is in centimeters.
-            let value = self
-                .workspace
-                .assembly_quantity(window.assembly, text, "mm");
-            let value = value.map_err(|cause| format!("{field}: {cause}"))?;
-            match value > 0.0 {
-                true => Ok(value),
-                false => Err(format!(
-                    "{field} {text:?}: expected a size of more than zero"
-                )),
-            }
-        };
         let mut limits = Limits::default();
         if draft.by_size {
-            limits.max_diagonal = Some(size("Max. Diagonal", &draft.max_diagonal)?);
+            limits.max_diagonal = Some(self.positive_simplify_size(
+                window.assembly,
+                "Max. Diagonal",
+                &draft.max_diagonal,
+            )?);
         }
         for (index, (filter, (_, field))) in draft.details.iter().zip(SIMPLIFY_DETAILS).enumerate()
         {
             if filter.rule == GuiDetailRule::Range {
-                limits.details[index] = Some(size(field, &filter.max)?);
+                limits.details[index] =
+                    Some(self.positive_simplify_size(window.assembly, field, &filter.max)?);
             }
         }
         Ok(limits)
+    }
+
+    fn positive_simplify_size(
+        &self,
+        assembly: DocumentId,
+        field: &str,
+        text: &str,
+    ) -> Result<f64, String> {
+        let value = self
+            .workspace
+            .assembly_quantity(assembly, text, "mm")
+            .map_err(|cause| format!("{field}: {cause}"))?;
+        if value > 0.0 {
+            Ok(value)
+        } else {
+            Err(format!(
+                "{field} {text:?}: expected a size of more than zero"
+            ))
+        }
     }
 
     fn veil_in_view(
@@ -306,4 +318,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             self.draw_envelopes(window, commands);
         }
     }
+}
+
+fn initial_simplify_draft(file: &Path, saved_sections: Option<[bool; 6]>) -> GuiSimplifyDraft {
+    let stem = file.file_stem().unwrap_or_default().to_string_lossy();
+    let folder = file.parent().unwrap_or(Path::new("")).to_string_lossy();
+    let mut draft = GuiSimplifyDraft::new(&format!("{stem}_Simplified"), &folder);
+    draft.sections = saved_sections.unwrap_or(draft.sections);
+    draft
 }

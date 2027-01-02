@@ -48,6 +48,25 @@ fn the_display_mode_selects_the_faces_and_the_edges() {
     }
 }
 
+#[test]
+fn a_command_of_the_view_selects_the_display_mode() {
+    use {ViewportEdges as Edges, ViewportFaces as Faces};
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime();
+    for (command, faces, edges) in [
+        ("View.Wireframe", Faces::Hidden, Edges::Visible),
+        ("View.Shaded", Faces::Lit, Edges::Hidden),
+        ("View.Monochrome", Faces::Gray, Edges::Visible),
+        ("View.ShadedWithEdges", Faces::Lit, Edges::Visible),
+    ] {
+        rt.start_command(command).unwrap();
+        let look = rt.view_look();
+        assert_eq!((look.faces, look.edges), (faces, edges), "{command}");
+    }
+    let refused = rt.start_command("View.Watercolor").unwrap_err();
+    assert!(refused.contains("View.Watercolor"), "{refused}");
+}
+
 /// The first light of the API must be the light that the view had before it knew the API.
 #[test]
 fn the_default_style_is_the_light_of_a_new_view() {

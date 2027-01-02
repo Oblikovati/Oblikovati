@@ -7,6 +7,7 @@ mod scalar_ownership;
 mod scalar_parameters;
 pub use scalar_ownership::{FeatureScalarBinding, FeatureScalarOwnershipError};
 pub mod bend_part;
+pub(crate) mod body_placement;
 pub mod boundary_patch;
 pub mod chamfer;
 pub mod chamfer_options;
@@ -63,12 +64,14 @@ pub mod thicken_offset;
 pub mod thin_feature;
 pub mod thread;
 pub mod ucs;
+pub mod ucs_member;
 pub mod unwrap;
 mod validation;
 pub mod work_axis;
 pub mod work_geometry;
 pub mod work_plane;
 pub mod work_point;
+pub mod zero_transforms;
 
 use crate::dependency::DependencyGraph;
 pub use error::FeatureSequenceError;
@@ -126,16 +129,11 @@ impl<Definition> Default for FeatureSequence<Definition> {
 
 impl<Definition> AuthoredFeature<Definition> {
     /// Construct an owned authored entry; example: `AuthoredFeature::new(FeatureId(1), "Plane", plane, reads)`.
-    pub fn new(
-        id: FeatureId,
-        name: &str,
-        definition: Definition,
-        reads: FeatureReadFootprint,
-    ) -> Self {
+    pub fn new(id: FeatureId, name: &str, def: Definition, reads: FeatureReadFootprint) -> Self {
         Self {
             id,
             name: name.into(),
-            definition,
+            definition: def,
             suppressed: false,
             construction_datum: false,
             datum_visible: true,
@@ -204,6 +202,7 @@ impl<Definition> FeatureSequence<Definition> {
 }
 
 impl<Definition: Clone> FeatureSequence<Definition> {
+    /// Return a copy of the sequence with each feature's suppression resolved by `resolve`.
     pub fn with_effective_suppression(&self, resolve: impl Fn(FeatureId, bool) -> bool) -> Self {
         if self
             .features

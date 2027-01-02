@@ -59,6 +59,7 @@ fn add_xy_patch(host: &dyn Caller, x0: f64, z0: f64) -> (u64, String) {
         &NetworkSurface {
             u_curves: Some(vec![row(0.0), row(8.0)]),
             v_curves: None,
+            ..Default::default()
         },
     );
     let key = call(host, METHOD_BODY_LIST, json!({}))["bodies"]
@@ -79,6 +80,7 @@ fn add_xz_patch(host: &dyn Caller) -> (u64, String) {
         &NetworkSurface {
             u_curves: Some(vec![row(0.0), row(8.0)]),
             v_curves: None,
+            ..Default::default()
         },
     );
     let key = call(host, METHOD_BODY_LIST, json!({}))["bodies"]
@@ -134,6 +136,7 @@ fn surfacing_f05_fillet_bridge_flange_undo_and_opd_roundtrip() {
         &BridgeSurface {
             continuity_a: "g2".into(),
             continuity_b: "g2".into(),
+            ..Default::default()
         },
     );
     assert!(bridge["health"].as_str().unwrap_or_default().is_empty());

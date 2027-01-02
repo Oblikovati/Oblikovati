@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The palette copies the sketch tokens of the theme and nothing else.
 use super::*;
+use oblikovati_api::types::{TOKEN_DIMENSION_DRIVEN, TOKEN_DIMENSION_DRIVING, TOKEN_PLANE_HOVER};
 use std::collections::BTreeMap;
 
 #[test]
@@ -86,4 +87,43 @@ fn palettes_copy_exact_tokens_and_ignore_unrelated_chrome_edits() {
     );
     let dark = SketchOverlayPalette::dark_default();
     assert!(dark.curvature.g > dark.curvature.r.max(dark.curvature.b) + 0.15);
+}
+
+fn largest_difference(one: &Rgba, other: &Rgba) -> f32 {
+    let channels = [one.r - other.r, one.g - other.g, one.b - other.b];
+    channels.into_iter().map(f32::abs).fold(0.0, f32::max)
+}
+
+#[test]
+fn a_projected_curve_is_yellow_and_different_from_each_other_color_on_a_dark_theme() {
+    const VISIBLE: f32 = 0.25;
+    let library = crate::ThemeLibrary::new(Vec::new(), "").expect("the built-in themes");
+    let is_dark =
+        |theme: &&crate::ThemeDefinition| !is_light_background(&theme.color(&TOKEN_VIEWPORT_BG));
+    let dark: Vec<_> = library.themes().iter().filter(is_dark).collect();
+    assert!(
+        dark.len() >= 2,
+        "expected the dark and the high-contrast theme"
+    );
+    for theme in dark {
+        let palette = SketchOverlayPalette::from_tokens(|token| theme.color(token));
+        let yellow = &palette.projected;
+        assert_eq!([yellow.r, yellow.g, yellow.b], [1.0, 1.0, 0.0]);
+        let others = [
+            ("geometry", palette.geometry.clone()),
+            ("fully constrained", palette.fully_constrained.clone()),
+            ("over-constrained", palette.over_constrained.clone()),
+            ("construction", palette.construction.clone()),
+            ("preview", palette.preview.clone()),
+            ("selected", palette.selected.clone()),
+            ("candidate", palette.candidate.clone()),
+            ("driven dimension", theme.color(&TOKEN_DIMENSION_DRIVEN)),
+            ("driving dimension", theme.color(&TOKEN_DIMENSION_DRIVING)),
+            ("plane under the pointer", theme.color(&TOKEN_PLANE_HOVER)),
+        ];
+        for (name, other) in others {
+            let difference = largest_difference(yellow, &other);
+            assert!(difference >= VISIBLE, "{} {name}: {other:?}", theme.name());
+        }
+    }
 }

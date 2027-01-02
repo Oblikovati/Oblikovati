@@ -19,25 +19,33 @@ impl Sketch2D {
         if self
             .pattern_radius_links
             .iter()
-            .any(|existing| existing.member == link.member)
+            .any(|l| l.member == link.member)
         {
             return Err(link.invalid("a member without an existing radius link"));
         }
+        self.require_acyclic_radius_link(link)?;
+        self.pattern_radius_links.push(link);
+        Ok(())
+    }
+
+    fn require_acyclic_radius_link(
+        &self,
+        link: SketchPatternRadiusLink,
+    ) -> Result<(), SketchError> {
         let mut ancestor = link.source;
-        loop {
+        while let Some(existing) = self
+            .pattern_radius_links
+            .iter()
+            .find(|existing| existing.member == ancestor)
+        {
             if ancestor == link.member {
                 return Err(link.invalid("an acyclic circle dependency"));
             }
-            match self
-                .pattern_radius_links
-                .iter()
-                .find(|existing| existing.member == ancestor)
-            {
-                Some(existing) => ancestor = existing.source,
-                None => break,
-            }
+            ancestor = existing.source;
         }
-        self.pattern_radius_links.push(link);
+        if ancestor == link.member {
+            return Err(link.invalid("an acyclic circle dependency"));
+        }
         Ok(())
     }
     /// Inspect structural circle-radius links; example: `sketch.pattern_radius_links()`.

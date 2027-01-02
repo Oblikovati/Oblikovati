@@ -16,7 +16,7 @@ FEATURE_SUFFIXES = frozenset({".feature", ".md", ".svg", ".json", ".opd"})
 # Scenarios also read meshes, workbooks, pictures, line types, and settings. An earlier list had only
 # native parts, thus these inputs were missing in the snapshot (#4402).
 FIXTURE_SUFFIXES = frozenset({".opd", ".oad", ".odd", ".ord", ".opj", ".json", ".md", ".stl", ".stp", ".xyz", ".obj",
-                              ".xlsx", ".csv", ".bmp", ".png", ".lin", ".xml", ".yaml", ".py"})
+                              ".dxf", ".xlsx", ".csv", ".bmp", ".png", ".lin", ".xml", ".yaml", ".py"})
 
 
 def is_feature_input(path: Path) -> bool:

@@ -35,57 +35,134 @@ pub(crate) fn wire_add(
     let target = body_operation_target(doc, eval, v, "coil")?;
     let profile = profile_args(doc, v, None)?;
     if profile.thin.is_some() {
-        return Err(wire_err(
-            "coil thin wall",
-            "a closed profile without a thin wall",
-        ));
+        return Err(wire_err("coil thin wall", "closed profile without thin"));
     }
-    let method = coil_method(&args)?;
-    let recipe = SketchCoilRecipe {
-        version: 1,
-        sketch: profile.sketch,
-        selection: profile.selection,
+    let recipe = build_coil_recipe(doc, v, &args, profile, target)?;
+    let def = SketchCoilDefinition::from_recipe(&recipe).map_err(|c| wire_err("coil", c))?;
+    Ok((
+        json_name(v, "Coil"),
+        PartFeatureDefinition::SketchCoil(Box::new(def)),
+    ))
+}
+
+struct CoilGeom {
+    axis: CoilAxisSource,
+    axis_reversed: bool,
+    method: CoilMethod,
+    taper: crate::feature::work_geometry::DatumAngle,
+    handedness: crate::feature::sketch_coil::CoilHandedness,
+}
+
+fn parse_coil_geom(doc: &PartDocument, v: &Value, args: &Coil) -> Result<CoilGeom, DomainError> {
+    Ok(CoilGeom {
         axis: coil_axis(&args.axis_ref)?,
         axis_reversed: is_axis_reversed(v)?,
-        method,
-        pitch: positive_length(doc, v, "pitch")?,
-        revolutions: positive_turns(doc, &args.revolutions)?,
-        height: positive_length(doc, v, "height")?,
+        method: coil_method(args)?,
         taper: tilt_angle(doc, v, "taper", "coil")?,
         handedness: handedness(&args.handedness)?,
-        start_end: end_treatment(doc, v, ["startFlatAngle", "startTransitionAngle"])?,
-        end_end: end_treatment(doc, v, ["endFlatAngle", "endTransitionAngle"])?,
-        boolean_target: target.map(|(operation, key)| RevolveBooleanRecipe { operation, key }),
-    };
-    let def =
-        SketchCoilDefinition::from_recipe(&recipe).map_err(|cause| wire_err("coil", cause))?;
-    let def = PartFeatureDefinition::SketchCoil(Box::new(def));
-    Ok((json_name(v, "Coil"), def))
+    })
+}
+
+type CoilTarget = Option<(crate::feature::sketch_prism::PrismBoolean, Vec<u8>)>;
+
+fn build_coil_recipe(
+    doc: &PartDocument,
+    v: &Value,
+    args: &Coil,
+    profile: crate::features::feature_args::ProfileArgs,
+    target: CoilTarget,
+) -> Result<SketchCoilRecipe, DomainError> {
+    let (start_end, end_end) = coil_ends(doc, v)?;
+    let sizing = coil_sizing(doc, v, args)?;
+    let g = parse_coil_geom(doc, v, args)?;
+    let mut recipe = assemble_coil_recipe((profile, g, sizing));
+    recipe.start_end = start_end;
+    recipe.end_end = end_end;
+    recipe.boolean_target = target.map(|(operation, key)| RevolveBooleanRecipe { operation, key });
+    Ok(recipe)
+}
+
+type CoilParts = (
+    crate::features::feature_args::ProfileArgs,
+    CoilGeom,
+    CoilSizing,
+);
+
+fn assemble_coil_recipe((p, g, (pitch, revolutions, height)): CoilParts) -> SketchCoilRecipe {
+    SketchCoilRecipe {
+        version: 1,
+        sketch: p.sketch,
+        selection: p.selection,
+        axis: g.axis,
+        axis_reversed: g.axis_reversed,
+        method: g.method,
+        pitch,
+        revolutions,
+        height,
+        taper: g.taper,
+        handedness: g.handedness,
+        start_end: None,
+        end_end: None,
+        boolean_target: None,
+    }
+}
+
+type CoilSizing = (Option<DatumLength>, Option<f64>, Option<DatumLength>);
+
+fn coil_sizing(doc: &PartDocument, v: &Value, args: &Coil) -> Result<CoilSizing, DomainError> {
+    Ok((
+        positive_length(doc, v, "pitch")?,
+        positive_turns(doc, &args.revolutions)?,
+        positive_length(doc, v, "height")?,
+    ))
+}
+
+fn coil_ends(
+    doc: &PartDocument,
+    v: &Value,
+) -> Result<(Option<CoilEndTreatment>, Option<CoilEndTreatment>), DomainError> {
+    let start = end_treatment(doc, v, ["startFlatAngle", "startTransitionAngle"])?;
+    let end = end_treatment(doc, v, ["endFlatAngle", "endTransitionAngle"])?;
+    Ok((start, end))
 }
 
 /// Two of pitch, revolutions, and height set the helix; a spiral has no height.
 fn coil_method(args: &Coil) -> Result<CoilMethod, DomainError> {
-    let given = [&args.pitch, &args.revolutions, &args.height].map(|text| !text.trim().is_empty());
-    match (args.type_.trim().to_ascii_lowercase().as_str(), given) {
-        ("spiral", _) if !args.taper.trim().is_empty() => Err(wire_err(
+    let given = [&args.pitch, &args.revolutions, &args.height].map(|t| !t.trim().is_empty());
+    match args.type_.trim().to_ascii_lowercase().as_str() {
+        "spiral" => spiral_method(args, given),
+        "" | "helical" => helical_method(given),
+        other => Err(wire_err(
+            format!("coil type {other:?}"),
+            "helical or spiral",
+        )),
+    }
+}
+
+fn spiral_method(args: &Coil, given: [bool; 3]) -> Result<CoilMethod, DomainError> {
+    if !args.taper.trim().is_empty() {
+        return Err(wire_err(
             format!("coil taper {:?}", args.taper),
             "no taper for a flat spiral",
-        )),
-        ("spiral", [true, true, false]) => Ok(CoilMethod::Spiral),
-        ("spiral", _) => Err(wire_err(
+        ));
+    }
+    match given {
+        [true, true, false] => Ok(CoilMethod::Spiral),
+        _ => Err(wire_err(
             "coil spiral",
             "pitch and revolutions, without a height",
         )),
-        ("" | "helical", [true, true, false]) => Ok(CoilMethod::PitchAndRevolution),
-        ("" | "helical", [false, true, true]) => Ok(CoilMethod::RevolutionAndHeight),
-        ("" | "helical", [true, false, true]) => Ok(CoilMethod::PitchAndHeight),
-        ("" | "helical", _) => Err(wire_err(
+    }
+}
+
+fn helical_method(given: [bool; 3]) -> Result<CoilMethod, DomainError> {
+    match given {
+        [true, true, false] => Ok(CoilMethod::PitchAndRevolution),
+        [false, true, true] => Ok(CoilMethod::RevolutionAndHeight),
+        [true, false, true] => Ok(CoilMethod::PitchAndHeight),
+        _ => Err(wire_err(
             "coil",
             "exactly two of pitch, revolutions, and height",
-        )),
-        (other, _) => Err(wire_err(
-            format!("coil type {other:?}"),
-            "helical or spiral",
         )),
     }
 }
@@ -129,24 +206,19 @@ fn positive_length(
     v: &Value,
     key: &str,
 ) -> Result<Option<DatumLength>, DomainError> {
-    let given = v
-        .get(key)
-        .and_then(Value::as_str)
-        .unwrap_or_default()
-        .trim();
+    let given = v[key].as_str().unwrap_or_default().trim();
     if given.is_empty() {
         return Ok(None);
     }
     let length = json_datum_length(doc, v, key, 0.0)?;
-    let value = length.resolve(doc.parameters());
-    let value = value.map_err(|cause| wire_err(key, cause))?;
+    let value = length
+        .resolve(doc.parameters())
+        .map_err(|c| wire_err(key, c))?;
     if value > 0.0 {
         return Ok(Some(length));
     }
-    Err(wire_err(
-        format!("coil {key} {given:?}"),
-        "a length of more than zero",
-    ))
+    let msg = format!("coil {key} {given:?}");
+    Err(wire_err(msg, "a length of more than zero"))
 }
 
 fn positive_turns(doc: &PartDocument, text: &str) -> Result<Option<f64>, DomainError> {

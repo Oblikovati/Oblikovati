@@ -43,11 +43,7 @@ impl Sketch2D {
             .adopt_endpoint_replacement(line, end, created, position)
             .map_err(SketchEntityEditError::Sketch)?;
         *self = candidate;
-        Ok(SketchLineEndpointReport {
-            line,
-            previous,
-            created,
-        })
+        Ok(endpoint_report(line, previous, created))
     }
     fn validate_endpoint_replacement(
         &self,
@@ -111,17 +107,21 @@ impl Sketch2D {
         let created = self.reserve_edit_identities(1, reserve)?[0];
         let mut candidate = self.clone();
         candidate
-            .add_defining_point(created, position)
-            .map_err(SketchEntityEditError::Sketch)?;
-        candidate
-            .rewire_arc_endpoint(arc, end == SketchLineEnd::First, created)
+            .adopt_arc_endpoint_replacement(arc, end, created, position)
             .map_err(SketchEntityEditError::Sketch)?;
         *self = candidate;
-        Ok(SketchLineEndpointReport {
-            line: arc,
-            previous,
-            created,
-        })
+        Ok(endpoint_report(arc, previous, created))
+    }
+
+    fn adopt_arc_endpoint_replacement(
+        &mut self,
+        arc: SketchEntityId,
+        end: SketchLineEnd,
+        created: SketchEntityId,
+        position: [f64; 2],
+    ) -> Result<(), SketchError> {
+        self.add_defining_point(created, position)?;
+        self.rewire_arc_endpoint(arc, end == SketchLineEnd::First, created)
     }
 
     fn validate_arc_endpoint_replacement(
@@ -141,5 +141,17 @@ impl Sketch2D {
             }
         }
         Ok(endpoints[end.index()])
+    }
+}
+
+fn endpoint_report(
+    line: SketchEntityId,
+    previous: SketchEntityId,
+    created: SketchEntityId,
+) -> SketchLineEndpointReport {
+    SketchLineEndpointReport {
+        line,
+        previous,
+        created,
     }
 }

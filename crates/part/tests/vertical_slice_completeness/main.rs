@@ -9,6 +9,7 @@
 mod curve_fixture;
 mod dressup_fixture;
 mod linked_datum_fixture;
+mod mesh_sample;
 mod modify_fixture;
 mod part_kinds_fixture;
 mod repair_fixture;
@@ -124,6 +125,25 @@ fn every_part_feature_kind_is_searchable_executable_and_command_bar_driven() {
     }
 }
 
+fn parameter_sources(doc: &oblikovati_part::PartDocument) -> Vec<String> {
+    let names = (0..40).map(|number| format!("d{number}"));
+    let ids = names.filter_map(|name| doc.parameters().find(&name));
+    let states = ids.filter_map(|id| doc.parameters().get(id));
+    states.map(|state| state.source.clone()).collect()
+}
+
+/// The kind whose panel changes the feature that the fixture of `kind` makes.
+fn edit_panel_of(kind: PartFeatureKind) -> PartFeatureKind {
+    match kind {
+        PartFeatureKind::WorkPlaneFromGeometry => PartFeatureKind::WorkPlaneMidplane,
+        PartFeatureKind::WorkPointFromGeometry => PartFeatureKind::WorkPointIntersection,
+        // The tool makes a feature of Detach or of Attach.
+        PartFeatureKind::BreakJoin => PartFeatureKind::Detach,
+        PartFeatureKind::PlaceTool => PartFeatureKind::MoveBody,
+        other => other,
+    }
+}
+
 #[test]
 fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edit() {
     for &kind in PartFeatureKind::ALL {
@@ -141,6 +161,11 @@ fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edi
             .expect("created feature")
             .definition()
             .clone();
+        assert!(
+            before_def.same_recipe(&before_def.clone()),
+            "{kind:?} must equal its own copy, or each change evaluates it again"
+        );
+        let before_state = (before_def, parameter_sources(&fixture.doc));
         let get_req = serde_json::to_string(&FeatureRefArgs { id: feature_id }).unwrap();
         let got: FeatureDetailResult = serde_json::from_str(
             &PartFeatureSlice::dispatch_wire(
@@ -181,8 +206,10 @@ fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edi
             .find(|f| f.id().0 == feature_id)
             .expect("edited feature")
             .definition();
+        // A size that a parameter drives changes in the parameter, and not in the definition.
+        let after_state = (after_def.clone(), parameter_sources(&fixture.doc));
         assert_ne!(
-            after_def, &before_def,
+            after_state, before_state,
             "features.edit must measurably mutate {kind:?} (zero silent no-ops)"
         );
         if let (Some(before_s), Some(after_s)) = (&got.feature.scalars, &edited.feature.scalars) {
@@ -201,7 +228,10 @@ fn every_part_feature_kind_roundtrips_wire_add_get_mutating_edit_and_browser_edi
 
         let panel_rc = right_click_tool.panel_spec();
         assert_eq!(panel_rc, double_click_tool.panel_spec());
-        assert_eq!(panel_rc.command_id, kind.command_id());
+        // A general command makes a feature with the panel of its own construction.
+        let edit_kind = PartFeatureKind::from_definition(&after_state.0);
+        assert_eq!(panel_rc.command_id, edit_panel_of(kind).command_id());
+        assert_eq!(edit_kind, Some(edit_panel_of(kind)));
         assert!(panel_rc.title.starts_with("Edit "));
         // These features do not keep their input: points of the API, a file, or a source body.
         let without_input = [

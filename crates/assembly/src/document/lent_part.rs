@@ -5,8 +5,12 @@
 use super::AssemblyDocument;
 use crate::document_ops::doc_err;
 use oblikovati_api::wire::ConstraintGeomRef;
-use oblikovati_foundation::{Document, DomainError};
-use oblikovati_part::{EvaluatedPart, PartDocument, PartEvaluationService, PartFeatureGraph};
+use oblikovati_foundation::{DatumFeatureId, Document, DomainError};
+use oblikovati_part::{
+    EvaluatedPart, OriginItem, PartDocument, PartEvaluationService, PartFeatureDefinition,
+    PartFeatureGraph,
+};
+use std::collections::BTreeSet;
 
 impl AssemblyDocument {
     /// A part with the identity, the parameters, the sketches, and the work features of this
@@ -21,6 +25,9 @@ impl AssemblyDocument {
     pub fn lend_part(&self) -> Result<PartDocument, DomainError> {
         let mut part = PartDocument::new(self.base().id(), "Assembly Sketches");
         part.adopt_features(self.work_features()?);
+        for item in self.origin_fixed_sizes() {
+            part.set_origin_auto_resize(*item, false);
+        }
         let (sketches, last_id) = (self.sketches.clone(), self.last_identity());
         part.edit_spatial_sketches(|own, _, ids| {
             *own = sketches;
@@ -47,7 +54,8 @@ impl AssemblyDocument {
         let recipe = features
             .part_recipe()
             .map_err(|cause| doc_err("work features", cause.to_string()))?;
-        self.wire_state.work_features = (!features.features().is_empty()).then_some(recipe);
+        self.wire_state.aux.work_features = (!features.features().is_empty()).then_some(recipe);
+        self.wire_state.aux.origin_fixed_sizes = part.origin_fixed_sizes().clone();
         let last_id = part.base().reservations().high_water();
         self.sketches = part.sketches().clone();
         self.parameters = part.parameters().clone();
@@ -55,6 +63,18 @@ impl AssemblyDocument {
         self.base_mut().reservations_mut().reserve_through(last_id);
         self.touch();
         Ok(())
+    }
+
+    /// The origin planes and axes that keep a constant size in the view.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// let doc = oblikovati_assembly::AssemblyDocument::new(DocumentId::new(1).unwrap(), "A");
+    /// assert!(doc.origin_fixed_sizes().is_empty());
+    /// ```
+    pub fn origin_fixed_sizes(&self) -> &BTreeSet<OriginItem> {
+        &self.wire_state.aux.origin_fixed_sizes
     }
 
     /// Tells if a relationship holds a component on a work feature of this assembly.
@@ -90,8 +110,28 @@ impl AssemblyDocument {
         PartEvaluationService::new().evaluate(&mut part)
     }
 
+    /// Authored User Coordinate Systems belonging to this assembly, in creation order (#4433).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// let doc = oblikovati_assembly::AssemblyDocument::new(DocumentId::new(1).unwrap(), "A");
+    /// assert!(doc.ucs_feature_rows().is_empty());
+    /// ```
+    pub fn ucs_feature_rows(&self) -> Vec<(DatumFeatureId, String, bool)> {
+        let Ok(features) = self.work_features() else {
+            return Vec::new();
+        };
+        features
+            .features()
+            .iter()
+            .filter(|node| matches!(node.definition(), PartFeatureDefinition::Ucs(_)))
+            .map(|node| (node.id(), node.name().to_owned(), node.suppressed()))
+            .collect()
+    }
+
     fn work_features(&self) -> Result<PartFeatureGraph, DomainError> {
-        let Some(recipe) = &self.wire_state.work_features else {
+        let Some(recipe) = &self.wire_state.aux.work_features else {
             return Ok(PartFeatureGraph::default());
         };
         PartFeatureGraph::from_part_recipe(recipe)
@@ -110,3 +150,7 @@ impl AssemblyDocument {
         last.unwrap_or_default()
     }
 }
+
+#[cfg(test)]
+#[path = "lent_part_tests.rs"]
+mod tests;

@@ -58,11 +58,29 @@ fn a_block_takes_the_selected_entities() {
     assert!(listed.to_string().contains("Key"), "{listed}");
 }
 
+fn dimension_count(bench: &mut SketchBench) -> usize {
+    let listed = bench.ok("sketch.dimensions", json!({"sketchIndex": bench.sketch}));
+    listed["dimensions"].as_array().map_or(0, Vec::len)
+}
+
 #[test]
 fn auto_dimension_adds_dimensions() {
     let (mut bench, _) = bench_with_line();
     run(&mut bench, "Sketch.AutoDimension", &[], &[]);
-    let listed = bench.ok("sketch.dimensions", json!({"sketchIndex": bench.sketch}));
-    let dimensions = listed["dimensions"].as_array().cloned().unwrap_or_default();
-    assert!(!dimensions.is_empty(), "{listed}");
+    assert!(dimension_count(&mut bench) > 0);
+}
+
+/// The option is about a size that the user types while drawing. The dimensions are the purpose
+/// of this tool, thus the option must not remove them (#4430).
+#[test]
+fn auto_dimension_adds_dimensions_when_typed_sizes_make_none() {
+    let (mut bench, _) = bench_with_line();
+    let mut options = bench.workspace.sketch_options().clone();
+    options.create_dimensions_on_value_input = false;
+    bench
+        .workspace
+        .set_sketch_options(options)
+        .expect("options");
+    run(&mut bench, "Sketch.AutoDimension", &[], &[]);
+    assert!(dimension_count(&mut bench) > 0);
 }

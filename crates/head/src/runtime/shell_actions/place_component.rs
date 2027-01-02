@@ -67,25 +67,42 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn start_placement(&mut self, path: &str) -> Result<(), String> {
-        let assembly = self.workspace.active_document_id();
-        let assembly = assembly.ok_or_else(|| format!("place {path:?}: expected an assembly"))?;
+        let assembly = self
+            .workspace
+            .active_document_id()
+            .ok_or_else(|| format!("place {path:?}: expected an assembly"))?;
         let before: Vec<_> = self.workspace.documents().keys().copied().collect();
-        let opened = self.workspace.open_component_file(path);
-        let document = opened.map_err(|cause| cause.to_string())?;
-        let outline = self.workspace.document_outline(document);
-        let outline = outline.map_err(|cause| cause.to_string())?;
-        let shown = self.workspace.document(document);
-        let name = shown.map_or_else(String::new, |it| it.display_name().to_owned());
+        let (document, name, outline) = self.open_placement_document(path)?;
         self.status_message = placement_prompt(&name);
-        self.frame.placement = Placement::Placing(Box::new(WaitingComponent {
+        let waiting = WaitingComponent::new(
             assembly,
             document,
             name,
-            outline: preview_lines(outline),
-            turn: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
-            unused: !before.contains(&document),
-        }));
+            outline,
+            !before.contains(&document),
+        );
+        self.frame.placement = Placement::Placing(Box::new(waiting));
         Ok(())
+    }
+
+    fn open_placement_document(
+        &mut self,
+        path: &str,
+    ) -> Result<(DocumentId, String, Segments), String> {
+        let document = self
+            .workspace
+            .open_component_file(path)
+            .map_err(|cause| cause.to_string())?;
+        let outline = self
+            .workspace
+            .document_outline(document)
+            .map_err(|cause| cause.to_string())?;
+        let name = component_stem(path).unwrap_or_else(|| {
+            self.workspace
+                .document(document)
+                .map_or_else(String::new, |it| it.display_name().to_owned())
+        });
+        Ok((document, name, preview_lines(outline)))
     }
 
     /// The component that waits for a click in the assembly in front.
@@ -128,16 +145,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// Place one component; the command stays active for the next one.
     fn place_waiting(&mut self, place: [f64; 3]) -> Result<u64, String> {
-        let waiting = self.waiting_component();
-        let waiting = waiting.ok_or("place: expected a component that follows the cursor")?;
-        let (document, turn) = (waiting.document, waiting.turn);
-        let stem = waiting.name.clone();
-        let taken = self.placed_components()?;
-        let mut names = (1_u64..).map(|number| format!("{stem}:{number}"));
-        let name = names.find(|name| taken.iter().all(|row| row.name != *name));
+        let waiting = self
+            .waiting_component()
+            .ok_or("place: expected a component that follows the cursor")?;
+        let (document, turn, stem) = (waiting.document, waiting.turn, waiting.name.clone());
+        let name = next_occurrence_name(&stem, &self.placed_components()?)?;
         let args = PlaceOccurrenceArgs {
             document: document.raw(),
-            name: name.ok_or_else(|| format!("place {stem:?}: expected a free name"))?,
+            name,
             transform: placed_at(turn, place),
         };
         let placed: OccurrenceResult = self.assembly_reply(METHOD_ASSEMBLY_PLACE, &args)?;
@@ -184,18 +199,63 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return;
         };
         let at = placed_at(waiting.turn, place);
+        self.push_placement_outline(commands, &waiting.outline, &at);
+    }
+
+    fn push_placement_outline(
+        &self,
+        commands: &mut GuiCommandState,
+        outline: &Segments,
+        at: &Matrix,
+    ) {
         let extent = self.frame.pick.extent.unwrap_or_default();
-        let pixel = |point: [f64; 3]| {
-            let shown = self.current_camera.model_pixel(moved(&at, point), extent);
-            shown.ok().flatten()
-        };
-        for [from, to] in &waiting.outline {
+        let pixel = |p| self.current_camera.model_pixel(moved(at, p), extent).ok()?;
+        for [from, to] in outline {
             if let (Some(from), Some(to)) = (pixel(*from), pixel(*to)) {
-                let line = (vec![from, to], PREVIEW_COLOR, String::new());
-                commands.gizmo_lines.push(line);
+                commands
+                    .gizmo_lines
+                    .push((vec![from, to], PREVIEW_COLOR, String::new()));
             }
         }
     }
+}
+
+impl WaitingComponent {
+    fn new(
+        assembly: DocumentId,
+        document: DocumentId,
+        name: String,
+        outline: Segments,
+        unused: bool,
+    ) -> Self {
+        Self {
+            assembly,
+            document,
+            name,
+            outline,
+            turn: [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]],
+            unused,
+        }
+    }
+}
+
+fn component_stem(path: &str) -> Option<String> {
+    if path.starts_with("doc:") {
+        return None;
+    }
+    std::path::Path::new(path)
+        .file_stem()
+        .and_then(std::ffi::OsStr::to_str)
+        .map(str::trim)
+        .filter(|stem| !stem.is_empty())
+        .map(str::to_owned)
+}
+
+fn next_occurrence_name(stem: &str, taken: &[OccurrenceInfo]) -> Result<String, String> {
+    (1_u64..)
+        .map(|number| format!("{stem}:{number}"))
+        .find(|name| taken.iter().all(|row| row.name != *name))
+        .ok_or_else(|| format!("place {stem:?}: expected a free name"))
 }
 
 fn placement_prompt(name: &str) -> String {

@@ -2,14 +2,15 @@
 //! Stateful headless `InteractiveTool` shared by all vertical Part `FeatureSlice` modules.
 
 use crate::features::{
-    direct_edit, mirror,
+    mirror,
     quantity_check::{
         extract_quantity_value, note_after, range_note, rows_error, turn_error,
         validate_quantity_value,
     },
     revolve,
-    shown_fields::{computed_size, is_shown, refusal},
+    shown_fields::{computed_size, disabled_fields, is_shown, refusal, require_item},
     spec::{FieldBlueprint, InitialPanelValues, PartSliceSpec, build_panel},
+    surfacing_slices::{follow_edit, help_note, place_tool, tool_prompt, typed_word},
     thicken_offset,
 };
 use oblikovati_command_core::{
@@ -19,6 +20,9 @@ use oblikovati_command_core::{
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_parameters::ParameterSheet;
 use std::collections::BTreeMap;
+
+mod typed_point;
+mod typed_value;
 
 /// A reference such as `face:<key>` or `body/0/edge/1`; an option is one word.
 fn is_reference(word: &str) -> bool {
@@ -33,6 +37,8 @@ pub(crate) struct PartInteractiveTool {
     picks: Vec<String>,
     parameters: ParameterSheet,
     dim_focused: bool,
+    /// The selector of the panel that the user activated.
+    focus: Option<String>,
     step_prompt: String,
 }
 
@@ -40,10 +46,11 @@ impl PartInteractiveTool {
     pub(crate) fn new(
         spec: &'static PartSliceSpec,
         mode: ToolLaunchMode,
-        initial: InitialPanelValues,
+        mut initial: InitialPanelValues,
         parameters: ParameterSheet,
     ) -> Self {
         let picks = collect_selected_tags(&initial);
+        place_tool::show_points(spec.meta.command_id, &mut initial, &parameters);
         Self {
             spec,
             mode,
@@ -51,6 +58,7 @@ impl PartInteractiveTool {
             picks,
             parameters,
             dim_focused: false,
+            focus: None,
             step_prompt: spec.meta.prompt.into(),
         }
     }
@@ -92,6 +100,11 @@ impl PartInteractiveTool {
 
     fn after_edit(&mut self, field_id: &str, done: Result<(), String>) -> ToolStepOutcome {
         self.picks = collect_selected_tags(&self.values);
+        let command = self.spec.meta.command_id;
+        follow_edit(command, field_id, &mut self.values, &self.parameters);
+        if let Some(prompt) = tool_prompt(command, &self.values) {
+            self.step_prompt = prompt.into();
+        }
         match done {
             Ok(()) => self.continue_with(&format!("Updated {field_id}")),
             Err(reason) => ToolStepOutcome::Rejected { reason },
@@ -154,34 +167,6 @@ impl PartInteractiveTool {
         self.continue_with("Recorded Part selection")
     }
 
-    /// A point does not tell which entity the user wants.
-    fn refuse_point(&self, point: &[f64]) -> ToolStepOutcome {
-        let command = self.spec.meta.command_id;
-        ToolStepOutcome::Rejected {
-            reason: format!(
-                "{command} selection {point:?}: expected an entity; click it, or type its \
-                 reference, for example sketch:1/profile/0, body/0/face/2, or origin/axis/z"
-            ),
-        }
-    }
-
-    /// The field that a number on the command line changes.
-    fn primary_quantity_id(&self) -> Option<&'static str> {
-        if self.spec.meta.command_id != "Modify.DirectEdit" {
-            let primary = self.spec.primary_quantity_id?;
-            let mut shown = self.all_fields().filter(|field| self.shows(field.id()));
-            return match self.shows(primary) {
-                true => Some(primary),
-                false => shown.find_map(FieldBlueprint::quantity_id),
-            };
-        }
-        let mode = match self.values.get("mode") {
-            Some(PanelValue::Choice(mode)) => Some(mode.as_str()),
-            _ => None,
-        };
-        direct_edit::primary_quantity(mode)
-    }
-
     fn requires_positive(&self, id: &str) -> bool {
         if self.offsets_a_surface(id) {
             return false;
@@ -199,33 +184,12 @@ impl PartInteractiveTool {
             && self.values.get(thicken_offset::OUTPUT) == Some(&output)
     }
 
-    fn set_primary_value(&mut self, value: f64) -> ToolStepOutcome {
-        let Some(id) = self.primary_quantity_id() else {
-            let command = self.spec.meta.command_id;
-            return ToolStepOutcome::Rejected {
-                reason: format!("{command} number {value}: expected a selection or an option"),
-            };
-        };
-        let positive = self.requires_positive(id);
-        if !value.is_finite() || (positive && value <= 0.0) {
-            let msg = if positive {
-                "numeric magnitude must be finite and strictly positive"
-            } else {
-                "numeric parameter must be finite"
-            };
-            return ToolStepOutcome::Rejected { reason: msg.into() };
-        }
-        let formatted = format!("{value}");
-        self.values
-            .insert(id.into(), PanelValue::Expression(formatted.clone()));
-        self.dim_focused = self.spec.meta.supports_dim_input;
-        self.step_prompt = format!("{} ({id}={formatted})", self.spec.meta.prompt);
-        self.continue_with(&format!("Updated {id} to {formatted}"))
-    }
-
     fn handle_keyword(&mut self, word: &str) -> ToolStepOutcome {
         if word.eq_ignore_ascii_case("DONE") || word.eq_ignore_ascii_case("OK") {
             return self.on_enter();
+        }
+        if typed_word(self.spec.meta.command_id, word, &mut self.values) {
+            return self.continue_with(&format!("Selected {word}"));
         }
         if let Some(id) = self.sole_text_field() {
             return self.on_panel_edit(id, PanelValue::Text(word.to_owned()));
@@ -233,14 +197,18 @@ impl PartInteractiveTool {
         if is_reference(word) {
             return self.record_pick(word.to_owned());
         }
-        let Some(matched) = self
+        self.select_option_keyword(word)
+    }
+
+    fn select_option_keyword(&mut self, word: &str) -> ToolStepOutcome {
+        let matched = self
             .spec
             .meta
             .options
             .iter()
             .copied()
-            .find(|opt| opt.eq_ignore_ascii_case(word))
-        else {
+            .find(|opt| opt.eq_ignore_ascii_case(word));
+        let Some(matched) = matched else {
             return ToolStepOutcome::Rejected {
                 reason: format!("unknown option {word:?} for {}", self.spec.meta.command_id),
             };
@@ -326,6 +294,33 @@ impl PartInteractiveTool {
         (!self.panel_spec().is_valid())
             .then(|| format!("complete required inputs for {}", self.spec.meta.label))
     }
+
+    fn attach_panel_notes(&self, panel: &mut PropertyPanelSpec) {
+        for field in self.all_fields().filter(|field| self.shows(field.id())) {
+            if let FieldBlueprint::Rows { id, spec } = field {
+                let rows = spec.rows(self.values.get(id));
+                range_note(panel, id, spec, &rows, &self.parameters);
+            }
+        }
+        if let Some((above, text)) =
+            computed_size(self.command_id(), &self.values, &self.parameters)
+        {
+            note_after(panel, above, "value", text);
+        }
+        if let Some((above, text)) = help_note(self.command_id(), &self.values) {
+            note_after(panel, above, "help", text);
+        }
+    }
+
+    fn validate_panel_field(&self, id: &str, value: &PanelValue) -> Result<FieldBlueprint, String> {
+        let field = self
+            .find_field(id)
+            .ok_or_else(|| format!("field {id} is not declared on {}", self.command_id()))?;
+        if !field.accepts(value) {
+            return Err(format!("invalid value for panel field {id}"));
+        }
+        Ok(field)
+    }
 }
 
 impl InteractiveTool for PartInteractiveTool {
@@ -343,25 +338,23 @@ impl InteractiveTool for PartInteractiveTool {
 
     fn panel_spec(&self) -> PropertyPanelSpec {
         let mut panel = build_panel(self.spec, self.mode, &self.values);
-        for field in self.all_fields().filter(|field| self.shows(field.id())) {
-            if let FieldBlueprint::Rows { id, spec } = field {
-                let rows = spec.rows(self.values.get(id));
-                range_note(&mut panel, id, spec, &rows, &self.parameters);
-            }
-        }
+        self.attach_panel_notes(&mut panel);
         let command = self.command_id();
-        let size = computed_size(command, &self.values, &self.parameters);
-        if let Some((above, text)) = size {
-            note_after(&mut panel, above, "value", text);
+        for field in disabled_fields(command, &self.values) {
+            panel.set_enabled(field, false);
         }
         for field in self.all_fields() {
             let refused = || refusal(command, field.id(), &self.values, &self.parameters);
             if let Some(reason) = self.field_quantity_error(field).or_else(refused) {
-                let reason = Diagnostic::new(Severity::Error, "P006", reason);
-                panel.refuse_field(field.id(), reason);
+                panel.refuse_field(field.id(), Diagnostic::new(Severity::Error, "P006", reason));
+                require_item(&mut panel, field.id());
             }
         }
         panel
+    }
+
+    fn focus_selector(&mut self, field_id: Option<&str>) {
+        self.focus = field_id.map(str::to_owned);
     }
 
     fn dimension_input_focused(&self) -> bool {
@@ -383,7 +376,7 @@ impl InteractiveTool for PartInteractiveTool {
             }
             ToolPick::Entity { id, role } => self.record_pick(format!("{role}:{id}")),
             ToolPick::Point2D(point) => self.refuse_point(&point),
-            ToolPick::Point3D(point) => self.refuse_point(&point),
+            ToolPick::Point3D(point) => self.pick_point(point),
         }
     }
 
@@ -392,16 +385,10 @@ impl InteractiveTool for PartInteractiveTool {
             let done = self.edit_list(list, place, &value);
             return self.after_edit(field_id, done);
         }
-        let Some(field) = self.find_field(field_id) else {
-            return ToolStepOutcome::Rejected {
-                reason: format!("field {field_id} is not declared on {}", self.command_id()),
-            };
+        let field = match self.validate_panel_field(field_id, &value) {
+            Ok(field) => field,
+            Err(reason) => return ToolStepOutcome::Rejected { reason },
         };
-        if !field.accepts(&value) {
-            return ToolStepOutcome::Rejected {
-                reason: format!("invalid value for panel field {field_id}"),
-            };
-        }
         match field {
             FieldBlueprint::Button { press, .. } => press(&mut self.values),
             _ => {
@@ -416,7 +403,7 @@ impl InteractiveTool for PartInteractiveTool {
 
     fn on_command_token(&mut self, token: &CommandToken) -> ToolStepOutcome {
         match token {
-            CommandToken::Coord(c) => self.on_viewport_pick(ToolPick::Point3D([c.x, c.y, c.z])),
+            CommandToken::Coord(typed) => self.type_point(typed),
             CommandToken::Value(v) => self.set_primary_value(*v),
             CommandToken::Keyword(word) => self.handle_keyword(word),
         }

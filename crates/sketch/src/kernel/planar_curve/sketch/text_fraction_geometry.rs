@@ -29,25 +29,17 @@ pub(super) fn render(
 ) -> Result<Shape, String> {
     let small = sketch_font(style, font.size() * FRACTION_SCALE, width)?;
     let input = fraction_lines(&style.content, ranges)?;
+    let (builder, mut geometry) = new_compound();
+    let drawing = FractionDrawing::new(font, &small, &builder, width);
+    drawing.place_all(&mut geometry, &input, options.horizontal_alignment, advance)?;
+    Ok(geometry.into_shape())
+}
+
+fn new_compound() -> (BRepBuilder, Compound) {
     let builder = BRepBuilder::default();
     let mut geometry = Compound::default();
     builder.make_compound(&mut geometry);
-    let drawing = FractionDrawing {
-        font,
-        small: &small,
-        builder: &builder,
-        horizontal_padding: font.size() * FRACTION_PADDING * f64::from(width),
-    };
-    for (index, row) in input.iter().enumerate() {
-        let row = drawing.measure(row)?;
-        drawing.place_row(
-            &mut geometry,
-            &row,
-            options.horizontal_alignment,
-            -(index as f64) * advance,
-        )?;
-    }
-    Ok(geometry.into_shape())
+    (builder, geometry)
 }
 
 enum Run<'a> {
@@ -61,32 +53,41 @@ fn fraction_lines<'a>(
 ) -> Result<Vec<Vec<Run<'a>>>, String> {
     let offsets: Vec<_> = content
         .char_indices()
-        .map(|(offset, _)| offset)
-        .chain(std::iter::once(content.len()))
+        .map(|(o, _)| o)
+        .chain([content.len()])
         .collect();
-    let mut lines = vec![Vec::new()];
-    let mut from = 0;
+    let (mut lines, mut current, mut from) = (Vec::new(), Vec::new(), 0);
     for range in ranges {
-        let first = offsets[range.start as usize];
-        let last = offsets[range.end as usize];
-        push_literal(&mut lines, &content[from..first]);
-        let (top, bottom) = content[first..last]
-            .split_once('/')
-            .ok_or_else(|| format!("fraction {range:?}: expected a slash separator"))?;
-        lines.last_mut().unwrap().push(Run::Fraction(top, bottom));
-        from = last;
+        from = push_fraction_range(content, &offsets, range, from, (&mut lines, &mut current))?;
     }
-    push_literal(&mut lines, &content[from..]);
+    push_literal(&mut lines, &mut current, &content[from..]);
+    lines.push(current);
     Ok(lines)
 }
 
-fn push_literal<'a>(lines: &mut Vec<Vec<Run<'a>>>, literal: &'a str) {
+fn push_fraction_range<'a>(
+    content: &'a str,
+    offsets: &[usize],
+    range: &SketchTextFraction,
+    from: usize,
+    (lines, current): (&mut Vec<Vec<Run<'a>>>, &mut Vec<Run<'a>>),
+) -> Result<usize, String> {
+    let (first, last) = (offsets[range.start as usize], offsets[range.end as usize]);
+    push_literal(lines, current, &content[from..first]);
+    let (top, bottom) = content[first..last]
+        .split_once('/')
+        .ok_or_else(|| format!("fraction {range:?}: expected a slash separator"))?;
+    current.push(Run::Fraction(top, bottom));
+    Ok(last)
+}
+
+fn push_literal<'a>(lines: &mut Vec<Vec<Run<'a>>>, current: &mut Vec<Run<'a>>, literal: &'a str) {
     for (index, part) in literal.split('\n').enumerate() {
         if index != 0 {
-            lines.push(Vec::new());
+            lines.push(std::mem::take(current));
         }
         if !part.is_empty() {
-            lines.last_mut().unwrap().push(Run::Text(part));
+            current.push(Run::Text(part));
         }
     }
 }
@@ -111,7 +112,30 @@ struct FractionDrawing<'a> {
     horizontal_padding: f64,
 }
 
-impl FractionDrawing<'_> {
+impl<'a> FractionDrawing<'a> {
+    fn new(font: &'a Font, small: &'a Font, builder: &'a BRepBuilder, width: f32) -> Self {
+        Self {
+            font,
+            small,
+            builder,
+            horizontal_padding: font.size() * FRACTION_PADDING * f64::from(width),
+        }
+    }
+
+    fn place_all(
+        &self,
+        geometry: &mut Compound,
+        input: &[Vec<Run<'_>>],
+        align: AlignX,
+        advance: f64,
+    ) -> Result<(), String> {
+        for (index, row) in input.iter().enumerate() {
+            let measured = self.measure(row)?;
+            self.place_row(geometry, &measured, align, -(index as f64) * advance)?;
+        }
+        Ok(())
+    }
+
     fn measure(&self, row: &[Run<'_>]) -> Result<Vec<Measured>, String> {
         row.iter()
             .map(|run| match run {
@@ -134,16 +158,12 @@ impl FractionDrawing<'_> {
         baseline: f64,
     ) -> Result<(), String> {
         let width: f64 = row.iter().map(Measured::width).sum();
-        let mut x = match align {
-            AlignX::Left => 0.,
-            AlignX::Center => -width * 0.5,
-            AlignX::Right => -width,
-        };
+        let mut x = aligned_start_x(align, width);
         for item in row {
             match item {
                 Measured::Literal(run) => self.add(geometry, self.font, run, [x, baseline])?,
                 Measured::Fraction { top, bottom, width } => {
-                    self.place_fraction(geometry, top, bottom, *width, [x, baseline])?;
+                    self.place_fraction(geometry, (top, bottom), *width, [x, baseline])?;
                 }
             }
             x += item.width();
@@ -154,28 +174,37 @@ impl FractionDrawing<'_> {
     fn place_fraction(
         &self,
         geometry: &mut Compound,
-        top: &Plan,
-        bottom: &Plan,
+        (top, bottom): (&Plan, &Plan),
         width: f64,
         [x, y]: [f64; 2],
     ) -> Result<(), String> {
         let size = self.font.size();
         let bar = y + self.font.ascender() * FRACTION_AXIS_HEIGHT;
+        let (top_pos, bot_pos) = self.fraction_positions(top, bottom, width, [x, bar], size);
+        self.add(geometry, self.small, top, top_pos)?;
+        self.add(geometry, self.small, bottom, bot_pos)?;
+        let rule = fraction_bar(x, bar, width, size * FRACTION_BAR_THICKNESS)?;
+        self.builder.add(geometry, &rule).map_err(|e| e.to_string())
+    }
+
+    fn fraction_positions(
+        &self,
+        top: &Plan,
+        bottom: &Plan,
+        width: f64,
+        [x, bar]: [f64; 2],
+        size: f64,
+    ) -> ([f64; 2], [f64; 2]) {
         let gap = size * FRACTION_PADDING;
-        let upper = [
+        let top_pos = [
             x + (width - top.width()) * 0.5,
             bar + gap + self.small.descender().abs(),
         ];
-        let lower = [
+        let bot_pos = [
             x + (width - bottom.width()) * 0.5,
             bar - gap - self.small.ascender(),
         ];
-        self.add(geometry, self.small, top, upper)?;
-        self.add(geometry, self.small, bottom, lower)?;
-        let rule = fraction_bar(x, bar, width, size * FRACTION_BAR_THICKNESS)?;
-        self.builder
-            .add(geometry, &rule)
-            .map_err(|error| error.to_string())
+        (top_pos, bot_pos)
     }
 
     fn add(
@@ -188,23 +217,35 @@ impl FractionDrawing<'_> {
         if plan.items().is_empty() {
             return Ok(());
         }
-        let mut options = Options::default();
-        options.pen.set_location(Point3::new(x, y, 0.));
-        let shape = font.render_plan_with(plan, &options);
-        if shape.is_null() {
-            return Err(format!(
-                "fraction layout at [{x}, {y}]: expected native glyph outlines"
-            ));
-        }
+        let shape = render_plan_at(font, plan, [x, y])?;
         self.builder
             .add(geometry, &shape)
-            .map_err(|error| error.to_string())
+            .map_err(|e| e.to_string())
     }
 }
 
+fn aligned_start_x(align: AlignX, width: f64) -> f64 {
+    match align {
+        AlignX::Left => 0.,
+        AlignX::Center => -width * 0.5,
+        AlignX::Right => -width,
+    }
+}
+
+fn render_plan_at(font: &Font, plan: &Plan, [x, y]: [f64; 2]) -> Result<Shape, String> {
+    let mut options = Options::default();
+    options.pen.set_location(Point3::new(x, y, 0.));
+    let shape = font.render_plan_with(plan, &options);
+    if shape.is_null() {
+        return Err(format!(
+            "fraction layout at [{x}, {y}]: expected native glyph outlines"
+        ));
+    }
+    Ok(shape)
+}
+
 fn fraction_bar(x: f64, y: f64, width: f64, thickness: f64) -> Result<Shape, String> {
-    let y_bottom = y - thickness * 0.5;
-    let y_top = y + thickness * 0.5;
+    let (y_bottom, y_top) = (y - thickness * 0.5, y + thickness * 0.5);
     let mut polygon = BRepBuilderAPIMakePolygon::new();
     for [px, py] in [
         [x, y_bottom],
@@ -214,12 +255,12 @@ fn fraction_bar(x: f64, y: f64, width: f64, thickness: f64) -> Result<Shape, Str
     ] {
         polygon
             .add_point(Point3::new(px, py, 0.))
-            .map_err(|error| error.to_string())?;
+            .map_err(|e| e.to_string())?;
     }
-    polygon.close().map_err(|error| error.to_string())?;
-    let wire = polygon.wire().map_err(|error| error.to_string())?;
+    polygon.close().map_err(|e| e.to_string())?;
+    let wire = polygon.wire().map_err(|e| e.to_string())?;
     BRepBuilderAPIMakeFace::from_wire(&wire, true)
         .and_then(|face| face.face())
         .map(Into::into)
-        .map_err(|error| error.to_string())
+        .map_err(|e| e.to_string())
 }

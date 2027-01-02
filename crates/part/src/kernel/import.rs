@@ -47,23 +47,39 @@ impl CertifiedNamedSolidEvaluator<'_> {
         (feature, output): (FeatureId, u32),
         ExchangeBody { shape, name }: ExchangeBody,
     ) -> Result<ImportedBody, PartFeatureFailure<EvaluationFailure>> {
+        let body = self.named_import_solid((feature, output), shape)?;
+        let key = body
+            .body_reference_key(self.history, self.document)
+            .map(hex_key)
+            .map_err(|cause| import_ref_failure(feature, cause))?;
+        let name = name.map(|n| (key, n));
+        Ok(ImportedBody { body, name })
+    }
+
+    fn named_import_solid(
+        &self,
+        (feature, output): (FeatureId, u32),
+        shape: Shape,
+    ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let resolution = self.source_body_resolution(&shape).map_err(|msg| {
             prism_failure_kind(feature, EvaluationFailureKind::InvalidResult, msg)
         })?;
         let producer = (self.document, feature, output);
-        let named = BlendNamedTopology::from_import(self.history, producer, shape, resolution);
-        let named = named.map_err(|cause| {
-            let cause = format!("import topology: {cause}");
-            prism_failure_kind(feature, EvaluationFailureKind::InvalidReference, cause)
-        })?;
-        let body = NamedSolid::Derived(Box::new(named));
-        let key = body.body_reference_key(self.history, self.document);
-        let key = key.map(hex_key).map_err(|cause| {
-            prism_failure_kind(feature, EvaluationFailureKind::InvalidReference, cause)
-        })?;
-        let name = name.map(|name| (key, name));
-        Ok(ImportedBody { body, name })
+        let named = BlendNamedTopology::from_import(self.history, producer, shape, resolution)
+            .map_err(|cause| import_ref_failure(feature, format!("import topology: {cause}")))?;
+        Ok(NamedSolid::Derived(Box::new(named)))
     }
+}
+
+fn import_ref_failure(
+    feature: FeatureId,
+    cause: impl Into<String>,
+) -> PartFeatureFailure<EvaluationFailure> {
+    prism_failure_kind(
+        feature,
+        EvaluationFailureKind::InvalidReference,
+        cause.into(),
+    )
 }
 
 /// The bodies in the bytes that the part keeps, or in the file for a part from before #4417.

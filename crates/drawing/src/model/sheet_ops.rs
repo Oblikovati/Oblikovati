@@ -89,16 +89,7 @@ impl DrawingDocument {
             .get(self.active_sheet())
             .cloned()
             .unwrap_or_else(|| DrawingSheetRecipe::a3_landscape("Sheet:1"));
-        let mut sheet = DrawingSheetRecipe {
-            name: self.next_sheet_name(),
-            exclude_from_count: false,
-            exclude_from_printing: false,
-            revision: String::new(),
-            views: Vec::new(),
-            annotations: Vec::new(),
-            sketches: Vec::new(),
-            ..template
-        };
+        let mut sheet = blank_sheet_from(template, self.next_sheet_name());
         if sheet.title_block.is_empty() {
             sheet.title_block = "Default".into();
         }
@@ -108,48 +99,33 @@ impl DrawingDocument {
 
     /// Update an existing sheet's properties after validating the result.
     pub fn edit_sheet(&mut self, index: usize, edit: DrawingSheetEdit) -> Result<(), DrawingError> {
-        if index >= self.sheets().len() {
-            return Err(DrawingError(format!(
-                "sheet index {index}: expected an index below {}",
-                self.sheets().len()
-            )));
-        }
-        let mut updated = self.sheets()[index].clone();
-        let trimmed = edit.name.trim();
-        require_label("sheet name", trimmed)?;
+        let mut updated = self.sheet_at_cloned(index)?;
+        let trimmed = edit.name.trim().to_owned();
+        require_label("sheet name", &trimmed)?;
         if trimmed != updated.name
             && self
                 .sheets()
                 .iter()
                 .enumerate()
-                .any(|(idx, sheet)| idx != index && sheet.name == trimmed)
+                .any(|(i, s)| i != index && s.name == trimmed)
         {
             return Err(DrawingError(format!(
                 "sheet {trimmed:?}: expected a unique sheet name"
             )));
         }
-        updated.name = trimmed.to_owned();
-        updated.size = edit.size;
-        updated.size_preset = if edit.size == SHEET_SIZE_CUSTOM {
-            edit.size_preset
-        } else {
-            String::new()
-        };
-        updated.orientation = edit.orientation;
-        if edit.size == SHEET_SIZE_CUSTOM {
-            updated.width_mm = edit.width_mm;
-            updated.height_mm = edit.height_mm;
-        } else {
-            updated.width_mm = 0.0;
-            updated.height_mm = 0.0;
-        }
-        updated.revision = edit.revision;
-        updated.title_block_at = edit.title_block_at;
-        updated.exclude_from_count = edit.exclude_from_count;
-        updated.exclude_from_printing = edit.exclude_from_printing;
+        apply_sheet_edit(&mut updated, &trimmed, edit);
         validate_sheet(&updated)?;
         self.recipe_mut().sheets[index] = updated;
         Ok(())
+    }
+
+    fn sheet_at_cloned(&self, index: usize) -> Result<DrawingSheetRecipe, DrawingError> {
+        self.sheets().get(index).cloned().ok_or_else(|| {
+            DrawingError(format!(
+                "sheet index {index}: expected an index below {}",
+                self.sheets().len()
+            ))
+        })
     }
 
     /// Paste a sheet of a drawing. Its views keep their model, also in a drawing of a different
@@ -164,24 +140,17 @@ impl DrawingDocument {
     /// assert_eq!(drawing.sheets()[index].name, "Copy of Sheet");
     /// ```
     pub fn paste_sheet_from(&mut self, from: &Self, index: usize) -> Result<usize, DrawingError> {
-        let count = from.sheets().len();
-        let missing = || {
-            DrawingError(format!(
-                "sheet index {index}: expected an index below {count}"
-            ))
-        };
-        let source = from.sheets().get(index).ok_or_else(missing)?;
+        let source = from.sheet_at_cloned(index)?;
         let model = from.model_reference();
         if self.model_reference().is_empty() {
             self.set_model_reference(model)?;
         }
         if source.views.is_empty() || model == self.model_reference() {
-            return self.paste_sheet_copy(source);
+            return self.paste_sheet_copy(&source);
         }
         // The views keep the model that they show in the other drawing.
-        let mut source = source.clone();
-        let roots = source.views.iter_mut();
-        for view in roots.filter(|view| view.parent_view.is_none()) {
+        let mut source = source;
+        for view in source.views.iter_mut().filter(|v| v.parent_view.is_none()) {
             view.model_reference.get_or_insert_with(|| model.to_owned());
         }
         self.paste_sheet_copy(&source)
@@ -233,24 +202,9 @@ impl DrawingDocument {
     ) -> Result<(), DrawingError> {
         let trimmed = name.trim();
         require_label("sheet format name", trimmed)?;
-        let Some(sheet) = self.sheets().get(index).cloned() else {
-            return Err(DrawingError(format!(
-                "sheet index {index}: expected an index below {}",
-                self.sheets().len()
-            )));
-        };
-        let mut prototype = DrawingSheetRecipe {
-            name: trimmed.to_owned(),
-            border: true,
-            title_block: "Default".into(),
-            revision: String::new(),
-            exclude_from_count: false,
-            exclude_from_printing: false,
-            views: Vec::new(),
-            annotations: Vec::new(),
-            sketches: Vec::new(),
-            ..sheet
-        };
+        let mut prototype = blank_sheet_from(self.sheet_at_cloned(index)?, trimmed.to_owned());
+        prototype.border = true;
+        prototype.title_block = "Default".into();
         let format = DrawingSheetFormat::from_blank_sheet(prototype.clone()).or_else(|_| {
             prototype.border_h_zones = 0;
             prototype.border_v_zones = 0;
@@ -258,6 +212,37 @@ impl DrawingDocument {
         })?;
         self.define_sheet_format(format)
     }
+}
+
+fn blank_sheet_from(template: DrawingSheetRecipe, name: String) -> DrawingSheetRecipe {
+    DrawingSheetRecipe {
+        name,
+        exclude_from_count: false,
+        exclude_from_printing: false,
+        revision: String::new(),
+        views: Vec::new(),
+        annotations: Vec::new(),
+        sketches: Vec::new(),
+        ..template
+    }
+}
+
+fn apply_sheet_edit(sheet: &mut DrawingSheetRecipe, name: &str, edit: DrawingSheetEdit) {
+    let custom = edit.size == SHEET_SIZE_CUSTOM;
+    sheet.name = name.to_owned();
+    sheet.size = edit.size;
+    sheet.size_preset = if custom {
+        edit.size_preset
+    } else {
+        String::new()
+    };
+    sheet.orientation = edit.orientation;
+    sheet.width_mm = if custom { edit.width_mm } else { 0.0 };
+    sheet.height_mm = if custom { edit.height_mm } else { 0.0 };
+    sheet.revision = edit.revision;
+    sheet.title_block_at = edit.title_block_at;
+    sheet.exclude_from_count = edit.exclude_from_count;
+    sheet.exclude_from_printing = edit.exclude_from_printing;
 }
 
 fn has_numeric_suffix(name: &str) -> bool {

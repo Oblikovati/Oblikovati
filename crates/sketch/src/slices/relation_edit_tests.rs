@@ -96,6 +96,28 @@ fn ground_holds_the_ends_of_the_line() {
     assert_eq!((kind.as_str(), points), ("ground", vec![1, 2]));
 }
 
+/// Smooth-11: a point that was fixed before does not refuse the Fix of its curve.
+#[test]
+fn ground_holds_the_points_that_are_still_free() {
+    let mut sketch = sketch_of_each_shape();
+    let mut add = |kind: &str, entity: u64, id: u64| {
+        let request = request(kind, &[entity]);
+        SketchConstraintSlice::add_constraint(&mut sketch, &request, id, &no_parameters(), &[])
+            .map(drop)
+    };
+    add("fix", 1, 90).expect("the first end");
+    add("ground", FLAT_LINE, 91).expect("the other end");
+    // The document refuses this one, because it says again where the ends are.
+    add("ground", FLAT_LINE, 92).expect("both ends");
+    let held = |id: u64| {
+        let mut rows = sketch.constraints().iter();
+        let row = rows.find(|row| row.id.0 == id).expect("a relation");
+        relation_shape(&row.relation).expect("a contract kind").1
+    };
+    assert_eq!(held(91), [SketchEntityId(2)]);
+    assert_eq!(held(92), [SketchEntityId(1), SketchEntityId(2)]);
+}
+
 #[test]
 fn line_relations_change_the_directions_and_the_lengths() {
     let cross = |[ax, ay]: [f64; 2], [bx, by]: [f64; 2]| ax * by - ay * bx;
@@ -124,6 +146,45 @@ fn a_new_tangency_moves_circles_and_keeps_their_radii() {
     near(radius(CIRCLE), 1.0);
     near(radius(BIG_CIRCLE), 1.5);
     near(distance(at(&sketch, 10), at(&sketch, 12)), 2.5);
+}
+
+/// The curves met halfway before (concentric-06).
+#[test]
+fn concentric_moves_the_first_curve_to_the_center_of_the_second() {
+    for (second, center) in [(BIG_CIRCLE, 12), (ELLIPSE, 18)] {
+        let place = at(&sketch_of_each_shape(), center);
+        let sketch = applied("concentric", &[CIRCLE, second]);
+        near(distance(at(&sketch, center), place), 0.0);
+        near(distance(at(&sketch, 10), place), 0.0);
+        let circle = sketch.circle(SketchEntityId(CIRCLE)).expect("circle");
+        near(circle.radius, 1.0);
+    }
+}
+
+#[test]
+fn a_concentric_arc_moves_as_one_piece() {
+    let before = sketch_of_each_shape();
+    let after = applied("concentric", &[ARC, CIRCLE]);
+    near(distance(at(&after, 10), at(&before, 10)), 0.0);
+    let center = before.arc(SketchEntityId(ARC)).expect("arc").center.0;
+    for point in [14, 15, 16] {
+        let reach = |sketch: &Sketch2D| {
+            [0, 1].map(|axis| at(sketch, point)[axis] - at(sketch, center)[axis])
+        };
+        near(distance(reach(&after), reach(&before)), 0.0);
+    }
+}
+
+#[test]
+fn a_fixed_first_curve_lets_the_second_one_come_to_it() {
+    let mut sketch = sketch_of_each_shape();
+    add(&mut sketch, &request("fix", &[CIRCLE])).expect("fix");
+    let more = request("concentric", &[CIRCLE, BIG_CIRCLE]);
+    SketchConstraintSlice::add_constraint(&mut sketch, &more, 91, &no_parameters(), &[])
+        .expect("concentric");
+    let sketch = solved(&sketch, &no_parameters());
+    near(distance(at(&sketch, 10), [12.0, 0.0]), 0.0);
+    near(distance(at(&sketch, 12), [12.0, 0.0]), 0.0);
 }
 
 #[test]
@@ -273,4 +334,53 @@ fn a_tool_refuses_an_item_that_is_not_an_entity_number() {
     let refusal = slice.contract_request(1, &values, &sketch_of_each_shape());
     let reason = refusal.expect_err("no number").to_string();
     assert!(reason.contains("\"edge\""), "{reason}");
+}
+
+#[test]
+fn coincident_free_point_to_fixed_circle_center_converges_without_stalling() {
+    let mut sketch = Sketch2D::default();
+    let center = SketchEntityId(1);
+    let circle = SketchEntityId(2);
+    let free = SketchEntityId(3);
+    sketch.add_defining_point(center, [3.0, 4.0]).unwrap();
+    sketch.add_circle(circle, center, 1.5).unwrap();
+    sketch.add_point(free, [-2.0, 1.0]).unwrap();
+    SketchConstraintSlice::add_constraint(
+        &mut sketch,
+        &request("fix", &[circle.0]),
+        90,
+        &no_parameters(),
+        &[],
+    )
+    .expect("fix circle");
+    SketchConstraintSlice::add_constraint(
+        &mut sketch,
+        &request("coincident", &[free.0, center.0]),
+        91,
+        &no_parameters(),
+        &[],
+    )
+    .expect("coincident free point to fixed circle center");
+    let solved = solved(&sketch, &no_parameters());
+    near(at(&solved, free.0)[0], 3.0);
+    near(at(&solved, free.0)[1], 4.0);
+    near(at(&solved, center.0)[0], 3.0);
+    near(at(&solved, center.0)[1], 4.0);
+}
+
+/// The same entities that the contract reports for a side of an offset loop make this side again.
+#[test]
+fn four_lines_make_an_equal_offset_and_other_shapes_do_not() {
+    let lines = [FLAT_LINE, UPPER_LINE, UPPER_LINE, FLAT_LINE];
+    let mut sketch = sketch_of_each_shape();
+    add(&mut sketch, &request("offset", &lines)).unwrap();
+    assert_eq!(stored(&sketch), ("offset".to_owned(), lines.to_vec()));
+    let ids = lines.map(SketchEntityId);
+    let direct = sketch.equal_offset_relation([ids[0], ids[1]], [ids[2], ids[3]]);
+    assert_eq!(
+        sketch.constraints().last().unwrap().relation,
+        direct.unwrap()
+    );
+    let with_circle = request("offset", &[FLAT_LINE, UPPER_LINE, UPPER_LINE, CIRCLE]);
+    assert!(add(&mut sketch_of_each_shape(), &with_circle).is_err());
 }

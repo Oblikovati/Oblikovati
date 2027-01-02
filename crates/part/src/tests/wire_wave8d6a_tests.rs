@@ -131,13 +131,13 @@ fn wave8d6a_model_states_and_part_design_views_round_trip() {
         &edit_args,
     );
     assert!(ver.valid, "diagnostics={:?}", ver.diagnostics);
-    let tbl1: ModelStateTableView = call_part(
+    let set: ModelStateTableResult = call_part(
         &mut doc,
         &mut eval,
         METHOD_MODEL_STATES_SET_TABLE,
         &edit_args,
     );
-    assert_eq!(tbl1.parameters.unwrap().len(), 1);
+    assert_eq!(set.table.parameters.unwrap().len(), 1);
 
     let after_del: ModelStatesResult = call_part(
         &mut doc,

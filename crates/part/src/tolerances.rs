@@ -30,6 +30,10 @@ pub(crate) const DRAFT_CENTER_MATCH_TOL_CM: f64 = 10.0 * PICK_HIT_TOL_CM; // tol
 /// Minimum unit-normal cosine alignment for `Draft.facesGeom` face matching (~8.1 deg).
 pub(crate) const DRAFT_NORMAL_ALIGN_DOT_MIN: f64 = 0.99; // tol:draft-normal-align — minimum unit-normal dot product for face matching
 
+/// Minimum cosine between the outward normals of two faces that continue each other (~5.7 deg).
+/// A blend that follows a spline by approximation is not exactly tangent.
+pub(crate) const FACE_TANGENT_DOT_MIN: f64 = 0.995; // tol:face-tangent — minimum unit-normal dot product across a common edge
+
 /// Upper spatial chordal fit cap for wrapped cylindrical normal extrusion in centimeters.
 pub(crate) const WRAPPED_SPATIAL_ERROR_CAP_CM: f64 = 1.0e-3; // tol:wrapped-spatial-cap — 1e-3 cm wrapped extrusion spatial fit ceiling
 
@@ -57,6 +61,10 @@ pub(crate) fn checked_bounded_int(value: f64, min: i64, max: i64) -> Result<i64,
 
 /// Default planarity, spatial sweep cap, and repair-stitch tolerance floor (`1000 * LENGTH_TOLERANCE_CM`).
 pub(crate) const PLANARITY_SEW_TOL: f64 = LENGTH_TOLERANCE_CM * 1_000.0; // tol:planarity-sew — 1e-4 cm independent-source sew/planarity floor
+
+/// Largest distance of a fillet from its contact line in centimeters. Trim and Stitch join the edge
+/// of the fillet to the surface there, thus it must be below the sew distance (#4405).
+pub(crate) const CONTACT_FIT_TOL_CM: f64 = 0.5 * PLANARITY_SEW_TOL; // tol:contact-fit — 5e-5 cm between a fillet edge and its contact line
 
 /// Default model-relative angular tolerance for Part evaluation policies (`1e-4 rad`, matching wrapped-cylinder and assembly policies).
 pub(crate) const PART_POLICY_ANGULAR_TOL: f64 = 1.0e-4; // tol:part-policy-angular — 1e-4 rad default Part evaluation angular bound
@@ -107,9 +115,6 @@ pub(crate) const STRICT_GEOMETRIC_TOL: f64 = 1.0e-11; // tol:strict-geometric �
 /// Degenerate length, knot equality, and zero-denominator guard.
 pub(crate) const SINGULARITY_TOL: f64 = 1.0e-12; // tol:parametric — knot/denominator singularity guard
 
-/// Sub-parametric curve/surface knot derivative guard.
-pub(crate) const SUB_PARAMETRIC_TOL: f64 = 1.0e-13; // tol:sub-parametric — spline derivative interval guard
-
 /// Ultra-fine floating-point pivot guard.
 pub(crate) const ULTRA_FINE_TOL: f64 = 1.0e-14; // tol:ultra-fine — linear-system pivot guard
 
@@ -124,9 +129,6 @@ pub(crate) const SQUARED_LENGTH_TOL: f64 = DIRECTION_TOL * DIRECTION_TOL; // tol
 
 /// Squared solver convergence guard corresponding to `SOLVER_RELATIVE_TOL^2`.
 pub(crate) const SQUARED_SOLVER_TOL: f64 = SOLVER_RELATIVE_TOL * SOLVER_RELATIVE_TOL; // tol:squared-solver — 1e-20 squared step floor
-
-/// Squared strict geometric guard corresponding to `STRICT_GEOMETRIC_TOL^2`.
-pub(crate) const SQUARED_STRICT_TOL: f64 = STRICT_GEOMETRIC_TOL * STRICT_GEOMETRIC_TOL; // tol:squared-strict — 1e-22 squared distance floor
 
 /// Squared parametric guard corresponding to `SINGULARITY_TOL^2`.
 pub(crate) const SQUARED_PARAMETRIC_TOL: f64 = SINGULARITY_TOL * SINGULARITY_TOL; // tol:squared-parametric — 1e-24 squared denominator floor

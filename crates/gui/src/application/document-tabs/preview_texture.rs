@@ -56,11 +56,8 @@ impl PreviewTexture {
         let Some((_, atlas)) = &self.bound else {
             return Ok(base.clone());
         };
-        if let Some(generation) = &self.resources
-            && Arc::ptr_eq(&generation.atlas.rgba, &atlas.rgba)
-            && &generation.base == base
-        {
-            return Ok(generation.combined.clone());
+        if let Some(cached) = self.cached_resources(base, atlas) {
+            return Ok(cached);
         }
         let combined = base.with_color(GuiTextureKey::TAB_PREVIEW, atlas.clone())?;
         self.resources = Some(TextureGeneration {
@@ -69,6 +66,16 @@ impl PreviewTexture {
             combined: combined.clone(),
         });
         Ok(combined)
+    }
+
+    fn cached_resources(
+        &self,
+        base: &GuiTextureResources,
+        atlas: &GuiAtlas,
+    ) -> Option<GuiTextureResources> {
+        let cached = self.resources.as_ref()?;
+        let same = Arc::ptr_eq(&cached.atlas.rgba, &atlas.rgba) && &cached.base == base;
+        same.then(|| cached.combined.clone())
     }
 }
 
@@ -80,33 +87,49 @@ fn filtered_picture(
     maximum: [f32; 2],
 ) -> GuiAtlas {
     let [width, height] = extent.map(|side| side as usize);
+    let (x_taps, y_taps) = crop_taps([width, height], minimum, maximum);
+    let rgba = Arc::new(sample_filtered_rows(pixels, width, &x_taps, &y_taps));
+    GuiAtlas {
+        extent: [x_taps.len() as u32, y_taps.len() as u32],
+        rgba,
+    }
+}
+
+fn crop_taps(
+    [width, height]: [usize; 2],
+    minimum: [f32; 2],
+    maximum: [f32; 2],
+) -> (Vec<[usize; 2]>, Vec<[usize; 2]>) {
     let [left, top] = minimum.map(|edge| edge as usize);
-    let [right, bottom] = [
-        (maximum[0] as usize).min(width),
-        (maximum[1] as usize).min(height),
-    ];
-    let [columns, rows] = [
-        (right - left).min(MAX_EXTENT[0]),
-        (bottom - top).min(MAX_EXTENT[1]),
-    ];
-    let x_taps = source_taps(left, right - left, columns);
-    let y_taps = source_taps(top, bottom - top, rows);
-    let mut rgba = Vec::with_capacity(columns * rows);
-    for [top, bottom] in y_taps {
-        for &[left, right] in &x_taps {
-            let indices = [
+    let right = (maximum[0] as usize).min(width);
+    let bottom = (maximum[1] as usize).min(height);
+    let cols = (right - left).min(MAX_EXTENT[0]);
+    let rows = (bottom - top).min(MAX_EXTENT[1]);
+    (
+        source_taps(left, right - left, cols),
+        source_taps(top, bottom - top, rows),
+    )
+}
+
+fn sample_filtered_rows(
+    pixels: ViewportPreviewPixels<'_>,
+    width: usize,
+    x_taps: &[[usize; 2]],
+    y_taps: &[[usize; 2]],
+) -> Vec<[u8; 4]> {
+    let mut rgba = Vec::with_capacity(x_taps.len() * y_taps.len());
+    for &[top, bottom] in y_taps {
+        for &[left, right] in x_taps {
+            let idx = [
                 top * width + left,
                 top * width + right,
                 bottom * width + left,
                 bottom * width + right,
             ];
-            rgba.push(average_pixel(pixels, indices));
+            rgba.push(average_pixel(pixels, idx));
         }
     }
-    GuiAtlas {
-        extent: [columns as u32, rows as u32],
-        rgba: Arc::new(rgba),
-    }
+    rgba
 }
 
 fn source_taps(start: usize, span: usize, count: usize) -> Vec<[usize; 2]> {

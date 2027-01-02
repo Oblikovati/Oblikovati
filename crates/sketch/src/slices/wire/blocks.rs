@@ -7,9 +7,13 @@ use super::{
 };
 use crate::{
     document_sketch::{DocumentSketchId, SketchBlockDefinition, SketchBlockInstance},
-    sketch::{SketchEntityId, SketchSelectionTransform},
+    sketch::{Sketch2D, SketchEntityId, SketchSelectionTransform},
 };
-use oblikovati_api::{Error, wire::*};
+use oblikovati_api::{
+    Error,
+    types::{OVERRIDE_COLOR_SOURCE, SketchEntityFormat},
+    wire::*,
+};
 
 pub(super) fn try_dispatch(
     ctx: &mut SketchWireContext<'_>,
@@ -169,12 +173,44 @@ fn explode_block_geometry(
     let (_, inst) = find_block_instance(ctx, sk_id, inst_id)?;
     let inst = inst.clone();
     let (_, def) = find_block_def(ctx, inst.definition())?;
-    let def_geom = def.geometry().clone();
+    let def_geom = formatted_geometry(def)?;
     let entities = all_entity_ids(&def_geom);
     if entities.is_empty() {
         return Ok(Vec::new());
     }
     apply_exploded_geometry(ctx, sk_id, &def_geom, &entities, &inst)
+}
+
+/// The curves of a definition with its properties. A curve with a property of its own keeps it,
+/// and the others would lose the look of the block when the block disappears (explode-block-06).
+fn formatted_geometry(def: &SketchBlockDefinition) -> Result<Sketch2D, Error> {
+    let mut geometry = def.geometry().clone();
+    for entity in all_entity_ids(def.geometry()) {
+        let own = geometry.entity_format_overrides().get(&entity).cloned();
+        let format = with_definition_style(own.unwrap_or_default(), def);
+        geometry
+            .set_entity_format(entity, format)
+            .map_err(|e| Error(format!("explode block {:?}: {e}", def.name())))?;
+    }
+    Ok(geometry)
+}
+
+fn with_definition_style(
+    mut format: SketchEntityFormat,
+    def: &SketchBlockDefinition,
+) -> SketchEntityFormat {
+    if format.override_color.source != OVERRIDE_COLOR_SOURCE
+        && let Some(color) = def.color()
+    {
+        format.override_color = color.clone();
+    }
+    if format.line_type.0.is_empty() {
+        format.line_type.0 = def.line_type().unwrap_or_default().to_owned().into();
+    }
+    if format.line_weight == 0.0 {
+        format.line_weight = def.line_weight().map_or(0.0, f64::from);
+    }
+    format
 }
 
 fn find_block_instance<'a>(

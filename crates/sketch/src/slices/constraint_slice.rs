@@ -57,6 +57,18 @@ impl SketchConstraintSlice {
         self.kind
     }
 
+    /// The name of the undo step of this tool, which the history shows.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchConstraintKind, SketchConstraintSlice};
+    /// let parallel = SketchConstraintSlice::new(SketchConstraintKind::Parallel);
+    /// assert_eq!(parallel.undo_step_name(), "Create Parallel Constraint");
+    /// ```
+    pub fn undo_step_name(&self) -> String {
+        format!("Create {}", constraint_meta(self.kind).label)
+    }
+
     /// True for the relations that can hold a point. Their tools select the end of a line when
     /// the click is on it; the other tools select the line.
     ///
@@ -77,6 +89,21 @@ impl SketchConstraintSlice {
                 | SketchConstraintKind::GeneralDimension
         )
     }
+
+    /// True for the relations that give the handle of a spline a direction.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_sketch::{SketchConstraintKind, SketchConstraintSlice};
+    /// assert!(SketchConstraintSlice::new(SketchConstraintKind::Horizontal).relates_handles());
+    /// assert!(!SketchConstraintSlice::new(SketchConstraintKind::Fix).relates_handles());
+    /// ```
+    pub const fn relates_handles(&self) -> bool {
+        matches!(
+            self.kind,
+            SketchConstraintKind::Horizontal | SketchConstraintKind::Vertical
+        )
+    }
 }
 
 impl CommandSlice for SketchConstraintSlice {
@@ -85,7 +112,11 @@ impl CommandSlice for SketchConstraintSlice {
         let mut desc = CommandDescriptor::builtin(meta.command_id, meta.label);
         desc.ribbon = PART_RIBBON;
         desc.tab = "Sketch".into();
-        desc.category = "Constrain".into();
+        desc.category = if self.kind == SketchConstraintKind::Perpendicular {
+            "Sketch > Constrain > Perpendicular".into()
+        } else {
+            "Constrain".into()
+        };
         desc.alias = meta.aliases.first().copied().unwrap_or_default().into();
         desc.button_style = LARGE_ICON_BUTTON;
         desc.availability = CommandAvailability::RequiresEnvironment(SKETCH_ENVIRONMENT);

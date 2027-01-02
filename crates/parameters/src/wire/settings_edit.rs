@@ -54,42 +54,60 @@ pub(super) fn apply(
     parameters: &mut ParameterCollection<u64>,
     request: ParameterSettingsUpdateArgs,
 ) -> Result<(), Error> {
-    let mut settings = parameters.settings().clone();
-    assign(
-        &mut settings.linear_standard_tolerance,
-        request.linear_standard_tolerance,
-    );
-    assign(
-        &mut settings.angular_standard_tolerance,
-        request.angular_standard_tolerance,
-    );
-    assign(
-        &mut settings.use_standard_tolerances,
-        request.use_standard_tolerances,
-    );
-    assign(
-        &mut settings.export_standard_tolerances,
-        request.export_standard_tolerances,
-    );
-    assign(
-        &mut settings.display_parameter_as_expression,
-        request.display_parameter_as_expression,
-    );
-    assign(
-        &mut settings.linear_dimension_precision,
-        request.linear_dimension_precision,
-    );
-    assign(
-        &mut settings.angular_dimension_precision,
-        request.angular_dimension_precision,
-    );
+    let mut s = parameters.settings().clone();
+    assign_tolerance_settings(&mut s, &request);
+    assign_display_settings(&mut s, &request);
     if let Some(name) = request.dimension_display_type {
-        settings.dimension_display_type = parse_dimension_display(&name).ok_or_else(|| Error(format!(
-            "dimension display {name:?}: expected value, name, expression, tolerance, or preciseValue")))?;
+        s.dimension_display_type = parse_dimension_display(&name).ok_or_else(|| {
+            Error(format!(
+                "dimension display {name:?}: expected value, name, expression, tolerance, or preciseValue"
+            ))
+        })?;
     }
-    parameters
-        .set_settings(settings)
-        .map_err(|error| Error(error.to_string()))
+    parameters.set_settings(s).map_err(|e| Error(e.to_string()))
+}
+
+fn assign_tolerance_settings(
+    s: &mut crate::parameter::CollectionSettings,
+    r: &ParameterSettingsUpdateArgs,
+) {
+    assign_ref(
+        &mut s.linear_standard_tolerance,
+        &r.linear_standard_tolerance,
+    );
+    assign_ref(
+        &mut s.angular_standard_tolerance,
+        &r.angular_standard_tolerance,
+    );
+    assign_ref(&mut s.use_standard_tolerances, &r.use_standard_tolerances);
+    assign_ref(
+        &mut s.export_standard_tolerances,
+        &r.export_standard_tolerances,
+    );
+}
+
+fn assign_display_settings(
+    s: &mut crate::parameter::CollectionSettings,
+    r: &ParameterSettingsUpdateArgs,
+) {
+    assign_ref(
+        &mut s.display_parameter_as_expression,
+        &r.display_parameter_as_expression,
+    );
+    assign_ref(
+        &mut s.linear_dimension_precision,
+        &r.linear_dimension_precision,
+    );
+    assign_ref(
+        &mut s.angular_dimension_precision,
+        &r.angular_dimension_precision,
+    );
+}
+
+fn assign_ref<T: Clone>(target: &mut T, value: &Option<Box<T>>) {
+    if let Some(value) = value {
+        *target = (**value).clone();
+    }
 }
 
 pub(super) fn assign<T>(target: &mut T, value: Option<Box<T>>) {

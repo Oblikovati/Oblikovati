@@ -85,7 +85,7 @@ pub use section::{
     SectionArrowheadStyle, SectionCutEdges, SectionDepthMode, SectionMethod,
     next_section_identifier,
 };
-pub(crate) use section_legs::{HALF_SECTION, SectionLeg, stepped_line};
+pub(crate) use section_legs::{HALF_SECTION, stepped_line};
 mod document;
 mod document_trait;
 mod format;

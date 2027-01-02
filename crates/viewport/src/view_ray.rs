@@ -30,22 +30,19 @@ impl ViewportCamera {
     /// Example: `camera.pixel_ray([640, 400], [1280, 800])?` for the centre of the window.
     pub fn pixel_ray(&self, pixel: [i32; 2], extent: [u32; 2]) -> Result<ViewRay, String> {
         let screen = self.screen_frame(extent)?;
-        let (offset, distance, forward) = (screen.offset, screen.distance, screen.forward);
-        let [width, height] = extent.map(f64::from);
-        let x = (2.0 * (f64::from(pixel[0]) + 0.5) - width) * screen.half;
-        let y = (height - 2.0 * (f64::from(pixel[1]) + 0.5)) * screen.half;
-        let across: [f64; 3] = std::array::from_fn(|i| screen.right[i] * x + screen.up[i] * y);
+        let across = screen.pixel_offset(pixel, extent);
         if !self.perspective {
-            let origin = std::array::from_fn(|i| self.eye[i] + across[i] + forward[i] * self.near);
+            let origin =
+                std::array::from_fn(|i| self.eye[i] + across[i] + screen.forward[i] * self.near);
             return Ok(ViewRay {
                 origin,
-                direction: forward,
+                direction: screen.forward,
             });
         }
-        let toward: [f64; 3] = std::array::from_fn(|i| offset[i] + across[i]);
+        let toward: [f64; 3] = std::array::from_fn(|i| screen.offset[i] + across[i]);
         let reach = length(toward);
         Ok(ViewRay {
-            origin: std::array::from_fn(|i| self.eye[i] + toward[i] * self.near / distance),
+            origin: std::array::from_fn(|i| self.eye[i] + toward[i] * self.near / screen.distance),
             direction: toward.map(|v| v / reach),
         })
     }
@@ -58,16 +55,42 @@ struct ScreenFrame {
     forward: [f64; 3],
     right: [f64; 3],
     up: [f64; 3],
-    /// Half a pixel at the target, in model units.
-    half: f64,
+    /// Half a pixel at the target across the window and up, in model units.
+    half: [f64; 2],
+}
+
+impl ScreenFrame {
+    fn new(
+        offset: [f64; 3],
+        distance: f64,
+        forward: [f64; 3],
+        right: [f64; 3],
+        half: [f64; 2],
+    ) -> Self {
+        let up = cross(right, forward);
+        Self {
+            offset,
+            distance,
+            forward,
+            right,
+            up,
+            half,
+        }
+    }
+
+    fn pixel_offset(&self, pixel: [i32; 2], extent: [u32; 2]) -> [f64; 3] {
+        let [width, height] = extent.map(f64::from);
+        let x = (2.0 * (f64::from(pixel[0]) + 0.5) - width) * self.half[0];
+        let y = (height - 2.0 * (f64::from(pixel[1]) + 0.5)) * self.half[1];
+        std::array::from_fn(|i| self.right[i] * x + self.up[i] * y)
+    }
 }
 
 impl ViewportCamera {
     fn screen_frame(&self, extent: [u32; 2]) -> Result<ScreenFrame, String> {
         let [width, height] = extent.map(f64::from);
         let offset = sub(self.target, self.eye);
-        let distance = length(offset);
-        let right = cross(offset, self.up);
+        let (distance, right) = (length(offset), cross(offset, self.up));
         if width == 0.0 || height == 0.0 || !length(right).is_normal() {
             return Err(format!(
                 "view ray extent {extent:?}, camera {self:?}: expected a nonempty view and an independent up direction"
@@ -75,15 +98,10 @@ impl ViewportCamera {
         }
         let forward = offset.map(|v| v / distance);
         let right = right.map(|v| v / length(right));
-        Ok(ScreenFrame {
-            offset,
-            distance,
-            forward,
-            right,
-            up: cross(right, forward),
-            // The renderer fits `scale` to the smaller side of the view.
-            half: self.scale * 0.5 / width.min(height),
-        })
+        // The renderer fits `scale` to the smaller side of the view.
+        let half = self.scale * 0.5 / width.min(height);
+        let half = [half, half / self.stretch];
+        Ok(ScreenFrame::new(offset, distance, forward, right, half))
     }
 
     /// Give the pixel that shows `point`, the inverse of [`Self::pixel_ray`]. A point that a
@@ -105,14 +123,23 @@ impl ViewportCamera {
         } else {
             1.0
         };
-        let [width, height] = extent.map(f64::from);
-        let across = dot(from_eye, screen.right) * shrink / screen.half;
-        let above = dot(from_eye, screen.up) * shrink / screen.half;
-        let pixel = [(across + width - 1.0) * 0.5, (height - 1.0 - above) * 0.5];
-        // A saturated position would turn the line that it ends.
-        let shown = pixel.iter().all(|v| v.abs() < f64::from(i32::MAX));
-        Ok(shown.then(|| pixel.map(|v| v.round() as i32)))
+        Ok(project_screen_pixel(&screen, from_eye, shrink, extent))
     }
+}
+
+fn project_screen_pixel(
+    screen: &ScreenFrame,
+    from_eye: [f64; 3],
+    shrink: f64,
+    extent: [u32; 2],
+) -> Option<[i32; 2]> {
+    let [width, height] = extent.map(f64::from);
+    let across = dot(from_eye, screen.right) * shrink / screen.half[0];
+    let above = dot(from_eye, screen.up) * shrink / screen.half[1];
+    let pixel = [(across + width - 1.0) * 0.5, (height - 1.0 - above) * 0.5];
+    // A saturated position would turn the line that it ends.
+    let shown = pixel.iter().all(|v| v.abs() < f64::from(i32::MAX));
+    shown.then(|| pixel.map(|v| v.round() as i32))
 }
 
 impl ViewRay {
@@ -139,19 +166,24 @@ impl ViewRay {
             capped: false,
         };
         for clip in region {
-            let height = dot(sub(self.origin, clip.plane.origin), clip.plane.normal);
-            let slope = dot(self.direction, clip.plane.normal);
-            if slope == 0.0 && height > 0.0 {
-                return None;
-            }
-            let at = -height / slope;
-            if slope > 0.0 {
-                span.leave = span.leave.min(at);
-            } else if slope < 0.0 && at > span.enter {
-                (span.enter, span.capped) = (at, clip.capped);
-            }
+            self.clip_span(&mut span, *clip)?;
         }
         (span.enter < span.leave).then_some(span)
+    }
+
+    fn clip_span(&self, span: &mut ViewSpan, clip: ViewClip) -> Option<()> {
+        let height = dot(sub(self.origin, clip.plane.origin), clip.plane.normal);
+        let slope = dot(self.direction, clip.plane.normal);
+        if slope == 0.0 && height > 0.0 {
+            return None;
+        }
+        let at = -height / slope;
+        if slope > 0.0 {
+            span.leave = span.leave.min(at);
+        } else if slope < 0.0 && at > span.enter {
+            (span.enter, span.capped) = (at, clip.capped);
+        }
+        Some(())
     }
 }
 
@@ -209,12 +241,13 @@ mod tests {
     fn ray_agrees_with_the_renderer_camera() {
         use martensite_tkmath::gp::Point3;
         let extent = [640, 360];
-        for perspective in [false, true] {
+        for (perspective, stretch) in [(false, 1.0), (true, 1.0), (false, 5.0), (false, 0.2)] {
             let camera = ViewportCamera {
                 eye: [12.0, -9.0, 8.0],
                 target: [1.0, 2.0, 0.5],
                 up: [0.0, 0.0, 1.0],
                 perspective,
+                stretch,
                 ..ViewportCamera::default()
             };
             let native = crate::renderer::native_camera(camera, extent).unwrap();

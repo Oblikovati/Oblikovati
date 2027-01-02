@@ -2,6 +2,7 @@
 //! Change a feature from its panel (#4308).
 use super::{
     PartFeatureKind as Kind, PartFeatureSlice,
+    linked_args::SizeLinks,
     panel_edit::{same_definition, shown_values},
     test_args_fixture::{Fixture, ON, chosen, fixture, selected, typed},
 };
@@ -46,6 +47,61 @@ fn an_edit_changes_only_the_edited_input_of_an_earlier_feature() {
     );
     part.assert_volume(4.0);
     part.face([1.5, 0.5, -1.5], [0.0, 0.0, -1.0]);
+}
+
+#[test]
+fn a_size_of_a_feature_reads_its_own_parameter() {
+    let mut part = fixture();
+    part.panel(Kind::Extrude, &[("distance", typed("8 mm"))]);
+    let id = newest(&part);
+    let read = |field| PartFeatureSlice::field_parameter(&part.doc, id, field);
+    let size = read("distance").expect("the parameter of the distance");
+    assert_eq!(part.doc.parameters().get(size).unwrap().source, "8 mm");
+    assert_eq!(read("direction"), None);
+}
+
+/// The size of a feature in an old file is a number without a parameter.
+#[test]
+fn a_plain_size_gets_a_parameter_and_the_feature_stays() {
+    let mut part = fixture();
+    let values = [("distance".to_owned(), typed("8 mm"))].into();
+    let slice = PartFeatureSlice::new(Kind::Extrude);
+    let (doc, eval) = (&mut part.doc, &mut part.eval);
+    slice
+        .make_from_panel(doc, eval, &values, SizeLinks::Keep)
+        .unwrap();
+    let id = newest(&part);
+    let read = |part: &Fixture| PartFeatureSlice::field_parameter(&part.doc, id, "distance");
+    assert_eq!(read(&part), None);
+    PartFeatureSlice::give_parameters(&mut part.doc, &mut part.eval, id).unwrap();
+    let size = read(&part).expect("the parameter of the distance");
+    assert_eq!(part.doc.parameters().get(size).unwrap().source, "8 mm");
+    part.assert_volume(0.8);
+}
+
+/// The panel shows the reason before OK, and the part stays as it was (#4432).
+#[test]
+fn a_panel_tells_which_values_describe_no_feature() {
+    let (mut part, id) = box_part();
+    let before = part.last().clone();
+    let mut refusal = |field: &str, value| {
+        let values = [(field.to_owned(), value)].into();
+        let refused = PartFeatureSlice::edit_refusal(&mut part.doc, &mut part.eval, id, &values);
+        refused.map(|cause| cause.to_string())
+    };
+    assert_eq!(refusal("distance", typed("30 mm")), None);
+    let cause = refusal("profiles", selected(["sketch:99/profile/0"]));
+    let cause = cause.expect("the part has no sketch 99");
+    assert!(cause.contains("sketch:99"), "{cause}");
+    assert_eq!(part.last(), &before);
+    let slice = PartFeatureSlice::new(Kind::Extrude);
+    let empty = Default::default();
+    let refusal = slice.panel_refusal(&mut part.doc, &mut part.eval, &empty);
+    assert_eq!(
+        refusal, None,
+        "the only profile and the default sizes make a feature"
+    );
+    assert_eq!(part.doc.features().features().len(), 1);
 }
 
 #[test]
@@ -94,11 +150,12 @@ fn an_edit_that_the_kernel_cannot_make_changes_nothing() {
 #[test]
 fn a_panel_shows_the_name_of_the_parameter_that_drives_a_length() {
     let mut part = fixture();
-    let (_, depth, _) = part.doc.add_model_parameter("20 mm").unwrap();
-    part.panel(Kind::Extrude, &[("distance", typed(&depth))]);
+    let depth = "depth";
+    part.doc.add_user_parameter(depth, "20 mm").unwrap();
+    part.panel(Kind::Extrude, &[("distance", typed(depth))]);
     let id = newest(&part);
     let (_, shown) = shown_values(&part.doc, id).unwrap();
-    assert_eq!(shown.get("distance"), Some(&typed(&depth)));
+    assert_eq!(shown.get("distance"), Some(&typed(depth)));
     let new_body = [("boolean", chosen("New Solid")), ("taper", typed("1 deg"))];
     assert_eq!(edit(&mut part, id, &new_body), Ok(true));
     let Definition::SketchPrism(prism) = part.last() else {
@@ -131,4 +188,25 @@ fn an_edit_panel_shows_lengths_in_the_unit_of_the_part() {
     let (part, id) = box_part();
     let (_, shown) = shown_values(&part.doc, id).unwrap();
     assert_eq!(shown["distance"], typed("20 mm"));
+}
+
+/// 2.01 cm * 10 = 20.099999999999998 in IEEE 754; pattern spacing must display as "20.1 mm" (#4425).
+#[test]
+fn a_pattern_distance_shows_clean_millimeters_without_rounding_noise() {
+    let (mut part, box_id) = box_part();
+    let source = format!("feature:{}", box_id.0);
+    let values = [
+        ("sources", super::test_args_fixture::selected([&source])),
+        ("count1", typed("4")),
+        ("spacing1", typed("20.1 mm")),
+        (
+            "distribution1",
+            super::test_args_fixture::chosen("Distance"),
+        ),
+    ];
+    part.panel(super::PartFeatureKind::RectangularPattern, &values);
+    let id = part.doc.features().features().last().unwrap().id();
+    let (_, shown) = shown_values(&part.doc, id).unwrap();
+    assert_eq!(shown["spacing1"], typed("20.1 mm"));
+    assert_eq!(shown["count1"], typed("4"));
 }

@@ -51,21 +51,49 @@ fn assembly_file<F: DocumentFiles>(
     args: &ExportRequest,
     product: &str,
 ) -> EncodedFile {
-    let evaluated = super::assembly_features::evaluated(&mut ws.state, id);
-    let evaluated = evaluated.map_err(|e| Error(format!("{METHOD_DOCUMENTS_EXPORT}: {e}")))?;
-    let placed = evaluated.occurrences().iter();
-    let placed: Vec<_> = placed
+    let evaluated = super::assembly_features::evaluated(&mut ws.state, id)
+        .map_err(|e| Error(format!("{METHOD_DOCUMENTS_EXPORT}: {e}")))?;
+    let placed: Vec<_> = evaluated
+        .occurrences()
+        .iter()
         .map(|it| (it.name_path.as_slice(), &it.world_transform, &*it.part))
         .collect();
-    let exported = EvaluatedPart::export_placed(&placed, args, product);
-    let (bytes, mut reply) = exported.map_err(|e| Error(e.to_string()))?;
-    let missing = evaluated.unresolved_components().iter();
-    let missing = missing.map(|(_, text)| format!("component {text} is not in the file: no model"));
+    let (bytes, mut reply) =
+        EvaluatedPart::export_placed(&placed, args, product).map_err(|e| Error(e.to_string()))?;
+    append_export_warnings(&evaluated, &mut reply.warnings);
+    Ok((bytes, reply))
+}
+
+fn append_export_warnings(
+    evaluated: &oblikovati_assembly::EvaluatedAssembly,
+    warnings: &mut Option<Vec<String>>,
+) {
+    let missing = evaluated
+        .unresolved_components()
+        .iter()
+        .map(|(_, text)| format!("component {text} is not in the file: no model"));
     let failures: Vec<String> = evaluated.failed_features().chain(missing).collect();
     if !failures.is_empty() {
-        reply.warnings.get_or_insert_default().extend(failures);
+        warnings.get_or_insert_default().extend(failures);
     }
-    Ok((bytes, reply))
+}
+
+impl<F: DocumentFiles> Workspace<F> {
+    /// Write a file that another part of the application made. The file of an open document is
+    /// refused.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// ws.write_export_file("/work/curves.svg", b"<svg/>").unwrap();
+    /// assert!(ws.files_mut().contains("/work/curves.svg"));
+    /// ```
+    pub fn write_export_file(&mut self, path: &str, bytes: &[u8]) -> Result<(), Error> {
+        let path = export_destination(self, path)?;
+        let written = commit_bytes(&mut self.files, &path, bytes);
+        written.map(drop).map_err(|cause| Error(cause.to_string()))
+    }
 }
 
 /// Resolve the destination and protect the file of each open document from an overwrite.

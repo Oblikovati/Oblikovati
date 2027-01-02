@@ -1,11 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The fillet, align, rebuild, and fair panels use each of their fields (#4308).
 use super::{
-    PartFeatureKind as Kind,
+    PartFeatureKind as Kind, PartFeatureSlice,
+    panel_edit::shown_values,
+    shown_fields::is_shown,
+    spec::InitialPanelValues,
+    surfacing_slices::achieved,
     test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
 use crate::{
-    feature::{part::PartFeatureDefinition as Definition, surfacing_feature::SurfacingOperation},
+    feature::{
+        FeatureId, part::PartFeatureDefinition as Definition, surfacing_feature::SurfacingOperation,
+    },
     surfacing::{
         align_rebuild::{AlignModifyMode, AlignSurfaceOptions},
         fillets_blends::SurfaceFilletMode,
@@ -23,22 +29,11 @@ fn operation(part: &Fixture) -> &SurfacingOperation {
     }
 }
 
-/// A vertical surface on the x = 0 side of the surface of `add_surface(0.0, 0.0)`.
-fn add_wall(part: &mut Fixture) -> String {
-    let row = |y: f64| json!([[0.0, y, 0.0], [0.0, y, 2.0], [0.0, y, 4.0], [0.0, y, 6.0]]);
-    let rows = [row(0.0), row(2.0), row(4.0), row(6.0)];
-    part.add("networkSurface", json!({ "uCurves": rows }));
-    format!(
-        "body:{}",
-        part.doc.features().features().last().unwrap().id().0
-    )
-}
-
 #[test]
 fn a_surface_fillet_uses_all_its_fields() {
     let mut part = fixture();
     let floor = part.add_surface(0.0, 0.0);
-    let wall = add_wall(&mut part);
+    let wall = part.add_wall();
     let values = [
         ("surfaces", selected([&floor, &wall])),
         ("radius", typed("8 mm")),
@@ -56,16 +51,17 @@ fn a_surface_fillet_uses_all_its_fields() {
 }
 
 #[test]
-fn an_align_moves_the_second_surface_to_the_first() {
+fn an_align_moves_the_first_surface_to_the_second() {
     let mut part = fixture();
     let fixed = part.add_surface(0.0, 0.0);
     let moved = part.add_surface(6.5, 0.5);
     let mut values = vec![
-        ("surfaces", selected([&fixed, &moved])),
+        ("surfaces", selected([&moved, &fixed])),
         ("continuity", chosen("G1")),
     ];
     values.push(("modifyMode", chosen("Project")));
     values.push(("tangentScale", typed("1.5")));
+    values.push(("lockPosition", PanelValue::Toggle(true)));
     part.panel(Kind::AlignSurface, &values);
     let SurfacingOperation::AlignSurface {
         master_edge,
@@ -82,9 +78,31 @@ fn an_align_moves_the_second_surface_to_the_first() {
     let expected = AlignSurfaceOptions {
         modify: AlignModifyMode::Project,
         tangent_scale: 1.5,
-        curvature_scale: 1.0,
+        lock_position: true,
+        ..Default::default()
     };
     assert_eq!(*options, Some(expected));
+}
+
+/// The measured continuity is not the requested one: it comes from the result (#4405).
+#[test]
+fn the_edit_panel_shows_the_continuity_that_an_align_reached() {
+    for requested in ["G0", "G3"] {
+        let mut part = fixture();
+        let dome = add_dome(&mut part, 1.0);
+        let moved = part.add_surface(6.5, 0.5);
+        let values = [
+            ("surfaces", selected([&moved, &format!("body:{}", dome.0)])),
+            ("continuity", chosen(requested)),
+        ];
+        part.panel(Kind::AlignSurface, &values);
+        let shown = |field| match part.shown(field) {
+            PanelValue::Text(text) => text,
+            other => panic!("expected a text in {field}, got {other:?}"),
+        };
+        assert_eq!(shown(achieved::REACHED), requested);
+        assert!(shown(achieved::RATE).ends_with("% difference"));
+    }
 }
 
 #[test]
@@ -141,6 +159,72 @@ fn a_fair_uses_the_factor_the_iterations_and_the_directions() {
         (0.3, 5, 0.5)
     );
     assert_eq!((*smooth_u, *smooth_v), (true, false));
+}
+
+/// A 6 x 6 cm surface that is `height` cm high in the middle.
+fn add_dome(part: &mut Fixture, height: f64) -> FeatureId {
+    let z = |i: usize, j: usize| {
+        if i % 3 == 0 || j % 3 == 0 {
+            0.0
+        } else {
+            height
+        }
+    };
+    let row = |j: usize| [0, 1, 2, 3].map(|i| [2.0 * i as f64, 2.0 * j as f64, z(i, j)]);
+    let rows = [0, 1, 2, 3].map(row);
+    part.add("networkSurface", json!({ "uCurves": rows }));
+    part.doc.features().features().last().unwrap().id()
+}
+
+fn shown_deviation(part: &Fixture) -> f64 {
+    match part.shown(achieved::FIELD) {
+        PanelValue::Text(text) => text.split(' ').next().unwrap().parse().unwrap(),
+        other => panic!("expected a text with a length, got {other:?}"),
+    }
+}
+
+/// A dome with a feature of `kind` on it.
+fn refined_dome(kind: Kind, height: f64) -> (Fixture, FeatureId) {
+    let mut part = fixture();
+    let dome = add_dome(&mut part, height);
+    let source = format!("body:{}", dome.0);
+    let mut values = vec![("surfaces", selected([&source]))];
+    if kind == Kind::RebuildSurface {
+        values.extend([("degreeU", typed("1")), ("degreeV", typed("1"))]);
+    }
+    part.panel(kind, &values);
+    (part, dome)
+}
+
+/// The edit panel shows how far the result is from the source as the source is now (#4405).
+#[test]
+fn the_edit_panel_shows_the_deviation_from_the_current_source() {
+    for kind in [Kind::RebuildSurface, Kind::FairSurface] {
+        let (mut part, dome) = refined_dome(kind, 1.0);
+        let (new, new_dome) = refined_dome(kind, 2.0);
+        let before = shown_deviation(&part);
+        let higher = new.doc.features().get(new_dome).unwrap().definition();
+        part.doc.replace_feature(dome, higher.clone()).unwrap();
+        let after = shown_deviation(&part);
+        assert!(0.0 < before && before < after, "{before} -> {after}");
+        assert_eq!(after, shown_deviation(&new), "as a new feature shows");
+    }
+}
+
+#[test]
+fn the_deviation_is_a_result_and_not_an_input() {
+    let mut part = fixture();
+    let dome = add_dome(&mut part, 1.0);
+    let source = format!("body:{}", dome.0);
+    part.panel(Kind::FairSurface, &[("surfaces", selected([&source]))]);
+    let id = part.doc.features().features().last().unwrap().id();
+    let (_, shown) = shown_values(&part.doc, id).unwrap();
+    assert!(is_shown("Surface.Fair", achieved::FIELD, &shown));
+    let (doc, eval) = (&mut part.doc, &mut part.eval);
+    let changed = PartFeatureSlice::edit_from_panel(doc, eval, id, &shown).unwrap();
+    assert!(!changed, "OK without a change is not an edit");
+    let new = InitialPanelValues::new();
+    assert!(!is_shown("Surface.Fair", achieved::FIELD, &new));
 }
 
 #[test]

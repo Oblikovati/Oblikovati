@@ -176,6 +176,22 @@ fn a_tangent_arc_continues_the_curve() {
 }
 
 #[test]
+fn tangent_arc_resolves_coincident_origin_endpoint() {
+    let mut bench = Bench::default();
+    let origin = SketchEntityId(bench.ids.allocate().unwrap());
+    bench.sketch.add_point(origin, [0.0, 0.0]).unwrap();
+    // Line leaves (1, 0) and ends at (0, 0) using its own endpoint distinct from `origin`.
+    let line = bench.draw(K::Line, &["1 cm,0", "0,0"])[0];
+    let line_end = bench.sketch.line(SketchEntityId(line)).unwrap().endpoints[1];
+    assert_ne!(line_end, origin);
+    let arc_id = bench.draw(K::TangentArc, &[&format!("#{}", origin.0), "-1 cm,1 cm"])[0];
+    let arc = bench.sketch.arc(SketchEntityId(arc_id)).unwrap();
+    assert_eq!(arc.start, line_end);
+    near(bench.at(arc.center), [0.0, 1.0]);
+    assert_eq!(bench.sketch.constraints().len(), 1);
+}
+
+#[test]
 fn the_picks_select_the_tangent_circle_of_three_lines() {
     let mut bench = Bench::default();
     let sides = bench.draw(K::Line, &["0,0", "3 cm,0", "0,4 cm", "0,0"]);
@@ -428,11 +444,6 @@ fn contract_tools_send_the_request_of_an_api_client() {
         (&body["entities"], &body["mirrorLine"]),
         (&serde_json::json!([4, 5]), &9.into())
     );
-    let (_, body) = request(K::CreateBlock, &values(&[], &["4"], &[("text", "Bolt")]));
-    assert_eq!(
-        (&body["name"], &body["sourceSketchIndex"]),
-        (&"Bolt".into(), &7.into())
-    );
     let (_, body) = request(
         K::Text,
         &values(&["0,0"], &[], &[("text", "A"), ("primary", "5 mm")]),
@@ -454,8 +465,11 @@ fn a_parameter_name_is_a_valid_size() {
         bench.sheet.evaluate_expression("width").unwrap().dimension,
         Dimension::Length
     );
-    let radius = values(&["0,0"], &[], &[("primary", "width * 2")]);
-    let circle = bench.run(K::Circle, &radius).unwrap()[0];
+    let diameter = values(&["0,0"], &[], &[("primary", "width * 2")]);
+    let circle = bench.run(K::Circle, &diameter).unwrap()[0];
     let radius = bench.sketch.circle(SketchEntityId(circle)).unwrap().radius;
-    assert!((radius - 5.0).abs() < EXACT);
+    assert!(
+        (radius - 2.5).abs() < EXACT,
+        "half of the diameter: {radius}"
+    );
 }

@@ -18,13 +18,14 @@ use crate::{
     },
     sketch::SketchEntityId,
 };
-use martensite_tkbo::profile_extrusion::{PlanarRegion, PlanarRegionSet};
+use martensite_tkbo::profile_extrusion::PlanarRegion;
 use martensite_tkbrep::{topexp::Explorer, topods::Shape};
 use martensite_tkernel::standard::Failure;
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkoffset::brep_offset_api::BRepOffsetAPIMakePipe;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakeSweep;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
+pub(in crate::kernel) use spatial::build_spatial_spine;
 pub use surface::{SurfaceSweepCandidate, build_surface_sweep};
 
 /// Source roles from the native sweep, independent of result enumeration.
@@ -117,14 +118,11 @@ fn build_tapered_sweep(
     resolution: PrismResolution,
 ) -> Result<SweepCandidate, EvaluationFailure> {
     if input.thin_feature.is_some() {
-        return Err(Phase::Input.refused(
-            Kind::Unsupported,
-            Entity::Body,
-            format!(
-                "sweep taper {} with thin_feature: expected zero taper for thin-feature sweeps",
-                input.taper
-            ),
-        ));
+        let msg = format!(
+            "sweep taper {} with thin_feature: expected zero taper for thin-feature sweeps",
+            input.taper
+        );
+        return Err(Phase::Input.refused(Kind::Unsupported, Entity::Body, msg));
     }
     let (shape, faces) = taper::build(input, resolution)?;
     checked_candidate(shape, faces, 0., resolution)
@@ -134,23 +132,19 @@ fn build_planar_sweep(
     input: ResolvedSketchSweep<'_>,
     resolution: PrismResolution,
 ) -> Result<SweepCandidate, EvaluationFailure> {
-    let profile_copy = crate::history::ResolvedDocumentSketch {
-        sketch: input.profile.sketch,
-        plane: input.profile.plane,
-        verification: input.profile.verification,
-    };
-    let Some(planar_path) = input.path.into_planar() else {
-        return Err(Phase::Input.refused(
+    let profile = crate::history::ResolvedDocumentSketch { ..input.profile };
+    let planar = input.path.into_planar().ok_or_else(|| {
+        Phase::Input.refused(
             Kind::InvalidInput,
             Entity::Body,
             "sweep: expected a planar path sketch".into(),
-        ));
-    };
-    let path = path::build_path(planar_path, input.traversal)?;
+        )
+    })?;
+    let path = path::build_path(planar, input.traversal)?;
     if let Some(thin) = input.thin_feature {
-        return build_thin_planar_sweep(&profile_copy, input.boundary, thin, &path, resolution);
+        return build_thin_planar_sweep(&profile, input.boundary, thin, &path, resolution);
     }
-    build_solid_planar_sweep(profile_copy, input.boundary, &path, resolution)
+    build_solid_planar_sweep(profile, input.boundary, &path, resolution)
 }
 
 fn build_solid_planar_sweep(
@@ -164,7 +158,7 @@ fn build_solid_planar_sweep(
         return spatial::build_planar_pipe_shell(&profile_path, path, resolution);
     }
     let regions = resolved_regions(profile, PrismResolutionPolicy::Fixed(resolution))?;
-    let region = selected_region(regions.as_ref(), boundary)?;
+    let region = selected_region(regions.iter().flat_map(|set| set.regions()), boundary)?;
     sweep_region_pipe(path, region, resolution)
 }
 
@@ -176,7 +170,7 @@ fn build_thin_planar_sweep(
     resolution: PrismResolution,
 ) -> Result<SweepCandidate, EvaluationFailure> {
     let (regions, thin_sel) = resolve_thin_region(profile, boundary, thin, resolution)?;
-    let region = selected_region_from_list(&regions, &thin_sel)?;
+    let region = selected_region(regions.iter_regions(), &thin_sel)?;
     if thin_sel.holes.is_empty() {
         let profile_path = region_outer_path(region)?;
         return spatial::build_planar_pipe_shell(&profile_path, path, resolution);
@@ -202,24 +196,6 @@ fn resolve_thin_region(
     )?;
     let regions = ResolvedRegionList::build(&thin_profile, resolution.kernel())?;
     Ok((regions, thin_sel))
-}
-
-fn selected_region_from_list<'a>(
-    regions: &'a ResolvedRegionList,
-    selection: &SketchPrismSelection,
-) -> Result<&'a PlanarRegion, EvaluationFailure> {
-    let mut matches = regions
-        .iter_regions()
-        .into_iter()
-        .filter(|region| matches_selection(region, selection));
-    if let (Some(region), None) = (matches.next(), matches.next()) {
-        return Ok(region);
-    }
-    Err(Phase::Profile.refused(
-        Kind::InvalidInput,
-        Entity::Body,
-        format!("sweep profile {selection:?}: expected one current region with the saved boundary"),
-    ))
 }
 
 fn region_outer_path(region: &PlanarRegion) -> Result<path::NativePath, EvaluationFailure> {
@@ -264,11 +240,8 @@ fn checked_candidate(
 ) -> Result<SweepCandidate, EvaluationFailure> {
     require_solid(&shape)?;
     require_surface_error(surface_error, resolution.maximum_tolerance)?;
-    let achieved = crate::kernel::checked_shape::measured_tolerances(
-        &shape,
-        resolution.maximum_tolerance,
-        "sweep",
-    )?;
+    let tol = resolution.maximum_tolerance;
+    let achieved = crate::kernel::checked_shape::measured_tolerances(&shape, tol, "sweep")?;
     verify_faces(&shape, &faces)?;
     Ok(SweepCandidate {
         shape,
@@ -280,12 +253,11 @@ fn checked_candidate(
 }
 
 fn selected_region<'a>(
-    regions: Option<&'a PlanarRegionSet>,
+    regions: impl IntoIterator<Item = &'a PlanarRegion>,
     selection: &SketchPrismSelection,
 ) -> Result<&'a PlanarRegion, EvaluationFailure> {
     let mut matches = regions
         .into_iter()
-        .flat_map(|regions| regions.regions())
         .filter(|region| matches_selection(region, selection));
     if let (Some(region), None) = (matches.next(), matches.next()) {
         return Ok(region);
@@ -348,18 +320,16 @@ fn side_history(
     path: &path::NativePath,
 ) -> Result<Vec<(SweepFaceRole, Shape)>, EvaluationFailure> {
     let mut faces = Vec::new();
-    for (path_id, spine) in &path.edges {
+    for &(path_id, ref spine) in &path.edges {
         for (curve, profile) in region.edges() {
             let side = maker
                 .generated_by(spine.as_ref(), profile.as_ref())
-                .map_err(|cause| history_failure(Entity::SketchEntity(curve.0), cause))?;
-            faces.push((
-                SweepFaceRole::Side {
-                    profile: SketchEntityId(curve.0),
-                    path: *path_id,
-                },
-                side,
-            ));
+                .map_err(|c| history_failure(Entity::SketchEntity(curve.0), c))?;
+            let role = SweepFaceRole::Side {
+                profile: SketchEntityId(curve.0),
+                path: path_id,
+            };
+            faces.push((role, side));
         }
     }
     Ok(faces)
@@ -369,29 +339,19 @@ fn verify_faces(
     shape: &Shape,
     sources: &[(SweepFaceRole, Shape)],
 ) -> Result<(), EvaluationFailure> {
-    let actual = Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape)
-        .map_err(|cause| history_failure(Entity::Body, cause))?
-        .collect::<Vec<_>>();
-    if actual.len() == sources.len()
-        && actual.iter().all(|face| {
-            sources
-                .iter()
-                .filter(|(_, candidate)| candidate.is_same(face))
-                .count()
-                == 1
-        })
-    {
+    let actual: Vec<_> = Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape)
+        .map_err(|c| history_failure(Entity::Body, c))?
+        .collect();
+    let unique = |face: &Shape| sources.iter().filter(|(_, c)| c.is_same(face)).count() == 1;
+    if actual.len() == sources.len() && actual.iter().all(unique) {
         return Ok(());
     }
-    Err(Phase::History.refused(
-        Kind::IncompleteHistory,
-        Entity::Body,
-        format!(
-            "sweep faces {}, source roles {}: expected one unique role per face",
-            actual.len(),
-            sources.len()
-        ),
-    ))
+    let msg = format!(
+        "sweep faces {}, source roles {}: expected one unique role per face",
+        actual.len(),
+        sources.len()
+    );
+    Err(Phase::History.refused(Kind::IncompleteHistory, Entity::Body, msg))
 }
 
 fn sweep_failure(message: &str, cause: Failure) -> EvaluationFailure {

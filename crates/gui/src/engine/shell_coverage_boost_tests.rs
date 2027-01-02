@@ -122,7 +122,7 @@ fn home_workspace_grid_list_side_panels_and_orientation_zooms_render() {
         framebuffer_scale: [1.0, 1.0],
     };
     for grid in [false, true] {
-        engine.home.grid = grid;
+        engine.panels.home.grid = grid;
         assert!(!engine.frame(&req).unwrap().draws.batches.is_empty());
     }
 
@@ -137,8 +137,9 @@ fn home_workspace_grid_list_side_panels_and_orientation_zooms_render() {
     });
     req.commands.selection_corner = Some([100, 100]);
     req.commands.model_face_chosen = true;
-    engine.home.active = false;
+    engine.panels.home.active = false;
     engine
+        .panels
         .document_tabs
         .menu
         .properties

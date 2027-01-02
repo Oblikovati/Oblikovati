@@ -53,21 +53,28 @@ impl Sketch2D {
         format: SketchCurveFormat,
     ) -> Result<Vec<SketchEntityId>, SketchError> {
         require_unique_format_ids(entities, format)?;
-        let index = self.read_index();
-        let accepted: BTreeSet<_> = entities
-            .iter()
-            .copied()
-            .map(|id| index.entity(id).map(|shape| (id, format.accepts(shape))))
-            .collect::<Result<Vec<_>, _>>()?
-            .into_iter()
-            .filter_map(|(id, accepted)| accepted.then_some(id))
-            .collect();
+        let accepted = self.accepted_format_ids(entities, format)?;
         Ok(self
             .entity_ids()
             .iter()
             .copied()
             .filter(|id| accepted.contains(id))
             .collect())
+    }
+
+    fn accepted_format_ids(
+        &self,
+        entities: &[SketchEntityId],
+        format: SketchCurveFormat,
+    ) -> Result<BTreeSet<SketchEntityId>, SketchError> {
+        let index = self.read_index();
+        let mut accepted = BTreeSet::new();
+        for &id in entities {
+            if format.accepts(index.entity(id)?) {
+                accepted.insert(id);
+            }
+        }
+        Ok(accepted)
     }
     fn toggle_owned_curve_role(&mut self, id: SketchEntityId, format: SketchCurveFormat) -> bool {
         // Go #2015 reads effective construction, including the independent axis role.

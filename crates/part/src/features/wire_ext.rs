@@ -7,6 +7,9 @@ mod wire_analysis_surface;
 mod wire_brep_ext;
 pub(super) use crate::features::wire_body_queries;
 
+use crate::features::surfacing_slices::{
+    dynamic_section::try_dispatch_dynamic_section, zero_transforms::try_dispatch_object_transforms,
+};
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
@@ -39,31 +42,9 @@ pub(crate) fn dispatch_extended(
     method: &str,
     json: &str,
 ) -> Result<String, DomainError> {
-    if let Some(reply) = try_dispatch_extended_groups(doc, eval, method, json) {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_documents::model_states::try_dispatch(doc, eval, method, json)
+    if let Some(reply) = try_dispatch_extended_groups(doc, eval, method, json)
+        .or_else(|| try_dispatch_doc_and_analysis(doc, eval, method, json))
     {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_documents::design_views::try_dispatch(doc, eval, method, json)
-    {
-        return reply;
-    }
-    if let Some(reply) =
-        crate::features::wire_body_queries::facet_cache::try_dispatch(doc, eval, method, json)
-    {
-        return reply;
-    }
-    if let Some(reply) = wire_brep_ext::try_dispatch(doc, eval, method, json) {
-        return reply;
-    }
-    if let Some(reply) = wire_analysis_surface::try_dispatch(doc, eval, method, json) {
-        return reply;
-    }
-    if let Some(reply) = crate::features::wire_sketch_frame::try_dispatch(doc, eval, method, json) {
         return reply;
     }
     match method {
@@ -75,6 +56,24 @@ pub(crate) fn dispatch_extended(
     }
 }
 
+fn try_dispatch_doc_and_analysis(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    crate::features::wire_documents::model_states::try_dispatch(doc, eval, method, json)
+        .or_else(|| {
+            crate::features::wire_documents::design_views::try_dispatch(doc, eval, method, json)
+        })
+        .or_else(|| {
+            crate::features::wire_body_queries::facet_cache::try_dispatch(doc, eval, method, json)
+        })
+        .or_else(|| wire_brep_ext::try_dispatch(doc, eval, method, json))
+        .or_else(|| wire_analysis_surface::try_dispatch(doc, eval, method, json))
+        .or_else(|| crate::features::wire_sketch_frame::try_dispatch(doc, eval, method, json))
+}
+
 fn try_dispatch_extended_groups(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
@@ -82,6 +81,7 @@ fn try_dispatch_extended_groups(
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     try_dispatch_surfacing_family(doc, eval, method, json)
+        .or_else(|| try_dispatch_object_transforms(doc, eval, method, json))
         .or_else(|| {
             crate::features::wire_body_queries::try_dispatch_body_queries(doc, eval, method, json)
         })
@@ -107,6 +107,7 @@ fn try_dispatch_surfacing_family(
         })
         .or_else(|| crate::features::wire_freeform::try_dispatch_freeform(doc, eval, method, json))
         .or_else(|| crate::features::wire_surfacing_studio::try_dispatch_studio(doc, method, json))
+        .or_else(|| try_dispatch_dynamic_section(doc, eval, method, json))
 }
 
 /// Parse `features.add` for `kind = "stitch"`.
@@ -272,24 +273,28 @@ fn to_topo_refs(keys: Vec<Vec<u8>>) -> Vec<TopologyRef> {
         .collect()
 }
 
+fn parse_legacy_stitch_surfaces(p: &Value) -> Result<Vec<String>, DomainError> {
+    let Some(raw) = p.get("surfaces") else {
+        return Ok(Vec::new());
+    };
+    serde_json::from_value(raw.clone()).map_err(|e| {
+        wire_err(
+            "stitch surfaces",
+            format!("array of strings, got {raw} ({e})"),
+        )
+    })
+}
+
 /// Return the bodies that the request names. `targetBodyKeys` is the contract field; `surfaces` is
 /// the older host spelling that saved scripts and the panels still send.
 fn explicit_stitch_bodies(input: &Stitch, p: &Value) -> Result<Option<Vec<String>>, DomainError> {
     let targets = input.target_body_keys.clone().unwrap_or_default();
-    let surfaces = match p.get("surfaces") {
-        Some(raw) => serde_json::from_value::<Vec<String>>(raw.clone()).map_err(|e| {
-            wire_err(
-                "stitch surfaces",
-                format!("array of strings, got {raw} ({e})"),
-            )
-        })?,
-        None => Vec::new(),
-    };
+    let surfaces = parse_legacy_stitch_surfaces(p)?;
     match (targets.is_empty(), surfaces.is_empty()) {
-        (false, false) => Err(wire_err(
-            KIND_STITCH,
-            format!("targetBodyKeys or surfaces, got both {targets:?} and {surfaces:?}"),
-        )),
+        (false, false) => {
+            let msg = format!("targetBodyKeys or surfaces, got both {targets:?} and {surfaces:?}");
+            Err(wire_err(KIND_STITCH, msg))
+        }
         (false, true) => Ok(Some(targets)),
         (true, false) => Ok(Some(surfaces)),
         (true, true) => Ok(None),
@@ -342,17 +347,19 @@ fn tolerance_mm_from_quantity(
         oblikovati_foundation::Dimension::Length => value * 10.0,
         oblikovati_foundation::Dimension::Unitless => value,
         other => {
-            let msg = format!("length quantity, got {other:?} for {text:?}");
-            return Err(wire_err("stitch tolerance", msg));
+            return Err(stitch_tol_err(format!(
+                "length quantity, got {other:?} for {text:?}"
+            )));
         }
     };
     if !mm.is_finite() || mm <= 0.0 {
-        return Err(wire_err(
-            "stitch tolerance",
-            format!("positive length, got {text:?}"),
-        ));
+        return Err(stitch_tol_err(format!("positive length, got {text:?}")));
     }
     Ok(mm)
+}
+
+fn stitch_tol_err(msg: String) -> DomainError {
+    wire_err("stitch tolerance", msg)
 }
 
 pub(crate) fn decode_json<T: for<'de> Deserialize<'de>>(

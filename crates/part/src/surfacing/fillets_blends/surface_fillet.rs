@@ -6,19 +6,26 @@
 use super::super::{
     blend_curve::{BlendCurveSpec, BlendEndpointState, build_blend_curve},
     curves::NurbsCurve3D,
-    primary_surfaces::{NurbsSurfacePatch, skin_surface},
-    tool_contract::{ClassAContinuityTolerances, ContinuityOrder},
+    fit_axis::{FitAxis, SURFACE_FIT_TOL_CM},
+    primary_surfaces::NurbsSurfacePatch,
+    surface_jet::{SurfaceJet, section_curvature, section_curvature_rate},
+    tool_contract::ContinuityOrder,
 };
+use super::contact_build::build_contact_fillet;
 use super::edge_eval::clamped_bezier_knots;
-use super::fillet_solver::{
-    FilletStation, closest_surface_uv, surface_normal_curvature, trace_fillet_stations_symmetric,
-};
+pub use super::fillet_contact::FilletContact;
+use super::fillet_crown::FilletCrown;
+pub use super::fillet_size::FilletSize;
+use super::fillet_solver::{FilletStation, NO_CONTACT};
+use super::fillet_spans::FilletSpans;
+use super::fillet_spine::FilletSpine;
 use super::fillet_trim::{SurfaceFilletResult, assemble_fillet_result};
+pub use super::radius_law::FilletRadiusLaw;
+use super::radius_law::check_positive_radius;
 use crate::vec3;
 use serde::{Deserialize, Serialize};
 
 const GEOM_EPS: f64 = 1e-12;
-const CM_TO_MM: f64 = 10.0;
 
 /// Cross-section profile law for a Class-A surface fillet.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
@@ -51,121 +58,25 @@ pub enum FilletTrimType {
     None,
 }
 
-/// Radius (or chordal-width) distribution law evaluated smoothly along the fillet spine `v in [0, 1]`.
-#[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
+/// The sides of a G2 or a G3 section that get the curvature of their surface. The other side is
+/// tangent.
+#[derive(Clone, Copy, Debug, Default, PartialEq, Eq, Serialize, Deserialize)]
 #[serde(rename_all = "camelCase")]
-pub enum FilletRadiusLaw {
-    /// Constant radius along the entire fillet spine.
-    Constant(f64),
-    /// Linearly varying radius from `start` at `v = 0` to `end` at `v = 1`.
-    Linear { start: f64, end: f64 },
-    /// Smooth monotone cubic interpolation through sorted `(param, radius)` stations on `[0, 1]`.
-    MultiStation(Vec<(f64, f64)>),
+pub enum FilletCurvatureSide {
+    #[default]
+    Both,
+    First,
+    Second,
 }
 
-impl FilletRadiusLaw {
-    /// Validate that all radii are finite and strictly positive and station parameters are sorted.
-    pub fn validate(&self) -> Result<(), String> {
+impl FilletCurvatureSide {
+    fn orders(self, order: ContinuityOrder) -> [ContinuityOrder; 2] {
         match self {
-            Self::Constant(r) => check_positive_radius(*r, "constant radius"),
-            Self::Linear { start, end } => {
-                check_positive_radius(*start, "linear start radius")?;
-                check_positive_radius(*end, "linear end radius")
-            }
-            Self::MultiStation(stations) => {
-                if stations.len() < 2 {
-                    return Err("multi-station radius law requires at least 2 stations".into());
-                }
-                for (i, &(t, r)) in stations.iter().enumerate() {
-                    if !t.is_finite() || !(0.0..=1.0).contains(&t) {
-                        return Err(format!("radius station[{i}] param ({t}) must be in [0, 1]"));
-                    }
-                    check_positive_radius(r, &format!("radius station[{i}]"))?;
-                    if i > 0 && t <= stations[i - 1].0 + GEOM_EPS {
-                        return Err(format!(
-                            "radius stations must be strictly increasing at index {i}"
-                        ));
-                    }
-                }
-                Ok(())
-            }
+            Self::Both => [order; 2],
+            Self::First => [order, ContinuityOrder::G1Tangent],
+            Self::Second => [ContinuityOrder::G1Tangent, order],
         }
     }
-
-    /// Evaluate the smooth radius law at normalized spine parameter `v in [0, 1]`.
-    pub fn eval(&self, v: f64) -> f64 {
-        let vc = v.clamp(0.0, 1.0);
-        match self {
-            Self::Constant(r) => *r,
-            Self::Linear { start, end } => start + (end - start) * vc,
-            Self::MultiStation(stations) => eval_pchip_stations(stations, vc),
-        }
-    }
-}
-
-fn check_positive_radius(r: f64, label: &str) -> Result<(), String> {
-    if !r.is_finite() || r <= GEOM_EPS {
-        return Err(format!(
-            "surface fillet {label} ({r}) must be finite and > 0"
-        ));
-    }
-    Ok(())
-}
-
-fn eval_pchip_stations(stations: &[(f64, f64)], t: f64) -> f64 {
-    let n = stations.len();
-    if t <= stations[0].0 {
-        return stations[0].1;
-    }
-    if t >= stations[n - 1].0 {
-        return stations[n - 1].1;
-    }
-    if n == 2 {
-        let s = (t - stations[0].0) / (stations[1].0 - stations[0].0);
-        return stations[0].1 + (stations[1].1 - stations[0].1) * s;
-    }
-    let h: Vec<f64> = (0..n - 1)
-        .map(|i| stations[i + 1].0 - stations[i].0)
-        .collect();
-    let d: Vec<f64> = (0..n - 1)
-        .map(|i| (stations[i + 1].1 - stations[i].1) / h[i])
-        .collect();
-    let mut m = vec![0.0; n];
-    for k in 1..n - 1 {
-        if d[k - 1] * d[k] > 0.0 {
-            let w1 = 2.0 * h[k] + h[k - 1];
-            let w2 = h[k] + 2.0 * h[k - 1];
-            m[k] = (w1 + w2) / (w1 / d[k - 1] + w2 / d[k]);
-        }
-    }
-    m[0] = pchip_endpoint_slope(h[0], h[1], d[0], d[1]);
-    m[n - 1] = pchip_endpoint_slope(h[n - 2], h[n - 3], d[n - 2], d[n - 3]);
-
-    let mut seg = n - 2;
-    for i in 0..n - 1 {
-        if t <= stations[i + 1].0 {
-            seg = i;
-            break;
-        }
-    }
-    let hk = h[seg];
-    let s = (t - stations[seg].0) / hk;
-    let s2 = s * s;
-    let s3 = s2 * s;
-    (2.0 * s3 - 3.0 * s2 + 1.0) * stations[seg].1
-        + (s3 - 2.0 * s2 + s) * hk * m[seg]
-        + (-2.0 * s3 + 3.0 * s2) * stations[seg + 1].1
-        + (s3 - s2) * hk * m[seg + 1]
-}
-
-fn pchip_endpoint_slope(h0: f64, h1: f64, d0: f64, d1: f64) -> f64 {
-    let mut slope = ((2.0 * h0 + h1) * d0 - h0 * d1) / (h0 + h1);
-    if slope.signum() != d0.signum() {
-        slope = 0.0;
-    } else if d0.signum() != d1.signum() && slope.abs() > 3.0 * d0.abs() {
-        slope = 3.0 * d0;
-    }
-    slope
 }
 
 /// Specification for a surface fillet strip between two intersecting or adjacent NURBS surfaces.
@@ -180,6 +91,18 @@ pub struct SurfaceFilletSpec {
     /// Optional variable-radius law along spine parameter `v in [0, 1]` (overrides `radius` when `Some`).
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub radius_law: Option<FilletRadiusLaw>,
+    /// What `radius` measures.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub size: FilletSize,
+    /// The sides that get the curvature of their surface, for the G2 and the G3 section.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub curvature_side: FilletCurvatureSide,
+    /// How far the section of a chamfer bows out of its straight line.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub crown: FilletCrown,
+    /// The number of spans along the fillet.
+    #[serde(default, skip_serializing_if = "is_default")]
+    pub spans: FilletSpans,
     /// Fullness / tangent-magnitude scale for `G1Tangent` and `G2Curvature` sections (default `1.0`, `> 0`).
     pub form_factor: f64,
     /// Target cross-boundary continuity (`G1Tangent` for circular/g1/chordal, `G2Curvature` for G2).
@@ -193,9 +116,17 @@ pub struct SurfaceFilletSpec {
     /// Flip `surface_b` normal orientation when placing the rolling ball.
     #[serde(default)]
     pub flip_normal_b: bool,
+    /// The contact line on `surface_a`. It gives the size at each place, thus `radius`, `size`, and
+    /// the two flip options then have no effect (#4405).
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub contact: Option<FilletContact>,
     /// Number of cross-section stations along the fillet spine (`>= 2`, default `9`).
     #[serde(default = "default_u_samples")]
     pub u_samples: usize,
+}
+
+fn is_default<T: Default + PartialEq>(value: &T) -> bool {
+    *value == T::default()
 }
 
 fn default_u_samples() -> usize {
@@ -203,6 +134,40 @@ fn default_u_samples() -> usize {
 }
 
 impl SurfaceFilletSpec {
+    /// A circular fillet with one radius in cm, and with the defaults of the other options.
+    ///
+    /// Example: `let spec = SurfaceFilletSpec::between([floor, wall], 0.8);`
+    pub fn between([surface_a, surface_b]: [NurbsSurfacePatch; 2], radius: f64) -> Self {
+        Self {
+            surface_a,
+            surface_b,
+            mode: SurfaceFilletMode::Circular,
+            radius,
+            radius_law: None,
+            size: FilletSize::Radius,
+            curvature_side: FilletCurvatureSide::Both,
+            crown: FilletCrown::default(),
+            spans: FilletSpans::Automatic,
+            form_factor: 1.0,
+            continuity: ContinuityOrder::G1Tangent,
+            trim_type: FilletTrimType::None,
+            flip_normal_a: false,
+            flip_normal_b: false,
+            contact: None,
+            u_samples: default_u_samples(),
+        }
+    }
+
+    /// A circular fillet that starts at `contact`, a line on the first surface.
+    ///
+    /// Example: `let spec = SurfaceFilletSpec::from_contact([floor, wall], contact);`
+    pub fn from_contact(surfaces: [NurbsSurfacePatch; 2], contact: FilletContact) -> Self {
+        Self {
+            contact: Some(contact),
+            ..Self::between(surfaces, 1.0)
+        }
+    }
+
     /// Evaluate the effective radius (or chordal width) at normalized spine parameter `v in [0, 1]`.
     pub fn effective_radius_at(&self, v: f64) -> f64 {
         match &self.radius_law {
@@ -227,28 +192,6 @@ impl SurfaceFilletSpec {
     }
 }
 
-/// Contact-line G0/G1 verification report between a fillet strip and its two support surfaces.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
-pub struct FilletContactReport {
-    pub max_gap_a_mm: f64,
-    pub max_gap_b_mm: f64,
-    pub max_normal_angle_a_deg: f64,
-    pub max_normal_angle_b_deg: f64,
-}
-
-impl FilletContactReport {
-    /// Return `true` if both contact rails satisfy G0 position and G1 tangency within `tol`.
-    ///
-    /// Example: `assert!(report.satisfies_g1(ClassAContinuityTolerances::default()));`
-    pub fn satisfies_g1(&self, tol: ClassAContinuityTolerances) -> bool {
-        tol.passes_g0(self.max_gap_a_mm)
-            && tol.passes_g0(self.max_gap_b_mm)
-            && tol.passes_g1(self.max_normal_angle_a_deg)
-            && tol.passes_g1(self.max_normal_angle_b_deg)
-    }
-}
-
 /// Build a clean NURBS fillet strip between `spec.surface_a` and `spec.surface_b`.
 ///
 /// The resulting patch has `v = 0` on `surface_a`, `v = 1` on `surface_b`, and `u` running
@@ -256,7 +199,7 @@ impl FilletContactReport {
 ///
 /// Example: `let fillet = build_surface_fillet(&spec)?;`
 pub fn build_surface_fillet(spec: &SurfaceFilletSpec) -> Result<NurbsSurfacePatch, String> {
-    let (patch, _) = build_fillet_patch_and_stations(spec)?;
+    let (patch, _) = build_fillet_patch_and_path(spec)?;
     Ok(patch)
 }
 
@@ -267,13 +210,41 @@ pub fn build_surface_fillet(spec: &SurfaceFilletSpec) -> Result<NurbsSurfacePatc
 pub fn build_surface_fillet_with_trim(
     spec: &SurfaceFilletSpec,
 ) -> Result<SurfaceFilletResult, String> {
-    let (patch, stations) = build_fillet_patch_and_stations(spec)?;
-    assemble_fillet_result(spec, patch, &stations)
+    let (patch, path) = build_fillet_patch_and_path(spec)?;
+    assemble_fillet_result(spec, patch, &path)
 }
 
-pub(crate) fn build_fillet_patch_and_stations(
+/// The sections of a fillet, and the parameter along the fillet of each one.
+#[derive(Debug)]
+pub(crate) struct FilletPath {
+    pub(super) places: Vec<f64>,
+    pub(super) stations: Vec<FilletStation>,
+}
+
+pub(crate) fn build_fillet_patch_and_path(
     spec: &SurfaceFilletSpec,
-) -> Result<(NurbsSurfacePatch, Vec<FilletStation>), String> {
+) -> Result<(NurbsSurfacePatch, FilletPath), String> {
+    validate_fillet_spec(spec)?;
+    if let Some(contact) = &spec.contact {
+        return build_contact_fillet(spec, contact);
+    }
+    let (sa, sb) = (sign_for(spec.flip_normal_a), sign_for(spec.flip_normal_b));
+    let count = spec.u_samples.max(2);
+    let spine = trace_with_flip_hint(spec, (sa, sb), spec.initial_radius(), count)?;
+    let section_of = |station: &FilletStation| build_fillet_section(spec, station);
+    let first = section_of(&spine.stations()[0])?;
+    let section = FitAxis::new(first.degree, &first.knots);
+    let rail = FitAxis::through(spine.parameters());
+    let section_at = |t: f64| Ok(section_of(&spine.station_at(t)?)?.to_homogeneous());
+    let fillet = (spec.spans).surface(rail, &section, SURFACE_FIT_TOL_CM, &section_at)?;
+    Ok((fillet.patch, spine.into_path()))
+}
+
+fn sign_for(flip: bool) -> f64 {
+    if flip { -1.0 } else { 1.0 }
+}
+
+fn validate_fillet_spec(spec: &SurfaceFilletSpec) -> Result<(), String> {
     if let Some(law) = &spec.radius_law {
         law.validate()?;
     } else {
@@ -285,212 +256,158 @@ pub(crate) fn build_fillet_patch_and_stations(
             spec.form_factor
         ));
     }
-    let n_stations = spec.u_samples.max(2);
-    let sign_a = if spec.flip_normal_a { -1.0 } else { 1.0 };
-    let sign_b = if spec.flip_normal_b { -1.0 } else { 1.0 };
-
-    let mid_r = spec.effective_radius_at(0.5);
-    let initial_r = if spec.mode == SurfaceFilletMode::Chordal {
-        mid_r / std::f64::consts::SQRT_2
-    } else {
-        mid_r
-    };
-
-    let stations = match trace_fillet_stations_symmetric(
-        spec, sign_a, sign_b, initial_r, n_stations,
-    ) {
-        Ok(stations) => stations,
-        Err(err) if err.contains("No fillet: sets do not meet within radius") => {
-            if let Some((fa, fb)) = spec.probe_working_flip_combination(
-                &[(spec.flip_normal_a, spec.flip_normal_b)],
-                initial_r,
-                n_stations,
-            ) {
-                return Err(format!(
-                    "No fillet: sets do not meet within radius (flipNormalA={fa}, flipNormalB={fb} succeeds)"
-                ));
-            }
-            return Err(err);
-        }
-        Err(err) => return Err(err),
-    };
-
-    let mut sections = Vec::with_capacity(stations.len());
-    for st in &stations {
-        sections.push(build_fillet_section(spec, st, sign_a, sign_b)?);
-    }
-
-    let raw = skin_surface(&sections).map_err(|e| e.to_string())?;
-    let patch = transpose_patch(&raw)?;
-    Ok((patch, stations))
+    Ok(())
 }
 
-/// Measure contact position gaps (mm) and normal tangency angles (deg) along both rails
-/// (`v = 0` on `surface_a`, `v = 1` on `surface_b`) of `fillet`.
-///
-/// Example: `let report = verify_fillet_contact(&fillet, &surf_a, &surf_b, 12)?;`
-pub fn verify_fillet_contact(
-    fillet: &NurbsSurfacePatch,
-    surface_a: &NurbsSurfacePatch,
-    surface_b: &NurbsSurfacePatch,
-    samples: usize,
-) -> Result<FilletContactReport, String> {
-    let n = samples.max(2);
-    let (u0, u1) = fillet.u_domain();
-    let (v0, v1) = fillet.v_domain();
-
-    let mut max_gap_a = 0.0_f64;
-    let mut max_gap_b = 0.0_f64;
-    let mut max_ang_a = 0.0_f64;
-    let mut max_ang_b = 0.0_f64;
-
-    for i in 0..=n {
-        let u = u0 + (u1 - u0) * (i as f64) / (n as f64);
-
-        let pa = fillet.eval(u, v0);
-        let (ua, va) = closest_surface_uv(surface_a, pa);
-        max_gap_a = max_gap_a.max(vec3::dist(pa, surface_a.eval(ua, va)) * CM_TO_MM);
-        if let (Some(nf), Some(na)) = (fillet.normal(u, v0), surface_a.normal(ua, va)) {
-            let ang = vec3::dot(nf, na).abs().clamp(0.0, 1.0).acos().to_degrees();
-            max_ang_a = max_ang_a.max(ang);
-        }
-
-        let pb = fillet.eval(u, v1);
-        let (ub, vb) = closest_surface_uv(surface_b, pb);
-        max_gap_b = max_gap_b.max(vec3::dist(pb, surface_b.eval(ub, vb)) * CM_TO_MM);
-        if let (Some(nf), Some(nb)) = (fillet.normal(u, v1), surface_b.normal(ub, vb)) {
-            let ang = vec3::dot(nf, nb).abs().clamp(0.0, 1.0).acos().to_degrees();
-            max_ang_b = max_ang_b.max(ang);
+fn trace_with_flip_hint(
+    spec: &SurfaceFilletSpec,
+    (sa, sb): (f64, f64),
+    init_r: f64,
+    n: usize,
+) -> Result<FilletSpine, String> {
+    let err = match FilletSpine::trace(spec, (sa, sb), init_r, n) {
+        Ok(spine) => return Ok(spine),
+        Err(err) => err,
+    };
+    if err.contains(NO_CONTACT) {
+        let tried = [(spec.flip_normal_a, spec.flip_normal_b)];
+        if let Some((fa, fb)) = spec.probe_working_flip_combination(&tried, init_r, n) {
+            return Err(format!(
+                "{NO_CONTACT} (flipNormalA={fa}, flipNormalB={fb} succeeds)"
+            ));
         }
     }
+    Err(err)
+}
 
-    Ok(FilletContactReport {
-        max_gap_a_mm: max_gap_a,
-        max_gap_b_mm: max_gap_b,
-        max_normal_angle_a_deg: max_ang_a,
-        max_normal_angle_b_deg: max_ang_b,
+pub(super) fn build_fillet_section(
+    spec: &SurfaceFilletSpec,
+    st: &FilletStation,
+) -> Result<NurbsCurve3D, String> {
+    let (q1, cos_half, tan_a, tan_b) = station_section_frame(st)?;
+    if spec.mode == SurfaceFilletMode::G0Chamfer {
+        return spec.crown.section([st.pa, st.pb], q1);
+    }
+    let Some(order) = high_order_continuity(spec) else {
+        return build_low_order_section(spec, st, (q1, cos_half), (tan_a, tan_b));
+    };
+    let first = support_bend(&spec.surface_a, [st.ua, st.va], tan_a)?;
+    let second = support_bend(&spec.surface_b, [st.ub, st.vb], tan_b)?;
+    let (tangents, orders) = ((tan_a, tan_b), spec.curvature_side.orders(order));
+    build_blend_section(st, tangents, (first, second), orders, spec.form_factor)
+}
+
+/// The curvature vector (1/cm) of a surface at the end of a section, and its change (1/cm²) in the
+/// direction of the section.
+type SupportBend = [[f64; 3]; 2];
+
+fn support_bend(
+    surface: &NurbsSurfacePatch,
+    uv: [f64; 2],
+    tangent: [f64; 3],
+) -> Result<SupportBend, String> {
+    let jet = SurfaceJet::of_patch(surface, uv);
+    let bend = jet.normal().and_then(|normal| {
+        let curvature = section_curvature(&jet, normal, tangent)?;
+        let rate = section_curvature_rate(&jet, normal, tangent)?;
+        Some([curvature, rate].map(|value| vec3::scale(normal, value)))
+    });
+    bend.ok_or_else(|| {
+        format!("surface at the contact line, uv {uv:?}: expected a tangent plane, it has none")
     })
 }
 
-fn build_fillet_section(
+/// The continuity that the section must have at each side.
+pub(super) fn requested_orders(spec: &SurfaceFilletSpec) -> [ContinuityOrder; 2] {
+    if spec.mode == SurfaceFilletMode::G0Chamfer {
+        return [ContinuityOrder::G0Position; 2];
+    }
+    match high_order_continuity(spec) {
+        Some(order) => spec.curvature_side.orders(order),
+        None => [ContinuityOrder::G1Tangent; 2],
+    }
+}
+
+fn high_order_continuity(spec: &SurfaceFilletSpec) -> Option<ContinuityOrder> {
+    if spec.mode == SurfaceFilletMode::G3Curvature
+        || spec.continuity == ContinuityOrder::G3CurvatureRate
+    {
+        Some(ContinuityOrder::G3CurvatureRate)
+    } else if spec.mode == SurfaceFilletMode::G2Curvature
+        || spec.continuity == ContinuityOrder::G2Curvature
+    {
+        Some(ContinuityOrder::G2Curvature)
+    } else {
+        None
+    }
+}
+
+fn build_low_order_section(
     spec: &SurfaceFilletSpec,
     st: &FilletStation,
-    sign_a: f64,
-    sign_b: f64,
+    (q1, cos_half): ([f64; 3], f64),
+    tans: ([f64; 3], [f64; 3]),
 ) -> Result<NurbsCurve3D, String> {
-    let ra_hat =
-        vec3::normalize(vec3::sub(st.pa, st.center), GEOM_EPS).ok_or("degenerate radius A")?;
-    let rb_hat =
-        vec3::normalize(vec3::sub(st.pb, st.center), GEOM_EPS).ok_or("degenerate radius B")?;
-    let half_phi = 0.5 * vec3::dot(ra_hat, rb_hat).clamp(-1.0, 1.0).acos();
-    let cos_half = half_phi.cos();
+    if spec.mode == SurfaceFilletMode::G1Tangent {
+        return build_blend_section(
+            st,
+            tans,
+            ([[0.0; 3]; 2], [[0.0; 3]; 2]),
+            [ContinuityOrder::G1Tangent; 2],
+            spec.form_factor,
+        );
+    }
+    let w = Some(vec![1.0, cos_half, 1.0]);
+    NurbsCurve3D::from_explicit(2, vec![st.pa, q1, st.pb], w, clamped_bezier_knots(2))
+}
+
+type StationSectionFrame = ([f64; 3], f64, [f64; 3], [f64; 3]);
+
+fn station_section_frame(st: &FilletStation) -> Result<StationSectionFrame, String> {
+    let ra = vec3::normalize(vec3::sub(st.pa, st.center), GEOM_EPS).ok_or("degenerate radius A")?;
+    let rb = vec3::normalize(vec3::sub(st.pb, st.center), GEOM_EPS).ok_or("degenerate radius B")?;
+    let cos_half = (0.5 * vec3::dot(ra, rb).clamp(-1.0, 1.0).acos()).cos();
     if cos_half.abs() < crate::tolerances::GEOMETRIC_COINCIDENCE_TOL {
         return Err(
             "fillet arc angle approaches 180 degrees; cannot form single quadratic arc".into(),
         );
     }
-    let bisector =
-        vec3::normalize(vec3::add(ra_hat, rb_hat), GEOM_EPS).ok_or("degenerate fillet bisector")?;
-    let q1 = vec3::add(st.center, vec3::scale(bisector, st.radius / cos_half));
-
+    let bis = vec3::normalize(vec3::add(ra, rb), GEOM_EPS).ok_or("degenerate fillet bisector")?;
+    let q1 = vec3::add(st.center, vec3::scale(bis, st.radius / cos_half));
     let tan_a = vec3::normalize(vec3::sub(q1, st.pa), GEOM_EPS).ok_or("degenerate fillet tan_a")?;
     let tan_b = vec3::normalize(vec3::sub(st.pb, q1), GEOM_EPS).ok_or("degenerate fillet tan_b")?;
-
-    if spec.mode == SurfaceFilletMode::G0Chamfer {
-        return Ok(NurbsCurve3D::line(st.pa, st.pb));
-    }
-
-    if spec.mode == SurfaceFilletMode::G1Tangent
-        && !matches!(
-            spec.continuity,
-            ContinuityOrder::G2Curvature | ContinuityOrder::G3CurvatureRate
-        )
-    {
-        return build_blend_curve(&BlendCurveSpec {
-            start: BlendEndpointState {
-                point: st.pa,
-                tangent: tan_a,
-                curvature: [0.0; 3],
-                d3: None,
-            },
-            end: BlendEndpointState {
-                point: st.pb,
-                tangent: tan_b,
-                curvature: [0.0; 3],
-                d3: None,
-            },
-            continuity_a: ContinuityOrder::G1Tangent,
-            continuity_b: ContinuityOrder::G1Tangent,
-            scale_a: spec.form_factor,
-            scale_b: spec.form_factor,
-        });
-    }
-
-    if !matches!(
-        spec.mode,
-        SurfaceFilletMode::G2Curvature | SurfaceFilletMode::G3Curvature
-    ) && !matches!(
-        spec.continuity,
-        ContinuityOrder::G2Curvature | ContinuityOrder::G3CurvatureRate
-    ) {
-        return NurbsCurve3D::from_explicit(
-            2,
-            vec![st.pa, q1, st.pb],
-            Some(vec![1.0, cos_half, 1.0]),
-            clamped_bezier_knots(2),
-        );
-    }
-
-    let ka = surface_normal_curvature(&spec.surface_a, st.ua, st.va, tan_a, sign_a);
-    let kb = surface_normal_curvature(&spec.surface_b, st.ub, st.vb, tan_b, sign_b);
-    let is_g3 = spec.mode == SurfaceFilletMode::G3Curvature
-        || spec.continuity == ContinuityOrder::G3CurvatureRate;
-    let order = if is_g3 {
-        ContinuityOrder::G3CurvatureRate
-    } else {
-        ContinuityOrder::G2Curvature
-    };
-
-    let blend = build_blend_curve(&BlendCurveSpec {
-        start: BlendEndpointState {
-            point: st.pa,
-            tangent: tan_a,
-            curvature: ka,
-            d3: is_g3.then_some([0.0; 3]),
-        },
-        end: BlendEndpointState {
-            point: st.pb,
-            tangent: tan_b,
-            curvature: kb,
-            d3: is_g3.then_some([0.0; 3]),
-        },
-        continuity_a: order,
-        continuity_b: order,
-        scale_a: spec.form_factor,
-        scale_b: spec.form_factor,
-    })?;
-
-    Ok(blend)
+    Ok((q1, cos_half, tan_a, tan_b))
 }
 
-fn transpose_patch(patch: &NurbsSurfacePatch) -> Result<NurbsSurfacePatch, String> {
-    let nu = patch.poles_u();
-    let nv = patch.poles_v();
-    let cv_grid: Vec<Vec<[f64; 3]>> = (0..nv)
-        .map(|iv| (0..nu).map(|iu| patch.cv_grid[iu][iv]).collect())
-        .collect();
-    let weights = patch.weights.as_ref().map(|w| {
-        (0..nv)
-            .map(|iv| (0..nu).map(|iu| w[iu][iv]).collect())
-            .collect()
-    });
-    NurbsSurfacePatch::new(
-        patch.v_degree,
-        patch.u_degree,
-        patch.v_knots.clone(),
-        patch.u_knots.clone(),
-        cv_grid,
-        weights,
-    )
-    .map_err(|e| e.to_string())
+fn blend_endpoint(
+    point: [f64; 3],
+    tangent: [f64; 3],
+    curvature: [f64; 3],
+    d3: Option<[f64; 3]>,
+) -> BlendEndpointState {
+    BlendEndpointState {
+        point,
+        tangent,
+        curvature,
+        d3,
+    }
+}
+
+fn build_blend_section(
+    st: &FilletStation,
+    (ta, tb): ([f64; 3], [f64; 3]),
+    ([ka, rate_a], [kb, rate_b]): (SupportBend, SupportBend),
+    [order_a, order_b]: [ContinuityOrder; 2],
+    scale: f64,
+) -> Result<NurbsCurve3D, String> {
+    let d3 = |order, rate| (order == ContinuityOrder::G3CurvatureRate).then_some(rate);
+    let spec = BlendCurveSpec {
+        start: blend_endpoint(st.pa, ta, ka, d3(order_a, rate_a)),
+        end: blend_endpoint(st.pb, tb, kb, d3(order_b, rate_b)),
+        continuity_a: order_a,
+        continuity_b: order_b,
+        scale_a: scale,
+        scale_b: scale,
+    };
+    build_blend_curve(&spec)
 }

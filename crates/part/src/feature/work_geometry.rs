@@ -11,12 +11,12 @@ mod orientation;
 pub use display::WorkPlaneDisplaySettings;
 mod point;
 mod reads;
-pub(crate) use reads::plane_key;
+pub(crate) use reads::{coordinate_keys, plane_key};
 mod result;
 mod visibility;
 pub use super::work_plane::{
-    WorkPlaneProgramRecipe as WorkGeometryProgramRecipe,
-    WorkPlaneProgramRecipeError as WorkGeometryProgramRecipeError,
+    PartFeatureProgramRecipe as WorkGeometryProgramRecipe,
+    PartFeatureProgramRecipeError as WorkGeometryProgramRecipeError,
 };
 use super::{
     AuthoredFeature, FeatureId, FeatureReplayError, FeatureSequence, work_axis::WorkAxisLine,
@@ -24,13 +24,13 @@ use super::{
 };
 use crate::parameter::ParameterCollection;
 pub use error::{WorkGeometryError, WorkGeometryKindMismatch};
-pub(crate) use evaluate::DatumFaceResolver;
 pub use evaluate::WorkGeometryEvaluation;
+pub(crate) use evaluate::{DatumFaceResolver, EvaluatedSketchFrames, reads_body_place};
 pub use length::{DatumLength, DatumLengthError};
-pub(crate) use point::validate_position;
 pub use point::{
     WorkAxisPoints, WorkPointCoordinateError, WorkPointReference, WorkPointReferenceExt,
 };
+pub(crate) use point::{resolve_position, validate_position};
 
 /// A plane inherits the current base axes and the current point position.
 #[derive(Clone, Debug, PartialEq, Eq, serde::Serialize, serde::Deserialize)]
@@ -74,71 +74,31 @@ impl WorkGeometryDefinition {
     /// Classify an authored work point, axis, or plane; example: `definition.is_authored_datum()`.
     pub fn is_authored_datum(&self) -> bool {
         use WorkGeometryDefinition::*;
-        match self {
+        matches!(
+            self,
             Axis(_)
-            | AxisThroughPoints(_)
-            | WorkAxis(_)
-            | Point(_)
-            | PointAtReference(_)
-            | WorkPoint(_)
-            | Fixed(_)
-            | Offset { .. }
-            | ParallelThroughPoint(_)
-            | ThroughThreePoints(_)
-            | LineThroughPoint(_)
-            | NormalToAxis(_)
-            | ThroughTwoAxes(_)
-            | AtAngleAboutAxis(_)
-            | WorkPlaneExtended(_) => true,
-            SketchPrism(_)
-            | SketchSweep(_)
-            | SketchLoft(_)
-            | SketchRevolve(_)
-            | SketchCoil(_)
-            | SketchEmboss(_)
-            | SketchRib(_)
-            | SketchDecal(_)
-            | DerivedPart(_)
-            | ImportedModel(_)
-            | Unwrap(_)
-            | DeleteBody(_)
-            | Fillet(_)
-            | Chamfer(_)
-            | Hole(_)
-            | Slot(_)
-            | Combine(_)
-            | CopyObject(_)
-            | DirectEdit(_)
-            | Draft(_)
-            | Thread(_)
-            | DeleteFace(_)
-            | ReplaceFace(_)
-            | ThickenOffset(_)
-            | Stitch(_)
-            | Sculpt(_)
-            | Split(_)
-            | SurfaceTrim(_)
-            | Mark(_)
-            | Finish(_)
-            | IMate(_)
-            | RuledSurface(_)
-            | Ucs(_)
-            | ExtendSurface(_)
-            | BoundaryPatch(_)
-            | FitMeshFace(_)
-            | BendPart(_)
-            | Freeform(_)
-            | NonParametricBase(_)
-            | Surfacing(_)
-            | RepairBodies(_)
-            | Simplify(_)
-            | Shell(_)
-            | MoveBody(_)
-            | Mirror(_)
-            | CircularPattern(_)
-            | RectangularPattern(_)
-            | SketchDrivenPattern(_) => false,
-        }
+                | AxisThroughPoints(_)
+                | WorkAxis(_)
+                | Point(_)
+                | PointAtReference(_)
+                | WorkPoint(_)
+        ) || self.is_authored_plane()
+    }
+
+    fn is_authored_plane(&self) -> bool {
+        use WorkGeometryDefinition::*;
+        matches!(
+            self,
+            Fixed(_)
+                | Offset { .. }
+                | ParallelThroughPoint(_)
+                | ThroughThreePoints(_)
+                | LineThroughPoint(_)
+                | NormalToAxis(_)
+                | ThroughTwoAxes(_)
+                | AtAngleAboutAxis(_)
+                | WorkPlaneExtended(_)
+        )
     }
 }
 impl FeatureSequence<WorkGeometryDefinition> {

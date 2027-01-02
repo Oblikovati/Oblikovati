@@ -2,11 +2,12 @@
 //! Parameter, unit, material, appearance, and color-scheme wire routing for [`crate::WorkspaceHost`].
 
 use super::{decode_wire_arguments, encode_wire_reply, ok_reply};
-use crate::{session::OpenDocument, workspace_state::WorkspaceState};
+use crate::{session::OpenDocument, workspace::Workspace, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, types::ASSET_PROJECT, wire::*};
 use oblikovati_assets::{AssetChange, AssetWireService, DocumentAssets};
 use oblikovati_foundation::{DocumentId, DocumentKind, UnitsOfMeasure};
 use oblikovati_parameters::{ParameterSheet, ParameterWireService};
+use oblikovati_storage::DocumentFiles;
 
 pub(super) const MUTATION_METHODS: &[&str] = &[
     METHOD_PARAMETERS_ADD,
@@ -32,6 +33,27 @@ pub(super) fn try_dispatch(
     method: &str,
     request: &[u8],
 ) -> Option<Result<Vec<u8>, Error>> {
+    try_asset_dispatch(ws, method, request)
+        .or_else(|| super::derived_tables::try_dispatch(ws, method, request))
+        .or_else(|| try_parameter_or_unit(ws, method, request))
+}
+
+/// A command can change the library of the project, which is on disk, thus it needs the files.
+pub(super) fn try_library_dispatch<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
+    AssetWireService::COMMAND_METHODS
+        .contains(&method)
+        .then(|| dispatch_asset_command(ws, method, request))
+}
+
+fn try_asset_dispatch(
+    ws: &mut WorkspaceState,
+    method: &str,
+    request: &[u8],
+) -> Option<Result<Vec<u8>, Error>> {
     if AssetWireService::COLOR_SCHEME_METHODS.contains(&method) {
         let reg = &mut ws.preferences_mut().color_schemes;
         return Some(AssetWireService::apply_color_scheme(reg, method, request));
@@ -39,14 +61,10 @@ pub(super) fn try_dispatch(
     if AssetWireService::QUERY_METHODS.contains(&method) {
         return Some(dispatch_asset_query(ws, method, request));
     }
-    if AssetWireService::COMMAND_METHODS.contains(&method) {
-        return Some(dispatch_asset_command(ws, method, request));
-    }
     if AssetWireService::ASSIGNMENT_METHODS.contains(&method) {
         return Some(dispatch_asset_assignment(ws, method, request));
     }
-    super::derived_tables::try_dispatch(ws, method, request)
-        .or_else(|| try_parameter_or_unit(ws, method, request))
+    None
 }
 
 fn try_parameter_or_unit(
@@ -86,6 +104,18 @@ fn dispatch_param_mutation(
     })
 }
 
+fn call_param_wire<A, R>(
+    method: &str,
+    req: &[u8],
+    f: impl FnOnce(A) -> Result<R, Error>,
+) -> Result<Vec<u8>, Error>
+where
+    A: serde::de::DeserializeOwned + Default,
+    R: serde::Serialize,
+{
+    encode_wire_reply(&f(decode_wire_arguments(method, req)?)?)
+}
+
 fn apply_param_wire(
     sheet: &mut ParameterSheet,
     next_id: &mut u64,
@@ -97,13 +127,11 @@ fn apply_param_wire(
         Ok(*next_id)
     };
     match method {
-        METHOD_PARAMETERS_ADD => {
-            let a = decode_wire_arguments(method, req)?;
-            encode_wire_reply(&ParameterWireService::add(sheet, &mut alloc, a)?)
-        }
+        METHOD_PARAMETERS_ADD => call_param_wire(method, req, |a| {
+            ParameterWireService::add(sheet, &mut alloc, a)
+        }),
         METHOD_PARAMETERS_SET => {
-            let a = decode_wire_arguments(method, req)?;
-            encode_wire_reply(&ParameterWireService::set(sheet, a)?)
+            call_param_wire(method, req, |a| ParameterWireService::set(sheet, a))
         }
         _ => apply_param_wire_more(sheet, &mut alloc, method, req),
     }
@@ -116,14 +144,12 @@ fn apply_param_wire_more(
     req: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
-        METHOD_PARAMETERS_RENAME => encode_wire_reply(&ParameterWireService::rename(
-            sheet,
-            decode_wire_arguments(method, req)?,
-        )?),
-        METHOD_PARAMETERS_CONVERT => encode_wire_reply(&ParameterWireService::convert(
-            sheet,
-            decode_wire_arguments(method, req)?,
-        )?),
+        METHOD_PARAMETERS_RENAME => {
+            call_param_wire(method, req, |a| ParameterWireService::rename(sheet, a))
+        }
+        METHOD_PARAMETERS_CONVERT => {
+            call_param_wire(method, req, |a| ParameterWireService::convert(sheet, a))
+        }
         METHOD_PARAMETERS_DELETE => {
             ParameterWireService::delete(sheet, decode_wire_arguments(method, req)?)
         }
@@ -138,18 +164,15 @@ fn apply_param_wire_extended(
     req: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
-        METHOD_PARAMETERS_UPDATE => encode_wire_reply(&ParameterWireService::update(
-            sheet,
-            decode_wire_arguments(method, req)?,
-        )?),
-        METHOD_PARAMETERS_IMPORT => encode_wire_reply(&ParameterWireService::import(
-            sheet,
-            alloc,
-            decode_wire_arguments(method, req)?,
-        )?),
-        METHOD_PARAMETERS_SET_TOLERANCE => encode_wire_reply(
-            &ParameterWireService::apply_tolerance(sheet, decode_wire_arguments(method, req)?)?,
-        ),
+        METHOD_PARAMETERS_UPDATE => {
+            call_param_wire(method, req, |a| ParameterWireService::update(sheet, a))
+        }
+        METHOD_PARAMETERS_IMPORT => call_param_wire(method, req, |a| {
+            ParameterWireService::import(sheet, alloc, a)
+        }),
+        METHOD_PARAMETERS_SET_TOLERANCE => call_param_wire(method, req, |a| {
+            ParameterWireService::apply_tolerance(sheet, a)
+        }),
         _ => apply_param_wire_settings(sheet, method, req),
     }
 }
@@ -160,17 +183,16 @@ fn apply_param_wire_settings(
     req: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
-        METHOD_PARAMETERS_SET_EXPRESSION_LIST => encode_wire_reply(
-            &ParameterWireService::replace_choices(sheet, decode_wire_arguments(method, req)?)?,
-        ),
+        METHOD_PARAMETERS_SET_EXPRESSION_LIST => call_param_wire(method, req, |a| {
+            ParameterWireService::replace_choices(sheet, a)
+        }),
         METHOD_PARAMETERS_SET_SETTINGS => {
             ParameterWireService::apply_settings(sheet, decode_wire_arguments(method, req)?)?;
             ok_reply()
         }
-        METHOD_DOCUMENTS_SET_UNITS => encode_wire_reply(&ParameterWireService::apply_units(
-            sheet,
-            decode_wire_arguments(method, req)?,
-        )?),
+        METHOD_DOCUMENTS_SET_UNITS => {
+            call_param_wire(method, req, |a| ParameterWireService::apply_units(sheet, a))
+        }
         _ => apply_param_group_wire(sheet, method, req),
     }
 }
@@ -181,17 +203,15 @@ fn apply_param_group_wire(
     req: &[u8],
 ) -> Result<Vec<u8>, Error> {
     match method {
-        METHOD_PARAMETERS_GROUPS_ADD => encode_wire_reply(&ParameterWireService::group_add(
-            sheet,
-            decode_wire_arguments(method, req)?,
-        )?),
+        METHOD_PARAMETERS_GROUPS_ADD => {
+            call_param_wire(method, req, |a| ParameterWireService::group_add(sheet, a))
+        }
         METHOD_PARAMETERS_GROUPS_DELETE => {
             ParameterWireService::group_delete(sheet, decode_wire_arguments(method, req)?)
         }
-        METHOD_PARAMETERS_GROUPS_SET_DISPLAY_NAME => {
-            let a = decode_wire_arguments(method, req)?;
-            encode_wire_reply(&ParameterWireService::group_rename(sheet, a)?)
-        }
+        METHOD_PARAMETERS_GROUPS_SET_DISPLAY_NAME => call_param_wire(method, req, |a| {
+            ParameterWireService::group_rename(sheet, a)
+        }),
         METHOD_PARAMETERS_GROUPS_ADD_MEMBER => apply_group_member(sheet, method, req, true),
         METHOD_PARAMETERS_GROUPS_REMOVE_MEMBER => apply_group_member(sheet, method, req, false),
         _ => Err(Error(format!("unsupported parameter method {method:?}"))),
@@ -228,17 +248,20 @@ fn dispatch_asset_query(
     )
 }
 
-fn dispatch_asset_command(
-    ws: &mut WorkspaceState,
+fn active_assets_or_default(ws: &WorkspaceState) -> DocumentAssets {
+    ws.active_document()
+        .and_then(OpenDocument::assets)
+        .cloned()
+        .unwrap_or_default()
+}
+
+fn dispatch_asset_command<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
     method: &str,
     request: &[u8],
 ) -> Result<Vec<u8>, Error> {
-    let assets = ws
-        .active_document()
-        .and_then(OpenDocument::assets)
-        .cloned()
-        .unwrap_or_default();
-    let prefs = ws.preferences();
+    let assets = active_assets_or_default(&ws.state);
+    let prefs = ws.state.preferences();
     let change = AssetWireService::prepare_command(
         &assets,
         &prefs.project_assets,
@@ -251,19 +274,18 @@ fn dispatch_asset_command(
     Ok(reply)
 }
 
-fn commit_asset_change(
-    ws: &mut WorkspaceState,
+fn commit_asset_change<F: DocumentFiles>(
+    ws: &mut Workspace<F>,
     change: AssetChange,
     method: &str,
 ) -> Result<(), Error> {
     if change.source() == ASSET_PROJECT {
-        let next = apply_project_asset(&ws.preferences().project_assets, change)?;
-        ws.preferences_mut().project_assets = next;
-        return Ok(());
+        let next = apply_project_asset(&ws.state.preferences().project_assets, change)?;
+        return ws.keep_project_assets(next).map_err(Error);
     }
-    let (id, mut updated) = active_doc_assets(ws, method)?;
+    let (id, mut updated) = active_doc_assets(&ws.state, method)?;
     apply_document_asset(&mut updated, change)?;
-    commit_document_assets(ws, id, updated, method)
+    commit_document_assets(&mut ws.state, id, updated, method)
 }
 
 fn active_doc_assets(

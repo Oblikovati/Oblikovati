@@ -45,3 +45,9 @@ through the certified Martensite solid lineage pipeline.
 - Native Wayland BDD (`decal-01`..`decal-04`): 4/4 passed (30/30 steps) —
   [2026-11-27-decal-desktop](receipts/2026-11-27-decal-desktop/README.md).
 - Kernel & v49 reopen: `cargo test --locked -p oblikovati-martensite --test decal`.
+
+## M50 Bounded-Context Status (#4424)
+
+- Re-wired `Create.Decal` in the M50 declarative `PartPanelKind::Decal` panel
+  (`crates/gui/src/declarative/`, `crates/head/src/runtime/`) backed by
+  `oblikovati-part` and `WorkspaceHost`.

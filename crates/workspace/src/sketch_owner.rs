@@ -33,26 +33,27 @@ impl WorkspaceState {
         document: DocumentId,
         work: impl FnOnce(&mut Self) -> T,
     ) -> Result<T, WorkspaceError> {
-        let open = self.require_document(document)?;
-        let Some(assembly) = open.as_assembly() else {
+        let Some(assembly) = self.require_document(document)?.as_assembly() else {
             return Ok(work(self));
         };
-        let part = borrower(assembly)?;
-        let mut aside = SetAside {
-            documents: BTreeMap::from([(document, part)]),
-            dependencies: WorkspaceDependencies::new(),
-            events: DomainEventBus::new(),
-        };
+        let mut aside = SetAside::for_borrower(document, borrower(assembly)?);
         aside.trade(self);
         let done = work(self);
         aside.trade(self);
-        let part = aside.documents.remove(&document);
-        let part = part.as_ref().and_then(OpenDocument::as_part);
-        if let Some((part, label)) = part.and_then(|part| Some((part, part.undo_labels().last()?)))
+        self.return_borrowed_part(aside.documents.remove(&document))?;
+        Ok(done)
+    }
+
+    fn return_borrowed_part(
+        &mut self,
+        borrowed: Option<OpenDocument>,
+    ) -> Result<(), WorkspaceError> {
+        if let Some(part) = borrowed.as_ref().and_then(OpenDocument::as_part)
+            && let Some(label) = part.undo_labels().last()
         {
             give_back(self, part.document(), label)?;
         }
-        Ok(done)
+        Ok(())
     }
 
     /// Change the sketches of a part or of an assembly as one undo step.
@@ -118,6 +119,14 @@ struct SetAside {
 }
 
 impl SetAside {
+    fn for_borrower(document: DocumentId, part: OpenDocument) -> Self {
+        Self {
+            documents: BTreeMap::from([(document, part)]),
+            dependencies: WorkspaceDependencies::new(),
+            events: DomainEventBus::new(),
+        }
+    }
+
     fn trade(&mut self, ws: &mut WorkspaceState) {
         std::mem::swap(&mut self.documents, &mut ws.documents);
         std::mem::swap(&mut self.dependencies, &mut ws.dependencies);

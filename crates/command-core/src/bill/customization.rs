@@ -41,27 +41,31 @@ fn write_view(
     view: BillView,
     settings: &BillViewSettings,
 ) -> xml::writer::Result<()> {
-    let flags = [
-        settings.enabled,
-        settings.all_levels,
-        settings.alphabetic,
-        settings.lower_case,
-    ]
-    .map(|flag| flag.to_string());
-    let digits = settings.min_digits.to_string();
-    let element = Write::start_element("View").attr("name", view.label());
-    let element = element.attr("enabled", &flags[0]);
-    let element = element.attr("allLevels", &flags[1]);
-    let element = element.attr("alphabetic", &flags[2]);
-    let element = element.attr("lowerCase", &flags[3]);
-    let element = element.attr("minDigits", &digits);
-    out.write(element.attr("delimiter", &settings.delimiter))?;
+    write_view_start(out, view, settings)?;
     for (column, descending) in &settings.sort {
         let sort = Write::start_element("Sort").attr("column", column);
         out.write(sort.attr("descending", &descending.to_string()))?;
         out.write(Write::end_element())?;
     }
     out.write(Write::end_element())
+}
+
+fn write_view_start(
+    out: &mut Writer,
+    view: BillView,
+    s: &BillViewSettings,
+) -> xml::writer::Result<()> {
+    let flags = [s.enabled, s.all_levels, s.alphabetic, s.lower_case].map(|f| f.to_string());
+    let digits = s.min_digits.to_string();
+    let el = Write::start_element("View")
+        .attr("name", view.label())
+        .attr("enabled", &flags[0])
+        .attr("allLevels", &flags[1])
+        .attr("alphabetic", &flags[2])
+        .attr("lowerCase", &flags[3])
+        .attr("minDigits", &digits)
+        .attr("delimiter", &s.delimiter);
+    out.write(el)
 }
 
 #[derive(Default)]
@@ -92,28 +96,42 @@ pub(super) fn read(text: &str) -> Result<Vec<BillChange>, String> {
 impl Found {
     fn element(&mut self, name: &str, attributes: &Attributes) -> Result<(), String> {
         if !self.has_root {
-            self.has_root = name == ROOT;
-            return match self.has_root {
-                true => Ok(()),
-                false => Err(format!("element <{name}>: expected <{ROOT}>")),
-            };
+            return self.expect_root(name);
         }
-        let text = |key: &str| text(name, attributes, key);
         match name {
             "View" => self.views.push(view(attributes)?),
-            "Sort" => {
-                let sort = (text("column")?, parsed(name, attributes, "descending")?);
-                let owner = self.views.last_mut();
-                let owner = owner.ok_or("element <Sort>: expected it inside a <View>")?;
-                owner.1.sort.push(sort);
-            }
-            "Column" => self.custom.push((text("name")?, text("dataType")?)),
-            "Hidden" => self.hidden.push(text("name")?),
+            "Sort" => self.push_sort(attributes)?,
+            "Column" => self.custom.push((
+                text(name, attributes, "name")?,
+                text(name, attributes, "dataType")?,
+            )),
+            "Hidden" => self.hidden.push(text(name, attributes, "name")?),
             _ => {
-                let expected = "expected View, Sort, Column, or Hidden";
-                return Err(format!("element <{name}>: {expected}"));
+                return Err(format!(
+                    "element <{name}>: expected View, Sort, Column, or Hidden"
+                ));
             }
         }
+        Ok(())
+    }
+
+    fn expect_root(&mut self, name: &str) -> Result<(), String> {
+        self.has_root = name == ROOT;
+        self.has_root
+            .then_some(())
+            .ok_or_else(|| format!("element <{name}>: expected <{ROOT}>"))
+    }
+
+    fn push_sort(&mut self, attributes: &Attributes) -> Result<(), String> {
+        let sort = (
+            text("Sort", attributes, "column")?,
+            parsed("Sort", attributes, "descending")?,
+        );
+        let owner = self
+            .views
+            .last_mut()
+            .ok_or("element <Sort>: expected it inside a <View>")?;
+        owner.1.sort.push(sort);
         Ok(())
     }
 

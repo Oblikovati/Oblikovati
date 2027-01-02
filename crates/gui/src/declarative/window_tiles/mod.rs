@@ -30,6 +30,8 @@ pub enum GuiWindowArrangement {
     HorizontalTile,
     /// The windows are side by side.
     VerticalTile,
+    /// The four views of the document in front, in two rows.
+    FourView,
 }
 
 impl GuiWindowArrangement {
@@ -275,9 +277,7 @@ fn placed_windows(
     if arrangement == GuiWindowArrangement::Restored || rows.len() < 2 || !has_front {
         return Vec::new();
     }
-    if arrangement == GuiWindowArrangement::Cascade {
-        rows.sort_by_key(|tab| is_active_window(state, tab));
-    }
+    arrange_rows(arrangement, &mut rows, state);
     let frames = frames(arrangement, area, rows.len());
     let placed = rows.iter().zip(frames);
     placed
@@ -285,15 +285,36 @@ fn placed_windows(
         .collect()
 }
 
+/// Four View has only the document in front, and a cascade ends with the window in front.
+fn arrange_rows(
+    arrangement: GuiWindowArrangement,
+    rows: &mut Vec<TabRow<'_>>,
+    state: &GuiCommandState,
+) {
+    match arrangement {
+        GuiWindowArrangement::FourView => rows.retain(|tab| Some(tab.row.id) == state.document),
+        GuiWindowArrangement::Cascade => rows.sort_by_key(|tab| is_active_window(state, tab)),
+        _ => {}
+    }
+}
+
 fn placed_window(state: &GuiCommandState, tab: &TabRow<'_>, frame: WorkspaceArea) -> PlacedWindow {
     PlacedWindow {
         window: tab.window,
         document: tab.row.id,
-        name: tab.name.clone(),
+        name: window_caption(state, tab),
         frame,
         front: is_active_window(state, tab),
         drawing: tab.row.type_ == DRAWING_TYPE,
         activation: activation(state, tab),
+    }
+}
+
+/// A view with a name of its own, such as Top, shows it after the name of the window.
+fn window_caption(state: &GuiCommandState, tab: &TabRow<'_>) -> String {
+    match state.window_views.get(&tab.window) {
+        Some(view) => format!("{} ({view})", tab.name),
+        None => tab.name.clone(),
     }
 }
 

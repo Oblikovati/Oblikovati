@@ -10,20 +10,12 @@ pub(super) struct NativeScenarioSource;
 impl ScenarioSource for NativeScenarioSource {
     fn feature_paths(&mut self, root: &Path) -> BuildResult<Vec<PathBuf>> {
         let mut paths = Vec::new();
-        let features_root = root.join("features");
-        for entry in walkdir::WalkDir::new(&features_root)
-            .follow_links(false)
-            .into_iter()
-        {
+        for entry in walkdir::WalkDir::new(root.join("features")).follow_links(false) {
             let entry = entry.map_err(|cause| {
                 format!("scenario root {root:?}: expected a readable feature tree: {cause}")
             })?;
-            if entry.file_type().is_file()
-                && entry
-                    .path()
-                    .extension()
-                    .is_some_and(|extension| extension == "feature")
-            {
+            let is_feature = entry.path().extension().is_some_and(|e| e == "feature");
+            if entry.file_type().is_file() && is_feature {
                 paths.push(entry.into_path());
             }
         }

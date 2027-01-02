@@ -33,10 +33,23 @@ fn assert_entities_and_handles(e: &mut WireEnv2D) -> u64 {
     let h2: SplineHandleInfo = call2d(
         e,
         METHOD_SKETCH_SET_SPLINE_HANDLE,
-        &json!({"sketchIndex": s, "spline": sp, "fitPointIndex": 1}),
+        &json!({"sketchIndex": s, "spline": sp, "active": true, "fitPointIndex": 1}),
     );
     assert!(h1.handle_id > 0 && h2.handle_id > 0 && (h1.weight - 2.0).abs() < 1e-9);
+    assert_handle_deactivates(e, sp);
     pid
+}
+
+/// `active: false` takes the handle away, thus the fit point can get a new one (#4430).
+fn assert_handle_deactivates(e: &mut WireEnv2D, spline: u64) {
+    let s = e.id;
+    let args = |active: bool| json!({"sketchIndex": s, "spline": spline, "fitPointIndex": 1, "active": active});
+    let taken = err2d(e, METHOD_SKETCH_SET_SPLINE_HANDLE, &args(true));
+    assert!(!taken.is_empty(), "a second handle on the same fit point");
+    let off: SplineHandleInfo = call2d(e, METHOD_SKETCH_SET_SPLINE_HANDLE, &args(false));
+    assert_eq!(off.handle_id, 0);
+    let again: SplineHandleInfo = call2d(e, METHOD_SKETCH_SET_SPLINE_HANDLE, &args(true));
+    assert!(again.handle_id > 0);
 }
 
 fn assert_projection_and_refs(e: &mut WireEnv2D, pid: u64) {

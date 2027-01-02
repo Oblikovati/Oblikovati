@@ -3,14 +3,23 @@
 
 pub mod body_display;
 pub mod body_names;
+pub(crate) mod body_visibility;
+pub(crate) mod collections;
+mod dynamic_section;
 pub mod export_objects;
+pub(crate) mod freeform_cages;
+pub mod hidden_blend_points;
 pub mod inventor_part;
 pub mod inventor_spatial;
-pub mod ipart_factory;
+mod ipart_factory;
 pub mod legacy_cap_stage;
+mod legacy_cap_stage_validate;
 pub mod legacy_face_offset;
 pub mod legacy_part;
+mod locators;
 pub mod model_states;
+mod object_pivots;
+pub mod origin_sizes;
 pub mod origin_visibility;
 pub mod part_design_views;
 pub mod shape_generator;

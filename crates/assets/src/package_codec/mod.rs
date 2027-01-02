@@ -30,22 +30,26 @@ pub(crate) fn with_assets(
     }
     let recipe = AssetRecipe::capture(assets).map_err(asset_error)?;
     let mut candidate = updated_asset_recipe(package, &before, assets, &recipe)?;
-    if recipe
-        .assignments
-        .as_ref()
-        .is_some_and(|assignments| assignments.has_occurrences())
-    {
-        candidate.manifest_mut().schema_version = 3;
-        candidate
-            .root_mut()
-            .insert("schemaVersion".into(), 3u32.into());
-    }
+    promote_occurrence_schema(&mut candidate, &recipe);
     if restore_assets(&candidate)? != *assets {
         return Err(asset_error(
             "asset export: expected an exact definition/assignment round trip",
         ));
     }
     Ok(candidate)
+}
+
+fn promote_occurrence_schema(candidate: &mut RawDocumentPackage, recipe: &AssetRecipe) {
+    if recipe
+        .assignments
+        .as_ref()
+        .is_some_and(assignments::AssignmentRecipe::has_occurrences)
+    {
+        candidate.manifest_mut().schema_version = 3;
+        candidate
+            .root_mut()
+            .insert("schemaVersion".into(), 3u32.into());
+    }
 }
 
 fn updated_asset_recipe(
@@ -55,14 +59,9 @@ fn updated_asset_recipe(
     recipe: &AssetRecipe,
 ) -> Result<RawDocumentPackage, PackageCodecError> {
     let mut candidate = package.clone();
-    let mut model = candidate
-        .root()
-        .get("model")
-        .and_then(Value::as_mapping)
-        .cloned()
-        .unwrap_or_default();
+    let mut model = model_mapping(&candidate);
     let section = updated_asset_section(package, before, after, recipe)?;
-    if section.as_mapping().is_some_and(|fields| fields.is_empty()) {
+    if section.as_mapping().is_some_and(Mapping::is_empty) {
         model.remove("materials");
     } else {
         model.insert("materials".into(), section);
@@ -71,6 +70,15 @@ fn updated_asset_recipe(
         .root_mut()
         .insert("model".into(), Value::Mapping(model));
     Ok(candidate)
+}
+
+fn model_mapping(package: &RawDocumentPackage) -> Mapping {
+    package
+        .root()
+        .get("model")
+        .and_then(Value::as_mapping)
+        .cloned()
+        .unwrap_or_default()
 }
 
 fn asset_section(package: &RawDocumentPackage) -> Value {
@@ -92,21 +100,18 @@ fn updated_asset_section(
     after: &DocumentAssets,
     recipe: &AssetRecipe,
 ) -> Result<Value, PackageCodecError> {
-    let known = serde_yaml_ng::to_value(AssetRecipe::capture(before).map_err(asset_error)?)
-        .map_err(asset_error)?;
+    let prior = AssetRecipe::capture(before).map_err(asset_error)?;
+    let known = serde_yaml_ng::to_value(prior).map_err(asset_error)?;
+    let original = asset_section(package);
     if after.is_empty() {
         return Ok(merge::merge_known_values(
-            &asset_section(package),
+            &original,
             &known,
             &Value::Mapping(Mapping::new()),
         ));
     }
     let replacement = serde_yaml_ng::to_value(recipe).map_err(asset_error)?;
-    Ok(merge::merge_asset_recipe(
-        &asset_section(package),
-        &known,
-        &replacement,
-    ))
+    Ok(merge::merge_asset_recipe(&original, &known, &replacement))
 }
 
 fn contains_legacy_appearances(package: &RawDocumentPackage) -> bool {

@@ -5,7 +5,8 @@
 use super::{
     SketchConstraintKind, SketchConstraintSlice,
     constraint_session::TEXT_PLACE,
-    relation_operands::{Shape, operands},
+    line_midpoint::marked_midpoints,
+    relation_operands::{Operand, Shape, operands},
 };
 use crate::{
     sketch::{Sketch2D, SketchEntityId},
@@ -67,15 +68,19 @@ pub(super) fn chosen_measure(
             expected: format!("one of {:?}", [&[AUTOMATIC], fitting(shapes)].concat()),
         });
     }
+    Ok(Some(measure_kind_or_orientation(chosen)))
+}
+
+fn measure_kind_or_orientation(chosen: &str) -> (Option<DimensionConstraintKind>, String) {
     let kind = match chosen {
         RADIUS => DIM_CONSTRAINT_RADIUS,
         DIAMETER => DIM_CONSTRAINT_DIAMETER,
         ARC_LENGTH => DIM_CONSTRAINT_ARC_LENGTH,
         MAJOR_RADIUS => DIM_CONSTRAINT_ELLIPSE_RADIUS,
         MINOR_RADIUS => DIM_CONSTRAINT_ELLIPSE_MINOR_RADIUS,
-        orientation => return Ok(Some((None, orientation.to_ascii_lowercase()))),
+        orientation => return (None, orientation.to_ascii_lowercase()),
     };
-    Ok(Some((Some(kind), String::new())))
+    (Some(kind), String::new())
 }
 
 fn chosen(values: &BTreeMap<String, PanelValue>) -> Option<&str> {
@@ -167,13 +172,22 @@ impl SketchConstraintSlice {
         if self.kind() != SketchConstraintKind::GeneralDimension {
             return Vec::new();
         }
-        let ids = super::relation_edit::selected_ids(values).unwrap_or_default();
-        let selected = operands(sketch, &ids).unwrap_or_default();
-        let shapes: Vec<Shape> = selected.iter().map(|operand| operand.shape).collect();
-        let offered = fitting(&shapes);
+        let offered = fitting(&picked_shapes(values, sketch));
         let chosen = chosen(values).filter(|chosen| offered.contains(chosen));
         let chosen = chosen.or(offered.first().copied());
         let mark = |measure: &&'static str| (*measure, Some(*measure) == chosen);
         offered.iter().map(mark).collect()
     }
+}
+
+/// The shape of each pick. The middle of a curve is a point, thus it has no size of its own.
+fn picked_shapes(values: &BTreeMap<String, PanelValue>, sketch: &Sketch2D) -> Vec<Shape> {
+    let ids = super::relation_edit::selected_ids(values).unwrap_or_default();
+    let selected = operands(sketch, &ids).unwrap_or_default();
+    let shape = |(operand, is_midpoint): (&Operand, bool)| match is_midpoint {
+        true => Shape::Point,
+        false => operand.shape,
+    };
+    let midpoints = marked_midpoints(values, &ids);
+    selected.iter().zip(midpoints).map(shape).collect()
 }

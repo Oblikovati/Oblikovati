@@ -20,7 +20,7 @@ use super::{
     work_geometry::WorkPointReferenceExt,
 };
 use crate::{parameter::ParameterCollection, sketch::SketchPlane};
-pub use collection::{WorkPlaneProgramRecipe, WorkPlaneProgramRecipeError};
+pub use collection::{PartFeatureProgramRecipe, PartFeatureProgramRecipeError};
 #[cfg(test)]
 pub use recipe::WorkPlaneDefinitionRecipe;
 pub use recipe::WorkPlaneRecipe;
@@ -49,6 +49,11 @@ pub trait WorkPlaneResolver {
     }
     /// Resolve one available current position; example: `resolver.point(FeatureId(2))?`.
     fn point(&self, feature: FeatureId) -> Result<[f64; 3], WorkPlaneError>;
+    /// Resolve the current frame of a coordinate system; example: `resolver.ucs(FeatureId(7))?`.
+    fn ucs(&self, feature: FeatureId) -> Result<super::ucs::ResolvedUcs, WorkPlaneError> {
+        let expected = "ucs";
+        Err(WorkPlaneError::Unavailable { feature, expected })
+    }
     /// Resolve a named vertex or circular edge center; example: `resolver.topology_origin(&reference)?`.
     fn topology_origin(
         &self,
@@ -115,23 +120,39 @@ impl WorkPlaneDefinition {
     ) -> Result<SketchPlane, WorkPlaneError> {
         match self {
             Self::Fixed(plane) => Ok(plane),
-            Self::AtAngleAboutAxis(source) => line_angle_frame(source, parameters, resolver),
+            Self::AtAngleAboutAxis(s) => line_angle_frame(s, parameters, resolver),
             Self::ThroughTwoAxes(axes) => two_axis_frame(axes, resolver),
-            Self::NormalToAxis(source) => normal_axis_frame(source, resolver),
-            Self::LineThroughPoint(source) => line_point_frame(source, resolver),
-            Self::ThroughThreePoints(points) => three_point_frame(points, resolver),
-            Self::Offset { base, distance } => shifted_frame(
-                base.frame(resolver)?,
-                plane_offset_value(distance, parameters)?,
-            ),
-            Self::ParallelThroughPoint(source) => repositioned_frame(
-                source.base.frame(resolver)?,
-                source.point.position(resolver)?,
-            ),
-            Self::WorkPlaneExtended(definition) => definition.evaluate_plain(parameters, resolver),
+            Self::NormalToAxis(s) => normal_axis_frame(s, resolver),
+            Self::LineThroughPoint(s) => line_point_frame(s, resolver),
+            Self::ThroughThreePoints(pts) => three_point_frame(pts, resolver),
+            Self::Offset { base, distance } => offset_frame(base, distance, parameters, resolver),
+            Self::ParallelThroughPoint(s) => parallel_point_frame(s, resolver),
+            Self::WorkPlaneExtended(def) => def.evaluate_plain(parameters, resolver),
             _ => Err(WorkPlaneError::NonPlane(Box::new(self))),
         }
     }
+}
+
+fn offset_frame(
+    base: WorkPlaneReference,
+    distance: WorkPlaneDistance,
+    parameters: &ParameterCollection<u64>,
+    resolver: &impl WorkPlaneResolver,
+) -> Result<SketchPlane, WorkPlaneError> {
+    shifted_frame(
+        base.frame(resolver)?,
+        plane_offset_value(distance, parameters)?,
+    )
+}
+
+fn parallel_point_frame(
+    source: crate::feature::work_geometry::WorkPlaneThroughPoint,
+    resolver: &impl WorkPlaneResolver,
+) -> Result<SketchPlane, WorkPlaneError> {
+    repositioned_frame(
+        source.base.frame(resolver)?,
+        source.point.position(resolver)?,
+    )
 }
 
 impl AuthoredFeature<WorkPlaneDefinition> {

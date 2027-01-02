@@ -23,25 +23,29 @@ pub fn natural_fit_tangent(
     }
     let spacing = fit_spacing(kind)
         .ok_or_else(|| format!("spline kind {kind:?}: expected a supported fit spline"))?;
-    let native: Vec<_> = points
-        .iter()
-        .map(|point| Point2::new(point[0], point[1]))
-        .collect();
+    let native: Vec<_> = points.iter().map(|p| Point2::new(p[0], p[1])).collect();
+    eval_fit_derivative(&native, spacing, closed, fit_index)
+}
+
+fn eval_fit_derivative(
+    native: &[Point2],
+    spacing: SketchFitSpacing,
+    closed: bool,
+    fit_index: usize,
+) -> Result<[f64; 2], String> {
     let report = build_unhandled_spline(
-        &native,
+        native,
         SketchSplineIntent::Fit(spacing),
         closed,
         SketchSplineOptionsV1::default(),
     )
     .map_err(|cause| cause.to_string())?;
-    let derivative = report
-        .definition
-        .curve()
-        .map_err(|cause| cause.to_string())?
+    let curve = report.definition.curve().map_err(|e| e.to_string())?;
+    let d1 = curve
         .eval_d1(report.stations[fit_index])
-        .map_err(|cause| cause.to_string())?
+        .map_err(|e| e.to_string())?
         .d1;
-    Ok([derivative.x(), derivative.y()])
+    Ok([d1.x(), d1.y()])
 }
 
 pub(super) fn fit_spacing(kind: SketchSplineKind) -> Option<SketchFitSpacing> {

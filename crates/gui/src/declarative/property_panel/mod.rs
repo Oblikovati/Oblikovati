@@ -4,127 +4,45 @@
 
 mod choices;
 mod controls;
+mod count_field;
 pub(super) mod diagnostics;
 mod icons;
 mod inputs;
+mod kept_field;
+mod layout_norm;
+mod left_field;
 mod pages;
+mod panel_event;
 mod parameter_menu;
+mod pick_names;
 mod preset_row;
+mod recent_values;
+mod refusal;
+mod renderer;
+mod slider;
+mod source_row;
 mod table;
+mod table_titles;
 mod triggers;
 mod values;
 
+pub use controls::LAST_ANSWER;
 #[cfg(test)]
 pub(crate) use inputs::fitted_width;
+pub use panel_event::PropertyPanelEvent;
+pub use parameter_menu::QuantityTool;
+pub use renderer::PropertyPanelRenderer;
 
-use crate::declarative::panel_presets::PresetAction;
 use crate::dockable_lifecycle::{DockRegistry, DockableState};
 use crate::dockable_window::DockableWindow;
 use imgui::Ui;
-use oblikovati_command_core::{
-    CustomViewId, PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind,
-};
+use oblikovati_command_core::{CustomViewId, PanelValue, PropertyPanelSpec};
 
 /// Stable ImGui window identity suffix so switching between Create/Edit feature specs preserves dock placement.
 pub const GENERIC_PROPERTY_PANEL_ID: &str = "Properties###generic-property-panel";
 
-/// Typed UI event emitted by [`PropertyPanelRenderer`] / [`GenericPropertyPanel`].
-#[derive(Clone, Debug, PartialEq)]
-pub enum PropertyPanelEvent {
-    FieldChanged {
-        field_id: String,
-        value: PanelValue,
-    },
-    SelectorActivated {
-        field_id: String,
-        kind: SelectorKind,
-    },
-    Preset(PresetAction),
-    /// The user wants a choice field as a list, or as a row of icons. The panel keeps it.
-    SelectorStyle {
-        field_id: String,
-        is_list: bool,
-    },
-    /// Show the table with the parameters of the document.
-    OpenParameters,
-    Apply,
-    Ok,
-    /// Enter in a field of a panel that can be accepted. A sketch tool uses Enter for its sizes,
-    /// thus the host decides if it is OK.
-    Confirm,
-    Cancel,
-}
-
-impl PropertyPanelEvent {
-    fn changed(field: &str, value: PanelValue) -> Self {
-        Self::FieldChanged {
-            field_id: field.to_owned(),
-            value,
-        }
-    }
-}
-
 /// Optional callback invoked when a [`PanelControlSpec::CustomView`] is encountered.
 pub type CustomViewDrawer<'a> = &'a mut dyn FnMut(&Ui, &CustomViewId);
-
-/// Stateless ImGui renderer for any [`PropertyPanelSpec`].
-pub struct PropertyPanelRenderer;
-
-fn draw_sections(
-    ui: &Ui,
-    spec: &mut PropertyPanelSpec,
-    selector: &mut Option<String>,
-    mut drawer: Option<CustomViewDrawer<'_>>,
-    events: &mut Vec<PropertyPanelEvent>,
-) {
-    let mut sections = std::mem::take(&mut spec.sections);
-    let fields = inputs::FieldStates::of(spec);
-    if spec.has_pages {
-        pages::draw_pages(ui, &mut sections, &fields, selector, &mut drawer, events);
-    } else {
-        for section in &mut sections {
-            controls::draw_section(ui, section, &fields, selector, &mut drawer, events);
-        }
-    }
-    spec.sections = sections;
-}
-
-impl PropertyPanelRenderer {
-    /// Render the interior controls, diagnostics, and lifecycle actions of `spec`.
-    ///
-    /// # Example
-    /// ```no_run
-    /// # use oblikovati_command_core::PropertyPanelSpec;
-    /// # use oblikovati_gui::{PropertyPanelEvent, PropertyPanelRenderer};
-    /// # fn render(ui: &imgui::Ui) {
-    /// let mut spec = PropertyPanelSpec::new("Part.Extrude", "Extrude");
-    /// let mut active_selector = None;
-    /// let mut events: Vec<PropertyPanelEvent> = Vec::new();
-    /// PropertyPanelRenderer::draw_spec(ui, &mut spec, &mut active_selector, None, &mut events);
-    /// # }
-    /// ```
-    pub fn draw_spec(
-        ui: &Ui,
-        spec: &mut PropertyPanelSpec,
-        active_selector: &mut Option<String>,
-        custom_drawer: Option<CustomViewDrawer<'_>>,
-        events: &mut Vec<PropertyPanelEvent>,
-    ) {
-        let diagnostics = spec.validate();
-        // A long panel scrolls above its buttons, thus the user always sees OK and Cancel.
-        let spacing = ui.clone_style().item_spacing[1];
-        let (faults, hints) = diagnostics::faults_and_hints(&diagnostics);
-        let reasons = diagnostics::diagnostics_height(ui, &faults);
-        let buttons = ui.frame_height() + 2.0 * spacing + reasons;
-        crate::widget_abi::scrolling_fields(ui, c"##panel-fields", buttons, || {
-            draw_sections(ui, spec, active_selector, custom_drawer, events);
-            diagnostics::draw_diagnostics(ui, &hints);
-        });
-        diagnostics::draw_diagnostics(ui, &faults);
-        ui.separator();
-        controls::draw_lifecycle_actions(ui, spec, &diagnostics, events);
-    }
-}
 
 /// The distance of a new panel from the corner of the document area.
 const DOCUMENT_MARGIN: f32 = 8.0;
@@ -140,8 +58,28 @@ pub struct GenericPropertyPanel {
     bounds: Option<[[f32; 2]; 2]>,
     /// The state of the Preview box; a panel that makes no feature has none.
     preview: Option<bool>,
+    /// The disabled text rows that show a line of the previewed result now.
+    result_rows: std::collections::BTreeSet<String>,
     /// The choice fields that the user wants as a list, in the panels of all features.
     list_fields: std::collections::BTreeSet<String>,
+    /// Mini-toolbar option toggles (Pin Mini-toolbar Position, Auto Fade).
+    toolbar_options: [bool; 2],
+    /// When true, Enter applies a field edit without emitting `Confirm` to finish the command.
+    disable_single_enter: bool,
+    /// The values that the user accepted before, for the menus of the fields.
+    recent: recent_values::RecentValues,
+    /// Whether an inline table text cell was actively being edited in the last rendered frame.
+    table_cell_active: bool,
+    /// The field that gets the keyboard in the next frame.
+    pending_focus: Option<String>,
+    /// The host put a new value into a field that can be in edit.
+    ends_old_edit: bool,
+    /// The field that had the keyboard last.
+    last_field: Option<String>,
+    warning: left_field::ValueWarning,
+    pick_names: pick_names::PickNames,
+    kept_field: kept_field::KeptField,
+    source: Option<super::source_breadcrumb::GuiSourceBreadcrumb>,
 }
 
 impl DockableWindow for GenericPropertyPanel {}
@@ -149,7 +87,16 @@ impl DockableWindow for GenericPropertyPanel {}
 impl GenericPropertyPanel {
     /// Register this dockable panel with the GUI-owned [`DockRegistry`].
     pub(crate) fn register_dockable(&self, registry: &mut DockRegistry) -> Result<(), String> {
-        registry.register::<Self>(GENERIC_PROPERTY_PANEL_ID, &self.open)
+        self.register_as(GENERIC_PROPERTY_PANEL_ID, registry)
+    }
+
+    /// Register a second panel, which has a window with its own `name`.
+    pub(crate) fn register_as(
+        &self,
+        name: &str,
+        registry: &mut DockRegistry,
+    ) -> Result<(), String> {
+        registry.register::<Self>(name, &self.open)
     }
 
     /// Give the corner of the document area. A panel that has no position yet opens there, thus it
@@ -173,10 +120,12 @@ impl GenericPropertyPanel {
     /// panel.open(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
     /// assert!(panel.is_open());
     /// ```
-    pub fn open(&mut self, spec: PropertyPanelSpec) {
-        self.active_selector = first_selector_id(&spec);
+    pub fn open(&mut self, mut spec: PropertyPanelSpec) {
+        layout_norm::normalize_spec(&mut spec);
+        self.active_selector = pages::first_selector_id(&spec);
         self.presets = preset_row::PresetControls::default();
-        self.preview = None;
+        (self.preview, self.source) = (None, None);
+        self.table_cell_active = false;
         self.spec = Some(spec);
         self.open.set_open(true);
     }
@@ -192,7 +141,8 @@ impl GenericPropertyPanel {
     /// assert!(panel.shows_preview());
     /// ```
     pub fn offer_preview(&mut self) {
-        self.preview.get_or_insert(true);
+        let waits = self.spec.as_ref().is_some_and(table::has_preview_button);
+        self.preview.get_or_insert(!waits);
     }
 
     /// Whether the user wants to see the result in the view before OK.
@@ -233,13 +183,15 @@ impl GenericPropertyPanel {
     /// panel.update_spec(PropertyPanelSpec::new("Part.Extrude", "Extrude"));
     /// assert!(panel.is_open());
     /// ```
-    pub fn update_spec(&mut self, spec: PropertyPanelSpec) {
+    pub fn update_spec(&mut self, mut spec: PropertyPanelSpec) {
+        layout_norm::normalize_spec(&mut spec);
+        layout_norm::preserve_collapsed(self.spec.as_ref(), &mut spec);
         if self
             .active_selector
             .as_deref()
-            .is_none_or(|id| !spec_has_selector(&spec, id))
+            .is_none_or(|id| !pages::spec_has_selector(&spec, id))
         {
-            self.active_selector = first_selector_id(&spec);
+            self.active_selector = pages::first_selector_id(&spec);
         }
         self.spec = Some(spec);
         self.open.set_open(true);
@@ -257,11 +209,27 @@ impl GenericPropertyPanel {
     /// assert!(!panel.is_open());
     /// ```
     pub fn close(&mut self) {
-        self.spec = None;
+        (self.spec, self.source) = (None, None);
         self.bounds = None;
         self.active_selector = None;
+        self.last_field = None;
+        self.kept_field = kept_field::KeptField::default();
         self.presets = preset_row::PresetControls::default();
+        self.warning = left_field::ValueWarning::default();
+        self.table_cell_active = false;
         self.open.set_open(false);
+    }
+
+    /// Consume and return whether an inline table cell was actively being edited.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_gui::GenericPropertyPanel;
+    /// let mut panel = GenericPropertyPanel::default();
+    /// assert!(!panel.take_active_table_cell());
+    /// ```
+    pub fn take_active_table_cell(&mut self) -> bool {
+        std::mem::take(&mut self.table_cell_active)
     }
 
     /// Return whether the property panel is currently open with an active spec.
@@ -416,51 +384,87 @@ impl GenericPropertyPanel {
         custom_drawer: Option<CustomViewDrawer<'_>>,
         events: &mut Vec<PropertyPanelEvent>,
     ) -> bool {
+        let Some(title) = self.prepare_spec_window(ui) else {
+            return true;
+        };
+        let mut open = true;
+        Self::dockable_window(ui, &title, &mut open).build(|| {
+            self.draw_panel_body(ui, custom_drawer, events);
+        });
+        choices::take_styles(events, &mut self.list_fields);
+        open
+    }
+
+    fn prepare_spec_window(&mut self, ui: &Ui) -> Option<String> {
         let Some(spec) = self.spec.as_mut() else {
             self.open.set_open(false);
-            return true;
+            return None;
         };
         let (window, size) = pages::window_for(spec);
         let title = format!("{}###{window}", spec.title);
         let _ = self.open.set_title(&title);
         spec.list_fields.clone_from(&self.list_fields);
-        let mut open = true;
         crate::widget_abi::window_size(ui, size, imgui::Condition::FirstUseEver);
         if let Some(corner) = self.first_corner {
             crate::widget_abi::window_position(ui, corner, imgui::Condition::FirstUseEver);
         }
-        let sel = &mut self.active_selector;
-        let preview = &mut self.preview;
-        let bounds = &mut self.bounds;
-        let presets = &mut self.presets;
-        Self::dockable_window(ui, &title, &mut open).build(|| {
-            *bounds = Some(crate::widget_abi::window_bounds(ui));
-            if let Some(shown) = preview {
-                controls::draw_preview_switch(ui, shown);
-                presets.draw_advanced_menu(ui, events);
-                let command = spec.title.trim_start_matches("Edit ").to_owned();
-                presets.draw(ui, &command, events);
-            }
-            PropertyPanelRenderer::draw_spec(ui, spec, sel, custom_drawer, events);
-        });
-        choices::take_styles(events, &mut self.list_fields);
-        open
+        Some(title)
     }
-}
 
-fn first_selector_id(spec: &PropertyPanelSpec) -> Option<String> {
-    spec.sections
-        .iter()
-        .flat_map(|s| &s.controls)
-        .find_map(|ctrl| match ctrl {
-            PanelControlSpec::Selector { id, .. } => Some(id.clone()),
-            _ => None,
-        })
-}
+    fn draw_panel_body(
+        &mut self,
+        ui: &Ui,
+        custom_drawer: Option<CustomViewDrawer<'_>>,
+        events: &mut Vec<PropertyPanelEvent>,
+    ) {
+        self.draw_source(ui, events);
+        let Some(spec) = self.spec.as_mut() else {
+            return;
+        };
+        self.bounds = Some(crate::widget_abi::window_bounds(ui));
+        let options = (&mut self.toolbar_options, &mut self.disable_single_enter);
+        let c = (&mut self.preview, &mut self.presets, options.0, options.1);
+        pages::draw_panel_chrome(ui, spec, c, events);
+        self.draw_spec_body(ui, custom_drawer, events);
+        self.start_preview_after_press(events);
+    }
 
-fn spec_has_selector(spec: &PropertyPanelSpec, target: &str) -> bool {
-    spec.sections
-        .iter()
-        .flat_map(|s| &s.controls)
-        .any(|ctrl| matches!(ctrl, PanelControlSpec::Selector { id, .. } if id == target))
+    fn start_preview_after_press(&mut self, events: &mut Vec<PropertyPanelEvent>) {
+        if table::take_preview_press(events) {
+            self.preview = Some(true);
+        }
+    }
+
+    fn draw_spec_body(
+        &mut self,
+        ui: &Ui,
+        custom_drawer: Option<CustomViewDrawer<'_>>,
+        events: &mut Vec<PropertyPanelEvent>,
+    ) {
+        self.end_old_edit(ui);
+        table::reset_frame_cell_active();
+        let Some(spec) = self.spec.as_mut() else {
+            return;
+        };
+        let focus = self.pending_focus.take();
+        let trail = left_field::FieldTrail::default();
+        let hints = inputs::PanelHints::of_frame(self.recent.of(spec), focus.as_deref(), &trail);
+        let hints = hints.with_picks(&self.pick_names, &self.kept_field);
+        let drawer = (custom_drawer, hints);
+        renderer::draw_with_hints(ui, spec, &mut self.active_selector, drawer, events);
+        self.settle_left_field(ui, trail, events);
+        self.finish_events(events);
+    }
+
+    fn finish_events(&mut self, events: &mut Vec<PropertyPanelEvent>) {
+        self.table_cell_active |= table::frame_cell_active();
+        self.kept_field.follow(events);
+        if self.disable_single_enter {
+            events.retain(|event| *event != PropertyPanelEvent::Confirm);
+        }
+        let is_accepted = events.iter().any(PropertyPanelEvent::accepts);
+        if let Some(spec) = self.spec.as_ref().filter(|_| is_accepted) {
+            self.recent.keep(spec);
+        }
+    }
 }

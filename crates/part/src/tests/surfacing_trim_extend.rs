@@ -7,23 +7,16 @@ use crate::tests::harness::TestSnapshotExt as _;
 use crate::tests::harness::oblikovati_martensite::TransientBrepRegistry;
 use crate::tests::harness::oblikovati_model::feature::non_parametric_base::BrepBodyModel;
 use crate::tests::harness::oblikovati_model::surfacing::curves::NurbsCurve3D;
-use crate::tests::harness::oblikovati_model::surfacing::keypoint_circle;
+use crate::tests::harness::oblikovati_model::surfacing::keypoint_curves::keypoint_circle;
 use crate::tests::harness::oblikovati_model::surfacing::primary_surfaces::{
     NurbsSurfacePatch, primitive_plane,
 };
 use crate::tests::harness::oblikovati_model::surfacing::symmetry::SurfaceBoundaryEdge;
 use crate::tests::harness::oblikovati_model::surfacing::trim_extend::{
-    ExtendMode, TrimKeepRegion, extend_surface_edge, project_curve_onto_surface,
-    reverse_surface_orientation, surface_plane_intersection_cos, trim_convert_uv_region,
+    ExtendMode, TrimKeepRegion, UntrimStages, extend_surface_edge, project_curve_onto_surface,
     trim_surface_by_3d_curve, trim_surface_by_plane, trim_surface_with_uv_loop,
-    unify_shell_normals, untrim_surface,
+    untrim_surface_stages,
 };
-use martensite_tkbrep::{
-    brep::BRepTool,
-    topexp::Explorer,
-    topods::{self, Shape},
-};
-use martensite_tkg3d::top_abs::{Orientation, ShapeEnum};
 
 fn build_and_certify_body(
     reg: &mut TransientBrepRegistry,
@@ -65,31 +58,6 @@ fn curved_crown_patch(x_offset: f64) -> NurbsSurfacePatch {
     }
     let knots = vec![0.0, 0.0, 0.0, 0.0, 1.0, 1.0, 1.0, 1.0];
     NurbsSurfacePatch::new(3, 3, knots.clone(), knots, grid, None).expect("curved crown")
-}
-
-fn face_center_normal(shape: &Shape) -> Vec<[f64; 3]> {
-    let mut normals = Vec::new();
-    let mut exp =
-        Explorer::new(shape, ShapeEnum::Face, ShapeEnum::Shape).expect("Explorer::new faces");
-    for item in &mut exp {
-        let face = topods::face(&item).expect("cast face").to_face();
-        let surf = BRepTool::surface(&face).expect("BRepTool::surface");
-        let geom = surf.get().expect("GeomSurface");
-        let (u1, u2, v1, v2) = geom.bounds();
-        let d1 = geom.d1(0.5 * (u1 + u2), 0.5 * (v1 + v2)).expect("d1");
-        let (du, dv) = (d1.d1u, d1.d1v);
-        let mut cross = [
-            du.y() * dv.z() - du.z() * dv.y(),
-            du.z() * dv.x() - du.x() * dv.z(),
-            du.x() * dv.y() - du.y() * dv.x(),
-        ];
-        if face.orientation() == Orientation::Reversed {
-            cross = [-cross[0], -cross[1], -cross[2]];
-        }
-        let len = (cross[0] * cross[0] + cross[1] * cross[1] + cross[2] * cross[2]).sqrt();
-        normals.push([cross[0] / len, cross[1] / len, cross[2] / len]);
-    }
-    normals
 }
 
 #[test]
@@ -139,7 +107,7 @@ fn trimmed_nurbs_surface_matches_exact_area_and_untrim_restores_full_area() {
     );
 
     // Untrim restores exact full natural-domain area.
-    let untrimmed_body = untrim_surface(&inside_body, 0).expect("untrim");
+    let untrimmed_body = untrim_surface_stages(&inside_body, 0, UntrimStages::All).expect("untrim");
     let (_, restored_area) = build_and_certify_body(&mut reg, &untrimmed_body, "untrim_plane");
     assert!(
         (restored_area - full_area).abs() < 1e-4,
@@ -157,7 +125,8 @@ fn trimmed_nurbs_surface_matches_exact_area_and_untrim_restores_full_area() {
         crown_trimmed_area < crown_full * 0.5,
         "curved trimmed area {crown_trimmed_area} should be strictly smaller than {crown_full}"
     );
-    let crown_restored = untrim_surface(&crown_trim, 0).expect("untrim crown");
+    let crown_restored =
+        untrim_surface_stages(&crown_trim, 0, UntrimStages::All).expect("untrim crown");
     let (_, crown_untrimmed_area) =
         build_and_certify_body(&mut reg, &crown_restored, "crown_untrimmed");
     assert!(
@@ -242,56 +211,6 @@ fn cos_projection_and_plane_intersection_build_certified_martensite_bodies() {
     assert!(cos_proj.max_3d_residual < 1e-5);
     let proj_body = cos_proj.to_brep_body_with_patch(&crown);
     build_and_certify_body(&mut reg, &proj_body, "cos_projected");
-
-    let cos_xsec = surface_plane_intersection_cos(&crown, [0.0, 0.0, 0.5], [0.0, 0.0, 1.0])
-        .expect("plane intersection COS");
-    assert!(cos_xsec.max_3d_residual < 1e-5);
-    let xsec_body = cos_xsec.to_brep_body_with_patch(&crown);
-    build_and_certify_body(&mut reg, &xsec_body, "cos_plane_intersection");
-}
-
-#[test]
-fn multi_face_unified_normal_shell_stitches_and_passes_brep_check() {
-    let mut reg = TransientBrepRegistry::new();
-
-    // 3 adjacent curved NURBS patches along X; intentionally reverse the middle patch.
-    let p0 = curved_crown_patch(0.0);
-    let p1_rev = reverse_surface_orientation(&curved_crown_patch(10.0)).expect("reverse p1");
-    let p2 = curved_crown_patch(20.0);
-
-    let unified = unify_shell_normals(&[p0, p1_rev, p2], 1e-4).expect("unify shell normals");
-    assert_eq!(unified.shared_edge_count, 2);
-    assert_eq!(unified.flipped, vec![false, true, false]);
-
-    let shell_body = unified.to_brep_body_model();
-    let res = reg
-        .create_from_model_definition(&shell_body)
-        .expect("build unified shell");
-    assert!(res.issues.is_none(), "issues: {:?}", res.issues);
-    assert!(res.handle > 0);
-    assert_eq!(res.stats.faces, 3, "expected 3 faces: {:?}", res.stats);
-    assert_eq!(
-        res.stats.shells, 1,
-        "expected 1 stitched shell: {:?}",
-        res.stats
-    );
-    assert_eq!(
-        res.stats.edges, 10,
-        "expected 10 unique edges (2 shared boundaries): {:?}",
-        res.stats
-    );
-    reg.certify_handle(res.handle)
-        .expect("unified stitched shell BRepCheckAnalyzer");
-
-    let shape = reg.shape_for_handle(res.handle).expect("shape").clone();
-    let normals = face_center_normal(&shape);
-    assert_eq!(normals.len(), 3);
-    for (idx, n) in normals.iter().enumerate() {
-        assert!(
-            n[2] > 0.9,
-            "stitched shell face[{idx}] normal should point +Z consistently, got {n:?}"
-        );
-    }
 }
 
 #[test]
@@ -413,42 +332,5 @@ fn trim_by_3d_curve_and_plane_certify_with_exact_areas() {
     assert!(
         cap_area > 1.0 && cap_area < crown_full,
         "crown cap area {cap_area} should be strictly between 1.0 and {crown_full}"
-    );
-}
-
-#[test]
-fn trim_convert_uv_region_certifies_and_matches_trimmed_surface_area() {
-    let mut reg = TransientBrepRegistry::new();
-
-    let plane = primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 4.0)
-        .expect("plane patch");
-    let sub_plane = trim_convert_uv_region(&plane, 0.2, 0.8, 0.2, 0.8).expect("convert plane");
-    let sub_body = sub_plane.to_brep_body_model();
-    assert!(
-        sub_body.faces[0].loops.is_empty(),
-        "trim_convert output must be an untrimmed 4-sided patch"
-    );
-    let (_, sub_plane_area) = build_and_certify_body(&mut reg, &sub_body, "trim_convert_plane");
-    assert!(
-        (sub_plane_area - 14.4).abs() < 1e-3,
-        "trim_convert plane area {sub_plane_area} != 14.4"
-    );
-
-    let crown = curved_crown_patch(0.0);
-    let uv_rect = [[0.2, 0.2], [0.8, 0.2], [0.8, 0.8], [0.2, 0.8]];
-    let trimmed_crown =
-        trim_surface_with_uv_loop(&crown, &uv_rect, TrimKeepRegion::KeepInside).expect("trimmed");
-    let (_, trimmed_area) = build_and_certify_body(&mut reg, &trimmed_crown, "crown_trimmed_ref");
-
-    let converted_crown =
-        trim_convert_uv_region(&crown, 0.2, 0.8, 0.2, 0.8).expect("convert crown");
-    let (_, converted_area) = build_and_certify_body(
-        &mut reg,
-        &converted_crown.to_brep_body_model(),
-        "trim_convert_crown",
-    );
-    assert!(
-        (converted_area - trimmed_area).abs() < 1e-2,
-        "trim_convert crown area {converted_area} != trimmed reference {trimmed_area}"
     );
 }

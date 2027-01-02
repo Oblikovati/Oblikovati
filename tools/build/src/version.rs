@@ -115,29 +115,32 @@ pub(crate) fn compute(
         return Err(format!("channel {channel:?}: expected stable or nightly"));
     }
     let api = api_field(api)?;
-    let tags = runner.output(
-        root,
-        "git",
-        &["tag", "--merged", "HEAD", "--list", "rust-v*"],
-    )?;
-    let (tag, minor, patch) = base_tag(&tags, major, &api).unwrap_or_default();
-    let range = if tag.is_empty() {
-        "HEAD".into()
-    } else {
-        format!("{tag}..HEAD")
-    };
-    let messages = runner.output(
-        root,
-        "git",
-        &["log", "--no-merges", "--format=%B%x00", &range],
-    )?;
-    let (minor, patch) = bump(minor, patch, &messages)?;
+    let (minor, patch) = next_minor_patch(root, runner, major, &api)?;
     let version = format!("{major}.{api}.{minor}.{patch}");
     Ok(if channel == "nightly" {
         format!("{version}-nightly.{}", now.format("%y%m%d%H"))
     } else {
         version
     })
+}
+
+fn next_minor_patch(
+    root: &Path,
+    runner: &dyn Runner,
+    major: u64,
+    api: &str,
+) -> BuildResult<(u64, u64)> {
+    let tag_args = ["tag", "--merged", "HEAD", "--list", "rust-v*"];
+    let tags = runner.output(root, "git", &tag_args)?;
+    let (tag, minor, patch) = base_tag(&tags, major, api).unwrap_or_default();
+    let range = if tag.is_empty() {
+        "HEAD".into()
+    } else {
+        format!("{tag}..HEAD")
+    };
+    let log_args = ["log", "--no-merges", "--format=%B%x00", &range];
+    let messages = runner.output(root, "git", &log_args)?;
+    bump(minor, patch, &messages)
 }
 
 #[cfg(test)]

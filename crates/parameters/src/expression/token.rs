@@ -25,6 +25,7 @@ pub(super) struct Token<'a> {
 }
 
 impl Token<'_> {
+    /// Build a syntax error reporting this token against `expected`.
     pub fn expected(self, expected: &'static str) -> ExpressionError {
         ExpressionError::Syntax {
             position: self.position,
@@ -99,7 +100,8 @@ fn punctuation(byte: u8) -> Option<TokenKind> {
         b'^' => Some(TokenKind::Caret),
         b'(' => Some(TokenKind::Open),
         b')' => Some(TokenKind::Close),
-        b',' => Some(TokenKind::Comma),
+        // The reference writes `max(a; b)`, because a comma is a decimal sign in many countries.
+        b',' | b';' => Some(TokenKind::Comma),
         _ => None,
     }
 }

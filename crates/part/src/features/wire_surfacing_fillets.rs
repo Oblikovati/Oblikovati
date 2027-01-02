@@ -2,6 +2,14 @@
 //! Wire handler for canonical F05 Class-A surface fillets (`surfaceFillet`) deserializing
 //! `oblikovati_api::wire::featureargs::SurfaceFillet` (#4252, #4261).
 
+mod shape;
+mod sizes;
+
+pub(super) use self::sizes::parse_curvature_side;
+use self::{
+    shape::{parse_crown, parse_spans},
+    sizes::{parse_fillet_sizes, parse_form_factor},
+};
 use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
@@ -12,11 +20,17 @@ use crate::{
     features::{
         wire_helpers::wire_err,
         wire_surfacing_refs::{
-            ResolvedSurfaceInput, collect_refs, eval_length_expr, eval_scalar_expr_or,
-            finalize_with_refs, is_empty_ref, parse_continuity_str, resolve_surface_input,
+            ResolvedSurfaceInput, collect_refs, finalize_with_refs, is_empty_ref,
+            parse_continuity_str, resolve_surface_input,
         },
     },
-    surfacing::fillets_blends::{FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec},
+    surfacing::{
+        ContinuityOrder,
+        fillets_blends::{
+            FilletCurvatureSide, FilletTrimType, SurfaceFilletMode, SurfaceFilletSpec,
+        },
+        primary_surfaces::NurbsSurfacePatch,
+    },
 };
 use oblikovati_api::wire::featureargs::{KIND_SURFACE_FILLET, SurfaceFillet, SurfacingEntityRef};
 use oblikovati_foundation::DomainError;
@@ -32,7 +46,7 @@ pub(crate) fn wire_add_surface_fillet(
         serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_SURFACE_FILLET, e))?;
     let a = resolve_set_surface(doc, eval, args.set_a.as_deref(), "surfaceFillet.setA")?;
     let b = resolve_set_surface(doc, eval, args.set_b.as_deref(), "surfaceFillet.setB")?;
-    let spec = build_fillet_spec(doc, &args, a.patch, b.patch)?;
+    let spec = build_fillet_spec(doc, &args, [a.patch, b.patch])?;
     let refs = SurfacingInputRefs {
         body_refs: collect_refs([a.geom_ref, b.geom_ref]),
         ..Default::default()
@@ -43,7 +57,7 @@ pub(crate) fn wire_add_surface_fillet(
     finalize_with_refs(doc, KIND_SURFACE_FILLET, op, refs)
 }
 
-fn resolve_set_surface(
+pub(super) fn resolve_set_surface(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     set: Option<&[SurfacingEntityRef]>,
@@ -59,45 +73,43 @@ fn resolve_set_surface(
 fn build_fillet_spec(
     doc: &PartDocument,
     args: &SurfaceFillet,
-    surface_a: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
-    surface_b: crate::surfacing::primary_surfaces::NurbsSurfacePatch,
+    surfaces: [NurbsSurfacePatch; 2],
 ) -> Result<SurfaceFilletSpec, DomainError> {
     let mode = parse_section_mode(&args.section_mode)?;
-    let radius = parse_fillet_radius(doc, args, mode)?;
+    let continuity = parse_continuity_str(&args.continuity, "surfaceFillet.continuity")?;
     Ok(SurfaceFilletSpec {
-        surface_a,
-        surface_b,
-        mode,
-        radius,
-        radius_law: None,
-        form_factor: eval_scalar_expr_or(doc, &args.form_factor, 1.0, "surfaceFillet.formFactor")?,
-        continuity: parse_continuity_str(&args.continuity, "surfaceFillet.continuity")?,
-        trim_type: parse_trim_type(&args.trim_type)?,
+        curvature_side: curvature_side(args, mode, continuity)?,
+        crown: parse_crown(doc, args, mode)?,
+        spans: parse_spans(args)?,
+        form_factor: parse_form_factor(doc, args)?,
+        continuity,
+        trim_type: parse_trim_type((KIND_SURFACE_FILLET, &args.trim_type))?,
         flip_normal_a: args.flip_normal_a,
         flip_normal_b: args.flip_normal_b,
-        u_samples: 9,
+        mode,
+        ..parse_fillet_sizes(doc, args, mode)?.fillet_between(surfaces)
     })
 }
 
-fn parse_fillet_radius(
-    doc: &PartDocument,
+fn curvature_side(
     args: &SurfaceFillet,
     mode: SurfaceFilletMode,
-) -> Result<f64, DomainError> {
-    let raw = if matches!(mode, SurfaceFilletMode::Chordal) && !args.chordal_width.trim().is_empty()
-    {
-        args.chordal_width.as_str()
-    } else {
-        args.radius.as_str()
-    };
-    let radius = eval_length_expr(doc, raw, "surfaceFillet.radius")?;
-    if !radius.is_finite() || radius <= 0.0 {
-        return Err(wire_err(
-            "surfaceFillet.radius",
-            format!("positive finite radius, got {radius}"),
-        ));
-    }
-    Ok(radius)
+    continuity: ContinuityOrder,
+) -> Result<FilletCurvatureSide, DomainError> {
+    let given = (KIND_SURFACE_FILLET, args.curvature_side.as_str());
+    parse_curvature_side(given, has_curvature(mode, continuity))
+}
+
+fn has_curvature(mode: SurfaceFilletMode, continuity: ContinuityOrder) -> bool {
+    let orders = [
+        ContinuityOrder::G2Curvature,
+        ContinuityOrder::G3CurvatureRate,
+    ];
+    let modes = [
+        SurfaceFilletMode::G2Curvature,
+        SurfaceFilletMode::G3Curvature,
+    ];
+    modes.contains(&mode) || (mode != SurfaceFilletMode::G0Chamfer && orders.contains(&continuity))
 }
 
 fn parse_section_mode(raw: &str) -> Result<SurfaceFilletMode, DomainError> {
@@ -115,13 +127,13 @@ fn parse_section_mode(raw: &str) -> Result<SurfaceFilletMode, DomainError> {
     }
 }
 
-fn parse_trim_type(raw: &str) -> Result<FilletTrimType, DomainError> {
+pub(super) fn parse_trim_type((kind, raw): (&str, &str)) -> Result<FilletTrimType, DomainError> {
     match raw.trim().to_ascii_lowercase().as_str() {
         "" | "off" | "none" => Ok(FilletTrimType::None),
         "auto" | "automatic" => Ok(FilletTrimType::Automatic),
         "curvesonsurface" | "manual" => Ok(FilletTrimType::Manual),
         other => Err(wire_err(
-            "surfaceFillet.trimType",
+            format!("{kind}.trimType"),
             format!("auto|curvesOnSurface|off, got {other:?}"),
         )),
     }

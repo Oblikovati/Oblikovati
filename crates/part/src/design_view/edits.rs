@@ -35,23 +35,8 @@ impl PartDesignViews {
         available: &BTreeSet<String>,
         visible: bool,
     ) -> Result<(), String> {
-        let view = self.get(id)?;
-        if !view.active || view.locked {
-            return Err(format!("part view ID {id}: expected active unlocked view"));
-        }
-        let selected: Vec<String> = if collection_ids.is_empty() {
-            available.iter().cloned().collect()
-        } else {
-            let mut seen = BTreeSet::new();
-            for cid in collection_ids {
-                if cid.is_empty() || !seen.insert(cid) || !available.contains(cid) {
-                    return Err(format!(
-                        "collection IDs {collection_ids:?}: expected distinct current collection IDs"
-                    ));
-                }
-            }
-            collection_ids.to_vec()
-        };
+        self.require_active_unlocked(id)?;
+        let selected = select_collection_ids(collection_ids, available)?;
         let view = self.get_mut(id)?;
         for cid in selected {
             if visible {
@@ -63,16 +48,21 @@ impl PartDesignViews {
         Ok(())
     }
 
+    fn require_active_unlocked(&self, id: u64) -> Result<(), String> {
+        let view = self.get(id)?;
+        if !view.active || view.locked {
+            return Err(format!("part view ID {id}: expected active unlocked view"));
+        }
+        Ok(())
+    }
+
     fn check_body_selection<'a>(
         &self,
         id: u64,
         keys: &'a [String],
         available: &'a BTreeSet<String>,
     ) -> Result<Vec<&'a String>, String> {
-        let view = self.get(id)?;
-        if !view.active || view.locked {
-            return Err(format!("part view ID {id}: expected active unlocked view"));
-        }
+        self.require_active_unlocked(id)?;
         let selected: Vec<_> = if keys.is_empty() {
             available.iter().collect()
         } else {
@@ -231,4 +221,22 @@ impl PartDesignView {
         self.annotation_scale = scale;
         Ok(())
     }
+}
+
+fn select_collection_ids(
+    collection_ids: &[String],
+    available: &BTreeSet<String>,
+) -> Result<Vec<String>, String> {
+    if collection_ids.is_empty() {
+        return Ok(available.iter().cloned().collect());
+    }
+    let mut seen = BTreeSet::new();
+    for cid in collection_ids {
+        if cid.is_empty() || !seen.insert(cid) || !available.contains(cid) {
+            return Err(format!(
+                "collection IDs {collection_ids:?}: expected distinct current collection IDs"
+            ));
+        }
+    }
+    Ok(collection_ids.to_vec())
 }

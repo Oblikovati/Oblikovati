@@ -138,12 +138,13 @@ impl<'a> ModelItem<'a> {
         matches!(self, Self::Geometry(it) if it.kind == GeometryKind::Face)
     }
 
-    /// The kind of an origin item or of a work feature; an origin item has the same three kinds.
+    /// The kind of an origin item, of an item of a coordinate system, or of a work feature.
     /// Example: `ModelItem::of("axis/3").datum_kind()` is `Some(WorkFeatureKind::Axis)`.
     pub fn datum_kind(&self) -> Option<WorkFeatureKind> {
         match self {
             Self::Origin(item) => Some(WorkFeatureKind::of_origin(*item)),
             Self::WorkFeature(kind, _) => Some(*kind),
+            Self::Other(text) => ucs_item(text).map(WorkFeatureKind::of_origin),
             _ => None,
         }
     }
@@ -207,6 +208,14 @@ impl OriginItem {
 fn origin_item(text: &str) -> Option<OriginItem> {
     let mut items = OriginItem::ALL.into_iter();
     items.find(|item| item.reference() == text)
+}
+
+/// The items of a coordinate system have the names of the origin items: `ucs/7/plane/xy`.
+fn ucs_item(text: &str) -> Option<OriginItem> {
+    let (number, own) = text.strip_prefix("ucs/")?.split_once('/')?;
+    let _: u64 = number.parse().ok()?;
+    let mut items = OriginItem::ALL.into_iter();
+    items.find(|item| item.reference().strip_prefix("origin/") == Some(own))
 }
 
 fn inside_component(text: &str) -> ComponentItem<'_> {

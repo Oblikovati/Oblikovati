@@ -59,12 +59,20 @@ impl TransientBrepRegistry {
             return Err(no_division_error(&selected));
         }
         naming::require_every_id_used(&imprints, &names.split_keys)?;
-        let face_keys = keys_in_face_order(&body, &names.faces)?;
-        let adopted = self.adopt_with_keys(body, face_keys)?;
+        self.adopt_split_body(body, &names)
+    }
+
+    fn adopt_split_body(
+        &mut self,
+        body: Shape,
+        names: &naming::SplitFaceNames,
+    ) -> Result<BrepSplitFacesResult, String> {
+        let keys = keys_in_face_order(&body, &names.faces)?;
+        let adopted = self.adopt_with_keys(body, keys)?;
         Ok(BrepSplitFacesResult {
             handle: adopted.handle,
             stats: adopted.stats,
-            split_face_keys: Some(names.split_keys),
+            split_face_keys: Some(names.split_keys.clone()),
         })
     }
 }
@@ -78,17 +86,19 @@ fn select_faces(
     }
     face_keys
         .iter()
-        .map(|wanted| {
-            keyed
-                .iter()
-                .find(|(_, key)| key == wanted)
-                .cloned()
-                .ok_or_else(|| {
-                    let known: Vec<&str> = keyed.iter().map(|(_, key)| key.as_str()).collect();
-                    format!("faceKeys entry {wanted:?}: expected one of {known:?}")
-                })
-        })
+        .map(|wanted| find_keyed_face(keyed, wanted))
         .collect()
+}
+
+fn find_keyed_face(keyed: &[(Shape, String)], wanted: &str) -> Result<(Shape, String), String> {
+    keyed
+        .iter()
+        .find(|(_, k)| k == wanted)
+        .cloned()
+        .ok_or_else(|| {
+            let known: Vec<&str> = keyed.iter().map(|(_, k)| k.as_str()).collect();
+            format!("faceKeys entry {wanted:?}: expected one of {known:?}")
+        })
 }
 
 fn build_imprints(
@@ -98,24 +108,35 @@ fn build_imprints(
     if spec.uv_curves.is_empty() && spec.tools.is_empty() {
         return Err("uvCurves and toolBodies are empty: expected at least one split tool".into());
     }
-    let mut imprints = Vec::new();
-    if !spec.uv_curves.is_empty() {
-        let [(face, _)] = selected else {
-            return Err(format!(
-                "uvCurves address the (u, v) space of one face: expected one faceKeys entry, got {} selected faces",
-                selected.len()
-            ));
-        };
-        for (index, curve) in spec.uv_curves.iter().enumerate() {
-            let imprint = uv_edges::imprint_uv_curve(face, curve)
-                .map_err(|cause| format!("uvCurves[{index}]: {cause}"))?;
-            imprints.push(imprint);
-        }
-    }
+    let mut imprints = build_uv_imprints(selected, &spec.uv_curves)?;
     for (index, tool) in spec.tools.iter().enumerate() {
         imprints.push(imprint_tool(selected, tool, index)?);
     }
     Ok(imprints)
+}
+
+fn build_uv_imprints(
+    selected: &[(Shape, String)],
+    uv_curves: &[UvSplitCurve],
+) -> Result<Vec<Imprint>, String> {
+    if uv_curves.is_empty() {
+        return Ok(Vec::new());
+    }
+    let [(face, _)] = selected else {
+        let n = selected.len();
+        return Err(format!(
+            "uvCurves address the (u, v) space of one face: expected one faceKeys entry, got {n} selected faces"
+        ));
+    };
+    uv_curves
+        .iter()
+        .enumerate()
+        .map(|(i, c)| imprint_indexed_uv(face, i, c))
+        .collect()
+}
+
+fn imprint_indexed_uv(face: &Shape, i: usize, c: &UvSplitCurve) -> Result<Imprint, String> {
+    uv_edges::imprint_uv_curve(face, c).map_err(|e| format!("uvCurves[{i}]: {e}"))
 }
 
 fn imprint_tool(
@@ -125,14 +146,7 @@ fn imprint_tool(
 ) -> Result<Imprint, String> {
     let mut edges = Vec::new();
     for (face, _) in selected {
-        let section = BRepAlgoAPISection::from_shapes(face, &tool.shape, None, true)
-            .map_err(|cause| format!("toolBodies[{index}] section: {cause}"))?;
-        let shape = section.shape().to_shape();
-        edges.extend(collect_unique_shapes(
-            &shape,
-            ShapeEnum::Edge,
-            ShapeEnum::Shape,
-        )?);
+        edges.extend(section_face_with_tool(face, &tool.shape, index)?);
     }
     if edges.is_empty() {
         return Err(format!(
@@ -144,6 +158,13 @@ fn imprint_tool(
         associative_id: String::new(),
         names_left_side: true,
     })
+}
+
+fn section_face_with_tool(face: &Shape, tool: &Shape, index: usize) -> Result<Vec<Shape>, String> {
+    let section = BRepAlgoAPISection::from_shapes(face, tool, None, true)
+        .map_err(|c| format!("toolBodies[{index}] section: {c}"))?;
+    let shape = section.shape().to_shape();
+    collect_unique_shapes(&shape, ShapeEnum::Edge, ShapeEnum::Shape)
 }
 
 fn no_division_error(selected: &[(Shape, String)]) -> String {

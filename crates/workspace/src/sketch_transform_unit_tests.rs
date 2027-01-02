@@ -190,7 +190,150 @@ fn sketch_transform_preserves_exact_move_rotate_copy_and_mirror() {
         },
     )
     .unwrap_err();
-    assert!(err.0.contains("move, rotate, copy, or mirror"), "{err:?}");
+    assert!(
+        err.0
+            .contains("move, rotate, copy, mirror, stretch, or scale"),
+        "{err:?}"
+    );
+}
+
+#[test]
+fn sketch_transform_supports_stretch_and_scale_with_validation_and_undo() {
+    let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    let mut guids = TransformTestGuids(100);
+    let (sk, line_id, pts) = setup_sketch_with_line(&mut ws, &mut guids);
+    let circle: AddSketchEntityResult = call_wire(
+        &mut ws,
+        &mut guids,
+        METHOD_SKETCH_ADD_ENTITY,
+        &AddSketchEntityArgs {
+            sketch_index: sk,
+            kind: "circle".into(),
+            points: Some(vec![Some(vec![2.0, 0.0])]),
+            radius: "15 mm".into(),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    let doc_id = ws.active_document_id().unwrap();
+
+    // Stretch moves only the selected endpoint while leaving the other endpoint anchored.
+    let stretched: TransformSketchResult = call_wire(
+        &mut ws,
+        &mut guids,
+        METHOD_SKETCH_TRANSFORM,
+        &TransformSketchArgs {
+            sketch_index: sk,
+            op: "stretch".into(),
+            entities: Some(vec![pts[1]]),
+            vector: Some(vec![2.0, 0.0]),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(stretched.created.is_none());
+    assert_eq!(read_point_cm(&ws, sk, pts[0]), [1.0, 0.0]);
+    assert_eq!(read_point_cm(&ws, sk, pts[1]), [5.0, 0.0]);
+
+    // Undo restores the pre-stretch endpoint.
+    ws.undo(doc_id).unwrap();
+    assert_eq!(read_point_cm(&ws, sk, pts[1]), [3.0, 0.0]);
+
+    // Scale uniformly scales line endpoints and circle radius about center [1.0, 0.0] by 2x.
+    let scaled: TransformSketchResult = call_wire(
+        &mut ws,
+        &mut guids,
+        METHOD_SKETCH_TRANSFORM,
+        &TransformSketchArgs {
+            sketch_index: sk,
+            op: "scale".into(),
+            entities: Some(vec![line_id, circle.entity_id]),
+            center: Some(vec![1.0, 0.0]),
+            vector: Some(vec![2.0, 2.0]),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert!(scaled.created.is_none());
+    assert_eq!(read_point_cm(&ws, sk, pts[0]), [1.0, 0.0]);
+    assert_eq!(read_point_cm(&ws, sk, pts[1]), [5.0, 0.0]);
+    let radius = ws
+        .active_document()
+        .unwrap()
+        .as_part()
+        .unwrap()
+        .document()
+        .sketches()
+        .at_wire_index(sk)
+        .unwrap()
+        .geometry()
+        .circles()
+        .iter()
+        .find(|c| c.id == SketchEntityId(circle.entity_id))
+        .unwrap()
+        .radius;
+    assert!((radius - 3.0).abs() < 1e-9);
+
+    // Undo restores the pre-scale geometry.
+    ws.undo(doc_id).unwrap();
+    assert_eq!(read_point_cm(&ws, sk, pts[1]), [3.0, 0.0]);
+
+    // Scale also accepts a scalar factor in `angle` with default origin base.
+    let _: TransformSketchResult = call_wire(
+        &mut ws,
+        &mut guids,
+        METHOD_SKETCH_TRANSFORM,
+        &TransformSketchArgs {
+            sketch_index: sk,
+            op: "scale".into(),
+            entities: Some(vec![line_id]),
+            angle: "2".into(),
+            ..Default::default()
+        },
+    )
+    .unwrap();
+    assert_eq!(read_point_cm(&ws, sk, pts[0]), [2.0, 0.0]);
+    assert_eq!(read_point_cm(&ws, sk, pts[1]), [6.0, 0.0]);
+
+    // Validation rejects non-positive, non-uniform, and missing scale factors.
+    for bad in [
+        TransformSketchArgs {
+            sketch_index: sk,
+            op: "scale".into(),
+            entities: Some(vec![line_id]),
+            vector: Some(vec![0.0, 0.0]),
+            ..Default::default()
+        },
+        TransformSketchArgs {
+            sketch_index: sk,
+            op: "scale".into(),
+            entities: Some(vec![line_id]),
+            vector: Some(vec![2.0, 3.0]),
+            ..Default::default()
+        },
+        TransformSketchArgs {
+            sketch_index: sk,
+            op: "scale".into(),
+            entities: Some(vec![line_id]),
+            ..Default::default()
+        },
+        TransformSketchArgs {
+            sketch_index: sk,
+            op: "stretch".into(),
+            entities: Some(vec![pts[1]]),
+            ..Default::default()
+        },
+    ] {
+        assert!(
+            call_wire::<_, TransformSketchResult>(
+                &mut ws,
+                &mut guids,
+                METHOD_SKETCH_TRANSFORM,
+                &bad
+            )
+            .is_err()
+        );
+    }
 }
 
 #[test]
@@ -238,7 +381,8 @@ fn sketch_transform_rejects_non_contract_drag_ops_and_plan_move_preserves_previe
         )
         .unwrap_err();
         assert!(
-            err.0.contains("expected move, rotate, copy, or mirror"),
+            err.0
+                .contains("expected move, rotate, copy, mirror, stretch, or scale"),
             "{err:?}"
         );
     }

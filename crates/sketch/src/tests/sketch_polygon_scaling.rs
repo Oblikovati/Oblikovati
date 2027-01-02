@@ -9,6 +9,13 @@ use oblikovati_solve::nonlinear::{SolveOptions, SolveTermination};
 use std::f64::consts::TAU;
 use std::time::Instant;
 
+/// The fastest of the ten steps up to `side`. One step takes less than 10 ms, thus one
+/// interruption by the system made a single sample too slow in CI (#4430).
+fn fastest_of_ten(step_times: &[f64], side: usize) -> f64 {
+    let steps = &step_times[side - 10..side];
+    steps.iter().copied().fold(f64::INFINITY, f64::min)
+}
+
 #[test]
 fn chained_160_gon_with_coincident_constraints_scales_without_cubic_blowup() {
     let params = ParameterCollection::<u64>::new(UnitsOfMeasure::default());
@@ -21,7 +28,7 @@ fn chained_160_gon_with_coincident_constraints_scales_without_cubic_blowup() {
     let mut prev_end: Option<SketchEntityId> = None;
     let mut first_start: Option<SketchEntityId> = None;
     let mut pairs: Vec<(SketchEntityId, SketchEntityId)> = Vec::with_capacity(total_sides);
-    let mut checkpoints = Vec::new();
+    let mut step_times = Vec::with_capacity(total_sides);
     let started_all = Instant::now();
 
     for i in 0..total_sides {
@@ -70,11 +77,7 @@ fn chained_160_gon_with_coincident_constraints_scales_without_cubic_blowup() {
         }
         prev_end = Some(e_id);
 
-        let step_s = step_start.elapsed().as_secs_f64();
-        let count = i + 1;
-        if matches!(count, 20 | 40 | 60 | 80 | 100 | 160) {
-            checkpoints.push((count, step_s, started_all.elapsed().as_secs_f64()));
-        }
+        step_times.push(step_start.elapsed().as_secs_f64());
     }
     let closing = (prev_end.unwrap(), first_start.unwrap());
     sketch
@@ -104,16 +107,8 @@ fn chained_160_gon_with_coincident_constraints_scales_without_cubic_blowup() {
         assert!(gap < 1e-9, "coincident gap {gap} between {a:?} and {b:?}");
     }
     let total_s = started_all.elapsed().as_secs_f64();
-    let step_40 = checkpoints
-        .iter()
-        .find(|(c, _, _)| *c == 40)
-        .map(|(_, s, _)| *s)
-        .unwrap();
-    let step_160 = checkpoints
-        .iter()
-        .find(|(c, _, _)| *c == 160)
-        .map(|(_, s, _)| *s)
-        .unwrap();
+    let step_40 = fastest_of_ten(&step_times, 40);
+    let step_160 = fastest_of_ten(&step_times, 160);
     // Cubic scaling from 40 -> 160 sides would be 64x; linear scaling is ~4x.
     assert!(
         step_160 < step_40.max(1e-4) * 16.0,

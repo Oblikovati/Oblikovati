@@ -112,7 +112,8 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   `command-core`, `parameters`, `assets`, `sketch`, `part`, `assembly`,
   `drawing`, `workspace`, `solve`, `script`, `addin-host`, `cli`, `viewport`,
   `web`, `updater`, `thumbnailer`, declarative `gui/src/declarative/`, thin
-  `head/src/runtime/`, and black-box `bdd`). `#4308` deleted the legacy crates
+  `head/src/runtime/`, and the black-box scenarios: the runner `bdd`, the driver
+  `bdd-core`, and one `bdd-<area>` crate for the steps of each area). `#4308` deleted the legacy crates
   `model`, `session`, `automation`, `persistence`, `martensite`, and
   `bdd-legacy`.
 - `architecture/rust-port/`: the port plan, milestones, status, feature
@@ -129,8 +130,9 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   owning Bounded-Context crate (`foundation`, `storage`, `command-core`,
   `parameters`, `assets`, `sketch`, `part`, `assembly`, `drawing`, `workspace`),
   new UI to `crates/gui/src/declarative/`, and new host orchestration to
-  `crates/head/src/runtime/`. Never add a deleted legacy crate again
-  (`archguard` refuses it).
+  `crates/head/src/runtime/`. Never add a retired legacy crate again
+  (`archguard` enforces `RETIRED_LEGACY_CRATES` and `step_checks.rs` BDD
+  ratchets).
 - **Vertical slices (`FeatureSlice` / `CommandSlice`):** Implement every new
   CAD feature or command as a self-contained vertical slice registering its
   recipe, evaluation, preview, declarative `PropertyPanelSpec`, and wire
@@ -139,21 +141,23 @@ The Go reference is `../Oblikovati` on `go-legacy`.
   `oblikovati-command-core::KeyboardRouter` with explicit `ModifierState`
   bindings; never hardcode bare-letter chord shortcuts in panels or handlers.
 - **3-tier testing & fail-closed coverage:** Tier 1 in-crate unit tests,
-  Tier 2 crate `tests/` integration suites (both proving strictly `>80%`
-  production line coverage on every M50/core crate plus
-  `crates/gui/src/declarative/` and `crates/head/src/runtime/`, without
-  `crates/bdd`), and Tier 3 live black-box UI
-  acceptance in `crates/bdd`.
+  Tier 2 crate `tests/` integration suites (both proving uniform, fail-closed
+  `>80%` per-crate production line coverage across every non-BDD crate,
+  excluding `crates/bdd*`), and Tier 3 live black-box UI acceptance in
+  `crates/bdd*`.
 
 ## Work and verification
 
-- Start with `architecture/rust-port/STATUS.md` and `ACTION-PLAN.md`.
-- Before coding, testing, changing dependencies, or preparing a release, read
+- Start with `architecture/rust-port/STATUS.md` and
+  `architecture/rust-port/development-rules.md`.
+- Before coding, testing, changing dependencies, or preparing a release, follow
   `architecture/rust-port/development-rules.md`.
 - Before kernel, geometry, modeling, or host integration work, read
   `architecture/rust-port/kernel-host-rules.md` and the applicable ADRs.
 - Track application work and bugs in `Oblikovati/Oblikovati` issues. Track
   validated kernel gaps in `Oblikovati/Martensite` issues for the kernel agent.
+  File each kernel performance problem there too, with a reproduction and
+  measurements, also when the application has a workaround.
 - Follow the milestone queue. Treat a binding, a unit test, and a passed native
   scenario as separate evidence. Keep test sources and receipts revisioned.
 - Use `cargo xtask` / `make` exclusively for builds, tests, linting, coverage,
@@ -176,6 +180,9 @@ The Go reference is `../Oblikovati` on `go-legacy`.
 - Integrate authorized work on the working branch. Fetch and merge upstream
   before a PR. Run the complete gate before the first push and before each
   batch PR; do not treat a skipped check as a pass.
+- Keep the main local checkout up to date: after each push to its branch, run
+  `git pull --ff-only` there. If it has local changes, report them; do not
+  discard or stash them.
 - Keep unfinished work and its history. Delete only merged branches and stale
   worktrees after checking commits, local changes, and active processes.
 

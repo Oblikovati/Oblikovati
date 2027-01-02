@@ -76,6 +76,7 @@ fn box_part(x0: f64, x1: f64, y0: f64, y1: f64, height: f64) -> DocumentEditHist
         holes: Vec::new(),
     };
     let prism = SketchPrismDefinition::from_recipe(&SketchPrismRecipe {
+        end_faces: crate::feature::sketch_prism::EndFaceUse::default(),
         version: 1,
         sketch: DocumentSketchId(1),
         selection,
@@ -88,6 +89,7 @@ fn box_part(x0: f64, x1: f64, y0: f64, y1: f64, height: f64) -> DocumentEditHist
         reversed_normal: false,
         centered_normal: false,
         flip_side_to_cut: false,
+        surface: false,
         thin_feature: None,
         second_depth: None,
         taper: None,
@@ -142,7 +144,10 @@ fn derive_imports_scales_mirrors_and_reopens_v47() {
     let mut sources = BTreeMap::new();
     let source = DerivedSource {
         document,
-        snapshot: source_history.snapshot().to_part_eval_snapshot(),
+        snapshot: source_history
+            .snapshot()
+            .to_part_eval_snapshot()
+            .into_owned(),
         withheld: Default::default(),
         sources: Default::default(),
     };

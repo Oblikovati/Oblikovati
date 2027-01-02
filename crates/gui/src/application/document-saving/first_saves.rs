@@ -34,7 +34,6 @@ impl FirstSaves {
             return self.waiting.pop_front();
         }
         if self.activation_sent == Some(front) {
-            // The owner refused the switch and reported why; never spin on a refused document.
             self.cancel();
             return None;
         }

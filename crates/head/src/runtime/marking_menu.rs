@@ -3,7 +3,9 @@
 
 use super::{
     DesktopRuntime,
+    selected_item_menu::face_sector_row,
     shell_actions::{command_names, sheet_tools::SheetMenu},
+    sketch_menu::cancel_sectors,
 };
 use oblikovati_api::{
     types::{BASE_ENVIRONMENT, Environment, SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
@@ -27,6 +29,26 @@ pub(super) enum OpenMenu {
     Priority,
     /// The controls of the active Line command.
     Line,
+    /// The controls of the active pattern command of a 2D sketch.
+    SketchPattern,
+    /// The controls of the active Offset command.
+    Offset,
+    /// The controls of the active relation command.
+    Relation,
+    /// OK and Cancel of Close Loop.
+    CloseLoop,
+    /// The controls of the active Copy, Rotate, Scale, or Stretch command.
+    Transform,
+    /// The controls of the active Trim, Extend, or Split command.
+    Trim,
+    /// The snap controls of an active command that places geometry: a 2D spline or a block.
+    SnapControls,
+    /// The controls of the command that adds points to a spline.
+    SplineInsert,
+    /// OK and Cancel of Project Geometry.
+    Projection,
+    /// OK, Flip Axis, and Cancel of Edit Coordinate System.
+    SketchFrame,
     Assembly,
     /// The controls of the component that follows the cursor.
     Placement,
@@ -63,6 +85,25 @@ impl ViewportMenuState {
     pub(super) fn close(&mut self) -> bool {
         self.open.take().is_some()
     }
+
+    /// Close the menu and return the variant that was open, if any.
+    pub(super) fn take_open(&mut self) -> Option<OpenMenu> {
+        self.open.take()
+    }
+
+    /// True when Escape in the open menu also ends its command.
+    pub(super) fn ends_its_tool(&self) -> bool {
+        let menu = self.open;
+        matches!(
+            menu,
+            Some(
+                OpenMenu::Trim
+                    | OpenMenu::SplineInsert
+                    | OpenMenu::Projection
+                    | OpenMenu::SketchFrame
+            )
+        )
+    }
 }
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
@@ -92,28 +133,65 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn viewport_menu(&self) -> Option<GuiViewportMenu> {
-        let rows = match self.frame.viewport_menu.open? {
+        let open = self.frame.viewport_menu.open?;
+        if let Some(menu) = self.active_tool_menu(open) {
+            return Some(menu);
+        }
+        let rows = match open {
             OpenMenu::Environment(environment) => return self.environment_menu(environment),
             OpenMenu::Measure => self.measure_rows(),
+            OpenMenu::Relation => self.relation_tool_rows(),
             OpenMenu::Priority if self.marks_take_the_mouse() => self.priority_rows(),
-            OpenMenu::Priority => Vec::new(),
-            OpenMenu::Line if self.line_is_active() => {
-                return Some(self.menu_of(self.line_sectors(), self.line_rows()));
-            }
-            OpenMenu::Line => Vec::new(),
             OpenMenu::Assembly => return self.assembly_menu(),
-            OpenMenu::Placement if self.places_component() => {
-                let sectors = self.placement_sectors();
-                return Some(self.menu_of(sectors, self.placement_rows()));
-            }
-            OpenMenu::Placement => Vec::new(),
-            OpenMenu::Sheet => {
-                let (sectors, rows) = self.frame.viewport_menu.sheet.clone();
-                let has_items = !sectors.is_empty() || !rows.is_empty();
-                return has_items.then(|| self.menu_of(sectors, rows));
-            }
+            OpenMenu::Sheet => return self.sheet_menu(),
+            _ => Vec::new(),
         };
         (!rows.is_empty()).then(|| self.menu_of(Vec::new(), rows))
+    }
+
+    fn active_tool_menu(&self, open: OpenMenu) -> Option<GuiViewportMenu> {
+        match open {
+            OpenMenu::Line if self.line_is_active() => {
+                Some(self.menu_of(self.line_sectors(), self.line_rows()))
+            }
+            OpenMenu::Trim if self.trim_tool_is_active() => {
+                Some(self.menu_of(cancel_sectors("Cancel (ESC)"), self.trim_rows()))
+            }
+            OpenMenu::SnapControls if self.has_snap_menu() => {
+                Some(self.menu_of(cancel_sectors("Cancel (ESC)"), self.snap_control_rows()))
+            }
+            OpenMenu::SplineInsert if self.spline_insert_is_active() => {
+                Some(self.menu_of(cancel_sectors("Cancel Esc"), Vec::new()))
+            }
+            _ => self.panel_command_menu(open),
+        }
+    }
+
+    /// The menu of a command that also has a panel or a component at the cursor.
+    fn panel_command_menu(&self, open: OpenMenu) -> Option<GuiViewportMenu> {
+        match open {
+            OpenMenu::Projection if self.takes_projection_sources() => {
+                Some(self.menu_of(cancel_sectors("Cancel (ESC)"), Vec::new()))
+            }
+            OpenMenu::Placement if self.places_component() => {
+                Some(self.menu_of(self.placement_sectors(), self.view_and_help_rows()))
+            }
+            OpenMenu::SketchPattern if self.sketch_pattern_is_active() => {
+                Some(self.menu_of(self.pattern_sectors(), self.pattern_rows()))
+            }
+            OpenMenu::CloseLoop => self.close_loop_is_active().then(|| self.close_loop_menu()),
+            OpenMenu::Offset if self.offset_is_active() => {
+                Some(self.menu_of(self.offset_sectors(), self.offset_rows()))
+            }
+            OpenMenu::SketchFrame => self.edits_sketch_frame().then(|| self.sketch_frame_menu()),
+            OpenMenu::Transform => self.transform_is_active().then(|| self.transform_menu()),
+            _ => None,
+        }
+    }
+
+    fn sheet_menu(&self) -> Option<GuiViewportMenu> {
+        let (sectors, rows) = self.frame.viewport_menu.sheet.clone();
+        (!sectors.is_empty() || !rows.is_empty()).then(|| self.menu_of(sectors, rows))
     }
 
     fn assembly_menu(&self) -> Option<GuiViewportMenu> {
@@ -121,7 +199,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         is_shown.then(|| self.menu_of(self.assembly_sectors(), self.assembly_rows()))
     }
 
-    fn menu_of(
+    pub(super) fn menu_of(
         &self,
         sectors: Vec<GuiMarkingSector>,
         rows: Vec<GuiViewportMenuRow>,
@@ -148,9 +226,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn marking_sectors(&self, menu: &MarkingMenuView) -> Vec<GuiMarkingSector> {
         let items = menu.quadrants.iter().flatten();
-        let sectors = items.map(|item| GuiMarkingSector {
-            quadrant: item.quadrant.0,
-            row: self.command_row(menu.environment, &item.command_id),
+        let of_face = menu.environment == BASE_ENVIRONMENT && self.has_selected_face();
+        let sectors = items.map(|item| {
+            let face_row = of_face.then(|| face_sector_row(&item.command_id)).flatten();
+            let row = || self.command_row(menu.environment, &item.command_id);
+            GuiMarkingSector {
+                quadrant: item.quadrant.0,
+                row: face_row.unwrap_or_else(row),
+            }
         });
         sectors.collect()
     }
@@ -167,13 +250,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let mut rows: Vec<_> = configured
             .map(|command| self.command_row(menu.environment, command))
             .collect();
-        if overflow == MarkingMenuOverflow::Full && menu.environment == SKETCH_ENVIRONMENT {
-            rows.extend(self.sketch_menu_rows());
-        }
-        if overflow == MarkingMenuOverflow::Full && menu.environment == SKETCH3_D_ENVIRONMENT {
-            rows.extend(self.spatial_mark_rows());
+        if overflow == MarkingMenuOverflow::Full {
+            rows.extend(self.environment_extra_rows(menu.environment));
         }
         rows
+    }
+
+    fn environment_extra_rows(&self, environment: Environment) -> Vec<GuiViewportMenuRow> {
+        match environment {
+            BASE_ENVIRONMENT => self.selected_item_rows(),
+            SKETCH_ENVIRONMENT => self.sketch_menu_rows(),
+            SKETCH3_D_ENVIRONMENT => self.spatial_mark_rows(),
+            _ => Vec::new(),
+        }
     }
 
     /// The row of a command that the user chose; a command without work in this version is gray.

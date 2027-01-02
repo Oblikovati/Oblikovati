@@ -23,10 +23,13 @@ use oblikovati_workspace::{
 /// What the graphics and the legends depend on.
 #[derive(Clone, Debug, PartialEq)]
 struct GraphicsKey {
+    /// A map on a face has the mesh of the view.
+    precision: f64,
     document: Option<(DocumentId, u64)>,
     revision: u64,
     theme: Option<u64>,
     clipping: u64,
+    locators: u64,
 }
 
 /// `[origin, direction]`, the visible parts `[enter, leave]`, and the aperture of a pick.
@@ -87,17 +90,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.frame.client_graphics.legends = Some(key);
         let legends = self.workspace.shown_viewport_legends(&self.window_colors());
         let legends = legends.into_iter();
-        let legends = legends.map(|(spec, colors)| GuiViewportLegend { spec, colors });
+        let legends = legends.map(|(spec, colors)| GuiViewportLegend::with_numbers(spec, colors));
+        let legends = legends.chain(self.shading_legend());
+        let legends = legends.chain(self.locator_legends());
         self.shell.set_viewport_legends(legends.collect());
     }
 
     fn graphics_key(&self) -> GraphicsKey {
         let document = self.workspace.active_document();
         GraphicsKey {
+            precision: self.workspace.view_looks().draw_precision,
             document: document.map(|document| (document.id(), document.generation())),
             revision: self.workspace.client_graphics_revision(),
             theme: self.frame.theme_revision,
             clipping: self.workspace.live_clipping().1,
+            locators: self.locator_revision(),
         }
     }
 
@@ -117,6 +124,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.report_missing_parts(&drawn.missing);
         let shown = drawn.graphics.into_iter().map(view_graphic);
         let shown = shown.collect::<Result<Vec<_>, _>>()?.into_iter();
+        let shown = shown.chain(self.locator_graphics());
         Ok(shown.filter_map(|one| one.clipped(&planes)).collect())
     }
 
@@ -217,25 +225,38 @@ fn view_styled_shape(shape: DrawnShape) -> Result<ViewportGraphicShape, String> 
             segments,
             line_type,
             width,
-        } => {
-            let segments = segments.into_iter().map(|ends| ends.map(view_corner));
-            Ok(ViewportGraphicShape::Lines {
-                segments: segments.collect(),
-                pattern: line_pattern(&line_type)?,
-                width,
-            })
-        }
+        } => view_lines_shape(segments, &line_type, width),
         DrawnShape::Points {
             points,
             style,
             size,
-        } => Ok(ViewportGraphicShape::Points {
-            points: points.into_iter().map(view_corner).collect(),
-            mark: point_mark(&style)?,
-            size,
-        }),
+        } => view_points_shape(points, &style, size),
         other => Err(format!("graphic {other:?}: expected lines or points")),
     }
+}
+
+fn view_lines_shape(
+    segments: Vec<[GraphicsCorner; 2]>,
+    line_type: &str,
+    width: f64,
+) -> Result<ViewportGraphicShape, String> {
+    Ok(ViewportGraphicShape::Lines {
+        segments: segments.into_iter().map(|e| e.map(view_corner)).collect(),
+        pattern: line_pattern(line_type)?,
+        width,
+    })
+}
+
+fn view_points_shape(
+    points: Vec<GraphicsCorner>,
+    style: &str,
+    size: f64,
+) -> Result<ViewportGraphicShape, String> {
+    Ok(ViewportGraphicShape::Points {
+        points: points.into_iter().map(view_corner).collect(),
+        mark: point_mark(style)?,
+        size,
+    })
 }
 
 fn view_corner(corner: GraphicsCorner) -> ViewportCorner {

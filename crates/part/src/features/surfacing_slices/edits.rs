@@ -12,11 +12,13 @@ use crate::{
             SurfacingOperation,
         },
     },
-    features::spec::prelude::*,
+    features::{arg_edit::edit_with_args, spec::prelude::*},
     surfacing::NurbsCurve3D,
     surfacing::primary_surfaces::{SkinCrownMode, SkinOptions},
     vec3::{add, norm, scale, sub},
 };
+
+use super::edits_network::edit_network_curves;
 
 pub(super) fn rebuild_surfacing(
     base: &SurfacingFeatureDefinition,
@@ -109,12 +111,16 @@ fn surfacing_boundary_patch_scalars(op: &SurfacingOperation) -> Vec<FeatureScala
     }
 }
 
+/// The arguments of `features.add`, for example other curves or surfaces, or the first number.
 pub(super) fn boundary_patch_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    if !req.args.is_empty() {
+        return edit_with_args(doc, eval, req, &[]);
+    }
     let val = first_scalar_f64(req)?;
     match current {
         PartFeatureDefinition::BoundaryPatch(bp) => edit_native_boundary_patch(bp, val),
@@ -186,24 +192,33 @@ pub(super) fn ruled_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> 
     }
 }
 
+/// The arguments of `features.add`, for example other curves or surfaces, or the first number.
 pub(super) fn ruled_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    if !req.args.is_empty() {
+        return edit_with_args(doc, eval, req, &[]);
+    }
     let val = first_scalar_f64(req)?;
     match current {
-        PartFeatureDefinition::RuledSurface(r) => {
-            let mut recipe = r.recipe();
-            recipe.distance = val;
-            let def = RuledSurfaceDefinition::from_recipe(recipe)
-                .map_err(|e| wire_err("ruledSurface.edit", e))?;
-            Ok(PartFeatureDefinition::RuledSurface(Box::new(def)))
-        }
+        PartFeatureDefinition::RuledSurface(r) => edit_ruled_distance(r, val),
         PartFeatureDefinition::Surfacing(s) => edit_ruled_surfacing(s, val),
         _ => Err(wire_err("ruledSurface.edit", "RuledSurface definition")),
     }
+}
+
+fn edit_ruled_distance(
+    ruled: &RuledSurfaceDefinition,
+    distance: f64,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let mut recipe = ruled.recipe();
+    recipe.distance = distance;
+    let made = RuledSurfaceDefinition::from_recipe(recipe);
+    let made = made.map_err(|e| wire_err("ruledSurface.edit", e))?;
+    Ok(PartFeatureDefinition::RuledSurface(Box::new(made)))
 }
 
 fn rail_step(rail: &NurbsCurve3D) -> [f64; 3] {
@@ -238,16 +253,10 @@ fn edit_ruled_surfacing(
     rebuild_surfacing(s, op, "ruledSurface.edit")
 }
 
-pub(super) fn network_scalars(
-    def: &PartFeatureDefinition,
-    _: &ParameterSheet,
-) -> Vec<FeatureScalar> {
-    let PartFeatureDefinition::Surfacing(s) = def else {
-        return Vec::new();
-    };
-    let val = match s.operation() {
+pub(super) fn network_scalar_value(op: &SurfacingOperation) -> f64 {
+    match op {
         SurfacingOperation::Skin { options, .. } => match options.as_ref().map(|o| o.crown) {
-            Some(SkinCrownMode::Absolute(v)) | Some(SkinCrownMode::Proportional(v)) => v,
+            Some(SkinCrownMode::Absolute(v) | SkinCrownMode::Proportional(v)) => v,
             _ => 0.0,
         },
         SurfacingOperation::Network { crown, .. } => *crown,
@@ -256,26 +265,44 @@ pub(super) fn network_scalars(
         SurfacingOperation::PrimitiveCylinder { radius, .. }
         | SurfacingOperation::PrimitiveSphere { radius, .. } => *radius,
         _ => 0.0,
-    };
-    vec![scalar(0, "Crown", "cm", val)]
+    }
 }
 
+pub(super) fn network_scalars(
+    def: &PartFeatureDefinition,
+    _: &ParameterSheet,
+) -> Vec<FeatureScalar> {
+    let PartFeatureDefinition::Surfacing(s) = def else {
+        return Vec::new();
+    };
+    vec![scalar(
+        0,
+        "Crown",
+        "cm",
+        network_scalar_value(s.operation()),
+    )]
+}
+
+/// Other curves, or the first number.
 pub(super) fn network_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("networkSurface.edit", "NetworkSurface definition"));
     };
+    if !req.args.is_empty() {
+        return edit_network_curves(doc, eval, s, req);
+    }
+    let val = first_scalar_f64(req)?;
     let mut op = s.operation().clone();
     mutate_network_op(&mut op, val);
     rebuild_surfacing(s, op, "networkSurface.edit")
 }
 
-fn mutate_network_op(op: &mut SurfacingOperation, val: f64) {
+pub(super) fn mutate_network_op(op: &mut SurfacingOperation, val: f64) {
     match op {
         SurfacingOperation::Skin { options, .. } => {
             options.get_or_insert_with(SkinOptions::default).crown = SkinCrownMode::Absolute(val);
@@ -299,12 +326,16 @@ pub(super) fn fill_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> V
     vec![scalar(0, "Crown", "cm", *crown)]
 }
 
+/// The arguments of `features.add`, for example other curves or surfaces, or the first number.
 pub(super) fn fill_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    if !req.args.is_empty() {
+        return edit_with_args(doc, eval, req, &[]);
+    }
     let val = finite_scalar(first_scalar_f64(req)?, "fillSurface.edit", "crown")?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("fillSurface.edit", "FillSurface definition"));
@@ -326,16 +357,27 @@ pub(super) fn fit_scalars(def: &PartFeatureDefinition, _: &ParameterSheet) -> Ve
     vec![scalar(0, "Degree", "ul", f64::from(*iterations))]
 }
 
+/// The arguments of `features.add`, for example other curves or surfaces, or the first number.
 pub(super) fn fit_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    if !req.args.is_empty() {
+        return edit_with_args(doc, eval, req, &[]);
+    }
     let deg = parse_bounded_int(first_scalar_f64(req)?, 1, 5, "fitSurface.degree")? as u32;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("fitSurface.edit", "FitSurface definition"));
     };
+    edit_fit_degree(s, deg)
+}
+
+fn edit_fit_degree(
+    s: &SurfacingFeatureDefinition,
+    deg: u32,
+) -> Result<PartFeatureDefinition, DomainError> {
     let mut op = s.operation().clone();
     if let SurfacingOperation::MeshSurface {
         iterations, factor, ..
@@ -368,12 +410,16 @@ pub(super) fn bridge_scalars(
     vec![scalar(0, "Scale A", "ul", spec.scale_a)]
 }
 
+/// The arguments of `features.add`, for example other curves or surfaces, or the first number.
 pub(super) fn bridge_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    if !req.args.is_empty() {
+        return edit_with_args(doc, eval, req, &[]);
+    }
     let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("bridgeSurface.edit", "BridgeSurface definition"));
@@ -398,12 +444,16 @@ pub(super) fn offset_scalars(
     vec![scalar(0, "Distance", "cm", *distance)]
 }
 
+/// The arguments of `features.add`, for example other curves or surfaces, or the first number.
 pub(super) fn offset_edit(
-    _: &mut PartDocument,
-    _: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
+    if !req.args.is_empty() {
+        return edit_with_args(doc, eval, req, &[]);
+    }
     let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {
         return Err(wire_err("surfaceOffset.edit", "SurfaceOffset definition"));

@@ -7,6 +7,7 @@ use oblikovati_api::wire::{ParameterDetail, ParameterInfo};
 fn sample_snapshot() -> GuiParameterSnapshot {
     GuiParameterSnapshot {
         document_name: "Part1".into(),
+        update: Default::default(),
         document: 1,
         rows: vec![
             GuiParameterRow {

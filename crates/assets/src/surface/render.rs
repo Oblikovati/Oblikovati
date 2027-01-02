@@ -238,12 +238,16 @@ pub(super) fn black_body(kelvin: f64) -> Point {
     } else {
         288.12 * (heat - 60.0).powf(-0.0755)
     };
-    let blue = if heat >= 66.0 {
+    let blue = black_body_blue(heat);
+    [red, green, blue].map(|it: f64| (it / 255.0).clamp(0.0, 1.0))
+}
+
+fn black_body_blue(heat: f64) -> f64 {
+    if heat >= 66.0 {
         255.0
     } else if heat <= 19.0 {
         0.0
     } else {
         138.52 * (heat - 10.0).ln() - 305.04
-    };
-    [red, green, blue].map(|it: f64| (it / 255.0).clamp(0.0, 1.0))
+    }
 }

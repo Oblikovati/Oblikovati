@@ -9,12 +9,13 @@ use oblikovati_api::wire::featureargs;
 use oblikovati_foundation::DomainError;
 use serde_json::json;
 
+const SPACINGS: &[(&str, &str)] = &[
+    ("Sweep", "spacing"),
+    ("Between", "between"),
+    ("Fitted", "fitted"),
+];
+
 pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let spacings = [
-        ("Sweep", "spacing"),
-        ("Between", "between"),
-        ("Fitted", "fitted"),
-    ];
     let axis = input.axis("axis")?;
     let args = json!({
         "sourceFeatures": input.source_features("sources")?,
@@ -22,7 +23,7 @@ pub(crate) fn panel_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, 
         "axisDir": axis.direction,
         "angle": input.expression("angle")?,
         "count": input.count("count")?,
-        "spacingType": input.choice_as("spacing", &spacings)?,
+        "spacingType": input.choice_as("spacing", SPACINGS)?,
         "midPlane": input.toggle("mid_plane")?,
         HOST_OPTIONS: CircularOptions::from_panel(input)?,
     });

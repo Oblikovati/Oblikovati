@@ -5,24 +5,29 @@ use crate::kernel::{
 };
 mod certified;
 mod certified_placement;
-pub(crate) use certified::{retain_certified_tapered_prism, retain_certified_tapered_prisms};
+pub(crate) use certified::{
+    in_parallel, retain_certified_tapered_prism, retain_certified_tapered_prisms,
+};
 pub(crate) mod input;
 pub use certified::{CertifiedPrismSnapshot, PrismAchievedTolerance};
 #[cfg(test)]
 pub use certified::{retain_certified_profile_prism, retain_certified_profile_prisms};
 pub mod named;
+pub use named::{
+    AnalyticEdgeAxisKind, BlendNamedTopology, CertifiedNamedSolidEvaluator, DrawingProjectionFrame,
+    MarkEligibility, NamedEdgeHit, NamedFaceMesh, NamedSolid, NamedSurfaceHit, PartKernelEvaluator,
+    RigidMotion, check_mark_eligibility, retain_named_sketch_prism,
+};
+pub(crate) use named::{
+    FaceChain, FaceGraph, PreservedDerivedBody, curve_parameters, stitch_shapes,
+};
 #[cfg(test)]
 pub use named::{
-    AnalyticEdgeAxisKind, MarkEligibility, NamedPrismSnapshot, analyze_stitch_surfaces,
-    check_mark_eligibility, finish_appearance_rgba, named_part_properties,
-    named_solid_part_properties, preview_sculpt_curves, retain_certified_named_sketch_prism,
+    NamedPrismSnapshot, PrismSurfaceKind, analyze_stitch_surfaces, finish_appearance_rgba,
+    named_part_properties, named_solid_part_properties, preview_sculpt_curves,
+    retain_certified_named_sketch_prism,
 };
-pub use named::{
-    BlendNamedTopology, CertifiedNamedSolidEvaluator, DrawingProjectionFrame, NamedEdgeHit,
-    NamedFaceMesh, NamedSolid, NamedSurfaceHit, PartKernelEvaluator, PrismSurfaceKind, RigidMotion,
-    retain_named_sketch_prism,
-};
-pub(crate) use named::{PreservedDerivedBody, curve_parameters, stitch_shapes};
+mod display_detail;
 pub(crate) mod mesh;
 pub(crate) mod placement;
 pub(crate) mod profile;
@@ -41,6 +46,7 @@ mod taper;
 mod taper_apex;
 mod types;
 use crate::sketch::SketchPlane;
+pub use display_detail::DisplayDetail;
 use martensite_tkprim::brep_prim_api::BRepPrimAPIMakePrism;
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 pub(crate) use mesh::FaceLines;
@@ -177,19 +183,21 @@ impl<T: PrismPresentationSource> BodyPresentationSource for T {
             .presentation(options)?
             .faces
             .into_iter()
-            .map(|face| {
-                let has_normals = face.normals.len() == face.triangles.len();
-                face.triangles
-                    .into_iter()
-                    .enumerate()
-                    .map(|(index, positions)| DisplayTriangle {
-                        positions,
-                        normals: has_normals.then(|| face.normals[index]),
-                    })
-                    .collect()
-            })
+            .map(face_display_triangles)
             .collect())
     }
+}
+
+fn face_display_triangles(face: mesh::PrismFaceMesh) -> Vec<DisplayTriangle> {
+    let has_normals = face.normals.len() == face.triangles.len();
+    face.triangles
+        .into_iter()
+        .enumerate()
+        .map(|(index, positions)| DisplayTriangle {
+            positions,
+            normals: has_normals.then(|| face.normals[index]),
+        })
+        .collect()
 }
 impl PrismPresentationSource for PrismProbeSnapshot {
     fn presentation(&self, options: PrismMeshOptions) -> Result<PrismPresentation, String> {

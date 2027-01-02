@@ -27,22 +27,34 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         change: RelationshipChange,
         undo: &'static str,
     ) -> Result<(), String> {
-        let assembly = self.workspace.active_document_id();
-        let assembly =
-            assembly.ok_or_else(|| format!("{label}: expected an open assembly, got none"))?;
-        let solved = self.workspace.preview_relationship(assembly, &change);
-        let solved = solved.map_err(|cause| cause.to_string())?;
+        let assembly = self
+            .workspace
+            .active_document_id()
+            .ok_or_else(|| format!("{label}: expected an open assembly, got none"))?;
+        let solved = self
+            .workspace
+            .preview_relationship(assembly, &change)
+            .map_err(|cause| cause.to_string())?;
         if solved.conflicts.is_empty() {
             return self.change_relationship(label, &change);
         }
+        self.open_conflict_warning(assembly, change, Some(undo));
+        Ok(())
+    }
+
+    pub(super) fn open_conflict_warning(
+        &mut self,
+        assembly: oblikovati_foundation::DocumentId,
+        change: RelationshipChange,
+        undo: Option<&'static str>,
+    ) {
         self.frame.relationship = Some(RelationshipWindow {
             assembly: Some(assembly),
             changes: vec![change],
             asks: true,
-            undo: Some(undo),
+            undo,
             ..RelationshipWindow::default()
         });
-        Ok(())
     }
 
     pub(super) fn answer_conflict(&mut self, answer: GuiConflictAnswer) -> Result<(), String> {

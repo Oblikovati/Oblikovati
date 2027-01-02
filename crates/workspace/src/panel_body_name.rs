@@ -4,7 +4,7 @@
 use crate::Workspace;
 use oblikovati_command_core::{InteractiveTool, PanelValue, ToolLaunchMode};
 use oblikovati_foundation::DatumFeatureId;
-use oblikovati_part::PartFeatureSlice;
+use oblikovati_part::{EvaluatedPart, PartFeatureSlice};
 use oblikovati_storage::DocumentFiles;
 
 /// The fields that tell if the feature makes a body, and of which type.
@@ -23,10 +23,13 @@ impl<F: DocumentFiles> Workspace<F> {
         self.state.repl.restore_active_tool(tool);
     }
 
-    /// A new revolution or sweep joins the solid that the part has. The first one makes the solid.
-    pub(crate) fn join_first_solid(&mut self, tool: &mut dyn InteractiveTool) {
-        let is_new = tool.launch_mode() == ToolLaunchMode::Create;
-        if !is_new || !["Create.Revolve", "Create.Sweep"].contains(&tool.command_id()) {
+    /// New material joins the solid that the part has, and the first one makes the solid.
+    pub(crate) fn show_first_operation(
+        &mut self,
+        tool: &mut dyn InteractiveTool,
+        operation: impl FnOnce(&str, &EvaluatedPart) -> Option<&'static str>,
+    ) {
+        if tool.launch_mode() != ToolLaunchMode::Create {
             return;
         }
         let Ok(part) = self.picked_part() else {
@@ -35,8 +38,8 @@ impl<F: DocumentFiles> Workspace<F> {
         let Ok((evaluated, _)) = self.part_with_result(part) else {
             return;
         };
-        if evaluated.has_solid() {
-            tool.on_panel_edit("boolean", PanelValue::Choice("Join".into()));
+        if let Some(operation) = operation(tool.command_id(), &evaluated) {
+            tool.on_panel_edit("boolean", PanelValue::Choice(operation.into()));
         }
     }
 
@@ -46,25 +49,27 @@ impl<F: DocumentFiles> Workspace<F> {
         let Ok(part) = self.picked_part() else {
             return;
         };
+        if !has_body_name_control(tool) {
+            return;
+        }
         let target = match tool.launch_mode() {
             ToolLaunchMode::Edit { target_id } => Some(DatumFeatureId(target_id.raw())),
             ToolLaunchMode::Create => None,
         };
-        let has_name = |tool: &dyn InteractiveTool| {
-            let sections = tool.panel_spec().sections;
-            let mut controls = sections.iter().flat_map(|section| &section.controls);
-            controls.any(|control| control.id() == PartFeatureSlice::BODY_NAME)
-        };
-        if !has_name(tool) {
-            return;
-        }
         let Ok((evaluated, part)) = self.part_with_result(part) else {
             return;
         };
         let (panel, values) = ((tool.command_id(), target), tool.commit_values());
-        let name = PartFeatureSlice::shown_body_name(part, &evaluated, panel, &values);
-        if let Some(name) = name {
+        if let Some(name) = PartFeatureSlice::shown_body_name(part, &evaluated, panel, &values) {
             tool.on_panel_edit(PartFeatureSlice::BODY_NAME, PanelValue::Text(name));
         }
     }
+}
+
+fn has_body_name_control(tool: &dyn InteractiveTool) -> bool {
+    tool.panel_spec()
+        .sections
+        .iter()
+        .flat_map(|section| &section.controls)
+        .any(|control| control.id() == PartFeatureSlice::BODY_NAME)
 }

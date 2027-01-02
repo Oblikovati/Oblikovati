@@ -59,17 +59,24 @@ impl BomWindowUi {
         actions: &mut Vec<GuiShellAction>,
     ) {
         let Some(bill) = &state.bill_window else {
-            self.dialogs.close();
-            self.tab_menu = tabs::TabMenu::default();
-            self.table.start_again();
-            return;
+            return self.reset_closed();
         };
         Self::fit_dockable(ui, TITLE, POSITION, SIZE);
-        let mut asked = Vec::new();
-        let mut open = true;
+        let (mut asked, mut open) = (Vec::new(), true);
         Self::dockable_window(ui, TITLE, &mut open)
             .without_scroll()
             .build(|| self.contents(ui, bill, icons, &mut asked));
+        self.finish_draw(ui, bill, open, asked, actions);
+    }
+
+    fn finish_draw(
+        &mut self,
+        ui: &Ui,
+        bill: &GuiBillWindow,
+        open: bool,
+        mut asked: Vec<GuiBillAction>,
+        actions: &mut Vec<GuiShellAction>,
+    ) {
         let mut turn = Turn {
             bill,
             actions: &mut asked,
@@ -79,6 +86,12 @@ impl BomWindowUi {
             asked.push(GuiBillAction::Close);
         }
         actions.extend(asked.into_iter().map(GuiShellAction::Bill));
+    }
+
+    fn reset_closed(&mut self) {
+        self.dialogs.close();
+        self.tab_menu = tabs::TabMenu::default();
+        self.table.start_again();
     }
 
     fn contents(
@@ -101,26 +114,20 @@ impl BomWindowUi {
 
     fn toolbar(&mut self, ui: &Ui, bill: &GuiBillWindow) {
         let table = &bill.table;
-        let is_shown = table.settings_of(table.view).enabled;
+        let shown = table.settings_of(table.view).enabled;
         let rows = self.table.selected_rows();
         let can_export = !exporting::views(table).is_empty();
-        if button(ui, "Export Bill of Materials", can_export) {
-            self.dialogs.show(Some(Dialog::export_view(table)));
-        }
+        let has_items = shown && table.view.columns().contains(&"Item");
+        let dialogs = &mut self.dialogs;
+        toolbar_dialog(ui, dialogs, "Export Bill of Materials", can_export, || {
+            Dialog::export_view(table)
+        });
         ui.same_line();
-        // Model Data has no item numbers.
-        let has_items = is_shown && table.view.columns().contains(&"Item");
-        if button(ui, "Item Renumber", has_items) {
-            self.dialogs.show(Some(Dialog::renumber(rows)));
-        }
+        toolbar_dialog(ui, dialogs, "Item Renumber", has_items, || {
+            Dialog::renumber(rows)
+        });
         ui.same_line();
-        if button(ui, "Add Custom Property Columns", true) {
-            self.dialogs.show(Some(Dialog::custom_columns(table)));
-        }
-        ui.same_line();
-        if button(ui, "Sort", is_shown) {
-            self.dialogs.show(Some(Dialog::sort(table)));
-        }
+        draw_toolbar_tail(ui, dialogs, table, shown);
     }
 
     /// The full text of the selected cell; a narrow column can hide the end of it.
@@ -151,5 +158,30 @@ impl BomWindowUi {
         if button(ui, "Done", true) {
             asked.push(GuiBillAction::Close);
         }
+    }
+}
+
+fn draw_toolbar_tail(
+    ui: &Ui,
+    dialogs: &mut DialogHost,
+    table: &oblikovati_command_core::BillTable,
+    shown: bool,
+) {
+    toolbar_dialog(ui, dialogs, "Add Custom Property Columns", true, || {
+        Dialog::custom_columns(table)
+    });
+    ui.same_line();
+    toolbar_dialog(ui, dialogs, "Sort", shown, || Dialog::sort(table));
+}
+
+fn toolbar_dialog(
+    ui: &Ui,
+    dialogs: &mut DialogHost,
+    label: &str,
+    enabled: bool,
+    dialog: impl FnOnce() -> Dialog,
+) {
+    if button(ui, label, enabled) {
+        dialogs.show(Some(dialog()));
     }
 }

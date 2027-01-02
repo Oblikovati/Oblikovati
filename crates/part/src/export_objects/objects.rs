@@ -42,25 +42,40 @@ impl PartDocument {
         &self,
         evaluated: &EvaluatedPart,
     ) -> Result<Vec<ExportObject>, DomainError> {
-        let bodies = PartFeatureSlice::body_rows(self, evaluated)?.into_iter();
-        let bodies = bodies.map(|body| {
-            let start = if body.kind == "solid" {
-                SOLID
-            } else {
-                "surface:"
-            };
-            (format!("{start}{}", body.key), body.name)
-        });
-        let objects = bodies.chain(self.sketch_objects());
-        let objects = objects.chain(self.feature_objects());
-        let parameters = self.parameters().ids().iter().filter_map(|id| {
-            let parameter = self.parameters().get(*id)?;
-            Some((format!("parameter:{id}"), parameter.name.clone()))
-        });
+        let objects = self
+            .body_objects(evaluated)?
+            .into_iter()
+            .chain(self.sketch_objects())
+            .chain(self.feature_objects())
+            .chain(self.parameter_objects());
         Ok(objects
-            .chain(parameters)
             .map(|(key, name)| self.with_status(key, name))
             .collect())
+    }
+
+    fn body_objects(
+        &self,
+        evaluated: &EvaluatedPart,
+    ) -> Result<Vec<(String, String)>, DomainError> {
+        let bodies = PartFeatureSlice::body_rows(self, evaluated)?;
+        Ok(bodies
+            .into_iter()
+            .map(|body| {
+                let start = if body.kind == "solid" {
+                    SOLID
+                } else {
+                    "surface:"
+                };
+                (format!("{start}{}", body.key), body.name)
+            })
+            .collect())
+    }
+
+    fn parameter_objects(&self) -> impl Iterator<Item = (String, String)> {
+        self.parameters().ids().iter().filter_map(|id| {
+            let parameter = self.parameters().get(*id)?;
+            Some((format!("parameter:{id}"), parameter.name.clone()))
+        })
     }
 
     fn with_status(&self, key: String, name: String) -> ExportObject {

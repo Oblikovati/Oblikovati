@@ -66,6 +66,7 @@ impl DialogFixture {
         let look = viewport_menu::ViewportMenuLook {
             icons: &self.icons,
             marking_menu_enabled: self.marking_menu_enabled,
+            can_repeat_wheel: false,
         };
         self.dialogs.draw(ui, &self.request, &look, actions);
         let over_control = ui.is_any_item_hovered();
@@ -171,28 +172,6 @@ fn notice(kind: Notice) -> GuiCommandState {
     GuiCommandState {
         constraint_dialog: Some(GuiConstraintDialogState { kind }),
         ..Default::default()
-    }
-}
-
-#[test]
-fn a_constraint_notice_closes_and_can_quiet_its_prompt() {
-    let mut fixture = DialogFixture::new(notice(Notice::AlreadyExists));
-    fixture.frame(&[], &mut Vec::new());
-    fixture.dialogs.constraint.staged_frequency = PromptFrequency::SuppressPermanently;
-    let found = fixture.click_all(WHOLE);
-    assert!(found.contains(&GuiShellAction::DismissConstraintDialog));
-    let prompt = ApplicationPrompt::DuplicateSketchConstraint;
-    let quiets = |action: &GuiShellAction| matches!(action, GuiShellAction::SetPromptFrequency { prompt: it, .. } if *it == prompt);
-    assert!(found.iter().any(quiets), "{found:?}");
-}
-
-#[test]
-fn a_notice_without_a_prompt_has_only_cancel() {
-    for kind in [Notice::FixedOrReference, Notice::FailedToCreate] {
-        let mut fixture = DialogFixture::new(notice(kind));
-        let found = fixture.click_all(WHOLE);
-        let dismiss = |action: &GuiShellAction| *action == GuiShellAction::DismissConstraintDialog;
-        assert!(!found.is_empty() && found.iter().all(dismiss), "{found:?}");
     }
 }
 
@@ -306,6 +285,7 @@ fn section(stage: Stage, manipulation: Manipulation) -> GuiCommandState {
         flipped: false,
         toolbar_anchor: Some([600, 300]),
         rotate_ring: vec![[600, 300], [640, 300], [640, 340]],
+        plane_outline: vec![[500, 200], [700, 200], [700, 400], [500, 400]],
     });
     state
 }
@@ -488,3 +468,28 @@ fn the_curvature_sliders_show_a_preview_and_the_applied_look_has_no_apply() {
     assert!(changes.contains(&GuiCurvatureChange::Cancel));
     assert!(!changes.contains(&GuiCurvatureChange::Apply(applied)));
 }
+
+/// Ellipse-21: the user looks at the selected curve while a slider moves.
+#[test]
+fn the_sketch_keeps_its_colors_behind_the_curvature_settings() {
+    let mut fixture = DialogFixture::new(GuiCommandState::default());
+    let theme = fixture.context.style()[imgui::StyleColor::ModalWindowDimBg];
+    for (settings, wanted) in [(Some(CurvatureCombLook::default()), [0.; 4]), (None, theme)] {
+        fixture.request.commands.curvature_settings = settings;
+        fixture.frame(&[], &mut Vec::new());
+        let veil = fixture.context.style()[imgui::StyleColor::ModalWindowDimBg];
+        assert_eq!(veil, wanted, "{settings:?}");
+    }
+}
+
+#[path = "spline_tension_tests.rs"]
+mod spline_tension_tests;
+
+#[path = "sketch_doctor_tests.rs"]
+mod sketch_doctor_tests;
+
+#[path = "sketch_move_tests.rs"]
+mod sketch_move_tests;
+
+#[path = "constraint_notice_tests.rs"]
+mod constraint_notice_tests;

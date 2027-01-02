@@ -27,9 +27,7 @@ impl CertifiedNamedSolidEvaluator<'_> {
         body: &NamedSolid,
         mut result: NamedSolid,
     ) -> Result<NamedSolid, String> {
-        let colors = body
-            .finish_face_colors()
-            .filter(|colors| !colors.is_empty());
+        let colors = body.finish_face_colors().filter(|c| !c.is_empty());
         let has_lines = !body.thread_overlays().is_empty() || !body.mark_overlays().is_empty();
         if colors.is_none() && !has_lines {
             return Ok(result);
@@ -38,19 +36,11 @@ impl CertifiedNamedSolidEvaluator<'_> {
         let threads = self.kept_lines(body, &result, &live, NamedSolid::thread_overlays)?;
         let marks = self.kept_lines(body, &result, &live, NamedSolid::mark_overlays)?;
         if let NamedSolid::Derived(named) = &mut result {
-            let mut colors = colors.cloned().unwrap_or_default();
-            colors.retain(|key, _| live.contains(key));
-            // The colors of the feature itself win over the earlier ones.
-            colors.extend(named.finish_face_colors().clone());
-            named.set_finish_face_colors(colors);
-            named.set_thread_overlays(threads);
-            named.set_mark_overlays(marks);
+            apply_kept_display(named, colors, &live, threads, marks);
         }
         Ok(result)
     }
 
-    /// The lines of `result`. A cosmetic feature gave it all lines already. Another feature gives
-    /// none, thus the lines of `body` stay, but only where their face still is.
     fn kept_lines(
         &self,
         body: &NamedSolid,
@@ -62,21 +52,46 @@ impl CertifiedNamedSolidEvaluator<'_> {
             return Ok(lines(result).to_vec());
         }
         let mut kept = Vec::new();
-        for on_face in lines(body).iter().filter(|line| live.contains(&line.face)) {
-            let before = body.native_face(self.history, self.document, &on_face.face)?;
-            let after = result.native_face(self.history, self.document, &on_face.face)?;
-            if before.is_same(after) {
-                kept.push(on_face.clone());
-                continue;
+        for on_face in lines(body).iter().filter(|l| live.contains(&l.face)) {
+            if let Some(trimmed) = self.keep_face_lines(body, result, on_face)? {
+                kept.push(trimmed);
             }
-            let triangles = lines_on_face(&on_face.triangles, after)?;
-            kept.extend((!triangles.is_empty()).then(|| FaceLines {
-                face: on_face.face.clone(),
-                triangles,
-            }));
         }
         Ok(kept)
     }
+
+    fn keep_face_lines(
+        &self,
+        body: &NamedSolid,
+        result: &NamedSolid,
+        on_face: &FaceLines,
+    ) -> Result<Option<FaceLines>, String> {
+        let before = body.native_face(self.history, self.document, &on_face.face)?;
+        let after = result.native_face(self.history, self.document, &on_face.face)?;
+        if before.is_same(after) {
+            return Ok(Some(on_face.clone()));
+        }
+        let triangles = lines_on_face(&on_face.triangles, after)?;
+        Ok((!triangles.is_empty()).then(|| FaceLines {
+            face: on_face.face.clone(),
+            triangles,
+        }))
+    }
+}
+
+fn apply_kept_display(
+    named: &mut BlendNamedTopology,
+    colors: Option<&std::collections::BTreeMap<Vec<u8>, [f32; 4]>>,
+    live: &[Vec<u8>],
+    threads: Vec<FaceLines>,
+    marks: Vec<FaceLines>,
+) {
+    let mut kept = colors.cloned().unwrap_or_default();
+    kept.retain(|k, _| live.contains(k));
+    kept.extend(named.finish_face_colors().clone());
+    named.set_finish_face_colors(kept);
+    named.set_thread_overlays(threads);
+    named.set_mark_overlays(marks);
 }
 
 /// The quads whose two opposite corners are still at the face.

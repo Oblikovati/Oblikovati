@@ -52,13 +52,7 @@ impl DrawingDocument {
         name: &str,
         links: BaseLinks,
     ) -> Result<(), DrawingError> {
-        let target = self.sheet_mut(sheet)?;
-        let view = &target.views[view_index(target, name)?];
-        if view.kind != DRAWING_VIEW_PROJECTED {
-            let expected = "expected a projected view for the links to a base view";
-            return Err(DrawingError(format!("view {name:?}: {expected}")));
-        }
-        let now = view.base_links();
+        let now = self.projected_base_links(sheet, name)?;
         if links.orientation != now.orientation {
             self.link_orientation(sheet, name, links.orientation)?;
         }
@@ -66,9 +60,25 @@ impl DrawingDocument {
             return Ok(());
         }
         if links.align {
-            return self.return_to_line(sheet, name);
+            self.return_to_line(sheet, name)
+        } else {
+            self.leave_line(sheet, name, links.definition)
         }
-        self.leave_line(sheet, name, links.definition)
+    }
+
+    fn projected_base_links(
+        &mut self,
+        sheet: usize,
+        name: &str,
+    ) -> Result<BaseLinks, DrawingError> {
+        let target = self.sheet_mut(sheet)?;
+        let view = &target.views[view_index(target, name)?];
+        if view.kind != DRAWING_VIEW_PROJECTED {
+            return Err(DrawingError(format!(
+                "view {name:?}: expected a projected view for the links to a base view"
+            )));
+        }
+        Ok(view.base_links())
     }
 
     fn link_orientation(
@@ -85,15 +95,9 @@ impl DrawingDocument {
             return Ok(());
         }
         let view = &target.views[index];
-        let base = view.parent_view.as_deref().unwrap_or("");
-        let base = &target.views[view_index(target, base)?];
-        let middle = |view: &DrawingBaseViewDefinition| [view.center_x_mm, view.center_y_mm];
-        let stored = view.projected_direction.as_deref();
-        let direction = stored.and_then(ProjectedDirection::parse);
-        let direction = direction
-            .unwrap_or_else(|| ProjectedDirection::from_offset(middle(base), middle(view)));
-        let orientation = projected_orientation(base.orientation, direction, standard);
-        target.views[index].orientation = orientation;
+        let base_name = view.parent_view.as_deref().unwrap_or("");
+        let base = &target.views[view_index(target, base_name)?];
+        target.views[index].orientation = linked_orientation(base, view, standard);
         Ok(())
     }
 
@@ -120,11 +124,7 @@ impl DrawingDocument {
         // Without an arrow beside the base view, a letter in the caption has no meaning.
         let target = self.sheet_mut(sheet)?;
         let index = view_index(target, name)?;
-        target.views[index].alignment_callout = None;
-        target.views[index].set_label(DrawingViewLabelEdit {
-            show_label,
-            ..DrawingViewLabelEdit::default()
-        })
+        clear_alignment_callout(&mut target.views[index], show_label)
     }
 
     /// Keep the model at its place on the sheet, or keep its middle in the middle of the view.
@@ -161,6 +161,31 @@ impl DrawingDocument {
         self.sheet_mut(sheet)?.views[index].fixed_center_cm = Some(center_cm);
         Ok(())
     }
+}
+
+fn clear_alignment_callout(
+    view: &mut DrawingBaseViewDefinition,
+    show_label: Option<bool>,
+) -> Result<(), DrawingError> {
+    view.alignment_callout = None;
+    view.set_label(DrawingViewLabelEdit {
+        show_label,
+        ..Default::default()
+    })
+}
+
+fn linked_orientation(
+    base: &DrawingBaseViewDefinition,
+    view: &DrawingBaseViewDefinition,
+    standard: oblikovati_api::types::DraftingStandard,
+) -> oblikovati_api::types::BaseViewOrientation {
+    let middle = |v: &DrawingBaseViewDefinition| [v.center_x_mm, v.center_y_mm];
+    let direction = view
+        .projected_direction
+        .as_deref()
+        .and_then(ProjectedDirection::parse)
+        .unwrap_or_else(|| ProjectedDirection::from_offset(middle(base), middle(view)));
+    projected_orientation(base.orientation, direction, standard)
 }
 
 #[cfg(test)]

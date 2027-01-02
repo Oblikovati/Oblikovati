@@ -27,23 +27,29 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         action: &Sheet,
     ) -> Result<(), String> {
-        let text = |cause: oblikovati_workspace::WorkspaceError| cause.to_string();
         match action {
             Sheet::SelectItem { view, item, .. } => {
                 self.frame.sheet_tool.selected_item = Some((view.clone(), item.clone()));
-                return Ok(());
+                Ok(())
             }
-            Sheet::EditItem { view, item, .. } => return self.open_item_editor(view, item),
-            Sheet::DeleteItem { view, item, .. } => {
-                self.workspace.delete_sheet_item(view, item).map_err(text)?;
-                self.frame.sheet_tool.selected_item = None;
-                self.status_message = format!("Deleted {item} of view {view}");
-            }
+            Sheet::EditItem { view, item, .. } => self.open_item_editor(view, item),
+            Sheet::DeleteItem { view, item, .. } => self.delete_sheet_item(view, item),
             Sheet::ShowCropLines { view, show, .. } => {
-                self.workspace.show_crop_lines(view, *show).map_err(text)?;
+                self.workspace
+                    .show_crop_lines(view, *show)
+                    .map_err(|cause| cause.to_string())?;
+                self.sync_display_from_workspace().map(|_| ())
             }
-            other => return Err(unavailable(other)),
+            other => Err(unavailable(other)),
         }
+    }
+
+    fn delete_sheet_item(&mut self, view: &str, item: &str) -> Result<(), String> {
+        self.workspace
+            .delete_sheet_item(view, item)
+            .map_err(|cause| cause.to_string())?;
+        self.frame.sheet_tool.selected_item = None;
+        self.status_message = format!("Deleted {item} of view {view}");
         self.sync_display_from_workspace().map(|_| ())
     }
 

@@ -173,6 +173,8 @@ pub struct IMateRecipe {
     pub min_limit: String,
     #[serde(default)]
     pub matching_list: Vec<String>,
+    #[serde(default)]
+    pub suppressed: bool,
 }
 
 /// Validated authored iMate definition.
@@ -211,16 +213,7 @@ impl IMateDefinition {
                 recipe.version
             ));
         }
-        let (document, body_source) = reference_identity(&recipe.body, 4, "iMate body")?;
-        if recipe.entity.is_empty() {
-            return Err("iMate entity: expected a selected geometry reference".into());
-        }
-        let (entity_doc, entity_source) = reference_identity(&recipe.entity, 1, "iMate face")?;
-        if entity_doc != document {
-            return Err(format!(
-                "iMate entity document {entity_doc:?}: expected body document {document:?}"
-            ));
-        }
+        let (body_source, entity_source) = validate_imate_refs(&recipe)?;
         validate_text_fields(&recipe)?;
         Ok(Self {
             recipe,
@@ -247,6 +240,11 @@ impl IMateDefinition {
     /// Return the encoded selected entity key; example: `definition.entity()`.
     pub fn entity(&self) -> &[u8] {
         &self.recipe.entity
+    }
+
+    /// Return whether the iMate is authored as suppressed; example: `definition.suppressed()`.
+    pub fn suppressed(&self) -> bool {
+        self.recipe.suppressed
     }
 
     /// Report every upstream feature read by this iMate definition; example: `definition.reads()`.
@@ -280,6 +278,20 @@ impl IMateDefinition {
     }
 }
 
+fn validate_imate_refs(recipe: &IMateRecipe) -> Result<(FeatureId, FeatureId), String> {
+    let (document, body_source) = reference_identity(&recipe.body, 4, "iMate body")?;
+    if recipe.entity.is_empty() {
+        return Err("iMate entity: expected a selected geometry reference".into());
+    }
+    let (entity_doc, entity_source) = reference_identity(&recipe.entity, 1, "iMate face")?;
+    if entity_doc != document {
+        return Err(format!(
+            "iMate entity document {entity_doc:?}: expected body document {document:?}"
+        ));
+    }
+    Ok((body_source, entity_source))
+}
+
 fn validate_text_fields(recipe: &IMateRecipe) -> Result<(), String> {
     let fields = [
         ("offset", recipe.offset.as_str()),
@@ -295,7 +307,11 @@ fn validate_text_fields(recipe: &IMateRecipe) -> Result<(), String> {
             ));
         }
     }
-    for name in &recipe.matching_list {
+    validate_matching_list(&recipe.matching_list)
+}
+
+fn validate_matching_list(list: &[String]) -> Result<(), String> {
+    for name in list {
         if name.trim().is_empty() || name.contains('\0') {
             return Err(format!(
                 "iMate matching list entry {name:?}: expected non-empty text without NUL"

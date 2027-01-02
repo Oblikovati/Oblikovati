@@ -47,24 +47,27 @@ pub struct SpatialSketchSilhouetteCurve {
 impl SpatialSketchSilhouetteCurve {
     /// Validate identity, ordinal, direction vector, and finite silhouette segments.
     pub fn validate(&self) -> Result<(), String> {
-        if self.id.0 == 0 {
+        let id = self.id;
+        if id.0 == 0 {
             return Err(format!(
-                "spatial silhouette curve {:?}: expected a nonzero identity",
-                self.id
+                "spatial silhouette curve {id:?}: expected a nonzero identity"
             ));
         }
         if self.ordinal == 0 {
             return Err(format!(
-                "spatial silhouette curve {:?}: expected a nonzero ordinal",
-                self.id
+                "spatial silhouette curve {id:?}: expected a nonzero ordinal"
             ));
         }
         if self.body_name.trim().is_empty() {
             return Err(format!(
-                "spatial silhouette curve {:?}: expected a body name",
-                self.id
+                "spatial silhouette curve {id:?}: expected a body name"
             ));
         }
+        self.validate_direction()?;
+        self.validate_shape()
+    }
+
+    fn validate_direction(&self) -> Result<(), String> {
         if !self.direction.iter().all(|v| v.is_finite())
             || norm3(self.direction) <= crate::tolerances::DIRECTION_TOL
         {
@@ -73,7 +76,7 @@ impl SpatialSketchSilhouetteCurve {
                 self.id
             ));
         }
-        self.validate_shape()
+        Ok(())
     }
 
     fn validate_shape(&self) -> Result<(), String> {
@@ -89,6 +92,10 @@ impl SpatialSketchSilhouetteCurve {
                 self.id
             ));
         }
+        self.validate_finite_points()
+    }
+
+    fn validate_finite_points(&self) -> Result<(), String> {
         let paths = self.arcs.iter().flat_map(|arc| &arc.path);
         let mut points = self.segments.iter().flatten().chain(paths);
         match points.find(|point| point.iter().any(|v| !v.is_finite())) {

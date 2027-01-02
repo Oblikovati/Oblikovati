@@ -15,16 +15,23 @@ const TILE_HEIGHT: f32 = 44.;
 const PICTURE_IN_ROW: f32 = 40.;
 const CELL_GAP: f32 = 4.;
 
+pub(in super::super) fn size_heading_label(size_order_descending: Option<bool>) -> &'static str {
+    match size_order_descending {
+        Some(true) => "Size v",
+        Some(false) => "Size ^",
+        None => "Size",
+    }
+}
+
 /// True when a press landed on the Size heading.
-pub(in super::super) fn details_heading(ui: &Ui) -> bool {
+pub(in super::super) fn details_heading(ui: &Ui, size_order_descending: Option<bool>) -> bool {
     ui.plain_text("Name");
     ui.same_line_with_pos(DATE_COLUMN);
     ui.plain_text("Date modified");
     ui.same_line_with_pos(TYPE_COLUMN);
     ui.plain_text("Type");
     ui.same_line_with_pos(SIZE_COLUMN);
-    ui.plain_text("Size");
-    ui.is_item_clicked()
+    ui.small_push_button(size_heading_label(size_order_descending))
 }
 pub(in super::super) fn details_row(ui: &Ui, row: &FolderEntry, highlighted: bool) -> RowHit {
     let hit = detail_name(ui, row, highlighted);
@@ -45,20 +52,21 @@ fn detail_name(ui: &Ui, row: &FolderEntry, highlighted: bool) -> RowHit {
     let hit = RowHit::current(ui, chosen);
     record_entry(ui, row, highlighted);
     if ui.is_item_visible() {
-        let name = row_label(row);
-        let date_x = ui.window_pos()[0] + DATE_COLUMN;
-        let width = date_x - position[0] - ui.clone_style().item_spacing[0];
-        let shown = fit_recent_cell(&name, width, |text| ui.calc_text_size(text)[0]);
-        ui.get_window_draw_list().add_text(
-            position,
-            ui.style_color(imgui::StyleColor::Text),
-            &shown,
-        );
-        if hit.hovered && name != shown && ui.io().mouse_pos[0] < date_x {
-            ui.tip_text(&name);
-        }
+        draw_detail_name_text(ui, row, position, hit.hovered);
     }
     hit
+}
+
+fn draw_detail_name_text(ui: &Ui, row: &FolderEntry, position: [f32; 2], hovered: bool) {
+    let name = row_label(row);
+    let date_x = ui.window_pos()[0] + DATE_COLUMN;
+    let width = date_x - position[0] - ui.clone_style().item_spacing[0];
+    let shown = fit_recent_cell(&name, width, |text| ui.calc_text_size(text)[0]);
+    let color = ui.style_color(imgui::StyleColor::Text);
+    ui.get_window_draw_list().add_text(position, color, &shown);
+    if hovered && name != shown && ui.io().mouse_pos[0] < date_x {
+        ui.tip_text(&name);
+    }
 }
 pub(in super::super) struct RowHit {
     pub chosen: bool,
@@ -67,6 +75,7 @@ pub(in super::super) struct RowHit {
     pub maximum: [f32; 2],
 }
 impl RowHit {
+    /// Captures hover and bounding-rectangle state for the most recently submitted file row.
     pub fn current(ui: &Ui, chosen: bool) -> Self {
         Self {
             chosen,
@@ -129,11 +138,19 @@ pub(in super::super) fn cell_row(
         .size(cell.size)
         .build();
     record_entry(ui, row, highlighted);
-    if !ui.is_item_visible() {
-        return chosen;
+    if ui.is_item_visible() {
+        draw_cell_contents(ui, row, cell, picture);
     }
-    let minimum = ui.item_rect_min();
-    let maximum = ui.item_rect_max();
+    chosen
+}
+
+fn draw_cell_contents(
+    ui: &Ui,
+    row: &FolderEntry,
+    cell: FileCell,
+    picture: Option<&crate::GuiPreviewImage>,
+) {
+    let (minimum, maximum) = (ui.item_rect_min(), ui.item_rect_max());
     if let Some(picture) = picture {
         draw_preview_cells(ui, picture, minimum, [cell.picture; 2]);
     }
@@ -142,17 +159,25 @@ pub(in super::super) fn cell_row(
     } else {
         [minimum[0], minimum[1] + cell.picture + CELL_GAP]
     };
+    draw_cell_labels(ui, row, cell.described, (minimum, maximum, name_at));
+}
+
+fn draw_cell_labels(
+    ui: &Ui,
+    row: &FolderEntry,
+    described: bool,
+    (min, max, name_at): ([f32; 2], [f32; 2], [f32; 2]),
+) {
     let list = ui.get_window_draw_list();
-    list.with_clip_rect_intersect(minimum, maximum, || {
+    list.with_clip_rect_intersect(min, max, || {
         let color = ui.style_color(imgui::StyleColor::Text);
         list.add_text(name_at, color, row_label(row));
-        if cell.described {
+        if described {
             let muted = ui.style_color(imgui::StyleColor::TextDisabled);
             let line = [name_at[0], name_at[1] + ui.text_line_height_with_spacing()];
             list.add_text(line, muted, format!("{} {} B", entry_type(row), row.size));
         }
     });
-    chosen
 }
 pub(super) fn entry_type(row: &FolderEntry) -> &'static str {
     if row.is_folder {
@@ -172,4 +197,16 @@ pub(super) fn entry_type(row: &FolderEntry) -> &'static str {
 fn modified_text(row: &FolderEntry) -> String {
     row.modified
         .map_or_else(String::new, crate::application::file_system::timestamp_text)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::size_heading_label;
+
+    #[test]
+    fn size_heading_label_reflects_sort_direction() {
+        assert_eq!(size_heading_label(None), "Size");
+        assert_eq!(size_heading_label(Some(true)), "Size v");
+        assert_eq!(size_heading_label(Some(false)), "Size ^");
+    }
 }

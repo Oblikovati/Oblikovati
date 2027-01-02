@@ -1,0 +1,360 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Black-box Cucumber steps for `features/assembly/assembly-constraint-set` (#4302).
+
+mod mate_boxes;
+mod steps_given;
+mod steps_then;
+mod steps_when;
+
+use crate::{
+    steps::assembly::helpers::{
+        click_widget_live, double_click_widget_live, ensure_assembly_document, list_occurrences,
+        open_assembly_fixture, record_wire, refresh_assembly_state, right_click_widget_live,
+        wait_for_widget,
+    },
+    world::BddWorld,
+};
+use oblikovati_api::{
+    json::EmptyObject,
+    wire::{
+        ActivateDocumentArgs, AddFlushArgs, AssemblyConstraintInfo, AssemblyHealthResult,
+        ConstraintGeomRef, DocumentInfo, SaveDocumentArgs,
+    },
+};
+
+pub(super) fn list_constraints(world: &BddWorld) -> Vec<AssemblyConstraintInfo> {
+    world
+        .client()
+        .expect("wire client")
+        .assembly_constraints()
+        .list(&EmptyObject::default())
+        .expect("assemblyConstraints.list should succeed")
+        .constraints
+        .unwrap_or_default()
+}
+
+pub(super) fn list_flushes(world: &BddWorld) -> Vec<AssemblyConstraintInfo> {
+    list_constraints(world)
+        .into_iter()
+        .filter(|c| c.type_.eq_ignore_ascii_case("flush"))
+        .collect()
+}
+
+pub(super) fn solve_health(world: &mut BddWorld) -> AssemblyHealthResult {
+    record_wire(world, "assemblyConstraints.solve");
+    world
+        .client()
+        .expect("wire client")
+        .assembly_constraints()
+        .solve(&EmptyObject::default())
+        .expect("assemblyConstraints.solve should succeed")
+}
+
+pub(super) fn sync_relationships(world: &mut BddWorld) {
+    let names: Vec<String> = list_constraints(world)
+        .into_iter()
+        .map(|c| c.name)
+        .collect();
+    world.assembly.relationship_names = names;
+    refresh_assembly_state(world);
+}
+
+pub(super) fn open_constraint_set_dialog(world: &mut BddWorld) {
+    ensure_assembly_document(world);
+    click_widget_live(world, "Constrain");
+    wait_for_widget(world, "Place Constraint");
+    click_widget_live(world, "Constraint Set");
+    world.assembly.active_dialog = Some("Place Constraint".into());
+}
+
+pub(super) fn open_staged_assembly(world: &mut BddWorld) {
+    open_assembly_fixture(
+        world,
+        "fixtures/cad/rigid-assembly-separated-relative-candidate.oad",
+    );
+}
+
+pub(super) fn add_three_flushes_wire(world: &mut BddWorld) {
+    let occs = list_occurrences(world);
+    let movable = occs
+        .iter()
+        .find(|o| !o.grounded)
+        .or_else(|| occs.get(1))
+        .expect("movable occurrence")
+        .id;
+    add_three_flushes_between_wire(world, 0, movable);
+}
+
+pub(super) fn add_three_flushes_between_wire(world: &mut BddWorld, a: u64, b: u64) {
+    for plane in ["XY Plane", "YZ Plane", "XZ Plane"] {
+        add_single_flush_wire(world, a, b, plane, 0.0);
+    }
+    sync_relationships(world);
+}
+
+fn add_single_flush_wire(world: &mut BddWorld, a: u64, b: u64, plane: &str, offset: f64) {
+    record_wire(world, "assemblyConstraints.addFlush");
+    world
+        .client()
+        .expect("wire client")
+        .assembly_constraints()
+        .add_flush(&AddFlushArgs {
+            a: ConstraintGeomRef {
+                occurrence: a,
+                entity: plane.to_owned(),
+            },
+            b: ConstraintGeomRef {
+                occurrence: b,
+                entity: plane.to_owned(),
+            },
+            offset,
+        })
+        .unwrap_or_else(|e| panic!("assemblyConstraints.addFlush({plane}): {e}"));
+}
+
+pub(super) fn browser_flush_names(world: &BddWorld) -> Vec<String> {
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    let mut out = Vec::new();
+    for n in &nodes {
+        if let Some(prefix) = n.name.split_whitespace().next()
+            && prefix.starts_with("Flush:")
+            && !out.iter().any(|existing| existing == prefix)
+        {
+            out.push(prefix.to_owned());
+        }
+    }
+    out
+}
+
+pub(super) fn flush_name_at(world: &BddWorld, idx: usize) -> String {
+    let names = browser_flush_names(world);
+    if let Some(name) = names.get(idx) {
+        return name.clone();
+    }
+    let flushes = list_flushes(world);
+    flushes
+        .get(idx)
+        .unwrap_or_else(|| panic!("expected Flush at index {idx}, found {}", flushes.len()))
+        .name
+        .clone()
+}
+
+pub(super) fn open_flush_edit_at(world: &mut BddWorld, idx: usize) {
+    let name = flush_name_at(world, idx);
+    double_click_widget_live(world, &name);
+    wait_for_widget(world, "Edit Constraint");
+    world.assembly.active_dialog = Some("Edit Constraint".into());
+}
+
+pub(super) fn toggle_flush_suppress_menu(world: &mut BddWorld, idx: usize) {
+    let name = flush_name_at(world, idx);
+    right_click_widget_live(world, &name);
+    click_widget_live(world, "Suppress");
+    sync_relationships(world);
+}
+
+pub(super) fn enter_text_in_widget(world: &mut BddWorld, widget: &str, text: &str) {
+    crate::steps::assembly::assembly_joint_dialog::replace_field_text(world, widget, text);
+    world
+        .tap_key("Return")
+        .unwrap_or_else(|e| panic!("confirm {widget:?} with Return: {e}"));
+}
+
+pub(super) fn click_viewport_center(world: &mut BddWorld) {
+    let center = world
+        .shell
+        .os_window
+        .as_ref()
+        .expect("live OS window bounds required for viewport click")
+        .center();
+    world
+        .click_at(center)
+        .unwrap_or_else(|e| panic!("click viewport center {center:?}: {e}"));
+}
+
+pub(super) fn create_ucs_in_staged_component(world: &mut BddWorld) {
+    open_staged_assembly(world);
+    let docs = list_documents(world);
+    let part_id = staged_document_id(&docs, ".opd", "part", "component");
+    let asm_id = staged_document_id(&docs, ".oad", "assembly", "assembly");
+    activate_document(world, part_id, "activate staged component");
+    place_part_ucs_live(world);
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .save(&SaveDocumentArgs { document: part_id })
+        .expect("save staged component");
+    activate_document(world, asm_id, "reactivate staged assembly");
+    refresh_assembly_state(world);
+}
+
+/// Lists every open document over the wire.
+fn list_documents(world: &BddWorld) -> Vec<DocumentInfo> {
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .list()
+        .expect("documents.list")
+        .documents
+        .unwrap_or_default()
+}
+
+/// Finds the staged fixture document by file extension or document type; the UCS
+/// round-trip needs both the component and its owning assembly.
+fn staged_document_id(docs: &[DocumentInfo], ext: &str, type_: &str, label: &str) -> u64 {
+    docs.iter()
+        .find(|d| d.name.to_ascii_lowercase().contains(ext) || d.type_.eq_ignore_ascii_case(type_))
+        .unwrap_or_else(|| panic!("expected staged {ext} {label} in {docs:?}"))
+        .id
+}
+
+/// Activates one document over the wire, panicking with the caller's step context.
+fn activate_document(world: &mut BddWorld, id: u64, context: &str) {
+    world
+        .client()
+        .expect("wire client")
+        .documents()
+        .activate(&ActivateDocumentArgs { id })
+        .expect(context);
+}
+
+pub(super) fn place_assembly_ucs_live(world: &mut BddWorld) {
+    if world.find_widget("UCS1").is_ok() {
+        return;
+    }
+    open_ucs_command(world);
+    click_widget_live(world, "OK");
+    wait_for_widget(world, "UCS1");
+}
+
+fn place_part_ucs_live(world: &mut BddWorld) {
+    if world.find_widget("UCS1").is_ok() {
+        return;
+    }
+    open_ucs_command(world);
+    click_widget_live(world, "OK");
+    wait_for_widget(world, "UCS1");
+}
+
+/// Starts the UCS command, expanding the Work Features group first when it hides the button.
+fn open_ucs_command(world: &mut BddWorld) {
+    let _ = crate::steps::assembly::shared_dialog::open_ribbon_group_if_collapsed(
+        world,
+        "UCS",
+        "Work Features",
+    );
+    click_widget_live(world, "UCS");
+    crate::steps::expect::status(
+        world,
+        &["Select origin point, X direction, and Y direction"],
+    );
+}
+
+pub(super) fn click_assembly_ucs(world: &mut BddWorld) {
+    click_widget_live(world, "UCS1");
+}
+
+fn find_ucs_after_occurrence(world: &BddWorld, occ_name: &str) -> Option<[i16; 4]> {
+    let other_occs: Vec<String> = list_occurrences(world)
+        .into_iter()
+        .map(|o| o.name)
+        .filter(|name| !name.eq_ignore_ascii_case(occ_name))
+        .collect();
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    nodes
+        .iter()
+        .skip_while(|n| !n.name.eq_ignore_ascii_case(occ_name))
+        .skip(1)
+        .take_while(|n| !other_occs.iter().any(|o| n.name.eq_ignore_ascii_case(o)))
+        .find(|n| n.name.eq_ignore_ascii_case("UCS1"))
+        .and_then(|n| n.bounds)
+}
+
+pub(super) fn click_occurrence_ucs(world: &mut BddWorld, occ_name: &str) {
+    expand_occurrence_row_if_needed(world, occ_name);
+    let mut b = wait_ucs_after_occurrence(world, occ_name);
+    if ucs_row_near_window_bottom(world, b) {
+        collapse_relationships_branch(world);
+        b = wait_ucs_after_occurrence(world, occ_name);
+    }
+    click_occurrence_ucs_row(world, b);
+}
+
+fn wait_ucs_after_occurrence(world: &BddWorld, occ_name: &str) -> [i16; 4] {
+    crate::wait::wait_for(std::time::Duration::from_secs(3), || {
+        find_ucs_after_occurrence(world, occ_name)
+    })
+    .unwrap_or_else(|| panic!("expected UCS1 under occurrence {occ_name:?}"))
+}
+
+/// Clicks the centre of the located occurrence UCS1 row.
+fn click_occurrence_ucs_row(world: &mut BddWorld, b: [i16; 4]) {
+    let pt = [b[0].saturating_add(b[2] / 2), b[1].saturating_add(b[3] / 2)];
+    world.click_at(pt).expect("click occurrence UCS1 row");
+}
+
+/// Expands the occurrence row when its UCS1 child is not yet listed in the browser.
+fn expand_occurrence_row_if_needed(world: &mut BddWorld, occ_name: &str) {
+    if find_ucs_after_occurrence(world, occ_name).is_some() {
+        return;
+    }
+    let mut occ = wait_for_widget(world, occ_name);
+    let mut b = occ.bounds.expect("occurrence bounds");
+    if ucs_row_near_window_bottom(world, b) {
+        collapse_relationships_branch(world);
+        occ = wait_for_widget(world, occ_name);
+        b = occ.bounds.expect("occurrence bounds");
+    }
+    let arrow = [b[0].saturating_add(8), b[1].saturating_add(b[3] / 2)];
+    world.click_at(arrow).expect("expand occurrence row");
+    world.settle_input();
+}
+
+/// True when the UCS1 row is clipped by (or within 24 px of) the window bottom.
+fn ucs_row_near_window_bottom(world: &BddWorld, b: [i16; 4]) -> bool {
+    let win_bottom = world
+        .shell
+        .os_window
+        .as_ref()
+        .map(|w| w.bounds[1].saturating_add(w.bounds[3]))
+        .unwrap_or(768);
+    b[1].saturating_add(b[3]) > win_bottom.saturating_sub(24)
+}
+
+/// Collapses the Relationships branch so the occurrence UCS row scrolls into view.
+fn collapse_relationships_branch(world: &mut BddWorld) {
+    let Ok(rel) = world.find_widget("Relationships") else {
+        return;
+    };
+    let Some(rb) = rel.bounds else {
+        return;
+    };
+    let arrow = [rb[0].saturating_add(8), rb[1].saturating_add(rb[3] / 2)];
+    world
+        .click_at(arrow)
+        .expect("click Relationships collapse arrow");
+    world.settle_input();
+}
+
+pub(super) fn wait_browser_flushes_at_least(world: &BddWorld, min_count: usize) -> usize {
+    crate::wait::wait_until_or_last(
+        std::time::Duration::from_secs(3),
+        || count_browser_flushes(world),
+        |&count| count >= min_count,
+    )
+}
+
+pub(super) fn count_browser_flushes(world: &BddWorld) -> usize {
+    let nodes = world.query_widgets().expect("query live AccessKit widgets");
+    let mut names = std::collections::BTreeSet::new();
+    for n in &nodes {
+        if let Some(prefix) = n.name.split_whitespace().next()
+            && prefix.starts_with("Flush:")
+        {
+            names.insert(prefix.to_owned());
+        }
+    }
+    names.len()
+}

@@ -3,7 +3,7 @@
 use super::evaluated::EvaluatedPart;
 use crate::{
     feature::FeatureId,
-    kernel::{DisplayTriangle, NamedFaceMesh, PrismMeshOptions},
+    kernel::{DisplayDetail, DisplayTriangle, NamedFaceMesh},
 };
 use oblikovati_foundation::DomainError;
 
@@ -32,23 +32,29 @@ impl EvaluatedPart {
     pub fn display_body(
         &self,
         slot: (FeatureId, u32),
-        options: PrismMeshOptions,
+        detail: impl Into<DisplayDetail>,
     ) -> Result<Vec<ColoredMesh>, DomainError> {
         let body = self.body_at(slot)?;
         let colors = body.finish_face_colors();
-        let color = |key: &Vec<u8>| colors.and_then(|colors| colors.get(key)).copied();
-        let faces = self.tessellate_body(slot, options)?.into_iter();
-        let mut shown: Vec<_> = faces.map(|face| (color(&face.key), face)).collect();
-        for (lines, color) in [
-            (body.thread_overlay_triangles(), THREAD_COLOR),
-            (body.mark_overlay_triangles(), MARK_COLOR),
-        ] {
-            shown.extend((!lines.is_empty()).then(|| (Some(color), overlay_mesh(&lines))));
-        }
-        Ok(shown
+        let faces = self.tessellate_body(slot, detail)?;
+        let mut shown: Vec<_> = faces
             .into_iter()
-            .map(|(color, mesh)| (mesh, color))
-            .collect())
+            .map(|face| {
+                let c = colors.and_then(|map| map.get(&face.key)).copied();
+                (face, c)
+            })
+            .collect();
+        append_body_overlays(body, &mut shown);
+        Ok(shown)
+    }
+}
+
+fn append_body_overlays(body: &crate::kernel::NamedSolid, shown: &mut Vec<ColoredMesh>) {
+    for (lines, color) in [
+        (body.thread_overlay_triangles(), THREAD_COLOR),
+        (body.mark_overlay_triangles(), MARK_COLOR),
+    ] {
+        shown.extend((!lines.is_empty()).then(|| (overlay_mesh(&lines), Some(color))));
     }
 }
 

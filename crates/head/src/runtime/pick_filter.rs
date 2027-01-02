@@ -77,6 +77,25 @@ impl PickFilter {
         Ok(())
     }
 
+    /// False for an item of a kind that the user switched off; the list of candidates must not offer
+    /// it. A corner and a feature are always offered, because their kinds are off by default.
+    ///
+    /// # Example
+    /// `items.retain(|item| filter.offers(item))`
+    pub(super) fn offers(&self, item: &str) -> bool {
+        const SKETCH_ITEMS: [&str; 3] = ["point:", "entity:", "sketch:"];
+        let kind = if item.starts_with("edge:") {
+            GuiSelectionKind::Edge
+        } else if ModelItem::of(item).is_own_face() {
+            GuiSelectionKind::Face
+        } else if SKETCH_ITEMS.iter().any(|word| item.starts_with(word)) {
+            GuiSelectionKind::SketchEntity
+        } else {
+            return true;
+        };
+        self.active_kinds().contains(&kind)
+    }
+
     fn active_kinds(&self) -> Vec<GuiSelectionKind> {
         let on = self.0.entries.iter().filter(|entry| entry.enabled);
         on.map(|entry| entry.kind).collect()
@@ -106,26 +125,94 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Some(Ok(()))
     }
 
-    /// The first item at the pixel of a kind that is on. The filter is for parts; a click in an
-    /// assembly selects a component.
+    /// The first item at the pixel of a kind that is on. The cue of the selected item keeps the
+    /// pixel.
     pub(super) fn filtered_item_at(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
+        let item = self.item_in_filter(at)?;
+        // A right click on nothing keeps the selection, thus it also keeps the cue.
+        if let Some(item) = &item {
+            self.frame.last_model_pick = Some((item.clone(), at));
+        }
+        Ok(item)
+    }
+
+    /// The filter is for parts; a click in an assembly selects a component.
+    fn item_in_filter(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
         if !self.is_active_part() {
             return self.item_at(SelectorKind::AnyEntity, at);
         }
-        for kind in self.frame.pick_filter.active_kinds() {
+        if self.section_view_awaits_plane() {
+            return self.section_plane_at(at);
+        }
+        if self.model_measure_runs() {
+            return self.measured_item_at(at);
+        }
+        let mut item = self.boxed_item_at(at);
+        if item.is_none() {
+            item = self.item_of_kinds(at)?;
+            item = self.seen_item(item, at);
+        }
+        Ok(self.taken_item(item))
+    }
+
+    fn item_of_kinds(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
+        let kinds = self.frame.pick_filter.active_kinds();
+        let takes_faces = kinds.contains(&GuiSelectionKind::Face);
+        for kind in kinds {
             let (selector, accepts) = pick_of(kind);
-            let item = self.item_at(selector, at)?;
-            if let Some(item) = item.filter(|item| accepts(&ModelItem::of(item))) {
+            let item = match kind {
+                GuiSelectionKind::SketchEntity => self.sketch_item_at(at)?,
+                GuiSelectionKind::WorkPlane if takes_faces => self.item_beside_plane(at)?,
+                _ => self.item_at(selector, at)?,
+            };
+            let item = item.filter(|item| accepts(&ModelItem::of(item)));
+            let item = item.filter(|item| !self.is_of_hidden_kind(item));
+            if let Some(item) = self.allowed_item(item)? {
                 return Ok(Some(item));
             }
         }
         Ok(None)
     }
 
+    /// Measure has a size only for an edge, a curve of a sketch, and a face, thus a click ignores
+    /// each other item.
+    fn measured_item_at(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
+        if let Some(edge) = self.item_at(SelectorKind::Edge, at)? {
+            return Ok(Some(edge));
+        }
+        match self.sketch_curve_at(at)? {
+            Some(curve) => Ok(Some(curve)),
+            None => self.item_at(SelectorKind::Face, at),
+        }
+    }
+
+    /// The work plane at the pixel; or the face, also a curved one, that a plane only covers.
+    fn item_beside_plane(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
+        let plane = self.item_at(SelectorKind::WorkPlane, at)?;
+        if plane
+            .as_deref()
+            .is_none_or(|it| ModelItem::of(it).is_own_face())
+        {
+            return Ok(plane);
+        }
+        let first = self.item_at(SelectorKind::AnyEntity, at)?;
+        let covered = first.filter(|it| ModelItem::of(it).is_own_face());
+        Ok(covered.or(plane))
+    }
+
+    /// A face is before a work plane as the plane of a section view.
+    fn section_plane_at(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
+        match self.item_at(SelectorKind::Face, at)? {
+            Some(face) => Ok(Some(face)),
+            None => self.item_at(SelectorKind::WorkPlane, at),
+        }
+    }
+
     pub(super) fn apply_pick_filter(&self, commands: &mut GuiCommandState) {
         let filter = &self.frame.pick_filter;
         commands.selection_mode = filter.mode();
         commands.selection_filter = self.is_active_part().then(|| filter.0.clone());
+        self.apply_pick_window(commands);
     }
 }
 

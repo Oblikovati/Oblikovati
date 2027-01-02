@@ -32,6 +32,27 @@ pub struct ResolvedDeleteFace {
     pub select_lump_or_void: bool,
 }
 
+fn validate_delete_faces(
+    faces: &[Vec<u8>],
+    document: oblikovati_foundation::DocumentGuid,
+) -> Result<Vec<FeatureId>, String> {
+    let mut unique = BTreeSet::new();
+    let mut sources = Vec::with_capacity(faces.len());
+    for face in faces {
+        if !unique.insert(face) {
+            return Err("delete face faces: expected unique face references".into());
+        }
+        let (face_doc, source) = reference_identity(face, 1, "delete face")?;
+        if face_doc != document {
+            return Err(format!(
+                "delete face document {face_doc:?}: expected body document {document:?}"
+            ));
+        }
+        sources.push(source);
+    }
+    Ok(sources)
+}
+
 impl DeleteFaceDefinition {
     /// Validate and construct a Delete Face definition from its serialized recipe.
     /// Example: `DeleteFaceDefinition::from_recipe(recipe)?`.
@@ -46,20 +67,7 @@ impl DeleteFaceDefinition {
         if recipe.faces.is_empty() {
             return Err("delete face faces: expected at least one face to delete".into());
         }
-        let mut unique_faces = BTreeSet::new();
-        let mut face_sources = Vec::with_capacity(recipe.faces.len());
-        for face in &recipe.faces {
-            if !unique_faces.insert(face) {
-                return Err("delete face faces: expected unique face references".into());
-            }
-            let (face_doc, face_source) = reference_identity(face, 1, "delete face")?;
-            if face_doc != document {
-                return Err(format!(
-                    "delete face document {face_doc:?}: expected body document {document:?}"
-                ));
-            }
-            face_sources.push(face_source);
-        }
+        let face_sources = validate_delete_faces(&recipe.faces, document)?;
         Ok(Self {
             recipe,
             body_source,

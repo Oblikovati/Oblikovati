@@ -74,23 +74,27 @@ impl StartupQueue {
         match (self.phase, completed) {
             (_, Err(cause)) => self.refuse(&cause),
             (Phase::Loading, Ok(NativeCompletion::Loaded(id))) => {
-                if runtime.load_behavior(id.clone()) == LOAD_ON_STARTUP {
-                    self.phase = Phase::Activating;
-                    // SAFETY: the library passed the ABI checks of the load.
-                    return unsafe { runtime.start_activate(&id) }
-                        .map_err(|cause| cause.to_string());
-                }
-                self.phase = Phase::Waiting;
+                return self.on_addin_loaded(runtime, id);
             }
             (Phase::Activating, Ok(NativeCompletion::Finished)) => self.phase = Phase::Waiting,
             // The only control after the startup is the delivery of an event.
             (Phase::Ready, Ok(NativeCompletion::Finished)) => {}
-            (phase, Ok(completion)) => {
-                return Err(format!(
-                    "add-in startup {phase:?}, {completion:?}: expected load, activation, or event"
-                ));
-            }
+            (phase, Ok(c)) => return Err(format!("add-in startup {phase:?}, {c:?}: unexpected")),
         }
+        Ok(())
+    }
+
+    fn on_addin_loaded<W: DispatchWakeup + 'static>(
+        &mut self,
+        runtime: &mut NativeAddInRuntime<W>,
+        id: String,
+    ) -> Result<(), String> {
+        if runtime.load_behavior(id.clone()) == LOAD_ON_STARTUP {
+            self.phase = Phase::Activating;
+            // SAFETY: the library passed the ABI checks of the load.
+            return unsafe { runtime.start_activate(&id) }.map_err(|cause| cause.to_string());
+        }
+        self.phase = Phase::Waiting;
         Ok(())
     }
 

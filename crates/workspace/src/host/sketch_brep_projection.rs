@@ -6,8 +6,8 @@ use super::decode_wire_arguments;
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::wire::*;
 use oblikovati_foundation::{DocumentId, PlanarCurve};
-use oblikovati_part::{PartDocument, PartEvaluationService, PartFeatureSlice};
-use oblikovati_sketch::{SketchPlane, SketchWireSession};
+use oblikovati_part::{EvaluatedPart, PartDocument, PartEvaluationService, PartFeatureSlice};
+use oblikovati_sketch::{DocumentSketchId, SketchPlane, SketchWireSession};
 use std::collections::BTreeMap;
 
 // tol:geometric — B-Rep stroke/facet chordal deflection tolerance (cm) for 2D sketch projection.
@@ -21,7 +21,8 @@ pub(super) fn prepare_brep_projection_state(
     request: &[u8],
 ) {
     if [METHOD_SKETCH_PROJECT, METHOD_SKETCH_PROJECT_SILHOUETTE].contains(&method) {
-        session.set_host_planes(current_sketch_planes(ws, doc_id));
+        let planes = current_sketch_planes(ws, doc_id).into_iter();
+        session.set_host_planes(planes.map(|(id, plane)| (id.0, plane)).collect());
     }
     if method == METHOD_SKETCH_PROJECT {
         let map = collect_project_polylines(ws, doc_id, request);
@@ -36,33 +37,59 @@ pub(super) fn prepare_brep_projection_state(
 fn current_sketch_planes(
     ws: &mut WorkspaceState,
     doc_id: DocumentId,
-) -> BTreeMap<u64, SketchPlane> {
+) -> BTreeMap<DocumentSketchId, SketchPlane> {
     let Some(mut doc) = clone_part(ws, doc_id) else {
         return BTreeMap::new();
     };
     let Ok(evaluated) = ws.part_service_mut(doc_id).evaluate(&mut doc) else {
         return BTreeMap::new();
     };
-    let ids = doc.sketches().sketches().iter().map(|sketch| sketch.id());
-    ids.filter_map(|id| Some((id.0, evaluated.sketch_plane(&doc, id).ok()?)))
-        .collect()
+    evaluated.sketch_planes(&doc)
+}
+
+/// The curves in the model for each reference of `sketch.project`.
+type ModelStrokes = BTreeMap<String, Vec<Vec<[f64; 3]>>>;
+
+/// The planes of the sketches, and the curves of the projected edges and vertices.
+pub(crate) type ProjectionSources = (BTreeMap<DocumentSketchId, SketchPlane>, ModelStrokes);
+
+/// The current planes of the sketches of a part, and the current curves of the edges and vertices
+/// that its sketches have as linked projections.
+pub(crate) fn projection_sources(ws: &mut WorkspaceState, doc_id: DocumentId) -> ProjectionSources {
+    let planes = current_sketch_planes(ws, doc_id);
+    let sketches = ws.sketches_of(doc_id);
+    let refs = sketches.map(|sketches| sketches.solid_projection_refs());
+    let strokes = strokes_of_refs(ws, doc_id, &refs.unwrap_or_default());
+    (planes, strokes)
 }
 
 fn collect_project_polylines(
     ws: &mut WorkspaceState,
     doc_id: DocumentId,
     request: &[u8],
-) -> BTreeMap<String, Vec<Vec<[f64; 3]>>> {
-    let Ok(args) = decode_wire_arguments::<ProjectGeometryArgs>(METHOD_SKETCH_PROJECT, request)
-    else {
+) -> ModelStrokes {
+    let args = decode_wire_arguments::<ProjectGeometryArgs>(METHOD_SKETCH_PROJECT, request);
+    let refs = args.ok().and_then(|args| args.refs).unwrap_or_default();
+    strokes_of_refs(ws, doc_id, &refs)
+}
+
+fn strokes_of_refs(ws: &mut WorkspaceState, doc_id: DocumentId, refs: &[String]) -> ModelStrokes {
+    if refs.is_empty() {
         return BTreeMap::new();
-    };
+    }
     let Some(mut doc) = clone_part(ws, doc_id) else {
         return BTreeMap::new();
     };
     let svc = ws.part_service_mut(doc_id);
-    let bodies = list_body_topologies(&mut doc, svc);
-    resolve_ref_map(&mut doc, svc, &bodies, &args.refs.unwrap_or_default())
+    // Only a reference by number needs the list of all the keys, which is slow on a large part.
+    let has_number = |raw: &String| {
+        let mut prefixes = ["face/", "edge/"].into_iter();
+        prefixes.any(|prefix| parse_ref_idx(raw.trim(), prefix).is_some())
+    };
+    let is_listed = refs.iter().any(has_number);
+    let bodies = is_listed.then(|| list_body_topologies(&mut doc, svc));
+    let bodies = bodies.unwrap_or_default();
+    resolve_ref_map(&mut doc, svc, &bodies, refs)
 }
 
 fn resolve_ref_map(
@@ -70,7 +97,7 @@ fn resolve_ref_map(
     svc: &mut PartEvaluationService,
     bodies: &[BodyTopology],
     refs: &[String],
-) -> BTreeMap<String, Vec<Vec<[f64; 3]>>> {
+) -> ModelStrokes {
     let mut map = BTreeMap::new();
     for raw in refs {
         let trimmed = raw.trim();
@@ -97,11 +124,27 @@ fn resolve_one_brep_ref(
     if let Some(idx) = parse_ref_idx(trimmed, "edge/") {
         return resolve_global_edge_polyline(doc, svc, bodies, idx);
     }
-    let clean = trimmed
-        .strip_prefix("face:")
-        .or_else(|| trimmed.strip_prefix("edge:"))
-        .unwrap_or(trimmed);
-    resolve_key_polylines(doc, svc, bodies, clean)
+    let shape = svc.evaluate(doc).ok();
+    shape.map_or_else(Vec::new, |shape| polylines_of_named(&shape, trimmed))
+}
+
+fn polylines_of_named(shape: &EvaluatedPart, reference: &str) -> Vec<Vec<[f64; 3]>> {
+    match reference.strip_prefix("vertex:") {
+        Some(key) => vertex_as_polyline(shape, key),
+        None => polylines_of_key(shape, key_of_face_or_edge(reference)),
+    }
+}
+
+fn key_of_face_or_edge(trimmed: &str) -> &str {
+    let named = ["face:", "edge:"].into_iter();
+    let mut keys = named.filter_map(|prefix| trimmed.strip_prefix(prefix));
+    keys.next().unwrap_or(trimmed)
+}
+
+/// A vertex is a polyline with one point, and its projection is a sketch point.
+fn vertex_as_polyline(shape: &EvaluatedPart, key: &str) -> Vec<Vec<[f64; 3]>> {
+    let point = shape.vertex_point(key);
+    point.map(|point| vec![vec![point]]).unwrap_or_default()
 }
 
 fn parse_ref_idx(trimmed: &str, prefix: &str) -> Option<usize> {
@@ -110,25 +153,12 @@ fn parse_ref_idx(trimmed: &str, prefix: &str) -> Option<usize> {
         .and_then(|s| s.parse::<usize>().ok())
 }
 
-fn resolve_key_polylines(
-    doc: &mut PartDocument,
-    svc: &mut PartEvaluationService,
-    bodies: &[BodyTopology],
-    key: &str,
-) -> Vec<Vec<[f64; 3]>> {
-    for (bi, body) in bodies.iter().enumerate() {
-        if has_key(body.edges.as_deref(), key) {
-            return sample_edge_polyline(doc, svc, bi as i64, key);
-        }
-        if has_key(body.faces.as_deref(), key) {
-            return query_face_strokes(doc, svc, bi as i64, key);
-        }
+fn polylines_of_key(shape: &EvaluatedPart, key: &str) -> Vec<Vec<[f64; 3]>> {
+    if let Some(points) = shape.edge_points(key) {
+        return vec![points];
     }
-    Vec::new()
-}
-
-fn has_key(items: Option<&[TopologyRef]>, key: &str) -> bool {
-    items.unwrap_or_default().iter().any(|item| item.key == key)
+    let border = shape.face_strokes(key, BREP_PROJ_TOL_CM);
+    border.map(unpack_strokes).unwrap_or_default()
 }
 
 fn resolve_global_face_strokes(
@@ -138,10 +168,10 @@ fn resolve_global_face_strokes(
     target: usize,
 ) -> Vec<Vec<[f64; 3]>> {
     let mut offset = 0usize;
-    for (bi, body) in bodies.iter().enumerate() {
+    for body in bodies {
         let faces = body.faces.as_deref().unwrap_or_default();
         if target < offset + faces.len() {
-            return query_face_strokes(doc, svc, bi as i64, &faces[target - offset].key);
+            return polylines_of_numbered(doc, svc, &faces[target - offset]);
         }
         offset += faces.len();
     }
@@ -155,79 +185,23 @@ fn resolve_global_edge_polyline(
     target: usize,
 ) -> Vec<Vec<[f64; 3]>> {
     let mut offset = 0usize;
-    for (bi, body) in bodies.iter().enumerate() {
+    for body in bodies {
         let edges = body.edges.as_deref().unwrap_or_default();
         if target < offset + edges.len() {
-            return sample_edge_polyline(doc, svc, bi as i64, &edges[target - offset].key);
+            return polylines_of_numbered(doc, svc, &edges[target - offset]);
         }
         offset += edges.len();
     }
     Vec::new()
 }
 
-fn sample_edge_polyline(
+fn polylines_of_numbered(
     doc: &mut PartDocument,
     svc: &mut PartEvaluationService,
-    body_index: i64,
-    edge_key: &str,
+    item: &TopologyRef,
 ) -> Vec<Vec<[f64; 3]>> {
-    let Some(range) = query_edge_range(doc, svc, body_index, edge_key) else {
-        return Vec::new();
-    };
-    let inputs: Vec<f64> = (0..=16)
-        .map(|i| range[0] + (range[1] - range[0]) * (i as f64 / 16.0))
-        .collect();
-    let args = edge_eval_args(body_index, edge_key, inputs);
-    let Some(res): Option<BodyEdgeEvaluateResult> =
-        call_part(doc, svc, METHOD_BODY_EDGE_EVALUATE, &args)
-    else {
-        return Vec::new();
-    };
-    let pts: Vec<[f64; 3]> = res.points.unwrap_or_default().as_chunks::<3>().0.to_vec();
-    (!pts.is_empty()).then_some(vec![pts]).unwrap_or_default()
-}
-
-fn edge_eval_args(body_index: i64, edge_key: &str, inputs: Vec<f64>) -> BodyEdgeEvaluateArgs {
-    BodyEdgeEvaluateArgs {
-        body_index,
-        body_key: String::new(),
-        edge_key: edge_key.to_owned(),
-        mode: String::new(),
-        inputs: Some(inputs),
-    }
-}
-
-fn query_edge_range(
-    doc: &mut PartDocument,
-    svc: &mut PartEvaluationService,
-    body_index: i64,
-    edge_key: &str,
-) -> Option<[f64; 2]> {
-    let args = BodyEdgeGeometryArgs {
-        body_index,
-        body_key: String::new(),
-        edge_key: edge_key.to_owned(),
-        as_nurbs: false,
-    };
-    let val: serde_json::Value = call_part(doc, svc, METHOD_BODY_EDGE_GEOMETRY, &args)?;
-    let arr = val.get("paramRange")?.as_array()?;
-    Some([arr.first()?.as_f64()?, arr.get(1)?.as_f64()?])
-}
-
-fn query_face_strokes(
-    doc: &mut PartDocument,
-    svc: &mut PartEvaluationService,
-    body_index: i64,
-    face_key: &str,
-) -> Vec<Vec<[f64; 3]>> {
-    let args = FaceFacetsArgs {
-        body_index,
-        face_key: face_key.to_owned(),
-        tolerance: BREP_PROJ_TOL_CM,
-    };
-    call_part::<_, StrokeSetResult>(doc, svc, METHOD_FACE_CALCULATE_STROKES, &args)
-        .map(unpack_strokes)
-        .unwrap_or_default()
+    let shape = svc.evaluate(doc).ok();
+    shape.map_or_else(Vec::new, |shape| polylines_of_key(&shape, &item.key))
 }
 
 fn query_body_strokes(
@@ -282,11 +256,9 @@ fn part_outline(
     let args: ProjectSilhouetteArgs =
         decode_wire_arguments(METHOD_SKETCH_PROJECT_SILHOUETTE, request)
             .map_err(|cause| cause.to_string())?;
-    let mut part = clone_part(ws, doc_id)
+    let part = clone_part(ws, doc_id)
         .ok_or_else(|| format!("document {doc_id:?}: expected an open part"))?;
-    let evaluated = ws.part_service_mut(doc_id).evaluate(&mut part);
-    evaluated
-        .and_then(|solid| solid.silhouette_curves(&part, &args))
+    PartFeatureSlice::silhouette_outline(&part, ws.part_service_mut(doc_id), &args)
         .map_err(|cause| cause.to_string())
 }
 

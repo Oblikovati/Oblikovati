@@ -13,8 +13,9 @@ fn activated(command: StandardCommand, state: &GuiCommandState) -> Vec<GuiShellA
             selection.toggle(other);
         }
     }
+    let catalog = CommandCatalog::with_canonical_defaults();
     let mut actions = Vec::new();
-    toolbar.activate_tip(0, state, &mut actions);
+    toolbar.activate_tip(0, &catalog, state, &mut actions);
     actions
 }
 

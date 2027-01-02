@@ -19,6 +19,7 @@ pub(crate) fn draw(
     let (tab_action, ink_changed) = crate::widget_abi::dock_tab_action(ui);
     owners.workspace.pending_layout |= ink_changed;
     record_tabs(ui);
+    record_dock_chrome_metrics(ui);
     let launcher_action = workspace_area
         .filter(|_| browser_available)
         .and_then(|area| owners.workspace.empty_browser_menu(ui, area));
@@ -30,9 +31,17 @@ pub(crate) fn draw(
     request
 }
 
+const DOCK_TAB_TITLES: [&std::ffi::CStr; 5] = [
+    c"Model",
+    c"Log",
+    c"Favorites",
+    c"Material Browser",
+    c"Appearance Browser",
+];
+
 /// Tell the tabs of the panels, which ImGui draws itself. A floating panel has its title bar.
 fn record_tabs(ui: &imgui::Ui) {
-    for title in [c"Model", c"Log", c"Favorites"] {
+    for title in DOCK_TAB_TITLES {
         let Some(bounds) = crate::widget_abi::panel_tab(ui, title) else {
             continue;
         };
@@ -41,6 +50,25 @@ fn record_tabs(ui: &imgui::Ui) {
         let front = Some(crate::widget_abi::dock_tab_is_selected(ui, title));
         crate::accessibility::record_widget_with_checked(role, name, bounds, true, false, front);
     }
+}
+
+fn dock_chrome_metrics_value(scrollbar_size: f32, scrollbar_rounding: f32) -> String {
+    format!(
+        "scrollbar={}px rounding={}px",
+        scrollbar_size.round() as i32,
+        scrollbar_rounding.round() as i32,
+    )
+}
+
+fn record_dock_chrome_metrics(ui: &imgui::Ui) {
+    let style = ui.clone_style();
+    let value = dock_chrome_metrics_value(style.scrollbar_size, style.scrollbar_rounding);
+    crate::declarative::accessible_values::record_annotation(
+        "Dock Chrome Metrics",
+        &value,
+        [0., 0., 1., 1.],
+        None,
+    );
 }
 
 /// The bit that the native side adds for the panel menu and its rows.
@@ -98,49 +126,35 @@ fn asset_window(action: DockTabAction) -> Option<crate::GuiShellAction> {
 impl super::GuiFrameEngine {
     pub(super) fn finalize_frame_activity(
         &mut self,
-        request: &crate::GuiFrameRequest,
-        flags: [bool; 3],
+        req: &crate::GuiFrameRequest,
+        [popup, dock_changed, extra]: [bool; 3],
         over: (bool, bool, bool),
     ) -> Result<(crate::GuiInputCapture, crate::GuiFrameActivity), String> {
-        let [popup_open, dock_lifecycle_changed, extra_layout] = flags;
         let mut activity = super::frame_activity()?;
-        let mut capture = super::input_capture(self.context.io());
-        capture.text |= self.workspace.search_wants_text();
-        let kb = [popup_open, activity.pending_navigation];
-        self.update_keyboard_capture(&mut capture, request, kb);
-        let pop = (popup_open, self.dock_editor_consumed_escape());
-        super::draw_controls::feature_actions::finish_frame_capture(
-            &mut capture,
-            &self.ribbon,
-            &request.events,
-            pop,
-            over,
-        );
-        activity.pending_layout |=
-            dock_lifecycle_changed || extra_layout || self.plane_selection.active;
-        Ok((capture, activity))
+        let mut cap = super::input_capture(self.context.io());
+        cap.text |= self.workspace.search_wants_text();
+        self.update_keyboard_capture(&mut cap, req, [popup, activity.pending_navigation]);
+        let pop = (popup, self.dock_editor_consumed_escape());
+        use super::draw_controls::feature_actions::finish_frame_capture;
+        finish_frame_capture(&mut cap, &self.ribbon, &req.events, pop, over);
+        activity.pending_layout |= dock_changed || extra || self.panels.plane_selection.active;
+        Ok((cap, activity))
     }
 }
 
-pub(super) fn apply(
-    action: Option<DockTabAction>,
-    browser_available: bool,
-    owners: DockTabOwners<'_>,
-) {
+pub(super) fn apply(action: Option<DockTabAction>, browser_ok: bool, owners: DockTabOwners<'_>) {
     let Some(action) = action else { return };
     owners.workspace.pending_layout = true;
     match action {
         DockTabAction::ModelBrowser => owners.workspace.panels.open_panel(DockPanel::Model),
         DockTabAction::LogPanel => owners.workspace.panels.open_panel(DockPanel::Log),
         DockTabAction::Favorites => owners.workspace.panels.open_panel(DockPanel::Favorites),
-        // `asset_window` asks the host for these two.
-        DockTabAction::MaterialBrowser | DockTabAction::AppearanceBrowser => {}
         DockTabAction::Parameters => owners.parameters.set_open(true),
         DockTabAction::SelectionFilter => owners.selection.open(),
         DockTabAction::HistoryBrowser => owners.history.open(),
-        DockTabAction::Search if browser_available => owners.workspace.request_browser_search(),
-        DockTabAction::ModelMenu if browser_available => owners.workspace.request_browser_menu(),
-        DockTabAction::Search | DockTabAction::ModelMenu => {}
+        DockTabAction::Search if browser_ok => owners.workspace.request_browser_search(),
+        DockTabAction::ModelMenu if browser_ok => owners.workspace.request_browser_menu(),
+        _ => {}
     }
 }
 
@@ -178,11 +192,21 @@ mod tests {
             DockTabOwners {
                 workspace: &mut engine.workspace,
                 parameters: &mut engine.parameter_editor,
-                selection: &mut engine.selection_filter,
-                history: &mut engine.history_browser,
+                selection: &mut engine.panels.selection_filter,
+                history: &mut engine.panels.history_browser,
             },
         );
         assert!(engine.workspace.panels.favorites_visible());
         assert!(engine.workspace.pending_layout);
+    }
+
+    #[test]
+    fn dock_chrome_metrics_and_asset_tab_titles_are_exposed() {
+        assert_eq!(
+            dock_chrome_metrics_value(10.0, 9.0),
+            "scrollbar=10px rounding=9px"
+        );
+        assert!(DOCK_TAB_TITLES.contains(&c"Material Browser"));
+        assert!(DOCK_TAB_TITLES.contains(&c"Appearance Browser"));
     }
 }

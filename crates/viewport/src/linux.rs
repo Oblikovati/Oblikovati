@@ -62,6 +62,7 @@ macro_rules! window_method {
 
 impl NativeWindow {
     window_method!(backing_scale() -> f32);
+    window_method!(display_name() -> Option<String>);
     window_method!(is_mapped() -> bool);
     window_method!(mapped(mapped: bool) -> Result<(), String>);
     window_method!(poll(limit: usize) -> Result<Vec<ViewportEvent>, String>);

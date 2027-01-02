@@ -29,24 +29,13 @@ impl DocumentAttributes {
     /// Find matching attributes in target and attribute insertion order.
     /// Example: `attributes.find("AddIn", "")` selects all attributes in that namespace.
     pub fn find(&self, set: &str, name: &str) -> Vec<AttributeMatch<'_>> {
-        let owners = self.anchors.iter().filter_map(|anchor| {
-            anchor
-                .sets
-                .iter()
-                .find(|candidate| candidate.name == set)
-                .map(|set| (&anchor.target, set))
-        });
-        owners
-            .flat_map(|(target, set)| {
-                set.attributes
-                    .iter()
-                    .filter(move |attribute| name.is_empty() || attribute.name == name)
-                    .map(move |attribute| AttributeMatch {
-                        target,
-                        set,
-                        attribute,
-                    })
+        self.anchors
+            .iter()
+            .filter_map(|anchor| {
+                let matched = anchor.sets.iter().find(|candidate| candidate.name == set)?;
+                Some((&anchor.target, matched))
             })
+            .flat_map(|(target, set)| matching_attributes(target, set, name))
             .collect()
     }
 
@@ -67,4 +56,19 @@ impl DocumentAttributes {
             .flat_map(|set| &set.attributes)
             .map(|attribute| &attribute.value)
     }
+}
+
+fn matching_attributes<'a, 'b>(
+    target: &'a AttributeTarget,
+    set: &'a ObjectAttributeSet,
+    name: &'b str,
+) -> impl Iterator<Item = AttributeMatch<'a>> + use<'a, 'b> {
+    set.attributes
+        .iter()
+        .filter(move |attribute| name.is_empty() || attribute.name == name)
+        .map(move |attribute| AttributeMatch {
+            target,
+            set,
+            attribute,
+        })
 }

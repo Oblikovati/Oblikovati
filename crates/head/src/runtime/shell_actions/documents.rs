@@ -23,19 +23,36 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         match action {
             GuiShellAction::NewPart => self.create_from_template(&metric_part()),
             GuiShellAction::CreateDocument(template) => self.create_from_template(template),
-            GuiShellAction::CreateProjectTemplate(template) => {
-                self.create_from_project_template(template)
-            }
-            GuiShellAction::ReadProjectTemplates => {
-                self.read_template_catalog();
-                Ok(())
-            }
             GuiShellAction::Undo => self.start_command("Edit.Undo"),
             GuiShellAction::Redo => self.start_command("Edit.Redo"),
             GuiShellAction::OpenDeferredDrawing(path) => self.open_deferred_drawing(path),
             GuiShellAction::NewDocumentWindow => self.open_document_window(),
             GuiShellAction::ActivateWindow(id) => self.activate_document_window(*id),
             GuiShellAction::CloseDocumentWindow(id) => self.close_document_window(*id),
+            _ => self.run_template_action(action),
+        }
+    }
+
+    fn run_template_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        match action {
+            GuiShellAction::CreateProjectTemplate(template) => {
+                self.create_from_project_template(template)
+            }
+            GuiShellAction::ChooseLayoutComponent(template) => {
+                self.ask_layout_component(template);
+                Ok(())
+            }
+            GuiShellAction::LayoutComponent(answer) => self.answer_layout_component(*answer),
+            GuiShellAction::ReadProjectTemplates => {
+                self.read_template_catalog();
+                Ok(())
+            }
+            _ => self.run_workspace_file_action(action),
+        }
+    }
+
+    fn run_workspace_file_action(&mut self, action: &GuiShellAction) -> Result<(), String> {
+        match action {
             GuiShellAction::DrawingSheet(action) => self.run_sheet_action(action),
             GuiShellAction::Recent(action) => self.change_recent_files(action),
             GuiShellAction::InspectFile(path) => {
@@ -91,23 +108,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn create_from_template(&mut self, template: &GuiDocumentTemplate) -> Result<(), String> {
         let (type_, prefix) = new_document_names(template.kind);
-        let sheet_metal = template.kind == GuiTemplateKind::SheetMetal;
-        let args = CreateDocumentArgs {
-            type_: type_.into(),
-            name: self.unused_name(prefix),
-            sub_type: if sheet_metal {
-                SUB_TYPE_SHEET_METAL_PART.0.to_string()
-            } else {
-                String::new()
-            },
-        };
+        let args = self.create_document_args(type_, prefix, template.kind);
         self.run_request(&WireRequest::new(METHOD_DOCUMENTS_CREATE, &args)?)?;
+        self.note_used_name(prefix, &args.name);
         if template.units == GuiTemplateUnits::Inch {
-            let units = SetDocumentUnitsArgs {
-                length_unit: Some(Box::new("in".into())),
-                ..Default::default()
-            };
-            self.run_request(&WireRequest::new(METHOD_DOCUMENTS_SET_UNITS, &units)?)?;
+            self.set_document_inch_units()?;
         }
         self.status_message = format!("Created {}", args.name);
         if type_ == "part" {
@@ -116,10 +121,46 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
-    /// `Part1`, or the next number that no open document uses.
+    fn create_document_args(
+        &self,
+        type_: &str,
+        prefix: &str,
+        kind: GuiTemplateKind,
+    ) -> CreateDocumentArgs {
+        let sub_type = if kind == GuiTemplateKind::SheetMetal {
+            SUB_TYPE_SHEET_METAL_PART.0.to_string()
+        } else {
+            String::new()
+        };
+        CreateDocumentArgs {
+            type_: type_.into(),
+            name: self.unused_name(prefix),
+            sub_type,
+        }
+    }
+
+    fn set_document_inch_units(&mut self) -> Result<(), String> {
+        let units = SetDocumentUnitsArgs {
+            length_unit: Some(Box::new("in".into())),
+            ..Default::default()
+        };
+        self.run_request(&WireRequest::new(METHOD_DOCUMENTS_SET_UNITS, &units)?)
+    }
+
+    /// A name stays used after its document closes, thus two parts of one session never have the
+    /// same name (new-sketch-09).
+    pub(in crate::runtime) fn note_used_name(&mut self, prefix: &'static str, name: &str) {
+        let number = name.strip_prefix(prefix).and_then(|it| it.parse().ok());
+        if let Some(number) = number {
+            self.frame.used_name_numbers.insert(prefix, number);
+        }
+    }
+
+    /// `Part1`, or the next number that no document of this session uses.
     pub(in crate::runtime) fn unused_name(&self, prefix: &str) -> String {
         let open = self.workspace.documents();
-        (1_u32..)
+        let used = self.frame.used_name_numbers.get(prefix).copied();
+        (used.unwrap_or_default() + 1..)
             .map(|number| format!("{prefix}{number}"))
             .find(|name| open.values().all(|doc| doc.display_name() != name))
             .unwrap_or_else(|| prefix.to_owned())

@@ -19,6 +19,13 @@ impl Viewport {
         if self.layout_framing == Some(framing) {
             return Ok(false);
         }
+        self.apply_layout_framing(framing)
+    }
+
+    fn apply_layout_framing(
+        &mut self,
+        framing: crate::fit_region::FitFraming,
+    ) -> Result<bool, String> {
         let next = next_generation(self.camera)?;
         let changed = self.live()?.set_layout_projection(framing);
         self.layout_framing = Some(framing);

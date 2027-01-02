@@ -140,24 +140,30 @@ fn included_surfaces(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<Vec<FeatureId>, DomainError> {
-    let Some(keys) = v.get("includedSurfaceKeys").filter(|raw| !raw.is_null()) else {
+    let Some(raw) = v.get("includedSurfaceKeys").filter(|raw| !raw.is_null()) else {
         return Ok(Vec::new());
     };
-    let expected = "surface body keys";
-    let keys: Vec<String> = serde_json::from_value(keys.clone())
-        .map_err(|_| wire_err(format!("includedSurfaceKeys {keys}"), expected))?;
+    let keys: Vec<String> = serde_json::from_value(raw.clone())
+        .map_err(|_| wire_err(format!("includedSurfaceKeys {raw}"), "surface body keys"))?;
     let part = eval.evaluate(doc)?;
+    keys.iter()
+        .map(|key| find_surface_feature_by_key(&part, key))
+        .collect()
+}
+
+fn find_surface_feature_by_key(
+    part: &crate::eval::EvaluatedPart,
+    key: &str,
+) -> Result<FeatureId, DomainError> {
+    let bytes = decode_wire_ref(key, "includedSurfaceKeys")?;
     let (scope, guid) = (part.scope(), part.document_guid());
-    let maker = |key: &String| {
-        let bytes = decode_wire_ref(key, "includedSurfaceKeys")?;
-        let mut slots = part.evaluation().ordered_body_slots();
-        let slot = slots.find(|(_, body)| {
-            body.is_surface() && body.body_reference_key(scope, guid).ok() == Some(bytes.as_slice())
-        });
-        let found = slot.map(|((feature, _), _)| feature);
-        found.ok_or_else(|| wire_err(format!("includedSurfaceKeys {key:?}"), expected))
-    };
-    keys.iter().map(maker).collect()
+    part.evaluation()
+        .ordered_body_slots()
+        .find(|(_, b)| {
+            b.is_surface() && b.body_reference_key(scope, guid).ok() == Some(bytes.as_slice())
+        })
+        .map(|((feature, _), _)| feature)
+        .ok_or_else(|| wire_err(format!("includedSurfaceKeys {key:?}"), "surface body keys"))
 }
 
 pub(super) fn build_solid_mirror_from_wire(
@@ -359,14 +365,8 @@ pub(super) fn resolve_feature_selector(
     if trimmed.starts_with("body/") {
         return resolve_body_slot_feature(doc, eval, trimmed);
     }
-    let numeric = trimmed
-        .strip_prefix("feature:")
-        .or_else(|| trimmed.strip_prefix("body:"))
-        .unwrap_or(trimmed);
-    if let Ok(id) = numeric.parse::<u64>()
-        && doc.features().get(FeatureId(id)).is_ok()
-    {
-        return Ok(FeatureId(id));
+    if let Some(id) = parse_feature_id_selector(doc, trimmed) {
+        return Ok(id);
     }
     doc.features()
         .features()
@@ -376,25 +376,30 @@ pub(super) fn resolve_feature_selector(
         .ok_or_else(|| wire_err("sources", format!("got {raw:?}; expected feature selector")))
 }
 
+fn parse_feature_id_selector(doc: &PartDocument, trimmed: &str) -> Option<FeatureId> {
+    let numeric = trimmed
+        .strip_prefix("feature:")
+        .or_else(|| trimmed.strip_prefix("body:"))
+        .unwrap_or(trimmed);
+    let id = numeric.parse::<u64>().ok().map(FeatureId)?;
+    doc.features().get(id).ok().map(|_| id)
+}
+
 fn resolve_body_slot_feature(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     raw: &str,
 ) -> Result<FeatureId, DomainError> {
-    let expected = "body/<index>";
-    let rest = raw
+    let err = |exp| wire_err("sources", format!("got {raw:?}; expected {exp}"));
+    let idx: usize = raw
         .trim()
         .strip_prefix("body/")
-        .ok_or_else(|| wire_err("sources", format!("got {raw:?}; expected {expected}")))?;
-    let idx = rest
-        .parse::<usize>()
-        .map_err(|_| wire_err("sources", format!("got {raw:?}; expected {expected}")))?;
-    let ev = eval.evaluate(doc)?;
-    let slot = ev.evaluation().ordered_body_slots().nth(idx);
-    slot.map(|((id, _), _)| id).ok_or_else(|| {
-        wire_err(
-            "sources",
-            format!("got {raw:?}; expected existing body slot"),
-        )
-    })
+        .and_then(|s| s.parse().ok())
+        .ok_or_else(|| err("body/<index>"))?;
+    eval.evaluate(doc)?
+        .evaluation()
+        .ordered_body_slots()
+        .nth(idx)
+        .map(|((id, _), _)| id)
+        .ok_or_else(|| err("existing body slot"))
 }

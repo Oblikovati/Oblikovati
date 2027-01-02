@@ -107,6 +107,82 @@ pub struct ResolvedCopyObject {
     pub delete_original: bool,
 }
 
+fn check_doc_match(
+    doc: oblikovati_foundation::DocumentGuid,
+    expected: Option<oblikovati_foundation::DocumentGuid>,
+    label: &str,
+) -> Result<(), String> {
+    if let Some(exp) = expected
+        && doc != exp
+    {
+        return Err(format!(
+            "copy object {label} document {doc:?}: expected {exp:?}"
+        ));
+    }
+    Ok(())
+}
+
+type CopySources<'a> = (
+    Option<oblikovati_foundation::DocumentGuid>,
+    Vec<FeatureId>,
+    BTreeSet<&'a [u8]>,
+);
+
+fn validate_copy_sources(bodies: &[Vec<u8>]) -> Result<CopySources<'_>, String> {
+    let mut seen = BTreeSet::new();
+    let mut ids = Vec::with_capacity(bodies.len());
+    let mut document = None;
+    for body in bodies {
+        let (doc, producer) = reference_identity(body, 4, "copy object source body")?;
+        check_doc_match(doc, document, "source body")?;
+        document.get_or_insert(doc);
+        if !seen.insert(body.as_slice()) {
+            return Err(format!(
+                "copy object source body {body:?}: expected distinct selected bodies"
+            ));
+        }
+        ids.push(producer);
+    }
+    Ok((document, ids, seen))
+}
+
+fn validate_join_target(
+    target: &[u8],
+    document: Option<oblikovati_foundation::DocumentGuid>,
+    seen: &BTreeSet<&[u8]>,
+) -> Result<FeatureId, String> {
+    let (doc, producer) = reference_identity(target, 4, "copy object existing target")?;
+    check_doc_match(doc, document, "existing target")?;
+    if seen.contains(target) {
+        let msg = format!(
+            "copy object existing target {target:?}: expected a target body distinct from source bodies"
+        );
+        return Err(msg);
+    }
+    Ok(producer)
+}
+
+fn validate_existing_target(
+    method: CopyObjectMethod,
+    target: Option<&Vec<u8>>,
+    document: Option<oblikovati_foundation::DocumentGuid>,
+    seen: &BTreeSet<&[u8]>,
+) -> Result<Option<FeatureId>, String> {
+    match (method, target) {
+        (CopyObjectMethod::CreateObject, None) => Ok(None),
+        (CopyObjectMethod::CreateObject, Some(_)) => {
+            Err("copy object existing_target: expected None when method is CreateObject".into())
+        }
+        (CopyObjectMethod::JoinExisting, None) => Err(
+            "copy object existing_target None: expected an existing target body for JoinExisting"
+                .into(),
+        ),
+        (CopyObjectMethod::JoinExisting, Some(t)) => {
+            validate_join_target(t, document, seen).map(Some)
+        }
+    }
+}
+
 impl CopyObjectDefinition {
     /// Validate and construct a Copy Object definition from its serialized recipe.
     /// Example: `CopyObjectDefinition::from_recipe(recipe)?`.
@@ -120,58 +196,9 @@ impl CopyObjectDefinition {
         if recipe.source_bodies.is_empty() {
             return Err("copy object source_bodies []: expected at least one selected body".into());
         }
-        let mut seen = BTreeSet::new();
-        let mut source_body_ids = Vec::with_capacity(recipe.source_bodies.len());
-        let mut document = None;
-        for body in &recipe.source_bodies {
-            let (doc, producer) = reference_identity(body, 4, "copy object source body")?;
-            if let Some(expected_doc) = document {
-                if doc != expected_doc {
-                    return Err(format!(
-                        "copy object source body document {doc:?}: expected {expected_doc:?}"
-                    ));
-                }
-            } else {
-                document = Some(doc);
-            }
-            if !seen.insert(body.as_slice()) {
-                return Err(format!(
-                    "copy object source body {body:?}: expected distinct selected bodies"
-                ));
-            }
-            source_body_ids.push(producer);
-        }
-        let existing_target_source = match (recipe.method, recipe.existing_target.as_ref()) {
-            (CopyObjectMethod::CreateObject, None) => None,
-            (CopyObjectMethod::CreateObject, Some(_)) => {
-                return Err(
-                    "copy object existing_target: expected None when method is CreateObject".into(),
-                );
-            }
-            (CopyObjectMethod::JoinExisting, None) => {
-                return Err(
-                    "copy object existing_target None: expected an existing target body for JoinExisting"
-                        .into(),
-                );
-            }
-            (CopyObjectMethod::JoinExisting, Some(target)) => {
-                let (target_doc, target_producer) =
-                    reference_identity(target, 4, "copy object existing target")?;
-                if let Some(expected_doc) = document
-                    && target_doc != expected_doc
-                {
-                    return Err(format!(
-                        "copy object existing target document {target_doc:?}: expected {expected_doc:?}"
-                    ));
-                }
-                if seen.contains(target.as_slice()) {
-                    return Err(format!(
-                        "copy object existing target {target:?}: expected a target body distinct from source bodies"
-                    ));
-                }
-                Some(target_producer)
-            }
-        };
+        let (doc, source_body_ids, seen) = validate_copy_sources(&recipe.source_bodies)?;
+        let target = recipe.existing_target.as_ref();
+        let existing_target_source = validate_existing_target(recipe.method, target, doc, &seen)?;
         Ok(Self {
             recipe,
             source_body_ids,

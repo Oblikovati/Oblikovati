@@ -8,22 +8,26 @@
 use super::{
     decode_wire_arguments, encode_wire_reply,
     sketch::{active_part, active_part_id, sketch_err},
-    sketch_drag_policy::{DragEvalContext, PlannedMoveRelaxation, certify_move_with_policies},
+    sketch_drag_plan::{PlannedMove, PlannedMoveRelaxation},
+    sketch_drag_policy::{DragEvalContext, MoveRelaxation, certify_move_with_policies},
     sketch_entity_input::resolve_sketch_id,
     sketch_transform::apply_exact_transform,
 };
-use crate::workspace_state::{CertifiedMoveScope, PendingSketchMovePlan, WorkspaceState};
+use crate::{
+    workspace_sketch_image_change::{ImageChange, change_images, split_moved_images},
+    workspace_state::{CertifiedMoveScope, PendingSketchMovePlan, WorkspaceState},
+};
 use oblikovati_api::{
     Error,
     types::{
         SKETCH_MOVE_DIMENSION_ALWAYS, SKETCH_MOVE_DIMENSION_IF_NO_EQUATION,
         SKETCH_MOVE_DIMENSION_NEVER, SKETCH_MOVE_DIMENSION_PROMPT, SKETCH_MOVE_GEOMETRIC_ALWAYS,
         SKETCH_MOVE_GEOMETRIC_NEVER, SKETCH_MOVE_GEOMETRIC_PROMPT, SketchMoveDimensionPolicy,
-        SketchMoveGeometricPolicy,
+        SketchMoveGeometricPolicy, SketchSettings,
     },
     wire::*,
 };
-use oblikovati_foundation::{Document, DocumentId, DomainError};
+use oblikovati_foundation::{DocumentId, DomainError};
 use oblikovati_parameters::ParameterCollection;
 use oblikovati_part::PartDocument;
 use oblikovati_sketch::{DocumentSketchId, PlacedSketch, Sketch2D, SketchEntityId, SketchPoint2D};
@@ -67,7 +71,7 @@ pub(super) fn sketch_transform(ws: &mut WorkspaceState, request: &[u8]) -> Resul
 pub(super) fn plan_sketch_move(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: PlanSketchMoveArgs = decode_wire_arguments(METHOD_SKETCH_PLAN_MOVE, request)?;
     validate_move_policies(&args.dimension_policy, &args.geometric_policy)?;
-    let plan = certify_move_plan(ws, &args)?;
+    let plan = certify_move_plan(ws, &args, &MoveRelaxation::of_request(&args))?;
     let dimensions = plan.dimension_changes.clone();
     let geometric = plan.geometric_changes.clone();
     let token = store_move_plan(ws, plan);
@@ -94,7 +98,7 @@ fn validate_pending_commit(
     ws: &WorkspaceState,
     args: &CommitSketchMoveArgs,
 ) -> Result<DocumentId, Error> {
-    let plan = ws.session_scalars.pending_sketch_moves.get(&args.token).ok_or_else(|| {
+    let plan = ws.session_scalars.sketch.pending_sketch_moves.get(&args.token).ok_or_else(|| {
         Error(format!(
             "sketch.commitMove token {:?}: expected an active unused token from sketch.planMove",
             args.token
@@ -132,10 +136,12 @@ fn apply_committed_move_plan(
     if !plan.changed && plan.parameter_updates.is_empty() {
         return Ok(());
     }
-    ws.edit_part(id, "Commit Certified Sketch Move", |part| {
+    ws.edit_part(id, "Move Sketch Geometry", |part| {
         for (name, expression) in &plan.parameter_updates {
             part.set_parameter_expression(name, expression)?;
         }
+        let (images, by) = plan.moved_images;
+        change_images(part, plan.sketch, &images, (ImageChange::Move(by), false))?;
         part.replace_sketch_geometry(plan.sketch, plan.certified)
     })
     .map_err(|e| Error(e.to_string()))?;
@@ -145,36 +151,56 @@ fn apply_committed_move_plan(
 fn certify_move_plan(
     ws: &WorkspaceState,
     args: &PlanSketchMoveArgs,
+    rules: &MoveRelaxation,
 ) -> Result<PendingSketchMovePlan, Error> {
     let (doc, sketch, placed) = resolve_move_sketch(ws, args.sketch_index)?;
-    let geom = placed.geometry();
-    let targets = build_drag_targets(
-        geom,
-        METHOD_SKETCH_PLAN_MOVE,
-        args.entities.as_deref(),
-        args.vector.as_deref(),
-    )?;
-    let anchors = collect_projected_anchors(placed);
-    let relaxed = evaluate_move_policies(doc, geom, &anchors, &targets, args)?;
-    let meta = PlanMeta::from_doc(doc, sketch, !relaxed.cert.0.same_recipe(geom));
-    Ok(build_pending_plan(meta, relaxed))
+    let (images, entities) = split_moved_images(placed, args.entities.as_deref());
+    let vector = args.vector.as_deref();
+    let relaxed = match entities.is_empty() && !images.is_empty() {
+        true => PlannedMoveRelaxation::of_same_geometry(placed.geometry()),
+        false => certify_move_of(doc, placed, (&entities, vector), rules)?,
+    };
+    let by = decode_vector_cm(METHOD_SKETCH_PLAN_MOVE, vector)?;
+    let moves_image = !images.is_empty() && by != [0.0; 2];
+    let changed = moves_image || !relaxed.cert.0.same_recipe(placed.geometry());
+    let planned = PlannedMove::of(doc, sketch, (images, by), changed);
+    Ok(relaxed.into_pending_plan(planned))
 }
 
-fn evaluate_move_policies(
+fn certify_move_of(
     doc: &PartDocument,
-    geom: &Sketch2D,
-    anchors: &[SketchPoint2D],
-    targets: &[SketchPoint2D],
-    args: &PlanSketchMoveArgs,
+    placed: &PlacedSketch,
+    (entities, vector): (&[u64], Option<&[f64]>),
+    rules: &MoveRelaxation,
 ) -> Result<PlannedMoveRelaxation, Error> {
+    let method = METHOD_SKETCH_PLAN_MOVE;
     let ctx = DragEvalContext {
         doc,
-        geom,
-        anchors,
-        targets,
-        method: METHOD_SKETCH_PLAN_MOVE,
+        geom: placed.geometry(),
+        anchors: &collect_projected_anchors(placed),
+        targets: &build_drag_targets(placed.geometry(), method, Some(entities), vector)?,
+        method,
+        reach: rules.reach,
     };
-    certify_move_with_policies(&ctx, &args.dimension_policy, &args.geometric_policy)
+    certify_move_with_policies(&ctx, rules)
+}
+
+/// Plan a drag with the pointer. Relax Mode of the document tells what it can change (#4430).
+pub(crate) fn plan_pointer_drag(
+    ws: &WorkspaceState,
+    args: &PlanSketchMoveArgs,
+    (settings, reach): (&SketchSettings, f64),
+) -> Result<PendingSketchMovePlan, Error> {
+    certify_move_plan(ws, args, &MoveRelaxation::of_settings(settings, reach))
+}
+
+/// Put a planned drag into the document as one step of Undo.
+pub(crate) fn commit_pointer_drag(
+    ws: &mut WorkspaceState,
+    plan: PendingSketchMovePlan,
+) -> Result<(), Error> {
+    let id = active_part_id(ws)?;
+    apply_committed_move_plan(ws, id, plan)
 }
 
 fn resolve_move_sketch(
@@ -190,7 +216,7 @@ fn resolve_move_sketch(
     Ok((doc, sketch, placed))
 }
 
-fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoint2D> {
+pub(super) fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoint2D> {
     let geom = placed.geometry();
     let mut ids: Vec<SketchEntityId> = placed
         .point_projections()
@@ -200,6 +226,7 @@ fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoint2D> {
             placed
                 .geometry_projections()
                 .iter()
+                .filter(|proj| proj.ground_constraint.is_none())
                 .flat_map(|proj| proj.points.iter().copied()),
         )
         .collect();
@@ -211,43 +238,6 @@ fn collect_projected_anchors(placed: &PlacedSketch) -> Vec<SketchPoint2D> {
 }
 
 pub(super) type DragCertificateTuple = (Sketch2D, CertifiedMoveScope, f64, f64, f64);
-
-struct PlanMeta {
-    doc_id: DocumentId,
-    doc_generation: u64,
-    sketch: DocumentSketchId,
-    changed: bool,
-}
-
-impl PlanMeta {
-    fn from_doc(doc: &PartDocument, sketch: DocumentSketchId, changed: bool) -> Self {
-        Self {
-            doc_id: doc.base().id(),
-            doc_generation: doc.generation(),
-            sketch,
-            changed,
-        }
-    }
-}
-
-fn build_pending_plan(meta: PlanMeta, r: PlannedMoveRelaxation) -> PendingSketchMovePlan {
-    PendingSketchMovePlan {
-        doc_id: meta.doc_id,
-        doc_generation: meta.doc_generation,
-        sketch: meta.sketch,
-        certified: r.cert.0,
-        changed: meta.changed,
-        scope: r.cert.1,
-        max_constraint_residual: r.cert.2,
-        kkt_residual: r.cert.3,
-        tolerance: r.cert.4,
-        parameter_updates: r.parameter_updates,
-        dimension_changes: r.dimension_changes,
-        geometric_changes: r.geometric_changes,
-        requires_dim_approval: r.requires_dim_approval,
-        requires_geom_approval: r.requires_geom_approval,
-    }
-}
 
 fn validate_move_policies(
     dim: &SketchMoveDimensionPolicy,
@@ -291,16 +281,17 @@ fn validate_geometric_policy(geom: &SketchMoveGeometricPolicy) -> Result<(), Err
 }
 
 fn store_move_plan(ws: &mut WorkspaceState, plan: PendingSketchMovePlan) -> String {
-    ws.session_scalars.next_move_token += 1;
-    let token = format!("move-{}", ws.session_scalars.next_move_token);
+    ws.session_scalars.sketch.next_move_token += 1;
+    let token = format!("move-{}", ws.session_scalars.sketch.next_move_token);
     ws.session_scalars
+        .sketch
         .pending_sketch_moves
         .insert(token.clone(), plan);
     token
 }
 
 fn take_move_plan(ws: &mut WorkspaceState, token: &str) -> Result<PendingSketchMovePlan, Error> {
-    ws.session_scalars.pending_sketch_moves.remove(token).ok_or_else(|| {
+    ws.session_scalars.sketch.pending_sketch_moves.remove(token).ok_or_else(|| {
         Error(format!(
             "sketch.commitMove token {token:?}: expected an active unused token from sketch.planMove"
         ))
@@ -369,7 +360,7 @@ fn parse_move_scope(label: &str, min_eig: Option<f64>) -> CertifiedMoveScope {
     }
 }
 
-fn build_drag_targets(
+pub(super) fn build_drag_targets(
     geom: &Sketch2D,
     method: &str,
     raw_entities: Option<&[u64]>,
@@ -408,21 +399,31 @@ fn collect_entity_points(
 ) -> Result<(), DomainError> {
     if geom.point(id).is_ok() {
         out.push(id);
-        return Ok(());
-    }
-    if let Ok(line) = geom.line(id) {
+    } else if let Ok(line) = geom.line(id) {
         out.extend(line.endpoints);
-        return Ok(());
+    } else if !collect_curved_entity_points(geom, id, out) {
+        return Err(sketch_err(format!("owned sketch entity {id:?}")));
     }
+    Ok(())
+}
+
+fn collect_curved_entity_points(
+    geom: &Sketch2D,
+    id: SketchEntityId,
+    out: &mut Vec<SketchEntityId>,
+) -> bool {
     if let Some(circle) = geom.circles().iter().find(|c| c.id == id) {
         out.push(circle.center);
-        return Ok(());
-    }
-    if let Some(arc) = geom.arcs().iter().find(|a| a.id == id) {
+    } else if let Some(arc) = geom.arcs().iter().find(|a| a.id == id) {
         out.extend([arc.center, arc.start, arc.end]);
-        return Ok(());
+    } else if let Some(ellipse) = geom.ellipses().iter().find(|e| e.id() == id) {
+        out.push(ellipse.center());
+    } else if let Some(spline) = geom.splines().iter().find(|s| s.id() == id) {
+        out.extend(spline.points().iter().copied());
+    } else {
+        return false;
     }
-    Err(sketch_err(format!("owned sketch entity {id:?}")))
+    true
 }
 
 fn shifted_target(

@@ -7,6 +7,14 @@ use oblikovati_viewport::{
 };
 
 const DEFAULT_WINDOW_EXTENT: [u32; 2] = [1440, 900];
+const VALIDATION_SWITCH: &str = "OBLIKOVATI_VULKAN_VALIDATION";
+
+/// The Vulkan validation layer used 25 of the 28 ms of processor time of each new picture, and the
+/// window does not read its messages. Thus only the value `1` starts it, also in a debug build
+/// (#4430). The tests of the viewport crate start it and check that it has no message.
+fn asks_for_validation(switch: Option<&std::ffi::OsStr>) -> bool {
+    switch.is_some_and(|value| value == "1")
+}
 
 #[cfg(target_os = "linux")]
 pub(super) type PlatformAccessibility = crate::accessibility::unix::UnixFrameAccessibility;
@@ -29,9 +37,7 @@ pub(super) type NativeViewportParts = (
 #[cfg(target_os = "linux")]
 pub(super) fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
-        validation: cfg!(debug_assertions)
-            && std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
-                != Some(std::ffi::OsStr::new("0")),
+        validation: asks_for_validation(std::env::var_os(VALIDATION_SWITCH).as_deref()),
         ..ViewportOptions::default()
     };
     let runtime = ViewportRuntime::new(options)?;
@@ -47,8 +53,7 @@ pub(super) fn open_native_viewport() -> Result<NativeViewportParts, String> {
 #[cfg(any(target_os = "windows", target_os = "macos"))]
 pub(super) fn open_native_viewport() -> Result<NativeViewportParts, String> {
     let options = ViewportOptions {
-        validation: std::env::var_os("OBLIKOVATI_VULKAN_VALIDATION").as_deref()
-            == Some(std::ffi::OsStr::new("1")),
+        validation: asks_for_validation(std::env::var_os(VALIDATION_SWITCH).as_deref()),
         ..ViewportOptions::default()
     };
     let runtime = ViewportRuntime::new(options)?;
@@ -121,15 +126,16 @@ pub(super) fn update_accessibility(
     semantics: FrameSemantics,
     focused: bool,
 ) -> Result<(), String> {
-    let bounds = view.window_screen_bounds()?;
-    let rect = accesskit::Rect::new(
-        f64::from(bounds[0]),
-        f64::from(bounds[1]),
-        f64::from(bounds[0] + bounds[2]),
-        f64::from(bounds[1] + bounds[3]),
-    );
-    accessibility.update(semantics, rect, focused);
+    let bounds = screen_rect(view.window_screen_bounds()?);
+    accessibility.update(semantics, bounds, focused);
     Ok(())
+}
+
+/// The view gives the four edges, not a place and a size.
+#[cfg(target_os = "linux")]
+fn screen_rect(edges: [i32; 4]) -> accesskit::Rect {
+    let [left, top, right, bottom] = edges.map(f64::from);
+    accesskit::Rect::new(left, top, right, bottom)
 }
 
 #[cfg(target_os = "linux")]
@@ -160,3 +166,6 @@ pub(super) fn update_accessibility(
     }
     Ok(())
 }
+
+#[cfg(test)]
+mod tests;

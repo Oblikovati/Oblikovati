@@ -6,7 +6,7 @@ use crate::runtime::DesktopRuntime;
 use oblikovati_gui::{GuiCommandState, GuiMeasureChoice, GuiMeasurePanel};
 use oblikovati_workspace::DocumentFiles;
 
-const COMMAND: &str = "Inspect.Measure";
+pub(super) const COMMAND: &str = "Inspect.Measure";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// Start Measure in the open 2D sketch, or on the model without such a sketch. False for each
@@ -23,6 +23,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         let started = self.workspace.start_sketch_measure();
         started.map_err(|cause| cause.to_string())?;
+        // Measure has no tool panel; a menu that was open would come back after it.
+        self.frame.viewport_menu.close();
         self.status_message = "Measure: select a point or a curve".into();
         self.refresh_measure_report();
         Ok(true)
@@ -34,13 +36,17 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return false;
         }
         match self.sketch_position(position) {
-            Ok((point, radius)) => {
-                self.workspace.pick_for_sketch_measure(point, radius);
-                self.refresh_measure_report();
-            }
+            Ok((point, radius)) => self.measure_sketch_place(point, radius),
             Err(reason) => self.status_message = reason,
         }
         true
+    }
+
+    fn measure_sketch_place(&mut self, point: [f64; 2], radius: f64) {
+        match self.workspace.pick_for_sketch_measure(point, radius) {
+            Ok(_) => self.refresh_measure_report(),
+            Err(cause) => self.status_message = cause.to_string(),
+        }
     }
 
     /// Read the report again after a pick or after a change of the document.

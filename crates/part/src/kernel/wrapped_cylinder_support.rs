@@ -27,24 +27,16 @@ impl WrappedCylinderSupportInfo {
     )]
     pub fn evaluate_developed(&self, s: f64, z: f64) -> ([f64; 3], [f64; 3]) {
         let tangent = cross(self.axis, self.radial);
-        let angle = self.seam_angle + s / self.radius;
-        let (sin_a, cos_a) = angle.sin_cos();
-        let radial_dir = [
-            self.radial[0] * cos_a + tangent[0] * sin_a,
-            self.radial[1] * cos_a + tangent[1] * sin_a,
-            self.radial[2] * cos_a + tangent[2] * sin_a,
-        ];
-        let point = [
-            self.origin[0] + radial_dir[0] * self.radius + self.axis[0] * z,
-            self.origin[1] + radial_dir[1] * self.radius + self.axis[1] * z,
-            self.origin[2] + radial_dir[2] * self.radius + self.axis[2] * z,
-        ];
-        let normal = if self.outward_normal_forward {
-            radial_dir
+        let (sin_a, cos_a) = (self.seam_angle + s / self.radius).sin_cos();
+        let radial_dir = [0, 1, 2].map(|i| self.radial[i] * cos_a + tangent[i] * sin_a);
+        let point =
+            [0, 1, 2].map(|i| self.origin[i] + radial_dir[i] * self.radius + self.axis[i] * z);
+        let sign = if self.outward_normal_forward {
+            1.0
         } else {
-            [-radial_dir[0], -radial_dir[1], -radial_dir[2]]
+            -1.0
         };
-        (point, normal)
+        (point, radial_dir.map(|c| c * sign))
     }
 
     /// Intersect a 3D view ray `[origin, direction]` with this cylinder in developed `(s, z)`.
@@ -67,11 +59,19 @@ impl WrappedCylinderSupportInfo {
             return None;
         }
         let d = scale(ray_dir, 1.0 / d_len);
+        let candidates = self.ray_cylinder_roots(ray_origin, d)?;
+        let v_margin = (self.v_bounds[1] - self.v_bounds[0]).abs() * 0.25 + 1.0;
+        candidates
+            .into_iter()
+            .filter_map(|t| self.eval_developed_hit(ray_origin, d, t, v_margin, reference_s))
+            .min_by(|a, b| a.0.total_cmp(&b.0))
+            .map(|(_, sz)| sz)
+    }
+
+    fn ray_cylinder_roots(&self, ray_origin: [f64; 3], d: [f64; 3]) -> Option<[f64; 2]> {
         let oc = sub(ray_origin, self.origin);
-        let d_axis = dot(d, self.axis);
-        let oc_axis = dot(oc, self.axis);
-        let d_perp = sub(d, scale(self.axis, d_axis));
-        let oc_perp = sub(oc, scale(self.axis, oc_axis));
+        let d_perp = sub(d, scale(self.axis, dot(d, self.axis)));
+        let oc_perp = sub(oc, scale(self.axis, dot(oc, self.axis)));
         let a = dot(d_perp, d_perp);
         if a <= crate::tolerances::SINGULARITY_TOL {
             return None;
@@ -83,34 +83,37 @@ impl WrappedCylinderSupportInfo {
             return None;
         }
         let root = disc.sqrt();
-        let candidates = [(-b - root) / (2.0 * a), (-b + root) / (2.0 * a)];
-        let mut best: Option<(f64, [f64; 2])> = None;
-        let v_margin = (self.v_bounds[1] - self.v_bounds[0]).abs() * 0.25 + 1.0;
-        for t in candidates {
-            if !t.is_finite() {
-                continue;
-            }
-            let hit = add(ray_origin, scale(d, t));
-            let rel = sub(hit, self.origin);
-            let z = dot(rel, self.axis);
-            if z < self.v_bounds[0] - v_margin || z > self.v_bounds[1] + v_margin {
-                continue;
-            }
-            let tangent = cross(self.axis, self.radial);
-            let x = dot(rel, self.radial);
-            let y = dot(rel, tangent);
-            let angle = y.atan2(x);
-            let mut s = self.radius * (angle - self.seam_angle);
-            let period = std::f64::consts::TAU * self.radius;
-            if let Some(ref_s) = reference_s {
-                let turns = ((ref_s - s) / period).round();
-                s += turns * period;
-            }
-            if best.is_none_or(|(best_t, _)| t < best_t) {
-                best = Some((t, [s, z]));
-            }
+        Some([(-b - root) / (2.0 * a), (-b + root) / (2.0 * a)])
+    }
+
+    fn eval_developed_hit(
+        &self,
+        ray_origin: [f64; 3],
+        d: [f64; 3],
+        t: f64,
+        v_margin: f64,
+        reference_s: Option<f64>,
+    ) -> Option<(f64, [f64; 2])> {
+        if !t.is_finite() {
+            return None;
         }
-        best.map(|(_, sz)| sz)
+        let rel = sub(add(ray_origin, scale(d, t)), self.origin);
+        let z = dot(rel, self.axis);
+        if z < self.v_bounds[0] - v_margin || z > self.v_bounds[1] + v_margin {
+            return None;
+        }
+        Some((t, [self.developed_s(rel, reference_s), z]))
+    }
+
+    fn developed_s(&self, rel: [f64; 3], reference_s: Option<f64>) -> f64 {
+        let tangent = cross(self.axis, self.radial);
+        let angle = dot(rel, tangent).atan2(dot(rel, self.radial));
+        let mut s = self.radius * (angle - self.seam_angle);
+        let period = std::f64::consts::TAU * self.radius;
+        if let Some(ref_s) = reference_s {
+            s += ((ref_s - s) / period).round() * period;
+        }
+        s
     }
 
     pub(crate) fn normal_sense(&self, kind: WrappedCylinderExtrudeKind) -> NormalSense {

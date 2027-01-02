@@ -24,22 +24,19 @@ pub(crate) fn rasterize_identity_at_size(
     let mut resolved = resolve_identity_paints(source, mode)?;
     apply_identity_classes(&mut resolved, mode)?;
     let pixels = render_at_size(resolved.as_bytes(), extent)?;
-    let rgba = pixels
-        .pixels()
-        .iter()
-        .map(|pixel| {
-            let pixel = pixel.demultiply();
-            [pixel.red(), pixel.green(), pixel.blue(), pixel.alpha()]
-        })
-        .collect();
+    let rgba = pixels.pixels().iter().map(demultiply_pixel).collect();
     Ok(crate::GuiAtlas {
         extent,
         rgba: Arc::new(rgba),
     })
 }
 
+fn demultiply_pixel(pixel: &tiny_skia::PremultipliedColorU8) -> [u8; 4] {
+    let p = pixel.demultiply();
+    [p.red(), p.green(), p.blue(), p.alpha()]
+}
+
 fn resolve_identity_paints(mut source: &str, mode: usize) -> Result<String, String> {
-    use super::identity_paints::PAINTS;
     let mut resolved = String::with_capacity(source.len());
     while let Some((before, paint)) = source.split_once("var(--") {
         let (name, rest) = paint
@@ -49,21 +46,36 @@ fn resolve_identity_paints(mut source: &str, mode: usize) -> Result<String, Stri
             .find(['"', '\''])
             .and_then(|quote| rest[..quote].rfind(')'))
             .ok_or("icon paint: expected a closing delimiter")?;
-        let color = PAINTS
-            .iter()
-            .find(|(key, _)| *key == name)
-            .ok_or_else(|| format!("identity icon paint {name:?}: expected a design token"))?;
         resolved.push_str(before);
-        resolved.push_str(color.1[mode]);
+        resolved.push_str(lookup_identity_paint(name, mode)?);
         source = &rest[end + 1..];
     }
     resolved.push_str(source);
     Ok(resolved)
 }
+
+fn lookup_identity_paint(name: &str, mode: usize) -> Result<&'static str, String> {
+    super::identity_paints::PAINTS
+        .iter()
+        .find(|(key, _)| *key == name)
+        .map(|(_, colors)| colors[mode])
+        .ok_or_else(|| format!("identity icon paint {name:?}: expected a design token"))
+}
+
 fn apply_identity_classes(svg: &mut String, mode: usize) -> Result<(), String> {
     if !svg.contains("class=") {
         return Ok(());
     }
+    let rules = build_identity_style_rules(svg, mode)?;
+    let root = svg
+        .find("<svg")
+        .and_then(|start| svg[start..].find('>').map(|end| start + end + 1))
+        .ok_or("identity icon classes: expected an SVG root")?;
+    svg.insert_str(root, &rules);
+    Ok(())
+}
+
+fn build_identity_style_rules(svg: &str, mode: usize) -> Result<String, String> {
     let mut rules = String::from("<style>");
     for (token, colors) in super::identity_paints::PAINTS {
         for (prefix, property) in [('f', "fill"), ('s', "stroke")] {
@@ -75,12 +87,7 @@ fn apply_identity_classes(svg: &mut String, mode: usize) -> Result<(), String> {
         }
     }
     rules.push_str("</style>");
-    let root = svg
-        .find("<svg")
-        .and_then(|start| svg[start..].find('>').map(|end| start + end + 1))
-        .ok_or("identity icon classes: expected an SVG root")?;
-    svg.insert_str(root, &rules);
-    Ok(())
+    Ok(rules)
 }
 #[derive(Clone, Debug)]
 pub(crate) struct IconRoleMasks {
@@ -173,20 +180,16 @@ fn render_at_size(source: &[u8], [width, height]: [u32; 2]) -> Result<tiny_skia:
 }
 fn content_bounds(pixels: &tiny_skia::Pixmap) -> Result<[u32; 4], String> {
     let mut bounds = [pixels.width(), pixels.height(), 0, 0];
-    for (index, _pixel) in pixels
-        .pixels()
-        .iter()
-        .enumerate()
-        .filter(|(_, pixel)| pixel.alpha() > 16)
-    {
-        let x = index as u32 % pixels.width();
-        let y = index as u32 / pixels.width();
-        bounds = [
-            bounds[0].min(x),
-            bounds[1].min(y),
-            bounds[2].max(x + 1),
-            bounds[3].max(y + 1),
-        ];
+    for (i, p) in pixels.pixels().iter().enumerate() {
+        if p.alpha() > 16 {
+            let (x, y) = (i as u32 % pixels.width(), i as u32 / pixels.width());
+            bounds = [
+                bounds[0].min(x),
+                bounds[1].min(y),
+                bounds[2].max(x + 1),
+                bounds[3].max(y + 1),
+            ];
+        }
     }
     if bounds[0] >= bounds[2] || bounds[1] >= bounds[3] {
         return Err(format!(
@@ -200,21 +203,24 @@ fn normalized_alpha(
     [left, top, right, bottom]: [u32; 4],
     edge: u32,
 ) -> Vec<u8> {
-    let mut cropped = RgbaImage::new(right - left, bottom - top);
-    for (x, y, pixel) in cropped.enumerate_pixels_mut() {
-        let alpha = pixels.pixels()[((y + top) * pixels.width() + x + left) as usize].alpha();
-        *pixel = image::Rgba([255, 255, 255, alpha]);
-    }
+    let cropped = crop_alpha_image(pixels, [left, top, right, bottom]);
     let scale = 0.92 * f64::from(edge) / f64::from((right - left).max(bottom - top));
     let width = (f64::from(right - left) * scale).round().max(1.) as u32;
     let height = (f64::from(bottom - top) * scale).round().max(1.) as u32;
     let scaled = imageops::resize(&cropped, width, height, FilterType::CatmullRom);
     let mut out = RgbaImage::new(edge, edge);
-    imageops::replace(
-        &mut out,
-        &scaled,
+    let (dx, dy) = (
         i64::from((edge - width) / 2),
         i64::from((edge - height) / 2),
     );
+    imageops::replace(&mut out, &scaled, dx, dy);
     out.pixels().map(|pixel| pixel[3]).collect()
+}
+fn crop_alpha_image(pixels: &tiny_skia::Pixmap, [left, top, right, bottom]: [u32; 4]) -> RgbaImage {
+    let mut cropped = RgbaImage::new(right - left, bottom - top);
+    for (x, y, pixel) in cropped.enumerate_pixels_mut() {
+        let alpha = pixels.pixels()[((y + top) * pixels.width() + x + left) as usize].alpha();
+        *pixel = image::Rgba([255, 255, 255, alpha]);
+    }
+    cropped
 }

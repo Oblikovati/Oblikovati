@@ -14,6 +14,20 @@ fn plane_spec_validates_offsets_flips_and_rotates() {
 }
 
 #[test]
+fn each_added_plane_keeps_its_three_directions_apart() {
+    let (origin, normal, along) = ([1.0, 2.0, 3.0], [0.0, 0.0, 1.0], [1.0, 0.0, 0.0]);
+    let section = PartDesignViewSection::new(SectionViewMode::Half);
+    let section = section.with_plane(origin, normal, along);
+    let expected = SectionPlaneSpec {
+        origin,
+        normal,
+        u_axis: along,
+    };
+    assert_eq!(section.planes, [expected]);
+    section.validate().unwrap();
+}
+
+#[test]
 fn section_validates_plane_count() {
     let p = SectionPlaneSpec::from_origin_normal([0.0; 3], [0.0, 0.0, 1.0]).unwrap();
     let half = PartDesignViewSection {

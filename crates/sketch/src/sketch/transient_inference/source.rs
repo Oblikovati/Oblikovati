@@ -18,27 +18,13 @@ impl FrozenTopology {
         Self {
             lines: sketch.lines().to_vec(),
             arcs: sketch.arcs().to_vec(),
-            circles: sketch
-                .circles()
-                .iter()
-                .map(|circle| (circle.id, circle.center))
-                .collect(),
-            ellipses: sketch
-                .ellipses()
-                .iter()
-                .map(|ellipse| {
-                    (
-                        ellipse.id(),
-                        ellipse.center(),
-                        ellipse.major_axis().map(f64::to_bits),
-                    )
-                })
-                .collect(),
+            circles: sketch.circles().iter().map(|c| (c.id, c.center)).collect(),
+            ellipses: capture_ellipses(sketch),
             splines: sketch.splines().to_vec(),
             offsets: sketch
                 .offset_splines()
                 .iter()
-                .map(|offset| (offset.id(), offset.parent()))
+                .map(|o| (o.id(), o.parent()))
                 .collect(),
             handles: sketch.spline_handles().to_vec(),
         }
@@ -90,6 +76,14 @@ impl FrozenTopology {
                 .all(|(expected, actual)| *expected == (actual.id(), actual.parent()))
     }
 }
+fn capture_ellipses(sketch: &Sketch2D) -> Vec<(SketchEntityId, SketchEntityId, [u64; 2])> {
+    sketch
+        .ellipses()
+        .iter()
+        .map(|e| (e.id(), e.center(), e.major_axis().map(f64::to_bits)))
+        .collect()
+}
+
 fn changed(detail: &str) -> Result<(), SketchTransientSolveError> {
     Err(SketchTransientSolveError::SourceStructureChanged(
         detail.into(),

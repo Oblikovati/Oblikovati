@@ -2,7 +2,12 @@
 //! Work features and outlines of selected items that a window draws over the active part (#4308).
 
 use crate::{DocumentFiles, Workspace, WorkspaceError};
+use oblikovati_command_core::OriginItem;
 use oblikovati_foundation::DocumentId;
+use oblikovati_part::PartDocument;
+
+/// The name of the edit in the Undo list.
+const AUTO_RESIZE: &str = "Auto-Resize";
 
 /// The objects of a selected node of an add-in pane; a color between the ones of the selection
 /// and of a warning.
@@ -32,6 +37,50 @@ impl<F: DocumentFiles> Workspace<F> {
             Some(document) => self.datums_of(document),
             None => Ok(Vec::new()),
         }
+    }
+
+    /// Half the size of an origin plane or an origin axis around a model with these lowest and
+    /// highest corners, in centimeters. A click in the view uses the same size.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.origin_item_reach(Some([[0.0; 3], [20.0; 3]])) > 20.0);
+    /// ```
+    pub fn origin_item_reach(&self, model: Option<[[f64; 3]; 2]>) -> f64 {
+        PartDocument::origin_item_reach(model)
+    }
+
+    /// Let an origin plane or an origin axis of the active document follow the size of the model,
+    /// or keep a constant size. The API has this setting only for a plane.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::OriginItem;
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
+    /// assert!(ws.set_origin_auto_resize(OriginItem::XAxis, false).is_err(), "no part is open");
+    /// ```
+    pub fn set_origin_auto_resize(
+        &mut self,
+        item: OriginItem,
+        automatic: bool,
+    ) -> Result<(), WorkspaceError> {
+        let change = |part: &mut PartDocument| {
+            part.set_origin_auto_resize(item, automatic);
+            Ok(())
+        };
+        if let Some(id) = self.active_assembly() {
+            let changed = self.edit_assembly(id, AUTO_RESIZE, |own| {
+                let mut part = own.lend_part()?;
+                change(&mut part)?;
+                own.take_back(&part)
+            });
+            return changed.map(|_| ());
+        }
+        let id = self.picked_part()?;
+        self.edit_part(id, AUTO_RESIZE, change).map(|_| ())
     }
 
     pub(crate) fn datums_of(&mut self, id: DocumentId) -> Result<Vec<DatumShape>, WorkspaceError> {

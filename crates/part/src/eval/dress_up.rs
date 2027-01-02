@@ -114,25 +114,32 @@ impl EvaluatedPart {
         change: &DressUp,
         references: &[String],
     ) -> Result<DressedPart, DomainError> {
-        let keys = references.iter().map(|text| {
-            let key = decode_hex_key(text);
-            key.map_err(|cause| eval_err(format!("edge or face reference {text:?}"), cause))
-        });
-        let keys = keys.collect::<Result<Vec<_>, _>>()?;
+        let keys = decode_dress_up_keys(references)?;
         let mut left: Keys = keys.iter().cloned().collect();
-        let changed = self.evaluation().map_bodies(|body| {
-            let own = self.take_own(body, &mut left)?;
-            match own.is_empty() {
-                true => Ok(body.clone()),
-                false => self.dress_body(body, FeatureId(first_name(feature)), change, own),
-            }
-        });
-        let changed = changed.map_err(|cause| eval_err("dress-up", cause))?;
-        let found = (0..keys.len()).filter(|index| !left.contains(&keys[*index]));
+        let name = FeatureId(first_name(feature));
+        let changed = self
+            .evaluation()
+            .map_bodies(|body| self.dress_matching_body(body, name, change, &mut left))
+            .map_err(|cause| eval_err("dress-up", cause))?;
+        let found = (0..keys.len()).filter(|i| !left.contains(&keys[*i]));
         Ok(DressedPart {
             part: self.with_evaluation(changed),
             found: found.collect(),
         })
+    }
+
+    fn dress_matching_body(
+        &self,
+        body: &NamedSolid,
+        name: FeatureId,
+        change: &DressUp,
+        left: &mut Keys,
+    ) -> Result<NamedSolid, String> {
+        let own = self.take_own(body, left)?;
+        if own.is_empty() {
+            return Ok(body.clone());
+        }
+        self.dress_body(body, name, change, own)
     }
 
     /// Move the keys that `body` has out of `left`.
@@ -154,22 +161,40 @@ impl EvaluatedPart {
         change: &DressUp,
         keys: Vec<Vec<u8>>,
     ) -> Result<NamedSolid, String> {
-        let shape = body.native_shape(self.scope(), self.document_guid())?;
-        let body = with_resolution(body, shape)?;
         let (scope, document) = (self.scope(), self.document_guid());
+        let body = with_resolution(body, body.native_shape(scope, document)?)?;
         let mut kernel = PartKernelEvaluator::with_policy(scope, document, default_part_policy());
-        let result = match change {
-            DressUp::Fillet { radius } => {
-                kernel.evaluate_blend(PartBlendKind::Fillet, name, &body, &keys, *radius)
-            }
-            DressUp::Chamfer { distance } => {
-                kernel.evaluate_blend(PartBlendKind::Chamfer, name, &body, &keys, *distance)
-            }
-            DressUp::MoveFaces { translation } => {
-                kernel.evaluate_direct_edit(name, &body, face_move(keys, *translation))
-            }
-        };
-        result.map_err(reason)
+        apply_dress_up(&mut kernel, name, &body, change, keys).map_err(reason)
+    }
+}
+
+fn decode_dress_up_keys(references: &[String]) -> Result<Vec<Vec<u8>>, DomainError> {
+    references
+        .iter()
+        .map(|text| {
+            decode_hex_key(text)
+                .map_err(|cause| eval_err(format!("edge or face reference {text:?}"), cause))
+        })
+        .collect()
+}
+
+fn apply_dress_up(
+    kernel: &mut PartKernelEvaluator<'_>,
+    name: FeatureId,
+    body: &NamedSolid,
+    change: &DressUp,
+    keys: Vec<Vec<u8>>,
+) -> Result<NamedSolid, crate::feature::part::PartFeatureFailure<EvaluationFailure>> {
+    match change {
+        DressUp::Fillet { radius } => {
+            kernel.evaluate_blend(PartBlendKind::Fillet, name, body, &keys, *radius)
+        }
+        DressUp::Chamfer { distance } => {
+            kernel.evaluate_blend(PartBlendKind::Chamfer, name, body, &keys, *distance)
+        }
+        DressUp::MoveFaces { translation } => {
+            kernel.evaluate_direct_edit(name, body, face_move(keys, *translation))
+        }
     }
 }
 

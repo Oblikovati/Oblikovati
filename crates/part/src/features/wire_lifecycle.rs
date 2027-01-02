@@ -54,7 +54,7 @@ fn handle_delete(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: FeatureRefArgs = decode_json(METHOD_FEATURES_DELETE, json)?;
-    doc.delete_feature(FeatureId(args.id))?;
+    super::broken_history::delete_feature(doc, eval, FeatureId(args.id))?;
     let _ = eval.evaluate(doc)?;
     encode_json(&DeleteFeatureResult {
         id: args.id,
@@ -183,7 +183,7 @@ fn is_work_plane_feature(doc: &PartDocument, id: FeatureId) -> bool {
         .is_ok_and(|f| f.definition().kind() == "work-plane")
 }
 
-fn collect_downstream_dependents(
+pub(in crate::features) fn collect_downstream_dependents(
     doc: &PartDocument,
     target: FeatureId,
 ) -> (BTreeSet<u64>, BTreeSet<u64>) {
@@ -250,14 +250,14 @@ fn handle_work_feature_delete(
         ));
     }
     let id = resolve_user_datum_ref(doc, &args.ref_)?;
-    let removed = delete_datum_with_policy(doc, id, &args.ref_, args.retain_dependents)?;
+    let removed = delete_feature_with_policy(doc, id, &args.ref_, args.retain_dependents)?;
     let _ = eval.evaluate(doc)?;
     encode_json(&DeleteWorkFeatureResult {
         deleted: Some(removed),
     })
 }
 
-fn delete_datum_with_policy(
+fn delete_feature_with_policy(
     doc: &mut PartDocument,
     root: FeatureId,
     root_ref: &str,
@@ -302,6 +302,7 @@ fn datum_ref_for(kind: &str, id: FeatureId) -> Option<String> {
         "work-plane" => Some(format!("plane/{}", id.0)),
         "work-axis" => Some(format!("axis/{}", id.0)),
         "work-point" => Some(format!("point/{}", id.0)),
+        "ucs" => Some(format!("ucs/{}", id.0)),
         _ => None,
     }
 }
@@ -329,7 +330,7 @@ fn resolve_user_datum_ref(doc: &PartDocument, raw: &str) -> Result<FeatureId, Do
     }
     Err(wire_err(
         format!("work feature ref {trimmed:?}"),
-        "plane/<id>, axis/<id>, point/<id>, or existing datum name",
+        "plane/<id>, axis/<id>, point/<id>, ucs/<id>, or existing datum name",
     ))
 }
 
@@ -367,9 +368,10 @@ fn datum_kind_for_prefix(prefix: &str, full_ref: &str) -> Result<&'static str, D
         "plane" => Ok("work-plane"),
         "axis" => Ok("work-axis"),
         "point" => Ok("work-point"),
+        "ucs" => Ok("ucs"),
         _ => Err(wire_err(
             format!("work feature ref {full_ref:?}"),
-            "plane/<id>, axis/<id>, or point/<id>",
+            "plane/<id>, axis/<id>, point/<id>, or ucs/<id>",
         )),
     }
 }

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use super::{SketchError, require_finite, vector_length};
 
+/// Normalize a finite nonzero 3D direction vector without overflow or subnormal loss.
 pub fn normalize_direction(direction: [f64; 3]) -> Result<[f64; 3], SketchError> {
     require_finite(&direction, "orientation direction")?;
     let scale = direction
@@ -18,6 +19,7 @@ pub fn normalize_direction(direction: [f64; 3]) -> Result<[f64; 3], SketchError>
     Ok(scaled.map(|value| value / length))
 }
 
+/// Compute `second - first` while guarding against floating-point overflow on large coordinates.
 pub fn point_difference(first: [f64; 3], second: [f64; 3]) -> [f64; 3] {
     let difference = std::array::from_fn(|component| second[component] - first[component]);
     if difference.iter().all(|value| value.is_finite()) {

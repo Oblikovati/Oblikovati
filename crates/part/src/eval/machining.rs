@@ -51,27 +51,24 @@ impl EvaluatedPart {
         tool: &Self,
         pose: &[f64; 16],
     ) -> Result<Self, DomainError> {
-        let tools = tool.placed_solids(pose)?;
-        if tools.is_empty() {
-            return Err(eval_err(
-                "machining tool",
-                "one or more solid bodies, got 0",
-            ));
-        }
-        let machining = Machining {
-            feature,
-            operation: boolean(operation)?,
-            tools,
-        };
-        let bodies = self.evaluation().map_bodies(|body| {
-            let is_solid = !body.is_surface();
-            match is_solid {
-                true => self.machine_body(body, &machining),
-                false => Ok(body.clone()),
-            }
-        });
-        let bodies = bodies.map_err(|cause| eval_err("machining", cause))?;
+        let machining = prepare_machining(feature, operation, tool, pose)?;
+        let bodies = self
+            .evaluation()
+            .map_bodies(|body| self.machine_if_solid(body, &machining))
+            .map_err(|cause| eval_err("machining", cause))?;
         Ok(self.with_evaluation(bodies))
+    }
+
+    fn machine_if_solid(
+        &self,
+        body: &NamedSolid,
+        machining: &Machining,
+    ) -> Result<NamedSolid, String> {
+        if body.is_surface() {
+            Ok(body.clone())
+        } else {
+            self.machine_body(body, machining)
+        }
     }
 
     fn machine_body(&self, body: &NamedSolid, machining: &Machining) -> Result<NamedSolid, String> {
@@ -94,22 +91,30 @@ impl EvaluatedPart {
         machining: &Machining,
         reaching: Vec<(u64, &Shape)>,
     ) -> Result<NamedSolid, String> {
-        let (scope, document) = (self.scope(), self.document_guid());
-        let first = first_name(machining.feature);
-        let resolution = resolution(body);
+        let (scope, doc) = (self.scope(), self.document_guid());
+        let (first, res) = (first_name(machining.feature), resolution(body));
         let mut tools = Vec::with_capacity(reaching.len());
-        for (index, tool) in reaching {
-            let id = FeatureId(first.saturating_add(index + 1));
-            let shape = tool.clone();
-            let named = BlendNamedTopology::from_derived(scope, document, id, shape, resolution)?;
-            tools.push(named.sweep_boolean_tool(scope, document)?);
+        for (i, t) in reaching {
+            let topo = self.machining_tool_topology(first, i, t, res)?;
+            tools.push(topo.sweep_boolean_tool(scope, doc)?);
         }
         let label = format!("assembly {}", machining.operation);
-        let candidate = body
-            .boolean_tools(scope, document, tools, machining.operation, &label)
-            .map_err(|cause| cause.to_string())?;
-        let named = candidate.name_topology(scope, document, FeatureId(first))?;
+        let cand = body.boolean_tools(scope, doc, tools, machining.operation, &label);
+        let named = cand
+            .map_err(|c| c.to_string())?
+            .name_topology(scope, doc, FeatureId(first))?;
         Ok(NamedSolid::Derived(Box::new(named)))
+    }
+
+    fn machining_tool_topology(
+        &self,
+        first: u64,
+        index: u64,
+        tool: &Shape,
+        res: Option<PrismResolution>,
+    ) -> Result<BlendNamedTopology, String> {
+        let id = FeatureId(first.saturating_add(index + 1));
+        BlendNamedTopology::from_derived(self.scope(), self.document_guid(), id, tool.clone(), res)
     }
 }
 
@@ -135,6 +140,26 @@ pub(super) fn with_resolution(body: &NamedSolid, shape: &Shape) -> Result<NamedS
         derived.set_resolution(default_part_policy().for_size(diagonal(shape)?)?);
     }
     Ok(body)
+}
+
+fn prepare_machining(
+    feature: u64,
+    operation: &str,
+    tool: &EvaluatedPart,
+    pose: &[f64; 16],
+) -> Result<Machining, DomainError> {
+    let tools = tool.placed_solids(pose)?;
+    if tools.is_empty() {
+        return Err(eval_err(
+            "machining tool",
+            "one or more solid bodies, got 0",
+        ));
+    }
+    Ok(Machining {
+        feature,
+        operation: boolean(operation)?,
+        tools,
+    })
 }
 
 fn boolean(operation: &str) -> Result<PrismBoolean, DomainError> {

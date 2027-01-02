@@ -59,6 +59,10 @@ pub enum SeededDimensionOperands {
         point_line: [SketchEntityId; 2],
         linear_diameter: bool,
     },
+    /// The difference of the radii of two circles with one center: the source, then its offset.
+    CircleOffset {
+        circles: [SketchEntityId; 2],
+    },
     TangentDistance {
         line_curve: [SketchEntityId; 2],
         options: TangentDistanceOptions,
@@ -106,31 +110,33 @@ impl SketchDimensionalConstraintCreation {
 }
 impl MeasuredDimensionOperands {
     fn relation(&self, parameter: u64) -> PlanarConstraint {
+        use PlanarConstraint as C;
         match *self {
-            Self::CornerSetback { points } => PlanarConstraint::CornerSetback { points, parameter },
-            Self::Distance { points, measure } => PlanarConstraint::Distance {
+            Self::CornerSetback { points } => C::CornerSetback { points, parameter },
+            Self::Distance { points, measure } => C::Distance {
                 points,
                 measure,
                 parameter,
             },
-            Self::EllipseRadius { ellipse } => {
-                PlanarConstraint::EllipseRadius { ellipse, parameter }
-            }
-            Self::EllipseMinorRadius { ellipse } => {
-                PlanarConstraint::EllipseMinorRadius { ellipse, parameter }
-            }
-            Self::Radius { curve } => PlanarConstraint::Radius { curve, parameter },
-            Self::Diameter { curve } => PlanarConstraint::Diameter { curve, parameter },
-            Self::ArcLength { arc } => PlanarConstraint::ArcLength { arc, parameter },
-            Self::SignedOffsetSpline { offset } => PlanarConstraint::OffsetSplineDistance {
-                offset,
-                parameter,
-                side: super::LineContactSide::Left,
-                signed: true,
-            },
+            Self::EllipseRadius { ellipse } => C::EllipseRadius { ellipse, parameter },
+            Self::EllipseMinorRadius { ellipse } => C::EllipseMinorRadius { ellipse, parameter },
+            Self::Radius { curve } => C::Radius { curve, parameter },
+            Self::Diameter { curve } => C::Diameter { curve, parameter },
+            Self::ArcLength { arc } => C::ArcLength { arc, parameter },
+            Self::SignedOffsetSpline { offset } => signed_offset_spline_relation(offset, parameter),
         }
     }
 }
+
+fn signed_offset_spline_relation(offset: SketchEntityId, parameter: u64) -> PlanarConstraint {
+    PlanarConstraint::OffsetSplineDistance {
+        offset,
+        parameter,
+        side: super::LineContactSide::Left,
+        signed: true,
+    }
+}
+
 impl SeededDimensionOperands {
     fn append(
         &self,
@@ -138,44 +144,59 @@ impl SeededDimensionOperands {
         id: SketchConstraintId,
         parameter: u64,
     ) -> Result<(), SketchError> {
-        match self {
-            Self::OffsetSpline { offset } => {
-                geometry.add_offset_spline_dimension(id, *offset, parameter)
-            }
-            Self::Angle(lines) => geometry.add_angle(id, *lines, parameter),
-            Self::SupplementAngle(lines) => geometry.add_sector_angle(id, *lines, true, parameter),
-            Self::PointAngle(points) => geometry.add_constraint(
-                id,
-                PlanarConstraint::PointAngle {
-                    points: *points,
-                    parameter,
-                },
-            ),
-            Self::LineAngle(line) => geometry.add_constraint(
-                id,
-                PlanarConstraint::LineAngle {
-                    line: *line,
-                    parameter,
-                },
-            ),
-            Self::ArcSweep(arc) => geometry.add_constraint(
-                id,
-                PlanarConstraint::ArcSweep {
-                    arc: *arc,
-                    parameter,
-                },
-            ),
-            Self::ThreePointAngle([vertex, first, second]) => {
-                geometry.add_three_point_angle(id, *vertex, [*first, *second], parameter)
-            }
-            Self::Offset {
-                point_line: [point, line],
-                linear_diameter,
-            } => geometry.add_offset_dimension(id, *point, *line, parameter, *linear_diameter),
-            Self::TangentDistance {
-                line_curve: [line, curve],
-                options,
-            } => geometry.add_tangent_distance(id, *line, *curve, parameter, *options),
+        if let Some(relation) = self.direct_relation(parameter) {
+            return geometry.add_constraint(id, relation);
         }
+        self.append_seeded_branch(geometry, id, parameter)
+    }
+
+    fn append_seeded_branch(
+        &self,
+        geometry: &mut Sketch2D,
+        id: SketchConstraintId,
+        parameter: u64,
+    ) -> Result<(), SketchError> {
+        match *self {
+            Self::OffsetSpline { offset } => {
+                geometry.add_offset_spline_dimension(id, offset, parameter)
+            }
+            Self::Angle(lines) => geometry.add_angle(id, lines, parameter),
+            Self::SupplementAngle(lines) => geometry.add_sector_angle(id, lines, true, parameter),
+            Self::ThreePointAngle([v, a, b]) => {
+                geometry.add_three_point_angle(id, v, [a, b], parameter)
+            }
+            Self::CircleOffset { circles } => geometry.add_circle_offset(id, circles, parameter),
+            _ => append_offset_or_tangent(self, geometry, id, parameter),
+        }
+    }
+}
+
+fn append_offset_or_tangent(
+    seed: &SeededDimensionOperands,
+    geometry: &mut Sketch2D,
+    id: SketchConstraintId,
+    parameter: u64,
+) -> Result<(), SketchError> {
+    match *seed {
+        SeededDimensionOperands::Offset {
+            point_line: [p, l],
+            linear_diameter,
+        } => geometry.add_offset_dimension(id, p, l, parameter, linear_diameter),
+        SeededDimensionOperands::TangentDistance {
+            line_curve: [l, c],
+            options,
+        } => geometry.add_tangent_distance(id, l, c, parameter, options),
+        _ => unreachable!(),
+    }
+}
+
+impl SeededDimensionOperands {
+    fn direct_relation(&self, parameter: u64) -> Option<PlanarConstraint> {
+        Some(match *self {
+            Self::PointAngle(points) => PlanarConstraint::PointAngle { points, parameter },
+            Self::LineAngle(line) => PlanarConstraint::LineAngle { line, parameter },
+            Self::ArcSweep(arc) => PlanarConstraint::ArcSweep { arc, parameter },
+            _ => return None,
+        })
     }
 }

@@ -53,23 +53,54 @@ pub(crate) fn wire_add(
     let args: Hole = contract_args(v, featureargs::KIND_HOLE)?;
     require_unused(v, NOT_AVAILABLE, "hole")?;
     let part = eval.evaluate(doc)?;
-    let BodySelection { body, mut keys } = placement_face(&part, &args, "hole")?;
-    let (diameter, fastener) = bore(doc, v, &args)?;
-    let extent = extent(doc, &part, v, &args, "hole")?;
-    let options = options(doc, v, &args, fastener, &extent)?;
+    let recipe = build_hole_recipe(doc, &part, v, &args)?;
+    let def = HoleDefinition::from_recipe(recipe).map_err(|cause| wire_err("hole", cause))?;
+    Ok((
+        json_name(v, "Hole"),
+        PartFeatureDefinition::Hole(Box::new(def)),
+    ))
+}
+
+fn build_hole_recipe(
+    doc: &PartDocument,
+    part: &crate::EvaluatedPart,
+    v: &Value,
+    args: &Hole,
+) -> Result<HoleRecipe, DomainError> {
+    let BodySelection { body, mut keys } = placement_face(part, args, "hole")?;
+    let (diameter, fastener) = bore(doc, v, args)?;
+    let extent = extent(doc, part, v, args, "hole")?;
+    let options = options(doc, v, args, fastener, &extent)?;
+    let pos = position(doc, args, "hole")?;
+    Ok(canonical_hole_recipe(
+        body,
+        keys.remove(0),
+        pos,
+        diameter,
+        extent,
+        options,
+    ))
+}
+
+fn canonical_hole_recipe(
+    body: Vec<u8>,
+    face: Vec<u8>,
+    position: crate::feature::hole::HolePosition,
+    diameter: DatumLength,
+    extent: HoleExtent,
+    options: HoleOptions,
+) -> HoleRecipe {
     let mut recipe = HoleRecipe {
         version: 1,
         body,
-        face: keys.remove(0),
-        position: position(doc, &args, "hole")?,
+        face,
+        position,
         diameter,
         extent,
         options,
     };
     recipe.version = recipe.canonical_version();
-    let def = HoleDefinition::from_recipe(recipe).map_err(|cause| wire_err("hole", cause))?;
-    let name = json_name(v, "Hole");
-    Ok((name, PartFeatureDefinition::Hole(Box::new(def))))
+    recipe
 }
 
 fn bore(
@@ -92,15 +123,9 @@ fn options(
     fastener: Option<HoleFastenerSpec>,
     extent: &HoleExtent,
 ) -> Result<HoleOptions, DomainError> {
-    let (kind, thread) = thread(v, args)?;
-    if fastener.is_some() && thread.is_some() {
-        return Err(wire_err("hole clearance", "no thread in a clearance hole"));
-    }
+    let (kind, thread) = resolve_hole_kind(v, args, fastener.is_some())?;
     Ok(HoleOptions {
-        kind: match fastener {
-            Some(_) => HoleKind::Clearance,
-            None => kind,
-        },
+        kind,
         seat: seat(doc, v, args, "hole")?,
         drill_point: drill_point(doc, v, args, extent)?,
         fastener,
@@ -110,23 +135,29 @@ fn options(
     })
 }
 
+fn resolve_hole_kind(
+    v: &Value,
+    args: &Hole,
+    has_fastener: bool,
+) -> Result<(HoleKind, Option<HoleThreadSpec>), DomainError> {
+    let (kind, thread) = thread(v, args)?;
+    if has_fastener && thread.is_some() {
+        return Err(wire_err("hole clearance", "no thread in a clearance hole"));
+    }
+    Ok((
+        if has_fastener {
+            HoleKind::Clearance
+        } else {
+            kind
+        },
+        thread,
+    ))
+}
+
 /// The seat and the thread are independent; the type `tapped` is an older name of a thread.
 fn thread(v: &Value, args: &Hole) -> Result<(HoleKind, Option<HoleThreadSpec>), DomainError> {
-    let kind = match (args.tap.trim(), args.type_.trim()) {
-        ("tapped", _) | ("", "tapped") => HoleKind::Tapped,
-        ("taperTapped", _) => HoleKind::TaperTapped,
-        ("" | "none", _) => {
-            require_unused(
-                v,
-                &["designation", "leftHanded", "fullDepth"],
-                "hole without a thread:",
-            )?;
-            return Ok((HoleKind::Simple, None));
-        }
-        (other, _) => {
-            let subject = format!("hole tap {other:?}");
-            return Err(wire_err(subject, "none, tapped, or taperTapped"));
-        }
+    let Some(kind) = parse_thread_kind(v, args)? else {
+        return Ok((HoleKind::Simple, None));
     };
     let designation = args.designation.trim();
     let thread = HoleThreadSpec {
@@ -136,6 +167,25 @@ fn thread(v: &Value, args: &Hole) -> Result<(HoleKind, Option<HoleThreadSpec>), 
         left_hand: args.left_handed,
     };
     Ok((kind, Some(thread)))
+}
+
+fn parse_thread_kind(v: &Value, args: &Hole) -> Result<Option<HoleKind>, DomainError> {
+    match (args.tap.trim(), args.type_.trim()) {
+        ("tapped", _) | ("", "tapped") => Ok(Some(HoleKind::Tapped)),
+        ("taperTapped", _) => Ok(Some(HoleKind::TaperTapped)),
+        ("" | "none", _) => {
+            require_unused(
+                v,
+                &["designation", "leftHanded", "fullDepth"],
+                "hole without a thread:",
+            )?;
+            Ok(None)
+        }
+        (other, _) => Err(wire_err(
+            format!("hole tap {other:?}"),
+            "none, tapped, or taperTapped",
+        )),
+    }
 }
 
 fn thread_profile(kind: HoleKind, designation: &str) -> Result<&'static str, DomainError> {
@@ -162,18 +212,15 @@ fn drill_point(
     extent: &HoleExtent,
 ) -> Result<HoleDrillPoint, DomainError> {
     match args.drill_point.trim() {
-        "" | "flat" => {
-            require_unused(v, &["tipAngle"], "hole with a flat bottom:")?;
-            Ok(HoleDrillPoint::Flat)
-        }
+        "" | "flat" => require_unused(v, &["tipAngle"], "hole with a flat bottom:")
+            .map(|()| HoleDrillPoint::Flat),
         "angled" if *extent == HoleExtent::ThroughAll => Ok(HoleDrillPoint::Flat),
-        "angled" => {
-            let angle = degrees(doc, v, "tipAngle")?.unwrap_or(DRILL_TIP_DEG);
-            Ok(HoleDrillPoint::Angle(angle))
-        }
-        other => {
-            let subject = format!("hole drillPoint {other:?}");
-            Err(wire_err(subject, "flat or angled"))
-        }
+        "angled" => Ok(HoleDrillPoint::Angle(
+            degrees(doc, v, "tipAngle")?.unwrap_or(DRILL_TIP_DEG),
+        )),
+        other => Err(wire_err(
+            format!("hole drillPoint {other:?}"),
+            "flat or angled",
+        )),
     }
 }

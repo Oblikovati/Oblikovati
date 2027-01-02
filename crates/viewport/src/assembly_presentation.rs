@@ -54,28 +54,30 @@ fn present_nested<S: AssemblyPresentationSource>(
     parent: &[(u64, u64, usize)],
     selection: Option<&[(u64, u64, usize)]>,
 ) -> Result<S::Output, String> {
-    let mut result = source.empty();
     if parent.len() > MAX_ASSEMBLY_DEPTH {
-        return Err(format!(
-            "assembly document {document}: expected at most 128 nested levels"
-        ));
+        let msg = format!("assembly document {document}: expected at most 128 nested levels");
+        return Err(msg);
     }
-    let (generation, occurrences) = source.occurrences(document)?;
-    for (ordinal, occurrence) in occurrences.iter().enumerate() {
-        if !source.is_occurrence_visible(occurrence) {
-            continue;
-        }
-        append_occurrence(
-            source,
-            &mut result,
-            (document, generation),
-            ordinal,
-            occurrence,
-            parent,
-            selection,
-        );
-    }
+    let mut result = source.empty();
+    let (gen_id, occurrences) = source.occurrences(document)?;
+    let owner = (document, gen_id);
+    append_visible_occurrences(source, &mut result, owner, &occurrences, parent, selection);
     Ok(result)
+}
+
+fn append_visible_occurrences<S: AssemblyPresentationSource>(
+    source: &mut S,
+    result: &mut S::Output,
+    owner: (u64, u64),
+    occurrences: &[S::Occurrence],
+    parent: &[(u64, u64, usize)],
+    selection: Option<&[(u64, u64, usize)]>,
+) {
+    for (ordinal, occ) in occurrences.iter().enumerate() {
+        if source.is_occurrence_visible(occ) {
+            append_occurrence(source, result, owner, ordinal, occ, parent, selection);
+        }
+    }
 }
 
 fn append_occurrence<S: AssemblyPresentationSource>(

@@ -45,11 +45,17 @@ pub(super) fn draw(
     type_list(ui, kind, draft);
     if shows_limits {
         let (angular, linear) = kind.motions();
-        range(ui, &ANGULAR, angular, &mut draft.joint.angular);
-        range(ui, &LINEAR, linear, &mut draft.joint.linear);
+        draw_limits(ui, angular, linear, &mut draft.joint);
     } else {
         placement_page(ui, kind, draft, asked);
     }
+}
+
+fn draw_limits(ui: &Ui, angular: bool, linear: bool, joint: &mut super::GuiJointInputs) {
+    let mut flags = (joint.angular_toggled_off, joint.drop_angular_on_commit);
+    range(ui, &ANGULAR, angular, &mut joint.angular, &mut flags);
+    range(ui, &LINEAR, linear, &mut joint.linear, &mut flags);
+    (joint.angular_toggled_off, joint.drop_angular_on_commit) = flags;
 }
 
 fn page_tabs(ui: &Ui, shows_limits: &mut bool) {
@@ -112,6 +118,17 @@ fn has_origins(draft: &GuiConstraintDraft) -> bool {
 }
 
 fn origins(ui: &Ui, draft: &mut GuiConstraintDraft) {
+    draw_origin_buttons(ui, draft);
+    alignment(ui, draft);
+    selected_names(ui, draft);
+    for (index, side) in draft.joint.alignment.iter().enumerate() {
+        if let Some(side) = side {
+            ui.plain_text(format!("Align {}: {}", index + 1, side.label));
+        }
+    }
+}
+
+fn draw_origin_buttons(ui: &Ui, draft: &mut GuiConstraintDraft) {
     ui.plain_text("Connect");
     for (index, label) in ["Origin 1", "Origin 2"].into_iter().enumerate() {
         ui.same_line();
@@ -126,13 +143,6 @@ fn origins(ui: &Ui, draft: &mut GuiConstraintDraft) {
     if toggle(ui, "Flip Connect", draft.joint.flip, has_origins(draft)) {
         draft.joint.flip = !draft.joint.flip;
     }
-    alignment(ui, draft);
-    selected_names(ui, draft);
-    for (index, side) in draft.joint.alignment.iter().enumerate() {
-        if let Some(side) = side {
-            ui.plain_text(format!("Align {}: {}", index + 1, side.label));
-        }
-    }
 }
 
 /// The direction of each origin about the axis of the joint. A second click on a button with a
@@ -144,12 +154,8 @@ fn alignment(ui: &Ui, draft: &mut GuiConstraintDraft) {
     for (index, label) in ["Align 1", "Align 2"].into_iter().enumerate() {
         ui.same_line();
         let is_active = joint.aligning == Some(index);
-        if toggle(
-            ui,
-            label,
-            is_active || joint.alignment[index].is_some(),
-            has_origins,
-        ) {
+        let on = is_active || joint.alignment[index].is_some();
+        if toggle(ui, label, on, has_origins) {
             let removed = joint.alignment[index].take().is_some();
             joint.aligning = (!removed && !is_active).then_some(index);
         }
@@ -169,12 +175,22 @@ fn field(ui: &Ui, caption: &str, enabled: bool, value: &mut String) {
     record_input(ui, caption, value, enabled);
 }
 
-fn range(ui: &Ui, rows: &MotionRows, enabled: bool, range: &mut GuiJointRange) {
-    let motion = rows.caption;
-    let _id = ui.push_id(motion);
-    ui.plain_text(motion);
+fn range(
+    ui: &Ui,
+    rows: &MotionRows,
+    enabled: bool,
+    range: &mut GuiJointRange,
+    flags: &mut (bool, bool),
+) {
+    let _id = ui.push_id(rows.caption);
+    ui.plain_text(rows.caption);
     let _disabled = ui.begin_disabled(!enabled);
-    end(ui, rows, (0, enabled), range);
+    end(ui, rows, (0, enabled), range, flags);
+    draw_current_range(ui, rows, enabled, range);
+    end(ui, rows, (1, enabled), range, flags);
+}
+
+fn draw_current_range(ui: &Ui, rows: &MotionRows, enabled: bool, range: &mut GuiJointRange) {
     if range.current.is_empty() {
         rows.zero.clone_into(&mut range.current);
     }
@@ -182,45 +198,87 @@ fn range(ui: &Ui, rows: &MotionRows, enabled: bool, range: &mut GuiJointRange) {
     ui.same_line_with_pos(FIELD_COLUMN);
     ui.set_next_item_width(-1.);
     ui.input_text("##current", &mut range.current).build();
-    record_input(
-        ui,
-        &format!("{motion} Current (i)"),
-        &range.current,
-        enabled,
-    );
+    let label = format!("{} Current (i)", rows.caption);
+    record_input(ui, &label, &range.current, enabled);
     if ui.is_item_hovered() {
         ui.tip_text("The position of the joint between Start and End");
     }
-    end(ui, rows, (1, enabled), range);
 }
 
 /// A check box with the value of one end of the motion.
-fn end(ui: &Ui, rows: &MotionRows, (index, has_motion): (usize, bool), range: &mut GuiJointRange) {
-    let (motion, caption) = (rows.caption, ["Start", "End"][index]);
+fn end(
+    ui: &Ui,
+    rows: &MotionRows,
+    (index, has_motion): (usize, bool),
+    range: &mut GuiJointRange,
+    flags: &mut (bool, bool),
+) {
+    let caption = ["Start", "End"][index];
     let mut is_on = range.end_mut(index).is_some();
     if ui.check_row(caption, &mut is_on) {
-        range.switch(index, is_on, rows.zero);
-        if rows.has_pair {
-            range.switch(1 - index, is_on, rows.zero);
-        }
+        toggle_end(rows, index, is_on, range, flags);
     }
+    draw_end_value(ui, rows, (index, has_motion), caption, range, flags);
+}
+
+fn toggle_end(
+    rows: &MotionRows,
+    index: usize,
+    is_on: bool,
+    range: &mut GuiJointRange,
+    (angular_off, drop_angular): &mut (bool, bool),
+) {
+    range.switch(index, is_on, rows.zero);
+    if rows.has_pair {
+        range.switch(1 - index, is_on, rows.zero);
+        if !is_on {
+            *angular_off = true;
+        }
+    } else if !is_on && *angular_off {
+        *drop_angular = true;
+    }
+}
+
+fn draw_end_value(
+    ui: &Ui,
+    rows: &MotionRows,
+    (index, has_motion): (usize, bool),
+    caption: &str,
+    range: &mut GuiJointRange,
+    flags: &mut (bool, bool),
+) {
     ui.same_line_with_pos(FIELD_COLUMN);
     ui.set_next_item_width(-1.);
-    let kept = match range.kept[index].as_str() {
-        "" => rows.zero.to_owned(),
-        kept => kept.to_owned(),
-    };
+    let kept = kept_or_zero(&range.kept[index], rows.zero);
     let value = range.end_mut(index);
     let is_active = has_motion && value.is_some();
+    if draw_end_input(ui, rows.caption, caption, kept, (is_active, value)) && rows.has_pair {
+        *flags = (false, false);
+    }
+}
+
+fn draw_end_input(
+    ui: &Ui,
+    row_caption: &str,
+    caption: &str,
+    kept: String,
+    (is_active, value): (bool, &mut Option<String>),
+) -> bool {
     let _disabled = ui.begin_disabled(!is_active);
     let mut text = value.clone().unwrap_or(kept);
     let changed = ui
         .input_text(format!("##{caption}-value"), &mut text)
         .build();
-    record_input(ui, &format!("{motion} {caption}"), &text, is_active);
+    record_input(ui, &format!("{row_caption} {caption}"), &text, is_active);
     if changed && is_active {
         *value = Some(text);
+        return true;
     }
+    false
+}
+
+fn kept_or_zero(kept: &str, zero: &str) -> String {
+    if kept.is_empty() { zero } else { kept }.to_owned()
 }
 
 /// The question about a selection that can give an unwanted result.

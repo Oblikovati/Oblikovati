@@ -134,6 +134,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
     panel_request,
+    selects_result: false,
 };
 
 pub(crate) fn wire_add(
@@ -141,11 +142,7 @@ pub(crate) fn wire_add(
     eval: &mut PartEvaluationService,
     v: &Value,
 ) -> Result<(String, PartFeatureDefinition), DomainError> {
-    // The frame of a plane of the part comes from the document, not from the arguments.
-    let (reference, frame) = match mirror_plane_args(v)? {
-        MirrorPlaneArgs::Reference(plane) => (Some(plane), ([0.0; 3], [0.0, 0.0, 1.0])),
-        MirrorPlaneArgs::Frame(origin, normal) => (None, (origin, normal)),
-    };
+    let (reference, frame) = resolve_mirror_plane_frame(v)?;
     let mut recipe = match parse_mirror_mode(v)? {
         MirrorMode::Features => build_feature_mirror_recipe(doc, v, frame)?,
         MirrorMode::Solid => build_solid_mirror_from_wire(doc, eval, v, frame)?,
@@ -157,6 +154,15 @@ pub(crate) fn wire_add(
         json_name(v, "Mirror"),
         PartFeatureDefinition::Mirror(Box::new(def)),
     ))
+}
+
+type MirrorPlaneFrame = (Option<String>, ([f64; 3], [f64; 3]));
+
+fn resolve_mirror_plane_frame(v: &Value) -> Result<MirrorPlaneFrame, DomainError> {
+    Ok(match mirror_plane_args(v)? {
+        MirrorPlaneArgs::Reference(plane) => (Some(plane), ([0.0; 3], [0.0, 0.0, 1.0])),
+        MirrorPlaneArgs::Frame(origin, normal) => (None, (origin, normal)),
+    })
 }
 
 fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
@@ -243,7 +249,10 @@ fn mirror_plane_arg(args: Option<&Value>) -> Result<Option<&str>, DomainError> {
     let Some(v) = args else {
         return Ok(None);
     };
-    json_selector_str(v, "mirror_plane")
+    if let Some(plane) = json_selector_str(v, "mirror_plane")? {
+        return Ok(Some(plane));
+    }
+    json_selector_str(v, "workPlaneRef")
 }
 
 fn apply_mirror_offset(recipe: &mut MirrorRecipe, offset: Option<f64>) -> Result<(), DomainError> {
@@ -319,17 +328,20 @@ fn apply_mirror_plane(
         return Ok(());
     };
     if let Some((origin, normal)) = parse_custom_mirror_plane(raw)? {
-        recipe.origin = origin;
-        recipe.normal = normal;
-        recipe.plane_ref = Some(MirrorPlaneRef::Custom { origin, normal });
+        set_custom_mirror_plane(recipe, origin, normal);
         return Ok(());
     }
-    let resolved = resolve_origin_or_work_plane(doc, raw, "mirror_plane")?;
-    match resolved {
+    match resolve_origin_or_work_plane(doc, raw, "mirror_plane")? {
         ResolvedPlaneRef::Origin(p) => set_mirror_origin_plane(recipe, p),
         ResolvedPlaneRef::WorkPlane(id) => set_mirror_work_plane(doc, eval, recipe, id)?,
     }
     Ok(())
+}
+
+fn set_custom_mirror_plane(recipe: &mut MirrorRecipe, origin: [f64; 3], normal: [f64; 3]) {
+    recipe.origin = origin;
+    recipe.normal = normal;
+    recipe.plane_ref = Some(MirrorPlaneRef::Custom { origin, normal });
 }
 
 fn set_mirror_origin_plane(recipe: &mut MirrorRecipe, plane: HoleOriginPlane) {
@@ -386,20 +398,28 @@ fn switch_mirror_to_solid(
     if recipe.mode == MirrorMode::Solid && recipe.target_body.is_some() {
         return Ok(());
     }
+    let mut keys = resolve_solid_switch_keys(doc, eval, &recipe.sources)?;
+    recipe.mode = MirrorMode::Solid;
+    recipe.sources.clear();
+    recipe.target_body = Some(keys.remove(0));
+    recipe.additional_target_bodies = keys;
+    Ok(())
+}
+
+fn resolve_solid_switch_keys(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    sources: &[FeatureId],
+) -> Result<Vec<Vec<u8>>, DomainError> {
     let ev = eval.evaluate(doc)?;
-    let mut keys: Vec<_> = recipe
-        .sources
+    let mut keys: Vec<_> = sources
         .iter()
         .filter_map(|id| ev.body_reference_key(*id).ok())
         .collect();
     if keys.is_empty() {
         keys.push(primary_solid_body_key(&ev, "edit mirror solid target")?);
     }
-    recipe.mode = MirrorMode::Solid;
-    recipe.sources.clear();
-    recipe.target_body = Some(keys.remove(0));
-    recipe.additional_target_bodies = keys;
-    Ok(())
+    Ok(keys)
 }
 
 fn switch_mirror_to_features(
@@ -446,3 +466,6 @@ pub(super) fn unit_normal(normal: [f64; 3]) -> [f64; 3] {
     }
     [1.0, 0.0, 0.0]
 }
+
+#[cfg(test)]
+mod plate_tests;

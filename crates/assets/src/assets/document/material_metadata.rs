@@ -85,7 +85,12 @@ pub struct MaterialMetadata {
 impl MaterialMetadata {
     /// Validate identity strings and physical numbers; example: `metadata.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
-        let text_fields = [
+        self.validate_text_fields()?;
+        self.validate_numeric_fields()
+    }
+
+    fn text_fields(&self) -> [(&'static str, &str); 9] {
+        [
             ("description", &self.description),
             ("comments", &self.comments),
             ("keywords", &self.keywords),
@@ -95,22 +100,29 @@ impl MaterialMetadata {
             ("url", &self.url),
             ("keynote", &self.keynote),
             ("mark", &self.mark),
-        ];
-        for (name, value) in text_fields {
+        ]
+    }
+
+    fn validate_text_fields(&self) -> Result<(), String> {
+        for (name, value) in self.text_fields() {
             if value.contains('\0') {
                 return Err(format!(
                     "material metadata {name}: expected text without NUL characters"
                 ));
             }
         }
-        let numeric_fields = [
+        Ok(())
+    }
+
+    fn validate_numeric_fields(&self) -> Result<(), String> {
+        let fields = [
             ("shearModulus", self.shear_modulus),
             ("dampingCoefficient", self.damping_coefficient),
             ("thermalConductivityX", self.thermal_conductivity_xyz[0]),
             ("thermalConductivityY", self.thermal_conductivity_xyz[1]),
             ("thermalConductivityZ", self.thermal_conductivity_xyz[2]),
         ];
-        for (name, value) in numeric_fields {
+        for (name, value) in fields {
             if !value.is_finite() || value < 0. {
                 return Err(format!(
                     "material metadata {name} {value}: expected a finite nonnegative value"

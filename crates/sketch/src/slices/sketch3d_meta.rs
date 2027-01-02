@@ -1,11 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Static command metadata table for all 17 3D Sketch vertical command slices (#4303).
+//! Static command metadata table for the 3D Sketch vertical command slices (#4303).
 
 use super::sketch3d_slice::Sketch3DCommandKind;
 use oblikovati_api::wire::{
     METHOD_SKETCH3_D_ADD_CONSTRAINT, METHOD_SKETCH3_D_ADD_DIMENSION, METHOD_SKETCH3_D_ADD_ENTITY,
     METHOD_SKETCH3_D_ADD_SURFACE_CURVE, METHOD_SKETCH3_D_INCLUDE, METHOD_SKETCH3_D_TRANSFORM,
 };
+use oblikovati_command_core::{PanelControlSpec, PanelSection, PropertyPanelSpec};
 
 #[derive(Clone, Copy)]
 pub(super) struct Sketch3DMeta {
@@ -147,9 +148,9 @@ pub(super) const SKETCH3D_META: &[Sketch3DMeta] = &[
         METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
     ),
     entry(
-        ("Sketch3D.CurveOnFace", "Curve on Face", "SURFACECURVE"),
+        ("Sketch3D.CurveOnFace", "Curve On Face", "SURFACECURVE"),
         &["SURFACECURVE", "Sketch3D.SurfaceCurve"],
-        "Select face and pick UV points for curve on face",
+        "Select first point on face or vertex on face",
         "SURFACECURVE",
         (0, None),
         METHOD_SKETCH3_D_ADD_SURFACE_CURVE,
@@ -169,15 +170,15 @@ pub(super) const SKETCH3D_META: &[Sketch3DMeta] = &[
     entry(
         ("Sketch3D.IncludeGeometry", "Include Geometry", "INCLUDE3D"),
         &["INCLUDE3D", "Sketch3D.Include"],
-        "Select model edges, vertices, or 2D sketch geometry to include",
+        "Select edge or sketch geometry to include",
         "INCLUDE3D",
         (0, None),
         METHOD_SKETCH3_D_INCLUDE,
     ),
     entry(
-        ("Sketch3D.Dimension", "3D Dimension", "DIMENSION3D"),
+        ("Sketch3D.Dimension", "Dimension", "DIMENSION3D"),
         &["DIMENSION3D"],
-        "Select 3D sketch entity to dimension",
+        "Select geometry to dimension",
         "DIMENSION3D",
         (0, None),
         METHOD_SKETCH3_D_ADD_DIMENSION,
@@ -190,6 +191,62 @@ pub(super) const SKETCH3D_META: &[Sketch3DMeta] = &[
         (0, None),
         METHOD_SKETCH3_D_TRANSFORM,
     ),
+    entry(
+        ("Sketch3D.Mirror", "Mirror", "MIRROR3D"),
+        &["MIRROR3D"],
+        "Select geometry to mirror",
+        "MIRROR3D",
+        (0, None),
+        METHOD_SKETCH3_D_TRANSFORM,
+    ),
 ];
 
 const _: () = assert!(SKETCH3D_META.len() == Sketch3DCommandKind::ALL.len());
+
+pub(super) fn build_minimal_spec(meta: Sketch3DMeta) -> PropertyPanelSpec {
+    let mut spec = PropertyPanelSpec::new(meta.id, meta.label);
+    let ctrl = PanelControlSpec::TextInput {
+        id: "points".into(),
+        label: "Points".into(),
+        value: String::new(),
+        required: false,
+    };
+    spec.sections.push(PanelSection {
+        id: "sketch3d_inputs".into(),
+        title: meta.label.into(),
+        collapsed: false,
+        controls: vec![ctrl],
+    });
+    spec
+}
+
+pub(super) fn trim_binding() -> oblikovati_command_core::BindableOperation {
+    oblikovati_command_core::BindableOperation {
+        operation_id: "Sketch3D.Trim".into(),
+        command_id: "Sketch3D.Trim".into(),
+        display_name: "Trim".into(),
+        scope: oblikovati_command_core::BindingScope::Environment(
+            oblikovati_api::types::SKETCH3_D_ENVIRONMENT,
+        ),
+        trigger: oblikovati_command_core::TriggerMode::PressOnce,
+        default_chord: oblikovati_command_core::ShortcutChord::parse("Shift+X").ok(),
+    }
+}
+
+/// The keys of the placement guides, which are only for the active Line command.
+pub(super) fn line_guide_bindings() -> [oblikovati_command_core::BindableOperation; 2] {
+    let keys = [
+        ("Sketch3D.SwitchPlane", "Switch Sketch Plane", "Shift+Space"),
+        ("Sketch3D.OrthoMode", "Ortho Mode", "Ctrl+R"),
+    ];
+    keys.map(
+        |(id, name, chord)| oblikovati_command_core::BindableOperation {
+            operation_id: id.into(),
+            command_id: id.into(),
+            display_name: name.into(),
+            scope: oblikovati_command_core::BindingScope::ActiveTool("Sketch3D.Line".into()),
+            trigger: oblikovati_command_core::TriggerMode::PressOnce,
+            default_chord: oblikovati_command_core::ShortcutChord::parse(chord).ok(),
+        },
+    )
+}

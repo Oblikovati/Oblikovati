@@ -130,6 +130,50 @@ pub struct SketchDrivenPatternDefinition {
     target_body_source: Option<FeatureId>,
 }
 
+fn validate_pattern_ref_face(
+    orientation: &SketchDrivenPatternOrientation,
+    reference_face: Option<&Vec<u8>>,
+) -> Result<Option<FeatureId>, String> {
+    match (orientation, reference_face) {
+        (SketchDrivenPatternOrientation::ReferenceFace, None) => {
+            Err("sketch driven pattern reference orientation: expected a reference face".into())
+        }
+        (_, Some(face_key)) => {
+            let (_, source) =
+                reference_identity(face_key, 1, "sketch driven pattern reference face")?;
+            Ok(Some(source))
+        }
+        (SketchDrivenPatternOrientation::Identical, None) => Ok(None),
+    }
+}
+
+fn validate_pattern_base_point(
+    base_point: Option<&SketchDrivenPatternBasePoint>,
+) -> Result<Option<FeatureId>, String> {
+    match base_point {
+        Some(SketchDrivenPatternBasePoint::Vertex(key)) => {
+            let (_, source) =
+                reference_identity(key, 3, "sketch driven pattern base point vertex")?;
+            Ok(Some(source))
+        }
+        Some(SketchDrivenPatternBasePoint::Coordinates(coords)) => {
+            if coords.iter().any(|c| !c.is_finite()) {
+                return Err(format!(
+                    "sketch driven pattern base point {coords:?}: expected finite coordinates"
+                ));
+            }
+            Ok(None)
+        }
+        None => Ok(None),
+    }
+}
+
+fn validate_pattern_target_body(target: Option<&Vec<u8>>) -> Result<Option<FeatureId>, String> {
+    target
+        .map(|k| reference_identity(k, 4, "sketch driven pattern solid body").map(|(_, s)| s))
+        .transpose()
+}
+
 impl SketchDrivenPatternDefinition {
     /// Admit a validated Sketch Driven Pattern recipe.
     /// Example: `SketchDrivenPatternDefinition::new(recipe)?`.
@@ -142,43 +186,10 @@ impl SketchDrivenPatternDefinition {
             );
         }
         validate_point_entities(&recipe.points)?;
-        let reference_face_source = match (&recipe.orientation, &recipe.reference_face) {
-            (SketchDrivenPatternOrientation::ReferenceFace, None) => {
-                return Err(
-                    "sketch driven pattern reference orientation: expected a reference face".into(),
-                );
-            }
-            (_, Some(face_key)) => {
-                let (_, source) =
-                    reference_identity(face_key, 1, "sketch driven pattern reference face")?;
-                Some(source)
-            }
-            (SketchDrivenPatternOrientation::Identical, None) => None,
-        };
-        let base_point_source = match &recipe.base_point {
-            Some(SketchDrivenPatternBasePoint::Vertex(key)) => {
-                let (_, source) =
-                    reference_identity(key, 3, "sketch driven pattern base point vertex")?;
-                Some(source)
-            }
-            Some(SketchDrivenPatternBasePoint::Coordinates(coords)) => {
-                if coords.iter().any(|c| !c.is_finite()) {
-                    return Err(format!(
-                        "sketch driven pattern base point {coords:?}: expected finite coordinates"
-                    ));
-                }
-                None
-            }
-            None => None,
-        };
-        let target_body_source = match &recipe.target_body {
-            Some(body_key) => {
-                let (_, source) =
-                    reference_identity(body_key, 4, "sketch driven pattern solid body")?;
-                Some(source)
-            }
-            None => None,
-        };
+        let reference_face_source =
+            validate_pattern_ref_face(&recipe.orientation, recipe.reference_face.as_ref())?;
+        let base_point_source = validate_pattern_base_point(recipe.base_point.as_ref())?;
+        let target_body_source = validate_pattern_target_body(recipe.target_body.as_ref())?;
         Ok(Self {
             recipe,
             reference_face_source,

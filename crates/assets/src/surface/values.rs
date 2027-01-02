@@ -108,30 +108,20 @@ impl Values<'_> {
 
 /// Check a value against its field and give the entries to save.
 pub(super) fn accept(field: &Field, value: SurfaceValue) -> Result<StoredValues, String> {
-    let mut entries = StoredValues::new();
-    match (field.kind, value) {
+    if let Kind::Preset(names, _, range) = field.kind {
+        return accept_preset(field, names, range, value);
+    }
+    let stored = match (field.kind, value) {
         (Kind::Choice(options, _), SurfaceValue::Choice(name)) => {
             require_option(field, &name, options.contains(&name.as_str()))?;
-            entries.insert(field.id.into(), Stored::Text(name));
+            Stored::Text(name)
         }
-        (Kind::Color(_), SurfaceValue::Color(color)) => {
-            entries.insert(field.id.into(), Stored::Color(color));
-        }
-        (Kind::Flag(_), SurfaceValue::Flag(flag)) => {
-            entries.insert(field.id.into(), Stored::Flag(flag));
-        }
-        (Kind::Number(range), SurfaceValue::Number(number)) => {
-            entries.insert(
-                field.id.into(),
-                Stored::Number(inside(field, range, number)?),
-            );
-        }
-        (Kind::Preset(names, _, range), value) => {
-            return accept_preset(field, names, range, value);
-        }
+        (Kind::Color(_), SurfaceValue::Color(color)) => Stored::Color(color),
+        (Kind::Flag(_), SurfaceValue::Flag(flag)) => Stored::Flag(flag),
+        (Kind::Number(range), SurfaceValue::Number(n)) => Stored::Number(inside(field, range, n)?),
         (_, value) => return Err(wrong_value(field, &value)),
-    }
-    Ok(entries)
+    };
+    Ok(StoredValues::from([(field.id.into(), stored)]))
 }
 
 fn accept_preset(
@@ -141,26 +131,44 @@ fn accept_preset(
     value: SurfaceValue,
 ) -> Result<StoredValues, String> {
     let name = preset_name(field.id);
-    let entries = match value {
+    match value {
         // The number stays when the user selects Custom.
-        SurfaceValue::Choice(chosen) if chosen == CUSTOM => vec![(name, Stored::Text(chosen))],
-        SurfaceValue::Choice(chosen) => {
-            let known = names.iter().find(|(preset, _)| *preset == chosen);
-            require_option(field, &chosen, known.is_some())?;
-            let number = known.map_or(range.first, |(_, number)| *number);
-            let number = (field.id.to_owned(), Stored::Number(number));
-            vec![number, (name, Stored::Text(chosen))]
+        SurfaceValue::Choice(chosen) if chosen == CUSTOM => {
+            Ok(StoredValues::from([(name, Stored::Text(chosen))]))
         }
-        SurfaceValue::Number(number) => {
-            let number = Stored::Number(inside(field, range, number)?);
-            vec![
-                (field.id.to_owned(), number),
-                (name, Stored::Text(CUSTOM.into())),
-            ]
-        }
-        value => return Err(wrong_value(field, &value)),
-    };
-    Ok(entries.into_iter().collect())
+        SurfaceValue::Choice(chosen) => accept_preset_choice(field, names, range, name, chosen),
+        SurfaceValue::Number(number) => accept_preset_number(field, range, name, number),
+        value => Err(wrong_value(field, &value)),
+    }
+}
+
+fn accept_preset_number(
+    field: &Field,
+    range: Range,
+    name: String,
+    number: f64,
+) -> Result<StoredValues, String> {
+    let number = Stored::Number(inside(field, range, number)?);
+    Ok(StoredValues::from([
+        (field.id.to_owned(), number),
+        (name, Stored::Text(CUSTOM.into())),
+    ]))
+}
+
+fn accept_preset_choice(
+    field: &Field,
+    names: &[(&str, f64)],
+    range: Range,
+    name: String,
+    chosen: String,
+) -> Result<StoredValues, String> {
+    let known = names.iter().find(|(preset, _)| *preset == chosen);
+    require_option(field, &chosen, known.is_some())?;
+    let number = known.map_or(range.first, |(_, number)| *number);
+    Ok(StoredValues::from([
+        (field.id.to_owned(), Stored::Number(number)),
+        (name, Stored::Text(chosen)),
+    ]))
 }
 
 fn require_option(field: &Field, name: &str, is_known: bool) -> Result<(), String> {

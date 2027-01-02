@@ -32,27 +32,30 @@ pub(super) fn segment_targets(
     limit: f64,
 ) -> Result<Vec<ResolvedSketchCurve>, SketchCurveFailure> {
     let mut targets = Vec::new();
-    for entity in sketch
-        .entity_ids()
-        .iter()
-        .copied()
-        .filter(|id| *id != source)
-    {
-        if matches!(
-            sketch.entity(entity),
-            Ok(OwnedSketchGeometry::Point(_) | OwnedSketchGeometry::Text(_))
-        ) {
-            continue;
+    for &entity in sketch.entity_ids() {
+        if is_curve_target(sketch, source, entity) {
+            targets.push(shape::resolve(
+                sketch,
+                entity,
+                SketchLineDomain::Segment,
+                limit,
+            )?);
         }
-        targets.push(shape::resolve(
-            sketch,
-            entity,
-            SketchLineDomain::Segment,
-            limit,
-        )?);
     }
     targets.sort_by_key(|target| target.entity);
     Ok(targets)
+}
+
+fn is_curve_target(
+    sketch: &SketchReadIndex<'_>,
+    source: SketchEntityId,
+    entity: SketchEntityId,
+) -> bool {
+    entity != source
+        && !matches!(
+            sketch.entity(entity),
+            Ok(OwnedSketchGeometry::Point(_) | OwnedSketchGeometry::Text(_))
+        )
 }
 
 pub(super) fn intersect_against_targets(
@@ -65,19 +68,20 @@ pub(super) fn intersect_against_targets(
         let report =
             intersect_planar_curves(source_definition, &target.definition, options.intersection)
                 .map_err(|cause| SketchCurveFailure::curve(target.entity, cause))?;
-        for point in report.points {
-            hits.push(point.position);
-        }
-        for overlap in report.overlaps {
-            if let Some(first) = overlap.first {
-                hits.push(first.position);
-            }
-            if let Some(last) = overlap.last {
-                hits.push(last.position);
-            }
-        }
+        append_report_hits(report, &mut hits);
     }
     Ok(hits)
+}
+
+fn append_report_hits(
+    report: crate::kernel::planar_curve::PlanarIntersectionReport,
+    hits: &mut Vec<[f64; 2]>,
+) {
+    hits.extend(report.points.into_iter().map(|p| p.position));
+    for overlap in report.overlaps {
+        hits.extend(overlap.first.map(|p| p.position));
+        hits.extend(overlap.last.map(|p| p.position));
+    }
 }
 
 pub(super) fn collect_intersection_points(
@@ -107,16 +111,9 @@ impl LineFrame {
         sketch: &Sketch2D,
         line: SketchLine2D,
     ) -> Result<Option<Self>, SketchCurveFailure> {
-        let start = sketch
-            .point(line.endpoints[0])
-            .map_err(|cause| SketchCurveFailure::model(line.id, cause))?
-            .position;
-        let end = sketch
-            .point(line.endpoints[1])
-            .map_err(|cause| SketchCurveFailure::model(line.id, cause))?
-            .position;
-        let dx = end[0] - start[0];
-        let dy = end[1] - start[1];
+        let start = sketch_point_pos(sketch, line.id, line.endpoints[0])?;
+        let end = sketch_point_pos(sketch, line.id, line.endpoints[1])?;
+        let (dx, dy) = (end[0] - start[0], end[1] - start[1]);
         let length = dx.hypot(dy);
         if length <= PARAM_TOLERANCE {
             return Ok(None);
@@ -191,36 +188,35 @@ impl ArcFrame {
         sketch: &Sketch2D,
         arc: SketchArc2D,
     ) -> Result<Option<Self>, SketchCurveFailure> {
-        let center = sketch
-            .point(arc.center)
-            .map_err(|cause| SketchCurveFailure::model(arc.id, cause))?
-            .position;
-        let start_pos = sketch
-            .point(arc.start)
-            .map_err(|cause| SketchCurveFailure::model(arc.id, cause))?
-            .position;
-        let end_pos = sketch
-            .point(arc.end)
-            .map_err(|cause| SketchCurveFailure::model(arc.id, cause))?
-            .position;
+        let center = sketch_point_pos(sketch, arc.id, arc.center)?;
+        let start_pos = sketch_point_pos(sketch, arc.id, arc.start)?;
+        let end_pos = sketch_point_pos(sketch, arc.id, arc.end)?;
+        Ok(Self::from_points(
+            center,
+            start_pos,
+            end_pos,
+            arc.counter_clockwise,
+        ))
+    }
+
+    fn from_points(
+        center: [f64; 2],
+        start_pos: [f64; 2],
+        end_pos: [f64; 2],
+        counter_clockwise: bool,
+    ) -> Option<Self> {
         let radius = (start_pos[0] - center[0]).hypot(start_pos[1] - center[1]);
-        if radius <= PARAM_TOLERANCE {
-            return Ok(None);
-        }
-        let start_angle = normalized_angle(center, start_pos);
-        let end_angle = normalized_angle(center, end_pos);
-        let span = sweep_delta(start_angle, end_angle, arc.counter_clockwise);
-        if span <= ANGLE_TOLERANCE {
-            return Ok(None);
-        }
-        Ok(Some(Self {
+        (radius > PARAM_TOLERANCE).then_some(())?;
+        let (start_angle, end_angle, span) =
+            arc_sweep(center, start_pos, end_pos, counter_clockwise);
+        (span > ANGLE_TOLERANCE).then_some(Self {
             center,
             radius,
             start_angle,
             end_angle,
             span,
-            counter_clockwise: arc.counter_clockwise,
-        }))
+            counter_clockwise,
+        })
     }
 
     pub(super) fn tau(&self, point: [f64; 2]) -> f64 {
@@ -258,6 +254,17 @@ impl ArcFrame {
             self.start_angle + self.sign() * tau,
         )
     }
+}
+
+fn sketch_point_pos(
+    sketch: &Sketch2D,
+    owner: SketchEntityId,
+    id: SketchEntityId,
+) -> Result<[f64; 2], SketchCurveFailure> {
+    sketch
+        .point(id)
+        .map(|p| p.position)
+        .map_err(|c| SketchCurveFailure::model(owner, c))
 }
 
 pub(super) fn circle_point_at(center: [f64; 2], radius: f64, angle: f64) -> [f64; 2] {
@@ -325,4 +332,14 @@ pub(super) fn bracket_cyclic(angles: &[f64], pick: f64) -> (f64, f64) {
     let last = angles[angles.len() - 1];
     let first = angles[0];
     (last, first)
+}
+
+fn arc_sweep(center: [f64; 2], start: [f64; 2], end: [f64; 2], ccw: bool) -> (f64, f64, f64) {
+    let start_angle = normalized_angle(center, start);
+    let end_angle = normalized_angle(center, end);
+    (
+        start_angle,
+        end_angle,
+        sweep_delta(start_angle, end_angle, ccw),
+    )
 }

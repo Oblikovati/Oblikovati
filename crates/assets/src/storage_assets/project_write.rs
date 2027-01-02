@@ -52,8 +52,7 @@ fn prepare_project_asset_family(
     require_single_family_edit(family, before, after)?;
     let original = read_family_records(path, family, files)?;
     let known = family_records(before, family)?;
-    let restored = restore_family(&original, family)?;
-    if family_records(&restored, family)? != known {
+    if family_records(&restore_family(&original, family)?, family)? != known {
         return Err("library changed on disk: expected explicit reload before an edit".into());
     }
     let replacement = family_records(after, family)?;

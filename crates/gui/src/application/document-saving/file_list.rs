@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The dialogs' file list: its rows, their order, and how they are chosen, one or several.
+use super::file_multi_select::SelectionKeys;
 use super::folder_browser::file_rows::{FileCell, RowHit, cell_row, details_heading, details_row};
 use super::folder_browser::{FileFilter, FileListView, FolderBrowser, listed};
 use crate::accessible_controls::AccessibleControls;
@@ -83,7 +84,7 @@ impl FolderBrowser {
                     | imgui::WindowFlags::NO_SCROLL_WITH_MOUSE,
             )
             .build(|| {
-                if details_heading(ui) {
+                if details_heading(ui, self.size_order_descending) {
                     self.toggle_size_order();
                 }
             });
@@ -100,36 +101,56 @@ impl FolderBrowser {
             let hit = self.file_row(ui, row);
             boxes.push((row.name.clone(), hit.minimum, hit.maximum));
             over_a_row |= hit.hovered;
-            self.row_actions(ui, row, hit.chosen, hit.hovered, outcome);
+            self.row_actions(ui, row, (hit.chosen, hit.hovered), filter, outcome);
             continue_the_grid(ui, self.view);
         }
-        let menu_bounds = self.row_menu_bounds;
-        self.row_menu_bounds = self.row_menu(ui);
-        self.selection_rectangle(ui, over_a_row, &boxes, menu_bounds);
+        let menu_bounds = self.list.row_menu_bounds;
+        self.list.row_menu_bounds = self.row_menu(ui);
+        let only = self.selection_rectangle(ui, over_a_row, &boxes, menu_bounds);
+        outcome.chosen = only.or(outcome.chosen.take());
     }
     fn row_actions(
         &mut self,
         ui: &Ui,
         row: &FolderEntry,
-        chosen: bool,
-        hovered: bool,
+        (chosen, hovered): (bool, bool),
+        filter: FileFilter<'_>,
         outcome: &mut ListingOutcome,
     ) {
         if hovered && ui.is_mouse_double_clicked(MouseButton::Left) {
-            if row.is_folder {
-                outcome.entered = Some(row.name.clone());
-            } else {
-                self.request = FileRequest::Open(row.name.clone());
-            }
-            return;
+            return self.activate_row(row, outcome);
         }
         if hovered && ui.is_mouse_clicked(MouseButton::Right) && !row.is_folder {
-            self.menu_row = Some(row.name.clone());
+            self.list.menu_row = Some(row.name.clone());
             ui.open_popup(ROW_MENU);
         }
-        if !chosen {
-            return;
+        if chosen {
+            self.select_with_keys((row, SelectionKeys::held(ui)), filter, outcome);
         }
+    }
+
+    fn select_with_keys(
+        &mut self,
+        (row, keys): (&FolderEntry, SelectionKeys),
+        filter: FileFilter<'_>,
+        outcome: &mut ListingOutcome,
+    ) {
+        if keys.extends() && !row.is_folder {
+            outcome.chosen = self.extend_selection(&row.name, keys, filter);
+        } else {
+            self.select_clicked_row(row, outcome);
+        }
+    }
+
+    fn activate_row(&mut self, row: &FolderEntry, outcome: &mut ListingOutcome) {
+        if row.is_folder {
+            outcome.entered = Some(row.name.clone());
+        } else {
+            self.request = FileRequest::Open(row.name.clone());
+        }
+    }
+
+    fn select_clicked_row(&mut self, row: &FolderEntry, outcome: &mut ListingOutcome) {
         self.several.clear();
         if !row.is_folder {
             self.folder_highlight = None;
@@ -143,7 +164,7 @@ impl FolderBrowser {
     }
     fn row_menu(&mut self, ui: &Ui) -> Option<([f32; 2], [f32; 2])> {
         let _menu = ui.popup_menu(ROW_MENU)?;
-        let name = self.menu_row.clone()?;
+        let name = self.list.menu_row.clone()?;
         let origin = ui.window_pos();
         let size = ui.window_size();
         if ui.menu_row("Open") {
@@ -165,83 +186,76 @@ impl FolderBrowser {
         over_a_row: bool,
         boxes: &[(String, [f32; 2], [f32; 2])],
         menu_bounds: Option<([f32; 2], [f32; 2])>,
-    ) {
-        let pointer = ui.io().mouse_pos;
-        let over_a_row = over_a_row
-            || boxes.iter().any(|(_, low, high)| {
-                (0..2).all(|axis| pointer[axis] >= low[axis] && pointer[axis] < high[axis])
-            });
-        // The popup closes after the press; its dismissal click must also reach empty list space.
-        let in_list = ui.is_window_hovered()
-            || (menu_bounds.is_some_and(|(origin, size)| {
-                (0..2).any(|axis| {
-                    pointer[axis] < origin[axis] || pointer[axis] >= origin[axis] + size[axis]
-                })
-            }) && ui.is_window_hovered_with_flags(
-                imgui::WindowHoveredFlags::ALLOW_WHEN_BLOCKED_BY_POPUP,
-            ));
-        if in_list && !over_a_row && ui.is_mouse_clicked(MouseButton::Left) {
-            self.rectangle_start = Some(pointer);
+    ) -> Option<String> {
+        let ptr = ui.io().mouse_pos;
+        if self.starts_drag(ui, (ptr, over_a_row), boxes, menu_bounds) {
+            self.list.rectangle_start = Some(ptr);
         }
-        let Some(start) = self.rectangle_start else {
-            return;
-        };
-        let low = [start[0].min(pointer[0]), start[1].min(pointer[1])];
-        let high = [start[0].max(pointer[0]), start[1].max(pointer[1])];
+        let (low, high) = rect_bounds(self.list.rectangle_start?, ptr);
         if ui.is_mouse_down(MouseButton::Left) {
-            let list = ui.get_window_draw_list();
-            list.add_rect(low, high, RECTANGLE_FILL)
-                .filled(true)
-                .build();
-            list.add_rect(low, high, RECTANGLE_EDGE).build();
-            return;
+            paint_selection_rect(ui, low, high);
+            return None;
         }
-        self.rectangle_start = None;
-        let travelled = (high[0] - low[0]).max(high[1] - low[1]);
-        if travelled < DRAG_REACH {
-            self.selected = None;
-            self.folder_highlight = None;
-            self.several.clear();
-            return;
-        }
+        self.finish_selection_rectangle(low, high, boxes)
+    }
+    fn starts_drag(
+        &self,
+        ui: &Ui,
+        (ptr, over_a_row): ([f32; 2], bool),
+        boxes: &[(String, [f32; 2], [f32; 2])],
+        menu_bounds: Option<([f32; 2], [f32; 2])>,
+    ) -> bool {
+        let hit_row = over_a_row || boxes.iter().any(|(_, l, h)| point_in_rect(ptr, *l, *h));
+        let outside_menu =
+            menu_bounds.is_some_and(|(o, s)| !point_in_rect(ptr, o, [o[0] + s[0], o[1] + s[1]]));
+        let allow = imgui::WindowHoveredFlags::ALLOW_WHEN_BLOCKED_BY_POPUP;
+        let in_list =
+            ui.is_window_hovered() || (outside_menu && ui.is_window_hovered_with_flags(allow));
+        in_list && !hit_row && ui.is_mouse_clicked(MouseButton::Left)
+    }
+    fn finish_selection_rectangle(
+        &mut self,
+        low: [f32; 2],
+        high: [f32; 2],
+        boxes: &[(String, [f32; 2], [f32; 2])],
+    ) -> Option<String> {
+        self.list.rectangle_start = None;
         self.folder_highlight = None;
-        self.several = boxes
+        if (high[0] - low[0]).max(high[1] - low[1]) < DRAG_REACH {
+            return self.choose_files(Vec::new());
+        }
+        let crossed = boxes
             .iter()
-            .filter(|(_, minimum, maximum)| {
-                minimum[0] < high[0]
-                    && maximum[0] > low[0]
-                    && minimum[1] < high[1]
-                    && maximum[1] > low[1]
-            })
+            .filter(|(_, mn, mx)| rects_overlap(low, high, *mn, *mx))
             .map(|(name, _, _)| name.clone())
             .collect();
-        if let [only] = self.several.as_slice() {
-            self.selected = Some(only.clone());
-            self.several.clear();
-        } else {
-            self.selected = None;
-        }
+        self.choose_files(crossed)
     }
     fn file_row(&self, ui: &Ui, row: &FolderEntry) -> RowHit {
-        let highlighted = self.selected.as_deref() == Some(row.name.as_str())
-            || self.folder_highlight.as_deref() == Some(row.name.as_str())
-            || self.several.contains(&row.name);
+        let highlighted = self.is_row_highlighted(&row.name);
         match (self.view, FileCell::of_view(self.view)) {
             (FileListView::Details, _) => details_row(ui, row, highlighted),
             (_, Some(cell)) => {
                 let path = super::folder_browser::full_path(&self.folder, &row.name);
-                let chosen = cell_row(ui, row, highlighted, cell, self.file_pictures.get(&path));
-                RowHit::current(ui, chosen)
+                RowHit::current(
+                    ui,
+                    cell_row(ui, row, highlighted, cell, self.file_pictures.get(&path)),
+                )
             }
             (_, None) => {
-                let chosen = crate::widget_abi::dialog_selectable(
+                let label = super::folder_browser::row_label(row);
+                RowHit::current(
                     ui,
-                    &super::folder_browser::row_label(row),
-                    highlighted,
-                );
-                RowHit::current(ui, chosen)
+                    crate::widget_abi::dialog_selectable(ui, &label, highlighted),
+                )
             }
         }
+    }
+
+    fn is_row_highlighted(&self, name: &str) -> bool {
+        self.selected.as_deref() == Some(name)
+            || self.folder_highlight.as_deref() == Some(name)
+            || self.several.iter().any(|item| item == name)
     }
     /// The files a view needs a stored picture of, in the order it lists them.
     pub(crate) fn listed_for_pictures(&self, filter: FileFilter<'_>) -> Vec<String> {
@@ -299,4 +313,27 @@ impl FolderBrowser {
         self.navigate(&name);
         true
     }
+}
+
+fn rect_bounds(a: [f32; 2], b: [f32; 2]) -> ([f32; 2], [f32; 2]) {
+    (
+        [a[0].min(b[0]), a[1].min(b[1])],
+        [a[0].max(b[0]), a[1].max(b[1])],
+    )
+}
+
+fn point_in_rect(p: [f32; 2], low: [f32; 2], high: [f32; 2]) -> bool {
+    (0..2).all(|axis| p[axis] >= low[axis] && p[axis] < high[axis])
+}
+
+fn rects_overlap(a_low: [f32; 2], a_high: [f32; 2], b_low: [f32; 2], b_high: [f32; 2]) -> bool {
+    b_low[0] < a_high[0] && b_high[0] > a_low[0] && b_low[1] < a_high[1] && b_high[1] > a_low[1]
+}
+
+fn paint_selection_rect(ui: &Ui, low: [f32; 2], high: [f32; 2]) {
+    let list = ui.get_window_draw_list();
+    list.add_rect(low, high, RECTANGLE_FILL)
+        .filled(true)
+        .build();
+    list.add_rect(low, high, RECTANGLE_EDGE).build();
 }

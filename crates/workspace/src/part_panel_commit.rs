@@ -16,17 +16,14 @@ pub(crate) fn commit_part_feature_create(
     values: &BTreeMap<String, PanelValue>,
     source: Option<LoadedSource>,
 ) -> Result<String, WorkspaceError> {
-    let mut eval = PartEvaluationService::new();
     if feature_kind(command_id).is_none() {
-        let expected = "expected a tool that makes a part feature";
-        let subject = format!("commit {command_id:?}: {expected}");
-        return Err(WorkspaceError::Invalid(subject));
+        return Err(WorkspaceError::Invalid(format!(
+            "commit {command_id:?}: expected a tool that makes a part feature"
+        )));
     }
     let way = (command_id, ToolLaunchMode::Create);
-    state.edit_part(doc_id, format!("Create {}", spec.title), |doc| {
-        change_part(doc, &mut eval, way, values, source)
-    })?;
-    state.evaluate_part(doc_id)?;
+    let label = format!("Create {}", spec.title);
+    apply_part_commit(state, doc_id, label, way, values, source)?;
     Ok(format!("Created {}", spec.title))
 }
 
@@ -41,17 +38,41 @@ pub(crate) fn commit_part_feature_edit(
     // The title of the panel is "Edit Shell".
     let label = spec.title.trim_start_matches("Edit ");
     let done = format!("Updated {label}");
-    // Without a change there must be no new step in the undo history.
     if state.edit_feature_tool(doc_id, target_id)?.commit_values() == *values {
         return Ok(done);
     }
-    let mut eval = PartEvaluationService::new();
     let way = ("", ToolLaunchMode::Edit { target_id });
-    state.edit_part(doc_id, format!("Edit {label}"), |doc| {
+    apply_part_commit(state, doc_id, format!("Edit {label}"), way, values, source)?;
+    Ok(done)
+}
+
+fn apply_part_commit(
+    state: &mut WorkspaceState,
+    doc_id: DocumentId,
+    label: String,
+    way: (&str, ToolLaunchMode),
+    values: &BTreeMap<String, PanelValue>,
+    source: Option<LoadedSource>,
+) -> Result<(), WorkspaceError> {
+    let mut eval = PartEvaluationService::new();
+    state.edit_part(doc_id, label, |doc| {
         change_part(doc, &mut eval, way, values, source)
     })?;
     state.evaluate_part(doc_id)?;
-    Ok(done)
+    Ok(())
+}
+
+pub(crate) fn give_parameters(
+    state: &mut WorkspaceState,
+    document: DocumentId,
+    feature: FeatureId,
+) -> Result<(), WorkspaceError> {
+    let mut eval = PartEvaluationService::new();
+    let id = DatumFeatureId(feature.raw());
+    state.edit_part(document, "Make Size Parameters", |doc| {
+        PartFeatureSlice::give_parameters(doc, &mut eval, id)
+    })?;
+    state.evaluate_part(document).map(drop)
 }
 
 /// The kind of feature that a command makes; an editor and a sketch tool make none.
@@ -79,6 +100,27 @@ pub(crate) fn change_part(
     })?;
     let slice = PartFeatureSlice::new(kind);
     slice.create_from_panel(doc, eval, values).map(drop)
+}
+
+/// The reason why the values of a panel describe no feature in `doc`, which is a copy.
+pub(crate) fn refused_values(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    (command, mode): (&str, ToolLaunchMode),
+    values: &BTreeMap<String, PanelValue>,
+    source: Option<LoadedSource>,
+) -> Option<String> {
+    register(doc, source);
+    let refusal = match mode {
+        ToolLaunchMode::Edit { target_id } => {
+            PartFeatureSlice::edit_refusal(doc, eval, DatumFeatureId(target_id.raw()), values)
+        }
+        ToolLaunchMode::Create => {
+            let slice = PartFeatureSlice::new(feature_kind(command)?);
+            slice.panel_refusal(doc, eval, values)
+        }
+    };
+    refusal.map(|cause| cause.to_string())
 }
 
 /// The source of a derived part is in the same undo step as its feature.

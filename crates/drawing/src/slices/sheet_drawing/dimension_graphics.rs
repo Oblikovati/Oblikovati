@@ -48,18 +48,22 @@ pub(in crate::slices) fn draw_dimension(
         style,
         text,
     };
-    match kind {
-        "radius" | "diameter" => drawn.leader(pen, dimension.anchor_end_mm),
-        "angular" | "arcLength" => {
-            drawn.leader(pen, dimension.anchor_start_mm);
-            drawn.leader(pen, dimension.anchor_end_mm);
-        }
-        _ => drawn.length(pen),
-    }
+    drawn.draw_body(pen, kind);
     drawn.text.draw(pen, ink, dimension.text_position_mm);
 }
 
 impl DimensionInk<'_> {
+    fn draw_body(&self, pen: &mut dyn SheetPen, kind: &str) {
+        match kind {
+            "radius" | "diameter" => self.leader(pen, self.dimension.anchor_end_mm),
+            "angular" | "arcLength" => {
+                self.leader(pen, self.dimension.anchor_start_mm);
+                self.leader(pen, self.dimension.anchor_end_mm);
+            }
+            _ => self.length(pen),
+        }
+    }
+
     /// The dimension line goes through the text, and the extension lines go to it from the edge.
     fn length(&self, pen: &mut dyn SheetPen) {
         let ends = [self.dimension.anchor_start_mm, self.dimension.anchor_end_mm];
@@ -70,14 +74,21 @@ impl DimensionInk<'_> {
         for (end, foot) in ends.into_iter().zip(feet) {
             self.extension(pen, end, foot);
         }
-        let styles = self.arrow_styles();
+        self.length_arrows(pen, feet);
+        self.length_span(pen, feet, along);
+    }
+
+    fn length_arrows(&self, pen: &mut dyn SheetPen, feet: [Point; 2]) {
         let inside = [
             self.dimension.first_arrowhead_inside,
             self.dimension.second_arrowhead_inside,
         ];
-        for (k, style) in styles.into_iter().enumerate() {
+        for (k, style) in self.arrow_styles().into_iter().enumerate() {
             self.end_arrow(pen, [feet[k], feet[1 - k]], style, inside[k]);
         }
+    }
+
+    fn length_span(&self, pen: &mut dyn SheetPen, feet: [Point; 2], along: Point) {
         if self.is_text_off_line(along) {
             let middle = [0, 1].map(|k| 0.5 * (feet[0][k] + feet[1][k]));
             pen.line(self.ink, feet[0], feet[1]);
@@ -217,20 +228,26 @@ fn mark(
     (style, size): (DrawingArrowheadStyle, f64),
 ) {
     use DrawingArrowheadStyle as A;
-    let Some(back) = unit(tip, from) else {
-        return;
-    };
+    let Some(back) = unit(tip, from) else { return };
     let side = [-back[1], back[0]];
     match style {
         A::None => {}
         A::Circle | A::Origin | A::SmallDot | A::LargeDot => pen.arc(ink, circle(tip, 0.25 * size)),
-        A::Oblique | A::ThickLine => {
-            let slope = [back[0] + side[0], back[1] + side[1]];
-            let ends = [-0.35, 0.35].map(|part| shifted(tip, slope, part * size));
-            pen.line(ink, ends[0], ends[1]);
-        }
+        A::Oblique | A::ThickLine => draw_oblique_mark(pen, ink, tip, [back, side], size),
         _ => pen.polyline(ink, &triangle(tip, [back, side], size, style == A::Open)),
     }
+}
+
+fn draw_oblique_mark(
+    pen: &mut dyn SheetPen,
+    ink: SheetInk,
+    tip: Point,
+    [b, s]: [Point; 2],
+    sz: f64,
+) {
+    let slope = [b[0] + s[0], b[1] + s[1]];
+    let ends = [-0.35, 0.35].map(|part| shifted(tip, slope, part * sz));
+    pen.line(ink, ends[0], ends[1]);
 }
 
 /// The arrowhead of a leader at `tip`, on a line that comes from `from`.

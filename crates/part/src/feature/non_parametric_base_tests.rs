@@ -70,3 +70,32 @@ fn empty_definition_is_rejected() {
     .unwrap_err();
     assert!(err.contains("at least one lump, face, or edge"));
 }
+
+#[test]
+fn a_face_without_trim_stages_is_written_as_before() {
+    let written = serde_json::to_string(&sample_patch()).expect("write the body");
+    assert!(!written.contains("trimStages"), "{written}");
+    let read: BrepBodyModel = serde_json::from_str(&written).expect("open the old body");
+    assert_eq!(read, sample_patch());
+}
+
+#[test]
+fn the_trim_stages_of_a_face_survive_a_save() {
+    let mut body = sample_patch();
+    body.faces[0].trim_stages = body.faces[0].stages_after_trim();
+    body.faces[0].loops = vec![BrepLoopModel::default()];
+    body.faces[0].trim_stages = body.faces[0].stages_after_trim();
+    let written = serde_json::to_string(&body).expect("write the body");
+    let read: BrepBodyModel = serde_json::from_str(&written).expect("open the body");
+    let sizes: Vec<usize> = read.faces[0]
+        .trim_stages
+        .iter()
+        .map(|s| s.loops.len())
+        .collect();
+    assert_eq!(
+        sizes,
+        [0, 1],
+        "no loops before the first trim, one before the second"
+    );
+    assert_eq!(read, body);
+}

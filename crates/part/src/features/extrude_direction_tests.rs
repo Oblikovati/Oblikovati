@@ -7,7 +7,9 @@ use super::{
     spec::panel_map,
     test_args_fixture::{Fixture, chosen, fixture, selected, typed},
 };
-use oblikovati_command_core::{CommandSlice, PanelValue, ToolLaunchMode, ToolStepOutcome};
+use oblikovati_command_core::{
+    CommandSlice, PanelControlSpec, PanelValue, ToolLaunchMode, ToolStepOutcome,
+};
 
 const ASYMMETRIC: &str = "Asymmetric";
 
@@ -104,8 +106,12 @@ fn the_extent_to_a_face_waits_for_the_face() {
     tool.on_panel_edit("profiles", selected(["sketch:2/profile/0"]));
     assert!(tool.panel_spec().is_valid());
     tool.on_panel_edit("extent", chosen("To Face"));
-    assert!(tool.panel_spec().refused_fields.contains("to_face"));
-    assert!(!tool.panel_spec().is_valid());
+    let waiting = tool.panel_spec();
+    assert!(waiting.refused_fields.contains("to_face"));
+    assert!(!waiting.is_valid());
+    let mut controls = waiting.sections.iter().flat_map(|it| &it.controls);
+    let needs_an_item = |control: &PanelControlSpec| matches!(control, PanelControlSpec::Selector { id, min_count: 1, .. } if id == "to_face");
+    assert!(controls.any(needs_an_item), "{waiting:?}");
     tool.on_panel_edit("to_face", selected(["body/0/face/2"]));
     assert!(tool.panel_spec().is_valid());
 }

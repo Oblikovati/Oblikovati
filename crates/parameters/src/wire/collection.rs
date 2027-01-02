@@ -13,7 +13,14 @@ pub(super) fn settings(
             settings.dimension_display_type
         ))
     })?;
-    Ok(ParameterSettingsInfo {
+    Ok(settings_info(settings, mode))
+}
+
+fn settings_info(
+    settings: &crate::parameter::CollectionSettings,
+    mode: &str,
+) -> ParameterSettingsInfo {
+    ParameterSettingsInfo {
         linear_standard_tolerance: settings.linear_standard_tolerance.clone(),
         angular_standard_tolerance: settings.angular_standard_tolerance.clone(),
         use_standard_tolerances: settings.use_standard_tolerances,
@@ -22,7 +29,7 @@ pub(super) fn settings(
         angular_dimension_precision: settings.angular_dimension_precision,
         dimension_display_type: mode.into(),
         display_parameter_as_expression: settings.display_parameter_as_expression,
-    })
+    }
 }
 
 pub(super) fn groups(

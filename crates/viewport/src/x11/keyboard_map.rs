@@ -13,15 +13,20 @@ struct OwnedXkbMap<'a> {
 }
 impl Drop for OwnedXkbMap<'_> {
     fn drop(&mut self) {
+        // SAFETY: `load` got this map from Xlib, this value owns it, and 1 tells Xlib to free all
+        // of it.
         unsafe { (self.api.XkbFreeKeyboard)(self.pointer.as_ptr(), 0, 1) };
     }
 }
 impl NativeKeymap {
     pub(super) fn load(api: &xlib::Xlib, display: *mut xlib::Display) -> Result<Self, String> {
+        // SAFETY: the caller keeps the connection `display` open, and Xlib returns a new map or
+        // null.
         let pointer = unsafe { (api.XkbGetMap)(display, 0, CORE_KEYBOARD) };
         let pointer =
             NonNull::new(pointer).ok_or("XKB core keyboard: expected an owned keyboard map")?;
         let keyboard = OwnedXkbMap { api, pointer };
+        // SAFETY: the connection is open, and `keyboard` owns the live map that Xlib fills.
         let status = unsafe { (api.XkbGetNames)(display, KEY_NAMES_MASK, pointer.as_ptr()) };
         if status != xlib::Success as i32 {
             return Err(format!("XKB names status {status}: expected Success"));
@@ -33,24 +38,23 @@ impl NativeKeymap {
     }
 }
 fn copy_physical_keymap(keyboard: &OwnedXkbMap<'_>) -> Result<NativeKeymap, String> {
+    // SAFETY: `keyboard` owns the map, and nothing changes it during this shared borrow.
     let descriptor = unsafe { keyboard.pointer.as_ref() };
-    let names =
-        unsafe { descriptor.names.as_ref() }.ok_or("XKB names: expected a live key-name table")?;
+    // SAFETY: the map owns its table of names; `as_ref` refuses a null pointer.
+    let names = unsafe { descriptor.names.as_ref() };
+    let names = names.ok_or("XKB names: expected a live key-name table")?;
     if names.keys.is_null() || descriptor.min_key_code > descriptor.max_key_code {
         return Err(format!(
             "XKB key bounds {}..={}: expected an owned ordered key-name array",
             descriptor.min_key_code, descriptor.max_key_code
         ));
     }
-    let mut copied = BTreeMap::new();
-    for code in descriptor.min_key_code..=descriptor.max_key_code {
-        // XKB names.keys is indexed by the descriptor's native keycode bounds.
+    let copied = (descriptor.min_key_code..=descriptor.max_key_code).filter_map(|code| {
+        // SAFETY: `keys` is not null, and the code bounds of the descriptor are its bounds.
         let name = unsafe { (*names.keys.add(usize::from(code))).name };
-        if let Some(key) = native_position_key(name) {
-            copied.insert(u32::from(code), key);
-        }
-    }
-    Ok(NativeKeymap(copied))
+        Some((u32::from(code), native_position_key(name)?))
+    });
+    Ok(NativeKeymap(copied.collect()))
 }
 const XKB_POSITION_KEYS: &[([u8; 4], ViewportPhysicalKey)] = &[
     (*b"AE01", ViewportPhysicalKey::Alpha1),

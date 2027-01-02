@@ -4,7 +4,7 @@
 
 use super::{
     sketch::sketch_err,
-    sketch_entity_input::{extract_points, size_cm},
+    sketch_entity_input::{extract_points, resolve_sketch_id, size_cm},
 };
 use oblikovati_api::wire::{AddSketchEntityArgs, AddSketchEntityResult};
 use oblikovati_foundation::{Dimension, Document, DomainError};
@@ -115,6 +115,9 @@ fn add_equation_curve(
     Ok(single_curve_reply("equationCurve", id, pt_ids))
 }
 
+/// A bridge needs identities for its spline, two relations, and at most four inner vertices.
+const BRIDGE_IDS: usize = 7;
+
 fn add_bridge_curve(
     doc: &mut PartDocument,
     geom: &mut Sketch2D,
@@ -124,12 +127,27 @@ fn add_bridge_curve(
     let pts = extract_points(doc, args)?;
     let pick_a = pts.first().copied().unwrap_or([0.0, 0.0]);
     let pick_b = pts.get(1).copied().unwrap_or(pick_a);
-    let (id, pt_ids) = geom
-        .insert_bridge_curve(ref_a, ref_b, pick_a, pick_b, args.construction, || {
-            alloc_sketch_id(doc)
-        })
-        .map_err(sketch_err)?;
+    let projected = projected_points(doc, args)?;
+    let mut reserved = reserve_batch(doc, BRIDGE_IDS)?;
+    let made = geom.insert_bridge_curve(
+        [(ref_a, pick_a), (ref_b, pick_b)],
+        args.construction,
+        (doc.parameters(), &projected),
+        || next_reserved(&mut reserved),
+    );
+    let (id, pt_ids) = made.map_err(sketch_err)?;
     Ok(single_curve_reply("bridgeCurve", id, pt_ids))
+}
+
+/// The points of the sketch that follow a source in the model.
+fn projected_points(
+    doc: &PartDocument,
+    args: &AddSketchEntityArgs,
+) -> Result<Vec<SketchEntityId>, DomainError> {
+    let sketch = resolve_sketch_id(doc, args.sketch_index)?;
+    let placed = doc.sketches().get(sketch).map_err(sketch_err)?;
+    let links = placed.geometry_projections().iter();
+    Ok(links.flat_map(|link| link.points.clone()).collect())
 }
 
 fn bridge_curve_refs(args: &AddSketchEntityArgs) -> Result<[SketchEntityId; 2], DomainError> {

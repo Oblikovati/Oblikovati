@@ -16,20 +16,10 @@ pub(super) struct RecentListLayout {
 impl RecentListLayout {
     pub(super) fn for_columns(ui: &Ui, columns: &[SortField]) -> Self {
         let style = ui.clone_style();
-        let spacing = style.item_spacing[0];
-        let frame_padding = 2. * style.frame_padding[0];
+        let (spacing, frame_padding) = (style.item_spacing[0], 2. * style.frame_padding[0]);
         let actions = ui.calc_text_size("...")[0] + frame_padding + spacing + ACTION_GAP;
         let available = ui.content_region_avail()[0] - CHECK_COLUMN - KIND_COLUMN - actions;
-        let marks = ui.calc_text_size(" v")[0].max(ui.calc_text_size(" ^")[0]);
-        let minimum = SortField::MENU.map(|field| {
-            let width = ui.calc_text_size(field.label())[0] + marks + spacing + frame_padding;
-            let width = if matches!(field, SortField::Modified | SortField::Opened) {
-                width.max(ui.calc_text_size("0000-00-00")[0] + spacing.max(12.))
-            } else {
-                width
-            };
-            (field, width)
-        });
+        let minimum = measure_minimum_widths(ui, spacing, frame_padding);
         Self {
             widths: fit_recent_columns(minimum, columns, available),
             spacing,
@@ -50,46 +40,80 @@ impl RecentListLayout {
     }
 }
 
+fn measure_minimum_widths(ui: &Ui, spacing: f32, frame_padding: f32) -> RecentColumnWidths {
+    let marks = ui.calc_text_size(" v")[0].max(ui.calc_text_size(" ^")[0]);
+    let date_min = ui.calc_text_size("0000-00-00")[0] + spacing.max(12.);
+    SortField::MENU.map(|field| {
+        let base = ui.calc_text_size(field.label())[0] + marks + spacing + frame_padding;
+        let width = if matches!(field, SortField::Modified | SortField::Opened) {
+            base.max(date_min)
+        } else {
+            base
+        };
+        (field, width)
+    })
+}
+
 fn fit_recent_columns(
     minima: RecentColumnWidths,
     shown: &[SortField],
     available: f32,
 ) -> RecentColumnWidths {
     let minima = visible_recent_headings(minima, shown, available);
-    let (minimum, extra) = minima.iter().filter(|(_, width)| *width > 0.).fold(
-        (0., 0.),
-        |(minimum, extra), &(field, width)| {
-            (
-                minimum + width,
-                extra + extra_recent_column_width(field, width),
-            )
-        },
-    );
-    // Reserve the heading widths, then give filenames first claim on the flexible space.
+    let (minimum, extra) = total_minima_and_extra(&minima);
     let heading_scale = (available / minimum).clamp(0., 1.);
-    let name_minimum = minima[0].1;
+    let (name_extra, extra_scale) = column_growth_factors(minima[0].1, available, minimum, extra);
+    minima.map(|(f, w)| {
+        (
+            f,
+            heading_scale * w + column_growth(f, w, name_extra, extra_scale),
+        )
+    })
+}
+
+fn column_growth_factors(name_min: f32, available: f32, minimum: f32, extra: f32) -> (f32, f32) {
     let name_target = if extra > 0. {
         (available * 0.36).max(240.)
     } else {
         available
     };
-    let name_extra = (name_target - name_minimum).clamp(0., (available - minimum).max(0.));
+    let name_extra = (name_target - name_min).clamp(0., (available - minimum).max(0.));
     let extra_scale = if extra > 0. {
         ((available - minimum - name_extra) / extra).clamp(0., 1.)
     } else {
         0.
     };
-    minima.map(|(field, width)| {
-        let growth = if width == 0. {
-            0.
-        } else if field == SortField::Name {
-            name_extra
-        } else {
-            extra_scale * extra_recent_column_width(field, width)
-        };
-        (field, heading_scale * width + growth)
-    })
+    (name_extra, extra_scale)
 }
+
+fn total_minima_and_extra(minima: &RecentColumnWidths) -> (f32, f32) {
+    minima.iter().filter(|(_, width)| *width > 0.).fold(
+        (0., 0.),
+        |(min_sum, extra), &(field, width)| {
+            (
+                min_sum + width,
+                extra + extra_recent_column_width(field, width),
+            )
+        },
+    )
+}
+
+fn column_growth(field: SortField, width: f32, name_extra: f32, extra_scale: f32) -> f32 {
+    if width == 0. {
+        0.
+    } else if field == SortField::Name {
+        name_extra
+    } else {
+        extra_scale * extra_recent_column_width(field, width)
+    }
+}
+
+const DROPPABLE_COLUMNS: [SortField; 4] = [
+    SortField::Size,
+    SortField::Modified,
+    SortField::Opened,
+    SortField::Location,
+];
 
 fn visible_recent_headings(
     mut minima: RecentColumnWidths,
@@ -101,22 +125,20 @@ fn visible_recent_headings(
             *width = 0.;
         }
     }
-    let mut needed = minima.iter().map(|(_, width)| width).sum::<f32>();
-    needed += (MINIMUM_NAME_WIDTH - minima[0].1).max(0.);
-    for field in [
-        SortField::Size,
-        SortField::Modified,
-        SortField::Opened,
-        SortField::Location,
-    ] {
-        if needed <= available {
-            break;
-        }
-        if let Some((_, width)) = minima.iter_mut().find(|(column, _)| *column == field) {
-            needed -= std::mem::take(width);
+    let pad = (MINIMUM_NAME_WIDTH - minima[0].1).max(0.);
+    let mut needed = minima.iter().map(|(_, w)| w).sum::<f32>() + pad;
+    drop_overflow_columns(&mut minima, &mut needed, available);
+    minima
+}
+
+fn drop_overflow_columns(minima: &mut RecentColumnWidths, needed: &mut f32, available: f32) {
+    for field in DROPPABLE_COLUMNS {
+        if *needed > available
+            && let Some((_, w)) = minima.iter_mut().find(|(c, _)| *c == field)
+        {
+            *needed -= std::mem::take(w);
         }
     }
-    minima
 }
 
 fn extra_recent_column_width(field: SortField, minimum: f32) -> f32 {

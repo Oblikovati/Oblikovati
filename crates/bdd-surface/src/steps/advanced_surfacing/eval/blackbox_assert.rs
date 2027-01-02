@@ -1,0 +1,70 @@
+// SPDX-License-Identifier: GPL-2.0-only
+//! Real black-box wire RPC and AccessKit assertion helpers for Advanced Surfacing steps (#4304),
+//! delegating shared assertions to `shared.rs`.
+
+use crate::{steps::advanced_surfacing::shared, world::BddWorld};
+use oblikovati_api::wire::{FeatureInfo, ListViewsArgs};
+
+pub(crate) use crate::steps::live_checks::assert_camera_valid;
+
+/// Assert that the live AccessKit tree or status bar contains `needle` (case-insensitive).
+pub(crate) fn assert_accessible_text_contains(world: &BddWorld, needle: &str) {
+    shared::assert_live_ui_text(world, needle);
+}
+
+/// Assert that live `model.selection` succeeds and has at least `min_selected` items.
+pub(crate) fn assert_selection_count(world: &BddWorld, min_selected: i64) {
+    let sel = world
+        .client()
+        .expect("wire client")
+        .model()
+        .selection()
+        .expect("model.selection");
+    assert!(
+        sel.count >= min_selected,
+        "expected >= {min_selected} selected entities, got {}",
+        sel.count
+    );
+}
+
+/// Assert that live `views.list` returns at least one view.
+pub(crate) fn assert_views_present(world: &BddWorld) {
+    let res = world
+        .client()
+        .expect("wire client")
+        .views()
+        .list(&ListViewsArgs::default())
+        .expect("views.list");
+    assert!(!res.views.unwrap_or_default().is_empty());
+}
+
+/// Assert that live `transaction.state` has nothing to redo, so the Redo command is disabled.
+pub(crate) fn assert_redo_disabled(world: &BddWorld) {
+    let state = world
+        .client()
+        .expect("wire client")
+        .transactions()
+        .state()
+        .expect("transactions.state");
+    assert!(
+        !state.can_redo,
+        "expected Redo disabled (canRedo=false), got canRedo=true with next redo {:?}",
+        state.next_redo
+    );
+}
+
+/// Return the first live `model.tree` feature whose health reports a build failure; a failed
+/// feature stays in the tree (it is not deleted) and carries a non-empty health reason.
+pub(crate) fn failed_feature(world: &BddWorld) -> FeatureInfo {
+    let features = shared::list_model_features(world);
+    if let Some(failed) = features.iter().find(|f| !f.health.is_empty()) {
+        return failed.clone();
+    }
+    let healths: Vec<(&str, &str)> = features
+        .iter()
+        .map(|f| (f.name.as_str(), f.health.as_str()))
+        .collect();
+    panic!(
+        "expected a feature marked failed to build in model.tree, got (name, health) {healths:?}"
+    );
+}

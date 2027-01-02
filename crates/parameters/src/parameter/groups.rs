@@ -33,13 +33,10 @@ impl<Id: Copy + Ord + Debug> ParameterCollection<Id> {
         if key.is_empty() || self.group(key).is_some() {
             return Err(group_error(key, key, "a unique nonempty internal key"));
         }
+        let display_name = if display.is_empty() { key } else { display };
         self.groups.push(ParameterGroup {
             key: ParameterGroupKey(key.to_owned().into()),
-            display_name: if display.is_empty() {
-                key.into()
-            } else {
-                display.into()
-            },
+            display_name: display_name.into(),
             client_id: client.into(),
             members: BTreeSet::new(),
         });

@@ -47,32 +47,19 @@ impl Default for FreeformPlaneSpec {
 impl FreeformPlaneSpec {
     /// Validate dimensions, face counts, and center coordinates; example: `spec.validate()?`.
     pub fn validate(&self) -> Result<(), String> {
-        for (name, value) in [
-            ("center_x", self.center_cm[0]),
-            ("center_y", self.center_cm[1]),
-        ] {
-            if !value.is_finite() {
-                return Err(format!("freeform plane {name} {value}: expected finite cm"));
-            }
-        }
-        for (name, value) in [("length", self.length_cm), ("width", self.width_cm)] {
-            if !value.is_finite() || value <= crate::tolerances::COARSE_SOLVER_TOL {
-                return Err(format!(
-                    "freeform plane {name} {value}: expected finite positive cm > 1e-5"
-                ));
-            }
-        }
-        for (name, faces) in [
-            ("length_faces", self.length_faces),
-            ("width_faces", self.width_faces),
-        ] {
-            if !(1..=MAX_BOX_FACES).contains(&faces) {
-                return Err(format!(
-                    "freeform plane {name} {faces}: expected 1..={MAX_BOX_FACES}"
-                ));
-            }
-        }
-        Ok(())
+        super::validate_center("plane", self.center_cm)?;
+        super::validate_positive_dims(
+            "plane",
+            &[("length", self.length_cm), ("width", self.width_cm)],
+        )?;
+        super::validate_face_counts(
+            "plane",
+            &[
+                ("length_faces", self.length_faces),
+                ("width_faces", self.width_faces),
+            ],
+            1..=MAX_BOX_FACES,
+        )
     }
 }
 

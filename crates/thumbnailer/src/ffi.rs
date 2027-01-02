@@ -39,17 +39,23 @@ pub unsafe extern "C" fn obk_thumbnail_render_path(
     max_size: u32,
     out: *mut ObkThumbnailBuffer,
 ) -> i32 {
-    let Some(path_nn) = NonNull::new(path_utf8.cast_mut()) else {
-        return OBK_THUMB_ERR;
-    };
-    let Some(out_nn) = NonNull::new(out) else {
+    let (Some(path_nn), Some(out_nn)) = (NonNull::new(path_utf8.cast_mut()), NonNull::new(out))
+    else {
         return OBK_THUMB_ERR;
     };
     // SAFETY: Caller guarantees `path_nn` is a valid NUL-terminated C string.
     let path_cstr = unsafe { CStr::from_ptr(path_nn.as_ptr().cast_const()) };
-    match catch_unwind(|| render_path_inner(path_cstr, max_size)) {
+    let rendered = catch_unwind(|| render_path_inner(path_cstr, max_size));
+    // SAFETY: Caller guarantees `out_nn` is a valid aligned writable pointer.
+    unsafe { write_render_result(rendered, out_nn) }
+}
+
+unsafe fn write_render_result(
+    rendered: std::thread::Result<Result<Option<ObkThumbnailBuffer>, ()>>,
+    out_nn: NonNull<ObkThumbnailBuffer>,
+) -> i32 {
+    match rendered {
         Ok(Ok(Some(buf))) => {
-            // SAFETY: Caller guarantees `out_nn` is a valid aligned writable pointer.
             unsafe { out_nn.as_ptr().write(buf) };
             OBK_THUMB_OK
         }

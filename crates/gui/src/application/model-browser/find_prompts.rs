@@ -67,14 +67,10 @@ pub(super) fn save_prompt(ui: &Ui, name: &mut String) -> Option<String> {
         crate::widget_abi::button(ui, "OK", BUTTON)
     };
     ui.same_line();
-    if crate::widget_abi::button(ui, "Cancel", BUTTON) {
+    if chosen || crate::widget_abi::button(ui, "Cancel", BUTTON) {
         ui.close_current_popup();
     }
-    if chosen {
-        ui.close_current_popup();
-        return Some(name.trim().to_owned());
-    }
-    None
+    chosen.then(|| name.trim().to_owned())
 }
 /// What the picker asks of the saved search it has chosen.
 #[derive(Clone, Copy, Debug, PartialEq, Eq)]
@@ -89,6 +85,19 @@ pub(super) fn open_picker(
 ) -> Option<PickerAnswer> {
     center_dialog(ui, PICKER_SIZE);
     let _picker = ui.modal_dialog(OPEN_TITLE)?;
+    draw_saved_search_list(ui, saved, chosen);
+    let (open, delete) = draw_picker_actions(ui, saved.is_empty());
+    if delete {
+        return Some(PickerAnswer::Delete(*chosen));
+    }
+    if open {
+        ui.close_current_popup();
+        return Some(PickerAnswer::Open(*chosen));
+    }
+    None
+}
+
+fn draw_saved_search_list(ui: &Ui, saved: &[SavedSearch], chosen: &mut usize) {
     ui.child_window("##saved-searches")
         .size([0., PICKER_LIST_HEIGHT])
         .border(true)
@@ -99,8 +108,11 @@ pub(super) fn open_picker(
                 }
             }
         });
+}
+
+fn draw_picker_actions(ui: &Ui, empty: bool) -> (bool, bool) {
     let (open, delete) = {
-        let _muted = ui.begin_disabled(saved.is_empty());
+        let _muted = ui.begin_disabled(empty);
         let open = crate::widget_abi::button(ui, "Open", BUTTON);
         ui.same_line();
         let delete = crate::widget_abi::button(ui, "Delete", BUTTON);
@@ -110,12 +122,5 @@ pub(super) fn open_picker(
     if crate::widget_abi::button(ui, "Cancel", BUTTON) {
         ui.close_current_popup();
     }
-    if delete {
-        return Some(PickerAnswer::Delete(*chosen));
-    }
-    if open {
-        ui.close_current_popup();
-        return Some(PickerAnswer::Open(*chosen));
-    }
-    None
+    (open, delete)
 }

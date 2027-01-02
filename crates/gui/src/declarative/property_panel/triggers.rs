@@ -53,4 +53,59 @@ impl GenericPropertyPanel {
         self.close();
         Some(PropertyPanelEvent::Cancel)
     }
+
+    /// Request keyboard focus on `field_id` during the next rendered frame.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::PropertyPanelSpec;
+    /// let mut panel = oblikovati_gui::GenericPropertyPanel::default();
+    /// panel.open(PropertyPanelSpec::new("Sketch3D.Line", "Line"));
+    /// panel.focus_field("length");
+    /// ```
+    pub fn focus_field(&mut self, field_id: &str) {
+        self.pending_focus = Some(field_id.to_owned());
+    }
+
+    /// End the edit of a field after the host put a new value into it. A field in edit keeps its
+    /// own text and would write it over the new value (#4405).
+    ///
+    /// # Example
+    /// ```
+    /// let mut panel = oblikovati_gui::GenericPropertyPanel::default();
+    /// panel.end_field_edit();
+    /// ```
+    pub fn end_field_edit(&mut self) {
+        self.ends_old_edit = true;
+    }
+
+    /// Give the keyboard to a field after the host put a new value into it.
+    ///
+    /// # Example
+    /// ```
+    /// let mut panel = oblikovati_gui::GenericPropertyPanel::default();
+    /// panel.edit_new_value("text");
+    /// ```
+    pub fn edit_new_value(&mut self, field_id: &str) {
+        self.end_field_edit();
+        self.focus_field(field_id);
+    }
+
+    pub(super) fn end_old_edit(&mut self, ui: &imgui::Ui) {
+        if std::mem::take(&mut self.ends_old_edit) {
+            crate::widget_abi::end_text_edit(ui);
+        }
+    }
+
+    /// The field that had the keyboard last. A click in the view takes the keyboard away, and the
+    /// host can put a value into this field.
+    ///
+    /// # Example
+    /// ```
+    /// let panel = oblikovati_gui::GenericPropertyPanel::default();
+    /// assert_eq!(panel.last_field(), None);
+    /// ```
+    pub fn last_field(&self) -> Option<&str> {
+        self.last_field.as_deref()
+    }
 }

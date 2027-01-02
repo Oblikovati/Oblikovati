@@ -84,6 +84,9 @@ fn selected_origin_plane_is_consumed_and_does_not_cross_documents() {
         Some(crate::GuiOriginPlaneKind::Yz)
     );
     assert_eq!(layout.take_selected_origin_plane(), None);
+    layout.view.selected_origin_row = Some(0);
+    layout.forget_origin_row();
+    assert_eq!(layout.take_selected_origin_plane(), None, "forgotten");
     layout.view.selected_origin_row = Some(1);
     layout.sync_origin_document(Some(1));
     assert_eq!(
@@ -141,9 +144,9 @@ fn tab_row_uses_bottom_dock_width_when_it_spans_the_workspace() {
         },
         root,
     );
-    layout.outer_bottom_span = Some([350., 950.]);
+    layout.dock.outer_bottom_span = Some([350., 950.]);
     assert_eq!(layout.document_tab_span(1000., viewport), (350., 600.));
-    layout.outer_bottom_span = Some([100., 950.]);
+    layout.dock.outer_bottom_span = Some([100., 950.]);
     assert_eq!(layout.document_tab_span(1000., viewport), (100., 850.));
 }
 

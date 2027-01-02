@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 use std::error::Error;
 
-/// Two setback lengths or a tangent arc radius in working units.
+/// Two setback lengths, a distance and angle in radians, or a tangent arc radius in working units.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum SketchCornerSize {
     Chamfer([f64; 2]),
+    ChamferDistanceAngle { distance: f64, angle: f64 },
     Fillet(f64),
 }
 /// Constructed trim points and an optional arc center and direction.

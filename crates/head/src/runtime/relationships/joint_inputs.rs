@@ -16,14 +16,21 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         other: Option<u64>,
         position: [i32; 2],
     ) -> Result<Option<GuiRelationshipSide>, String> {
-        let is_wanted = self.relationship_draft().is_some_and(takes_origin);
-        if !is_wanted {
+        if !self.relationship_draft().is_some_and(takes_origin) {
             return Ok(None);
         }
         let edge = self.item_beside(other, SelectorKind::Edge, position)?;
         if edge.is_some_and(|edge| self.is_closed_edge(&edge)) {
             return Ok(None);
         }
+        self.pick_face_corner_side(other, position)
+    }
+
+    fn pick_face_corner_side(
+        &mut self,
+        other: Option<u64>,
+        position: [i32; 2],
+    ) -> Result<Option<GuiRelationshipSide>, String> {
         let ((ray, spans), aperture) = self.pick_sight(position)?;
         let line = [ray.origin, ray.direction];
         let corner = self
@@ -46,12 +53,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         let origin = draft.sides[index].first();
         if origin.is_none_or(|origin| origin.component != side.component) {
-            let expected = origin.map_or("a selected origin first", |origin| origin.label.as_str());
-            return Err(format!(
-                "Align {}: expected geometry of the component of its origin ({expected}), got {}",
-                index + 1,
-                side.label
-            ));
+            return Err(align_origin_error(index, origin, side));
         }
         draft.joint.alignment[index] = Some(side.clone());
         draft.joint.aligning = None;
@@ -75,15 +77,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         draft.joint.inverted = *inverted;
         for (index, (point, to)) in points.iter().zip(alignment).enumerate() {
-            if let Some(point) = point {
-                let sides = std::mem::take(&mut draft.sides[index]).into_iter();
-                draft.sides[index] = sides
-                    .map(|side| at_corner(side, point.entity.clone()))
-                    .collect();
-            }
-            let to = to.as_ref().map(|to| self.saved_side(to));
-            draft.joint.alignment[index] = to.transpose()?;
+            self.apply_joint_frame_side(draft, index, point.as_ref(), to.as_ref())?;
         }
+        Ok(())
+    }
+
+    fn apply_joint_frame_side(
+        &mut self,
+        draft: &mut GuiConstraintDraft,
+        index: usize,
+        point: Option<&ConstraintGeomRef>,
+        to: Option<&ConstraintGeomRef>,
+    ) -> Result<(), String> {
+        if let Some(point) = point {
+            let sides = std::mem::take(&mut draft.sides[index]).into_iter();
+            draft.sides[index] = sides
+                .map(|side| at_corner(side, point.entity.clone()))
+                .collect();
+        }
+        draft.joint.alignment[index] = to.map(|to| self.saved_side(to)).transpose()?;
         Ok(())
     }
 
@@ -95,6 +107,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
 const fn takes_origin(draft: &GuiConstraintDraft) -> bool {
     matches!(draft.kind, GuiConstraintKind::Joint(_)) && draft.joint.aligning.is_none()
+}
+
+fn align_origin_error(
+    index: usize,
+    origin: Option<&GuiRelationshipSide>,
+    side: &GuiRelationshipSide,
+) -> String {
+    let expected = origin.map_or("a selected origin first", |origin| origin.label.as_str());
+    format!(
+        "Align {}: expected geometry of the component of its origin ({expected}), got {}",
+        index + 1,
+        side.label
+    )
 }
 
 fn at_corner(side: GuiRelationshipSide, point: String) -> GuiRelationshipSide {

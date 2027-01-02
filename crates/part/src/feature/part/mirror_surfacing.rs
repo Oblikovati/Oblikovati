@@ -20,28 +20,35 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         let recipe = definition.recipe();
         let mut results = Vec::with_capacity(recipe.sources.len());
         for &source_id in &recipe.sources {
-            let source_slot = self
-                .body_lineage
-                .candidates(source_id)
-                .find(|slot| self.bodies.contains_key(slot))
-                .ok_or_else(|| {
-                    PartFeatureFailure::BodyReference(format!(
-                        "mirror surfacing source {source_id:?}: expected an active surface body"
-                    ))
-                })?;
-            let source_body = self.bodies.get(&source_slot).ok_or_else(|| {
-                PartFeatureFailure::BodyReference(format!(
-                    "mirror surfacing source slot {source_slot:?}: expected an active surface body"
-                ))
-            })?;
+            let source_body = self.require_mirror_surface_body(source_id)?;
             let input = ResolvedMirrorFeature {
                 plane,
                 compute_method: recipe.compute_method,
                 target: ResolvedMirrorFeatureKind::Surfacing { source: source_id },
             };
-            let mirrored = backend.evaluate_mirror_feature(feature, source_body, input)?;
-            results.push(mirrored);
+            results.push(backend.evaluate_mirror_feature(feature, source_body, input)?);
         }
         self.register_bodies(feature, results)
+    }
+
+    fn require_mirror_surface_body(
+        &self,
+        source_id: FeatureId,
+    ) -> Result<&crate::kernel::NamedSolid, PartFeatureFailure<crate::kernel::EvaluationFailure>>
+    {
+        let slot = self
+            .body_lineage
+            .candidates(source_id)
+            .find(|slot| self.bodies.contains_key(slot))
+            .ok_or_else(|| {
+                PartFeatureFailure::BodyReference(format!(
+                    "mirror surfacing source {source_id:?}: expected an active surface body"
+                ))
+            })?;
+        self.bodies.get(&slot).ok_or_else(|| {
+            PartFeatureFailure::BodyReference(format!(
+                "mirror surfacing source slot {slot:?}: expected an active surface body"
+            ))
+        })
     }
 }

@@ -8,7 +8,8 @@ use super::types::{
     ViewportSketchSelection, WrappedCylinderFrame,
 };
 use crate::document_sketch::{
-    DocumentSketchId, DocumentSketches, SketchBlockInstance, SketchLineStyle as Style,
+    DocumentSketchId, DocumentSketches, SketchBlockInstance, SketchGeometryProjection,
+    SketchLineStyle as Style, SketchProjectionSource,
 };
 use crate::sketch::{Sketch2D, SketchEntityId as Id, SketchPlane};
 use crate::tests::shape_fixture::no_parameters;
@@ -32,6 +33,7 @@ fn palette() -> SketchOverlayPalette {
     SketchOverlayPalette {
         geometry: gray(0.1),
         selected: gray(0.9),
+        projected: gray(0.5),
         ..Default::default()
     }
 }
@@ -157,6 +159,51 @@ fn the_line_color_of_the_sketch_colors_its_curves() {
     assert_eq!((shown.r, shown.g, shown.a), (1.0, 0.0, 1.0));
 }
 
+/// Show Format was only for the API: the picture showed the formats in each state (#4430).
+#[test]
+fn hidden_formats_give_a_curve_the_default_look() {
+    let mut sketches = document();
+    let (plain, width, style, _) = curve(&sample(&sketches, None), Id(3));
+    let format = oblikovati_api::types::SketchEntityFormat {
+        line_type: oblikovati_api::types::SKETCH_LINE_DASHED,
+        override_color: color(255),
+        line_weight: 2.0,
+    };
+    sketches
+        .set_entity_format(SKETCH, Id(3), format)
+        .expect("format");
+    let (shown, _, dashed, _) = curve(&sample(&sketches, None), Id(3));
+    assert_eq!((shown.r, dashed), (1.0, SketchLineStyle::Dash));
+    sketches.set_show_format(false);
+    let (hidden, hidden_width, hidden_style, _) = curve(&sample(&sketches, None), Id(3));
+    assert_eq!((hidden, hidden_width, hidden_style), (plain, width, style));
+}
+
+/// A projection is fully constrained too; the earlier picture showed only that (#4430).
+#[test]
+fn a_projected_curve_has_the_projected_color_until_its_link_is_broken() {
+    let palette = palette();
+    let mut sketches = document();
+    let (plain, ..) = curve(&sample(&sketches, None), Id(3));
+    assert_eq!(plain, palette.geometry);
+    let link = SketchGeometryProjection {
+        entity: Id(3),
+        points: vec![Id(1), Id(2)],
+        ground_constraint: None,
+        source: SketchProjectionSource::OriginCenterPoint,
+    };
+    sketches
+        .set_geometry_projections(SKETCH, vec![link])
+        .expect("link");
+    let (linked, ..) = curve(&sample(&sketches, None), Id(3));
+    assert_eq!(linked, palette.projected);
+    sketches
+        .break_geometry_projection_link(SKETCH, Id(3))
+        .expect("break the link");
+    let (free, ..) = curve(&sample(&sketches, None), Id(3));
+    assert_eq!(free, palette.geometry);
+}
+
 #[test]
 fn a_sketch_without_a_frame_is_told_and_a_hidden_sketch_is_not_drawn() {
     let mut sketches = document();
@@ -244,6 +291,7 @@ fn display_with_block(scale: f64) -> ViewportSketchDisplay {
         curvature: Vec::new(),
         entity_states: Default::default(),
         wrapped_cylinder: None,
+        line_types: Vec::new(),
     }
 }
 

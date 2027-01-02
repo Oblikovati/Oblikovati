@@ -14,6 +14,7 @@ use crate::{
         rectangular_pattern::{
             PatternTargetMode, RectangularPatternDefinition, RectangularPatternRecipe,
         },
+        thicken_offset::ThickenBoolean,
     },
     features::{
         feature_args::vector_arg,
@@ -109,8 +110,8 @@ const FIELDS: &[FieldBlueprint] = &[
 
 const SECTIONS: &[SectionBlueprint] = &[
     SectionBlueprint {
-        id: "rectangular_pattern",
-        title: "Rectangular Pattern",
+        id: "input",
+        title: "Input Geometry",
         collapsed: false,
         fields: FIELDS,
     },
@@ -143,6 +144,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
     scalars,
     apply_edit,
     panel_request,
+    selects_result: false,
 };
 
 pub(crate) fn wire_add(
@@ -170,6 +172,8 @@ fn pattern_mode(
         let feature = feature.map_err(|cause| wire_err("sourceFeatures", cause))?;
         match feature.definition() {
             PartFeatureDefinition::SketchPrism(prism) if prism.boolean_operation().is_none() => {}
+            PartFeatureDefinition::ThickenOffset(plate)
+                if plate.recipe().boolean == ThickenBoolean::NewSolid => {}
             _ => return Ok(PatternTargetMode::Features),
         }
     }
@@ -182,23 +186,29 @@ fn rectangular_recipe(
 ) -> Result<RectangularPatternRecipe, DomainError> {
     let placement = &args.pattern_placement;
     require_supported_placement(placement, &[&args.count_x_expr, &args.count_y_expr])?;
-    let counts = [
-        occurrence_count(args.count_x, "countX", 2)?,
-        occurrence_count(args.count_y, "countY", 1)?,
-    ];
+    let (counts, steps) = rectangular_grid(&args)?;
     Ok(RectangularPatternRecipe {
         version: 1,
         sources,
         counts,
         fitted: is_fitted(&placement.spacing_type)?,
         suppressed: suppressed_elements(placement)?,
-        steps: [
-            grid_step(args.step_x, "stepX", counts[0])?,
-            grid_step(args.step_y, "stepY", counts[1])?,
-        ],
+        steps,
         mid_plane: [args.mid_plane_x, args.mid_plane_y],
         options: Default::default(),
     })
+}
+
+fn rectangular_grid(args: &PatternRectangular) -> Result<([u32; 2], [[f64; 3]; 2]), DomainError> {
+    let counts = [
+        occurrence_count(args.count_x, "countX", 2)?,
+        occurrence_count(args.count_y, "countY", 1)?,
+    ];
+    let steps = [
+        grid_step(args.step_x.clone(), "stepX", counts[0])?,
+        grid_step(args.step_y.clone(), "stepY", counts[1])?,
+    ];
+    Ok((counts, steps))
 }
 
 fn is_fitted(spacing: &str) -> Result<bool, DomainError> {
@@ -289,14 +299,13 @@ fn apply_rect_scalars(
 ) -> Result<(), DomainError> {
     let s = [0, 1, 2, 3].map(|i| scalar_f64_at(req, i));
     if s.iter().all(Option::is_none) {
-        return Err(wire_err(
-            format!("edit rectPattern scalars {:?}", req.scalars),
-            "at least one finite scalar at index 0, 1, 2, or 3",
-        ));
+        let msg = format!("edit rectPattern scalars {:?}", req.scalars);
+        return Err(wire_err(msg, "at least one finite scalar at index 0..=3"));
     }
     let fallbacks = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
     for axis in 0..2 {
-        apply_rect_axis(recipe, axis, s[axis * 2], s[axis * 2 + 1], fallbacks[axis])?;
+        let pair = (s[axis * 2], s[axis * 2 + 1]);
+        apply_rect_axis(recipe, axis, pair, fallbacks[axis])?;
     }
     Ok(())
 }
@@ -304,8 +313,7 @@ fn apply_rect_scalars(
 fn apply_rect_axis(
     recipe: &mut RectangularPatternRecipe,
     axis: usize,
-    spacing: Option<f64>,
-    count: Option<f64>,
+    (spacing, count): (Option<f64>, Option<f64>),
     fallback: [f64; 3],
 ) -> Result<(), DomainError> {
     if let Some(v) = count {
@@ -315,10 +323,8 @@ fn apply_rect_axis(
         return Ok(());
     };
     if recipe.counts[axis] > 1 && (!v.is_finite() || v <= 0.0) {
-        return Err(wire_err(
-            format!("edit rectPattern spacing{}={v}", axis + 1),
-            "finite positive spacing when count > 1",
-        ));
+        let subj = format!("edit rectPattern spacing{}={v}", axis + 1);
+        return Err(wire_err(subj, "finite positive spacing when count > 1"));
     }
     recipe.steps[axis] = scale_along_direction(recipe.steps[axis], v, fallback);
     Ok(())

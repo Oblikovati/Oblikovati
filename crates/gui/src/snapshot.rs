@@ -7,18 +7,13 @@ pub(crate) fn capture_frame(
     extent: [u32; 2],
     resources: &GuiTextureResources,
 ) -> Result<GuiFrame, String> {
-    let mut batches = Vec::new();
-    let mut remapping = Vec::new();
+    let (mut batches, mut remapping) = (Vec::new(), Vec::new());
     for list in draws.draw_lists() {
-        let addressable = list
-            .vtx_buffer()
-            .len()
-            .min(usize::from(imgui::DrawIdx::MAX) + 1);
-        remapping.resize(addressable, u32::MAX);
-        for command in list.commands() {
-            if let Some(batch) = capture_command(list, command, draws, resources, &mut remapping)? {
-                batches.push(batch);
-            }
+        let max_cap = usize::from(imgui::DrawIdx::MAX) + 1;
+        remapping.resize(list.vtx_buffer().len().min(max_cap), u32::MAX);
+        for cmd in list.commands() {
+            let batch = capture_command(list, cmd, draws, resources, &mut remapping)?;
+            batches.extend(batch);
         }
     }
     Ok(GuiFrame {
@@ -54,19 +49,14 @@ fn capture_elements(
 ) -> Result<GuiBatch, String> {
     let texture = resources.binding(params.texture_id.id())?;
     let span = command_index_span(params.idx_offset, count, list.idx_buffer().len())?;
-    let selected = &list.idx_buffer()[span];
-    let (vertices, indices) = compact_vertices(
-        list.vtx_buffer(),
-        selected,
-        params.vtx_offset,
-        frame,
-        remapping,
-    )?;
+    let pair = (list.vtx_buffer(), &list.idx_buffer()[span]);
+    let (vertices, indices) = compact_vertices(pair, params.vtx_offset, frame, remapping)?;
+    let clip_rect = scaled_clip(params.clip_rect, frame);
     Ok(GuiBatch {
         texture,
         vertices,
         indices,
-        clip_rect: scaled_clip(params.clip_rect, frame),
+        clip_rect,
     })
 }
 fn checked_vertex_reference(
@@ -93,14 +83,12 @@ fn scaled_clip(rect: [f32; 4], frame: &DrawData) -> [f32; 4] {
 }
 
 fn compact_vertices(
-    source_vertices: &[imgui::DrawVert],
-    source: &[imgui::DrawIdx],
+    (source_vertices, source): (&[imgui::DrawVert], &[imgui::DrawIdx]),
     base: usize,
     frame: &DrawData,
     remapping: &mut [u32],
 ) -> Result<(Vec<GuiVertex>, Vec<u32>), String> {
-    let mut vertices = Vec::new();
-    let mut indices = Vec::with_capacity(source.len());
+    let (mut vertices, mut indices) = (Vec::new(), Vec::with_capacity(source.len()));
     for &index in source {
         let vertex = checked_vertex_reference(index, base, source_vertices.len())? as usize;
         let slot = &mut remapping[usize::from(index)];
@@ -110,11 +98,14 @@ fn compact_vertices(
         }
         indices.push(*slot);
     }
-    // Adjacent draw commands may share indices but own independent vertex arrays.
-    for &index in source {
-        remapping[usize::from(index)] = u32::MAX;
-    }
+    reset_remapping(source, remapping);
     Ok((vertices, indices))
+}
+
+fn reset_remapping(source: &[imgui::DrawIdx], remapping: &mut [u32]) {
+    for &i in source {
+        remapping[usize::from(i)] = u32::MAX;
+    }
 }
 
 fn command_index_span(
@@ -198,9 +189,9 @@ mod tests {
         });
         let mut remapping = [u32::MAX; 4];
         let (first, first_indices) =
-            compact_vertices(&source, &[1, 0, 1], 0, frame, &mut remapping).unwrap();
+            compact_vertices((&source, &[1, 0, 1]), 0, frame, &mut remapping).unwrap();
         let (second, second_indices) =
-            compact_vertices(&source, &[0, 1, 0], 2, frame, &mut remapping).unwrap();
+            compact_vertices((&source, &[0, 1, 0]), 2, frame, &mut remapping).unwrap();
         assert_eq!(first_indices, [0, 1, 0]);
         assert_eq!(second_indices, [0, 1, 0]);
         assert_eq!(

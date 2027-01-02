@@ -7,6 +7,15 @@ const ORTHO_COORD_CLEARANCE_RATIO: f64 = 1.0e-4; // tol:camera orthographic near
 const ORTHO_MIN_CLEARANCE: f64 = 1.0e-2; // tol:camera minimum orthographic near clearance in model units
 const ORTHO_TRIGGER_FRACTION: f64 = 0.25; // tol:camera hysteresis fraction so repeated FitDepth is idempotent
 
+fn reset_tile_for_fit(command: ViewportNavigation, candidate: &Handle<Graphic3dCamera>) {
+    if matches!(
+        command,
+        ViewportNavigation::Fit { .. } | ViewportNavigation::Home { .. }
+    ) {
+        candidate.set_tile(&Default::default());
+    }
+}
+
 impl RenderView {
     pub(crate) fn camera_state(&self) -> ViewportCamera {
         let camera = self.view.camera();
@@ -17,10 +26,11 @@ impl RenderView {
             eye: [eye.x(), eye.y(), eye.z()],
             target: [target.x(), target.y(), target.z()],
             up: [up.x(), up.y(), up.z()],
-            scale: camera.scale(),
+            scale: self.stretch.scale_of(camera.scale()),
             near: camera.z_near(),
             far: camera.z_far(),
             perspective: !camera.is_orthographic(),
+            stretch: self.stretch.factor(),
         }
     }
     pub(crate) fn navigate(
@@ -32,26 +42,30 @@ impl RenderView {
         let candidate = Handle::new(previous.copy_members());
         self.view
             .set_camera(&candidate)
-            .map_err(|cause| cause.to_string())?;
-        if matches!(
-            command,
-            ViewportNavigation::Fit { .. } | ViewportNavigation::Home { .. }
-        ) {
-            candidate.set_tile(&Default::default());
-        }
+            .map_err(|c| c.to_string())?;
+        reset_tile_for_fit(command, &candidate);
         let outcome = self
             .apply_navigation(command)
             .and_then(|()| self.apply_fit_region(framing))
             .and_then(|()| self.camera_state().validate());
-        if let Err(cause) = outcome {
-            self.view.set_camera(&previous).map_err(|rollback| {
-                format!("navigation {command:?}: {cause}; camera restore: {rollback}")
-            })?;
-            return Err(format!(
-                "navigation {command:?}: expected a valid camera: {cause}"
-            ));
-        }
-        Ok(())
+        self.finish_navigation(command, &previous, outcome)
+    }
+
+    fn finish_navigation(
+        &self,
+        command: ViewportNavigation,
+        previous: &Handle<Graphic3dCamera>,
+        outcome: Result<(), String>,
+    ) -> Result<(), String> {
+        let Err(cause) = outcome else {
+            return Ok(());
+        };
+        self.view
+            .set_camera(previous)
+            .map_err(|rb| format!("navigation {command:?}: {cause}; camera restore: {rb}"))?;
+        Err(format!(
+            "navigation {command:?}: expected a valid camera: {cause}"
+        ))
     }
     /// The same displayed bounds Fit uses, with the transient preview excluded.
     pub(crate) fn fit_visible_bounds(&self) -> Result<[[f64; 3]; 2], String> {

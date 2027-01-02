@@ -18,8 +18,12 @@ pub enum GuiShellAction {
     OpenInferenceScope,
     /// Open the window that takes exact coordinates for the active sketch tool.
     OpenPreciseInput,
+    /// Close this window, for example when the tool panel switches the exact coordinates off.
+    ClosePreciseInput,
     /// Give a typed position to the active sketch tool.
     EnterPrecisePoint(crate::GuiPrecisePoint),
+    /// The user typed this position and did not accept it. `None` when the fields have no position.
+    PreviewPrecisePoint(Option<crate::GuiPrecisePoint>),
     /// Move the triad from which the typed positions start.
     PreciseTriad(crate::GuiTriadStep),
     SetInferenceScope(oblikovati_api::wire::SketchInferenceScopeView),
@@ -57,12 +61,22 @@ pub enum GuiShellAction {
     DismissConstraintDialog,
     /// The answer to the notice before a component is suppressed or comes back.
     AnswerSuppression(bool),
+    /// The answer to the instructions of Close Loop: start the selection, or do nothing.
+    AnswerCloseLoop(bool),
+    /// Use a control of the windows of Sketch Doctor.
+    SketchDoctor(crate::GuiDoctorStep),
+    /// Hide everything around the open sketch, or show it again.
+    ShowOnlySketch(bool),
     /// The user read the message about the sheet.
     CloseSheetNotice,
     /// Make the dimension that the document refused a driven dimension.
     MakeRefusedDimensionDriven,
     /// Use the menu of the active Line command.
     Line(crate::GuiLineChoice),
+    /// A choice in the menu of the active sketch pattern command.
+    SketchPattern(crate::GuiPatternMenuChoice),
+    /// A choice in the menu of the active Offset command.
+    Offset(crate::GuiOffsetChoice),
     /// Hide the mark of one relation of the open sketch.
     HideSketchConstraint(u64),
     /// Remove relations of the open 3D sketch by their identity.
@@ -73,6 +87,8 @@ pub enum GuiShellAction {
     SketchPickCue(crate::GuiPickCueChoice),
     /// Use a button of the Measure panel.
     Measure(crate::GuiMeasureChoice),
+    /// Use a control of the window of Subdiv Check Model.
+    SubdivCheck(crate::PropertyPanelEvent),
     /// Show or hide the marks of all relations of the open sketch.
     SetSketchConstraintMarks(bool),
     /// Show only the marks of these relation types in the 3D sketches.
@@ -80,6 +96,16 @@ pub enum GuiShellAction {
     CloseConstraintFilters,
     /// Open the Curvature Settings window, or use one of its controls.
     CurvatureSettings(crate::GuiCurvatureChange),
+    /// Use a control of the Geometry Format window.
+    CurveFormat(crate::GuiCurveFormatAction),
+    /// Use a control of the Geometry-Text window.
+    PathText(crate::GuiPathTextAction),
+    /// Insert or change an image of the open sketch.
+    SketchImage(crate::GuiSketchImageAction),
+    /// Import the points of a workbook or the curves of a drawing into the open sketch.
+    SketchImport(crate::GuiSketchImportAction),
+    /// Use a control of the Spline Tension window.
+    SplineTension(crate::GuiTensionChange),
     EditDimensionValue(crate::GuiDimensionValue),
     SetTheme(String),
     EditThemeColor {
@@ -117,6 +143,20 @@ pub enum GuiShellAction {
         sketch: oblikovati_foundation::DocumentSketchId,
         style: GuiSketchLineStyle,
     },
+    /// The properties of a sketch block; an unset part is the default.
+    SetBlockStyle {
+        document: u64,
+        block: crate::GuiBlockTarget,
+        style: GuiSketchLineStyle,
+    },
+    /// Open Geometry Properties for the selected curves of the open 3D sketch, or for the selected
+    /// points and curves of the open 2D sketch.
+    OpenSpatialCurveStyle(GuiSpatialCurveStyle),
+    /// Give the style of Geometry Properties to its items in the open 3D or 2D sketch.
+    SetSpatialCurveStyle {
+        document: u64,
+        change: GuiSpatialCurveStyle,
+    },
     BrowserChoice {
         document: u64,
         choice: GuiBrowserChoice,
@@ -129,6 +169,11 @@ pub enum GuiShellAction {
         document: u64,
         kind: GuiPartAssetKind,
         id: String,
+    },
+    /// A change of the table of the model states, or a check of it.
+    ModelStateTable {
+        document: u64,
+        request: crate::GuiModelStateTableRequest,
     },
     OpenClearBodyAppearance {
         document: u64,
@@ -181,6 +226,16 @@ pub enum GuiShellAction {
     NewPart,
     CreateDocument(crate::GuiDocumentTemplate),
     CreateProjectTemplate(crate::GuiProjectTemplate),
+    /// Ask for the component that the views of this drawing template show.
+    ChooseLayoutComponent(crate::GuiProjectTemplate),
+    /// The answer to that question.
+    LayoutComponent(crate::GuiLayoutAnswer),
+    /// Load this project file and make it the active project.
+    OpenProject(std::path::PathBuf),
+    /// Write the file of a new project. The active project stays.
+    CreateProject(crate::GuiProjectDraft),
+    /// Write the changed folders into the file of a project.
+    SaveProject(crate::GuiProjectDraft),
     /// The New window opens and shows the template files of this moment.
     ReadProjectTemplates,
     CaptureWindowPreview,
@@ -198,6 +253,8 @@ pub enum GuiShellAction {
     ChooseSketchPlane,
     ChooseSketchPlaneForExtrude,
     StartSketchOn(crate::GuiOriginPlaneKind),
+    /// A work plane such as `plane/4`, or a plane of a coordinate system such as `ucs/7/plane/xy`.
+    StartSketchOnDatum(String),
     OpenOffsetPlane,
     /// Choose a solid face under the pointer, with an origin-plane fallback.
     StartSketchAt {
@@ -233,6 +290,7 @@ pub enum GuiShellAction {
     Relationship(crate::GuiRelationshipAction),
     /// The Appearance Browser and the editors that it opens.
     Appearance(crate::GuiAppearanceAction),
+    Material(crate::GuiMaterialAction),
     /// Drive and Modify of a relationship.
     Motion(crate::GuiMotionAction),
     /// Relationship Conflict Analysis.

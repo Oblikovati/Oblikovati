@@ -9,7 +9,7 @@ use crate::{
     workspace_sketch_commit::{edited_sketch, sketch_error},
 };
 use oblikovati_api::{
-    types::{INFERENCE_SCOPE_ALL_GEOMETRY, SketchFormatModes},
+    types::{INFERENCE_SCOPE_CURRENT_COMMAND, SketchFormatModes},
     wire::{CommandLineResult, SketchInferenceScopeView},
 };
 use oblikovati_command_core::{PanelControlSpec, PanelValue, ToolPick};
@@ -20,7 +20,15 @@ use oblikovati_sketch::{
 use oblikovati_storage::DocumentFiles;
 
 /// These tools use the position of the click, thus a selection is not sufficient for them.
-const CLICKED_POSITION_TOOLS: [&str; 3] = ["Sketch.Trim", "Sketch.Extend", "Sketch.Split"];
+const CLICKED_POSITION_TOOLS: [&str; 4] = [
+    "Sketch.Trim",
+    "Sketch.Extend",
+    "Sketch.Split",
+    SPLINE_INSERT_TOOL,
+];
+
+/// This tool adds a point to the spline at the click.
+pub(crate) const SPLINE_INSERT_TOOL: &str = "Sketch.Spline.InsertPoint";
 
 pub(crate) const DIMENSION_TOOL: &str = "Sketch.Dimension";
 
@@ -59,10 +67,12 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn select_sketch_entity_for_menu(&mut self, point: [f64; 2], radius: f64) {
         let near = self.sketch_entities_near(point, radius);
-        let entity = near.first().map(|(id, _)| *id);
-        let selected = self.selected_sketch_entities();
-        if entity.is_some_and(|entity| !selected.contains(&entity)) {
-            self.select_sketch_entity_at(point, radius, false);
+        let Some((entity, _)) = near.first() else {
+            self.select_spline_part_for_menu(point, radius);
+            return;
+        };
+        if !self.selected_sketch_entities().contains(entity) {
+            self.select_sketch_entity(*entity, false);
         }
     }
 
@@ -80,7 +90,7 @@ impl<F: DocumentFiles> Workspace<F> {
         })
     }
 
-    /// Select an entity of the open sketch by its number. `extend` adds it to the selection or
+    /// Select an entity or an image of the open sketch by its number. `extend` adds it to the selection or
     /// takes it away. False when the open sketch does not have it.
     ///
     /// # Example
@@ -90,14 +100,14 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(!ws.select_sketch_entity(4, false));
     /// ```
     pub fn select_sketch_entity(&mut self, entity: u64, extend: bool) -> bool {
-        let known = self.edited_geometry();
-        if !known.is_some_and(|sketch| sketch.entity_kind(SketchEntityId(entity)).is_ok()) {
+        if !self.open_sketch_has(entity) {
             return false;
         }
         let Some((document, sketch)) = self.open_sketch() else {
             return false;
         };
-        self.choose_sketch_item(document, entity_prefix(sketch), entity, extend);
+        let key = format!("{}{entity}", entity_prefix(sketch));
+        self.choose_sketch_item(document, key, extend);
         true
     }
 
@@ -118,7 +128,8 @@ impl<F: DocumentFiles> Workspace<F> {
         let Some((document, sketch)) = self.open_sketch() else {
             return false;
         };
-        self.choose_sketch_item(document, constraint_prefix(sketch), constraint, extend);
+        let key = format!("{}{constraint}", constraint_prefix(sketch));
+        self.choose_sketch_item(document, key, extend);
         true
     }
 
@@ -152,14 +163,21 @@ impl<F: DocumentFiles> Workspace<F> {
             .collect()
     }
 
-    fn choose_sketch_item(&mut self, document: DocumentId, prefix: String, id: u64, extend: bool) {
-        let reference_key = format!("{prefix}{id}");
-        let item = SelectionItem {
-            document,
-            kind: SelectionKind::SketchEntity,
-            label: reference_key.clone(),
-            reference_key,
-        };
+    /// Add a placed block or an image of the open sketch to the selection; an entity test does not know it.
+    pub(crate) fn select_placed_block(&mut self, instance: u64) {
+        if let Some((document, sketch)) = self.open_sketch() {
+            let key = format!("{}{instance}", entity_prefix(sketch));
+            self.choose_sketch_item(document, key, true);
+        }
+    }
+
+    pub(crate) fn choose_sketch_item(
+        &mut self,
+        document: DocumentId,
+        reference_key: String,
+        extend: bool,
+    ) {
+        let item = sketch_item(document, reference_key);
         if extend {
             self.state.toggle_selection(item);
         } else {
@@ -178,28 +196,36 @@ impl<F: DocumentFiles> Workspace<F> {
     /// assert!(ws.delete_sketch_selection().is_err());
     /// ```
     pub fn delete_sketch_selection(&mut self) -> Result<[usize; 2], WorkspaceError> {
-        let entities = self.selected_sketch_entities().into_iter();
-        let entities: Vec<_> = entities.map(SketchEntityId).collect();
-        let relations = self.selected_sketch_constraints().into_iter();
-        let relations: Vec<_> = relations.map(SketchConstraintId).collect();
-        let empty = entities.is_empty() && relations.is_empty();
-        let Some((document, sketch)) = self.open_sketch().filter(|_| !empty) else {
-            return Err(WorkspaceError::Invalid(
-                "delete sketch geometry: expected selected entities or constraints in an open \
-                 sketch, got none"
-                    .into(),
-            ));
-        };
-        let label = if entities.is_empty() {
-            "Delete Sketch Constraints"
-        } else {
-            "Delete Sketch Geometry"
+        let (entities, relations) = self.selected_sketch_delete_targets();
+        let non_empty = !entities.is_empty() || !relations.is_empty();
+        let (document, sketch) = self.open_sketch().filter(|_| non_empty).ok_or_else(|| {
+            WorkspaceError::Invalid(
+                "delete sketch geometry: expected selected entities or constraints in an open sketch, got none".into(),
+            )
+        })?;
+        let label = match entities.is_empty() {
+            true => "Delete Sketch Constraints",
+            false => "Delete Sketch Geometry",
         };
         let deleted = self.state.edit_sketch_owner(document, label, |part| {
             part.delete_sketch_items(sketch, &entities, &relations)
         })?;
         self.clear_selection();
         Ok([deleted, relations.len()])
+    }
+
+    fn selected_sketch_delete_targets(&self) -> (Vec<SketchEntityId>, Vec<SketchConstraintId>) {
+        let entities = self
+            .selected_sketch_entities()
+            .into_iter()
+            .map(SketchEntityId)
+            .collect();
+        let relations = self
+            .selected_sketch_constraints()
+            .into_iter()
+            .map(SketchConstraintId)
+            .collect();
+        (entities, relations)
     }
 
     /// Put the label of a dimension of the open sketch at `to`, in sketch centimeters, as one undo
@@ -314,13 +340,7 @@ impl<F: DocumentFiles> Workspace<F> {
         self.clear_selection();
         let mut step = None;
         for id in selected {
-            // The point role is for a click: it makes a second point the base point of the tool.
-            let pick = ToolPick::Entity {
-                id: id.to_string(),
-                role: SELECTED_ENTITY_ROLE.into(),
-            };
-            let taken = self.state.repl.apply_viewport_pick(pick);
-            let finished = self.commit_finished_tool(taken);
+            let finished = self.pick_selected_entity_for_tool(id);
             let more = finished.awaiting && finished.error.is_empty();
             step = Some(finished);
             if !more {
@@ -328,6 +348,15 @@ impl<F: DocumentFiles> Workspace<F> {
             }
         }
         step
+    }
+
+    fn pick_selected_entity_for_tool(&mut self, id: u64) -> CommandLineResult {
+        let pick = ToolPick::Entity {
+            id: id.to_string(),
+            role: SELECTED_ENTITY_ROLE.into(),
+        };
+        let taken = self.state.repl.apply_viewport_pick(pick);
+        self.commit_finished_tool(taken)
     }
 
     /// The format that new geometry gets in the sketches of the active document.
@@ -339,9 +368,14 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     pub fn sketch_format_modes(&self) -> SketchFormatModes {
         let document = self.state.active_document_id();
-        let sessions = &self.state.session_scalars.sketch_wire_sessions;
+        let sessions = &self.state.session_scalars.sketch.sketch_wire_sessions;
         let session = document.and_then(|document| sessions.get(&document));
-        session.map_or_else(Default::default, |session| session.format_modes().clone())
+        let modes = session.map(|session| session.format_modes().clone());
+        let sketches = document.and_then(|document| self.state.sketches_of(document));
+        SketchFormatModes {
+            suppress_format_overrides: sketches.is_some_and(|sketches| !sketches.show_format()),
+            ..modes.unwrap_or_default()
+        }
     }
 
     /// The geometry that the line tool may infer relations from in one sketch.
@@ -350,21 +384,36 @@ impl<F: DocumentFiles> Workspace<F> {
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let scope = Workspace::new(MemoryDocumentFiles::default()).sketch_inference_scope(1);
-    /// assert_eq!(scope.scope, oblikovati_api::types::INFERENCE_SCOPE_ALL_GEOMETRY);
+    /// assert_eq!(scope.scope, oblikovati_api::types::INFERENCE_SCOPE_CURRENT_COMMAND);
     /// ```
     pub fn sketch_inference_scope(&self, sketch: u64) -> SketchInferenceScopeView {
         let document = self.state.active_document_id();
-        let sessions = &self.state.session_scalars.sketch_wire_sessions;
+        let sessions = &self.state.session_scalars.sketch.sketch_wire_sessions;
         let session = document.and_then(|document| sessions.get(&document));
         let stored = session.and_then(|session| session.inference_scope(sketch));
         let (scope, entities) = stored
             .cloned()
-            .unwrap_or((INFERENCE_SCOPE_ALL_GEOMETRY, Vec::new()));
+            .unwrap_or((INFERENCE_SCOPE_CURRENT_COMMAND, Vec::new()));
         SketchInferenceScopeView {
             sketch_index: self.sketch_wire_index(sketch).unwrap_or_default(),
             scope,
             entities: Some(entities),
         }
+    }
+
+    /// True when `entity` is a point entity in the open sketch.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
+    /// assert!(!Workspace::new(MemoryDocumentFiles::default()).sketch_entity_is_point(1));
+    /// ```
+    pub fn sketch_entity_is_point(&self, entity: u64) -> bool {
+        self.edited_geometry().is_some_and(|sketch| {
+            sketch
+                .entity_kind(SketchEntityId(entity))
+                .is_ok_and(|kind| kind == oblikovati_api::types::SKETCH_ENTITY_POINT)
+        })
     }
 
     /// A new shape is construction geometry while the construction format is on.
@@ -414,13 +463,26 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 }
 
+pub(crate) fn sketch_prefix(sketch: DocumentSketchId) -> String {
+    format!("sketch:{}/", sketch.0)
+}
+
 pub(crate) fn entity_prefix(sketch: DocumentSketchId) -> String {
-    format!("sketch:{}/entity/", sketch.0)
+    format!("{}entity/", sketch_prefix(sketch))
+}
+
+pub(crate) fn sketch_item(document: DocumentId, reference_key: String) -> SelectionItem {
+    SelectionItem {
+        document,
+        kind: SelectionKind::SketchEntity,
+        label: reference_key.clone(),
+        reference_key,
+    }
 }
 
 /// Dimensions and relations have one number range in a sketch.
 fn constraint_prefix(sketch: DocumentSketchId) -> String {
-    format!("sketch:{}/constraint/", sketch.0)
+    format!("{}constraint/", sketch_prefix(sketch))
 }
 
 fn has_constraint(sketch: &Sketch2D, id: u64) -> bool {

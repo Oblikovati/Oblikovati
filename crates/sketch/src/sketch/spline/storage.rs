@@ -44,21 +44,24 @@ pub(super) fn spline_records(
 ) -> Result<Option<SplineRecords<'_>>, SketchError> {
     match (recipe.version, &recipe.splines, &recipe.offset_splines) {
         (1..=9, None, None) if recipe.spline_handles.is_none() => Ok(None),
-        (10..=16 | 18..=crate::sketch::SKETCH_RECIPE_VERSION, Some(parents), Some(offsets))
-            if recipe.spline_handles.is_none() || recipe.version == 13 || recipe.version >= 18 =>
-        {
-            Ok(Some((parents, offsets)))
-        }
-        (17, Some(parents), Some(offsets))
-            if recipe
-                .spline_handles
-                .as_ref()
-                .is_some_and(|handles| !handles.is_empty()) =>
+        (10..=crate::sketch::SKETCH_RECIPE_VERSION, Some(parents), Some(offsets))
+            if handles_valid_for_version(recipe.version, recipe.spline_handles.as_deref()) =>
         {
             Ok(Some((parents, offsets)))
         }
         shape => Err(SketchError::Definition(format!(
             "spline recipe {shape:?}: expected parent/offset lists in versions 10-17 and handles only in version 13 or 17"
         ))),
+    }
+}
+
+fn handles_valid_for_version(
+    version: u32,
+    handles: Option<&[super::SketchSplineHandle2D]>,
+) -> bool {
+    match version {
+        17 => handles.is_some_and(|h| !h.is_empty()),
+        13 | 18.. => true,
+        _ => handles.is_none(),
     }
 }

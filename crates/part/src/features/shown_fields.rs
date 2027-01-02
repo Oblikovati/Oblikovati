@@ -2,11 +2,29 @@
 //! The fields that a panel shows for the choices of the user. A field that has no effect for the
 //! chosen type stays out of the panel (#4432).
 
+mod refusals;
+pub(crate) use refusals::refusal;
+
 use super::{
-    body_name, chamfer, emboss, extrude, hole, list_field::has_steps, mirror,
-    pattern_fields::BY_POINT, revolve, source_files::derive_panel, spec::InitialPanelValues, sweep,
+    body_name, chamfer, decal, emboss, extrude,
+    field::NEW_SOLID,
+    hole,
+    list_field::has_steps,
+    loft, mirror,
+    pattern_fields::BY_POINT,
+    revolve, simplify,
+    source_files::derive_panel,
+    spec::InitialPanelValues,
+    surfacing_slices::{
+        achieved, align_panel, attach, boundary_panel, break_join, contour, curve_edit,
+        curve_fillet, curve_options, curve_panels, curve_surface, detach, fill_panel, fillet_panel,
+        freeform_edits, freeform_face, freeform_mirror, freeform_thicken, keypoint_curve,
+        object_copy, object_scale, place_tool, planarize, project_curve, shape_panels, skin,
+        subdiv_tools, surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
+    },
+    sweep, thicken_offset, work_plane,
 };
-use oblikovati_command_core::{PanelControlSpec, PanelValue};
+use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_parameters::ParameterSheet;
 
 /// The field of the partial chamfer that follows from the other two dimensions.
@@ -34,6 +52,10 @@ impl Shown<'_> {
         self.0.get(id) == Some(&PanelValue::Toggle(true))
     }
 
+    fn is_off(&self, id: &str) -> bool {
+        self.0.get(id) == Some(&PanelValue::Toggle(false))
+    }
+
     fn has_steps(&self, id: &str) -> bool {
         has_steps(self.0.get(id))
     }
@@ -45,24 +67,136 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
     match command {
         _ if field == body_name::FIELD => body_name::makes_body(command, values),
         extrude::COMMAND => extrude::ends::is_shown(field, values),
-        hole::COMMAND | "Modify.Slot" => hole::is_shown(field, values),
+        hole::COMMAND | "Modify.Slot" => slot_shows(command, field, shown, values),
         derive_panel::COMMAND => derive_panel::is_shown(field, values),
+        planarize::COMMAND | project_curve::COMMAND => projection_shows(command, field, values),
         "Modify.Fillet" => fillet_shows(field, shown),
         "Modify.Chamfer" => chamfer_shows(field, shown),
-        "Modify.MoveBodies" => move_shows(field, shown),
+        "Modify.CopyObject" | "Surface.Extend" | "Surface.RuledSurface" | decal::COMMAND => {
+            surfacing_or_decal_shows(command, field, shown, values)
+        }
         emboss::COMMAND => emboss_shows(field, shown),
         revolve::COMMAND | sweep::COMMAND => swept_shows(command, field, shown),
         "Pattern.Mirror" => mirror_shows(field, shown),
         "Pattern.Circular" | "Pattern.Rectangular" => pattern_shows(field, shown),
+        _ => modify_shows(command, field, shown),
+    }
+}
+
+fn projection_shows(command: &str, field: &str, values: &InitialPanelValues) -> bool {
+    match command {
+        planarize::COMMAND => planarize::is_shown(field, values),
+        _ => project_curve::is_shown(field, values),
+    }
+}
+
+fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    match command {
+        "Modify.MoveBodies" => move_shows(field, shown),
+        // A selected axis has its own place, thus the coordinate system has no effect.
+        "Modify.DirectEdit" => field != "coordinate" || missing_selection("axis", shown.0),
+        surface_repair::EDIT_MESH_COMMAND => surface_repair::is_shown(field, shown.0),
+        "Modify.Sculpt" => field != "solid" || shown.choice("operation", "Fill") != NEW_SOLID,
+        "Surface.CvSculpt" => shape_panels::sculpt_shows(field, shown.choice("falloff", "None")),
+        "Modify.Thread" => !matches!(field, "length" | "offset") || shown.is_off("full_length"),
+        "Pattern.SketchDriven" => {
+            field != "reference_face"
+                || shown.choice("orientation", "Identical") == "Reference Face"
+        }
+        thicken_offset::COMMAND => thicken_shows(field, shown),
+        loft::COMMAND => loft_shows(field, shown),
+        "Part.Simplify" => simplify_shows(field, shown),
+        work_plane::general::COMMAND => work_plane::general::is_shown(field, shown.0),
+        _ => freeform_shows(command, field, shown),
+    }
+}
+
+fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    match command {
+        subdiv_tools::COMMAND => subdiv_tools::is_shown(field, shown.0),
+        freeform_face::CONVERT_COMMAND => freeform_face::convert_shows(field, shown.0),
+        freeform_edits::WELD_COMMAND => freeform_edits::weld_shows(field, shown.0),
+        freeform_mirror::COMMAND => freeform_mirror::is_shown(field, shown.0),
+        freeform_thicken::COMMAND => freeform_thicken::is_shown(field, shown.0),
+        curve_edit::COMMAND => curve_edit::is_shown(field, shown.0),
+        contour::COMMAND => contour::is_shown(field, shown.0),
+        "Surface.NetworkSurface" => skin::is_shown(field, shown.0),
+        "Surface.CvCurve" | "Surface.EditPointCurve" => curve_options::is_shown(field, shown.0),
+        "Surface.Primitive" => surface_primitive::is_shown(field, shown.0),
+        boundary_panel::COMMAND => boundary_panel::is_shown(field, shown.0),
+        fill_panel::COMMAND => fill_panel::is_shown(field, shown.0),
+        fillet_panel::COMMAND => fillet_panel::is_shown(field, shown.0),
+        symmetric_fillet::COMMAND => symmetric_fillet::is_shown(field, shown.0),
+        symmetry_align::COMMAND => symmetry_align::is_shown(field, shown.0),
+        _ => curve_tool_shows(command, field, shown),
+    }
+}
+
+fn curve_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    match command {
+        "Surface.Rebuild" | "Surface.Fair" => achieved::is_shown(field, shown.0),
+        curve_edit::REBUILD_COMMAND => {
+            achieved::is_shown(field, shown.0) && curve_edit::rebuild_shows(field, shown.0)
+        }
+        align_panel::COMMAND => align_panel::align_shows(field, shown.0),
+        "Edit.DuplicateMirror" => object_copy::is_shown(field, shown.0),
+        object_scale::ROTATIONAL_COMMAND => object_scale::is_shown(field, shown.0),
+        "Surface.BlendCurve" => curve_panels::blend_shows(field, shown.0),
+        curve_surface::RAIL_COMMAND => curve_surface::rail_shows(field, shown.0),
+        curve_surface::SQUARE_COMMAND => curve_surface::square_shows(field, shown.0),
+        curve_surface::REVOLVE_COMMAND => curve_surface::revolve_shows(field, shown.0),
+        keypoint_curve::COMMAND => keypoint_curve::is_shown(field, shown.0),
+        break_join::COMMAND => break_join::is_shown(field, shown.0),
+        place_tool::COMMAND => place_tool::is_shown(field, shown.0),
         _ => true,
     }
 }
 
+fn loft_shows(field: &str, shown: Shown<'_>) -> bool {
+    let path = shown.choice("path", loft::RAILS);
+    loft::is_shown(field, path, shown.choice("start", "Free"))
+}
+
+fn simplify_shows(field: &str, shown: Shown<'_>) -> bool {
+    let envelope = shown.choice("envelope", "None");
+    simplify::is_shown(field, envelope, shown.is_on("by_size"))
+}
+
+fn thicken_shows(field: &str, shown: Shown<'_>) -> bool {
+    match field {
+        thicken_offset::OUTPUT => !shown.is_on("automatic_blending"),
+        "approx_type" | "approx_tolerance" => shown.is_on("allow_approximation"),
+        "approx_percent" => {
+            shown.is_on("allow_approximation")
+                && shown.choice("approx_tolerance", "Optimized") == "Specified"
+        }
+        _ => true,
+    }
+}
+
+fn slot_shows(command: &str, field: &str, shown: Shown<'_>, values: &InitialPanelValues) -> bool {
+    if command == "Modify.Slot" {
+        match field {
+            "end_mill_point_angle" => return shown.choice("end_mill", "Flat") == "Angle",
+            "width" => return shown.choice("hole_type", "Simple") == "Simple",
+            _ => {}
+        }
+    }
+    hole::is_shown(field, values)
+}
+
 fn fillet_shows(field: &str, shown: Shown<'_>) -> bool {
+    let mode = shown.choice("type", "Constant");
     match field {
         // A radius that changes needs exactly one edge, thus a chain has no effect there.
-        "radius" | "chain" => shown.choice("type", "Constant") == "Constant",
-        "positions" => shown.choice("type", "Constant") == "Variable",
+        "radius" | "chain" => mode != "Variable",
+        "sets" => mode == "Constant",
+        "positions" | "smooth_transition" => mode == "Variable",
+        "setback_vertex" | "setback_minimal" => mode == "Corner Setback",
+        "setback_edge_1" | "setback_edge_2" | "setback_edge_3" => {
+            mode == "Corner Setback" && !shown.is_on("setback_minimal")
+        }
+        "rho" => shown.choice("section", "Arc") == "Conic",
         _ => true,
     }
 }
@@ -94,6 +228,26 @@ fn move_shows(field: &str, shown: Shown<'_>) -> bool {
     }
 }
 
+fn surfacing_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    match command {
+        "Modify.CopyObject" => {
+            field != "target" || shown.choice("output", "Surface") == "Join Existing"
+        }
+        "Surface.RuledSurface" => field != "direction" || shown.choice("type", "Normal") == "Sweep",
+        _ => extend_shows(field, shown),
+    }
+}
+
+fn extend_shows(field: &str, shown: Shown<'_>) -> bool {
+    let extent = shown.choice("extent", "Distance");
+    match field {
+        "distance" => extent == "Distance",
+        "percent" => extent != "To",
+        "target" => extent == "To",
+        _ => true,
+    }
+}
+
 fn emboss_shows(field: &str, shown: Shown<'_>) -> bool {
     let is_on_face = shown.choice("mode", "") != emboss::FROM_PLANE;
     match field {
@@ -104,9 +258,19 @@ fn emboss_shows(field: &str, shown: Shown<'_>) -> bool {
 }
 
 fn swept_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    let to_extent = command == revolve::COMMAND && shown.choice("extent", "Angle") == "To";
     match (command, field) {
-        (revolve::COMMAND, "angle2") => shown.choice("direction", "") == revolve::ASYMMETRIC,
-        (sweep::COMMAND, "taper" | "twist") => shown.choice("orientation", "") != sweep::FIXED,
+        (revolve::COMMAND, "from" | "to_face") => to_extent,
+        (revolve::COMMAND, "direction" | "angle" | "full") => !to_extent,
+        (revolve::COMMAND, "angle2") => {
+            !to_extent && shown.choice("direction", "") == revolve::ASYMMETRIC
+        }
+        (sweep::COMMAND, "taper" | "twist") => {
+            shown.choice("orientation", sweep::FOLLOW_PATH) == sweep::FOLLOW_PATH
+        }
+        (sweep::COMMAND, "guide") => {
+            shown.choice("orientation", sweep::FOLLOW_PATH) == sweep::GUIDE
+        }
         (_, "boolean") => !shown.is_on("surface"),
         _ => true,
     }
@@ -134,24 +298,71 @@ fn pattern_shows(field: &str, shown: Shown<'_>) -> bool {
     }
 }
 
+/// The number of items that a selector has.
+pub(crate) fn selected_count(field: &str, values: &InitialPanelValues) -> usize {
+    match values.get(field) {
+        Some(PanelValue::Selection(items)) => items.len(),
+        _ => 0,
+    }
+}
+
 /// True when a selector has no item.
 pub(crate) fn missing_selection(field: &str, values: &InitialPanelValues) -> bool {
     let is_empty = |items: &PanelValue| matches!(items, PanelValue::Selection(s) if s.is_empty());
     values.get(field).is_none_or(is_empty)
 }
 
-/// Why the feature cannot have the value of a field, when the reason needs other fields.
-pub(crate) fn refusal(
+/// Tell the panel that a refused selector without an item needs one, thus the view does not keep
+/// the preview of the values before (#4432).
+pub(crate) fn require_item(panel: &mut PropertyPanelSpec, field: &str) {
+    let controls = panel.sections.iter_mut().flat_map(|it| &mut it.controls);
+    for control in controls {
+        if let PanelControlSpec::Selector {
+            id,
+            min_count,
+            selected_count: 0,
+            ..
+        } = control
+            && id == field
+        {
+            *min_count = (*min_count).max(1);
+        }
+    }
+}
+
+/// The fields that the panel shows but that have no effect for the other values.
+pub(crate) fn disabled_fields(
     command: &str,
-    field: &str,
     values: &InitialPanelValues,
-    parameters: &ParameterSheet,
-) -> Option<String> {
+) -> &'static [&'static str] {
     match command {
-        extrude::COMMAND => extrude::ends::missing_face(field, values),
-        derive_panel::COMMAND => derive_panel::missing_plane(field, values),
-        hole::COMMAND | "Modify.Slot" => hole::refusal(field, values, parameters),
-        _ => None,
+        planarize::COMMAND => planarize::disabled(values),
+        subdiv_tools::COMMAND => subdiv_tools::disabled(values),
+        project_curve::COMMAND => project_curve::disabled(values),
+        keypoint_curve::COMMAND => keypoint_curve::disabled(values),
+        curve_fillet::COMMAND | symmetric_fillet::COMMAND => fillet_disabled(command, values),
+        detach::COMMAND => detach::disabled(values),
+        surface_repair::EDIT_MESH_COMMAND => surface_repair::disabled(values),
+        extrude::COMMAND => extrude::output::disabled(),
+        attach::COMMAND => attach::disabled(values),
+        place_tool::COMMAND => place_tool::SHOWN_POINTS,
+        "Surface.Extend" => disabled_in_extend(values),
+        _ => achieved::disabled(command),
+    }
+}
+
+fn fillet_disabled(command: &str, values: &InitialPanelValues) -> &'static [&'static str] {
+    match command {
+        curve_fillet::COMMAND => curve_fillet::disabled(values),
+        _ => symmetric_fillet::disabled(values),
+    }
+}
+
+/// The percentage has no effect on an extension by a distance.
+fn disabled_in_extend(values: &InitialPanelValues) -> &'static [&'static str] {
+    match Shown(values).choice("extent", "Distance") == "Distance" {
+        true => &["percent"],
+        false => achieved::disabled("Surface.Extend"),
     }
 }
 
@@ -166,9 +377,17 @@ pub(crate) fn computed_size(
         "Modify.Chamfer" => {
             chamfer::driven_note(values, parameters).map(|text| ("partial_driven", text))
         }
-        hole::COMMAND => hole::bore_note(values, parameters),
+        hole::COMMAND | "Modify.Slot" => hole::bore_note(values, parameters),
+        thicken_offset::COMMAND => thicken_surface_note(values),
+        extrude::COMMAND => extrude::output::kept_distance(values),
         _ => None,
     }
+}
+
+fn thicken_surface_note(values: &InitialPanelValues) -> Option<(&'static str, String)> {
+    let is_surface =
+        Shown(values).choice(thicken_offset::OUTPUT, "Join") == thicken_offset::SURFACE;
+    is_surface.then(|| (thicken_offset::OUTPUT, "OffsetSrf".into()))
 }
 
 /// A choice field without the option that the other values do not permit.
@@ -178,18 +397,57 @@ pub(crate) fn without_unavailable(
     values: &InitialPanelValues,
 ) -> PanelControlSpec {
     let through_all = PanelValue::Choice("Through All".into());
-    let is_through = command == extrude::COMMAND && values.get("extent") == Some(&through_all);
+    if command == extrude::COMMAND && values.get("extent") == Some(&through_all) {
+        strip_through_all_join(&mut control);
+    }
+    if command == thicken_offset::COMMAND && Shown(values).is_on("automatic_blending") {
+        strip_option(&mut control, "direction", "Symmetric");
+    }
+    control
+}
+
+fn strip_option(control: &mut PanelControlSpec, field: &str, hidden: &str) {
     if let PanelControlSpec::EnumChoice {
         id,
         options,
         selected,
         ..
-    } = &mut control
-        && is_through
+    } = control
+        && id == field
+    {
+        options.retain(|option| option != hidden || option == selected);
+    }
+}
+
+fn surfacing_or_decal_shows(
+    command: &str,
+    field: &str,
+    shown: Shown<'_>,
+    values: &InitialPanelValues,
+) -> bool {
+    if command == decal::COMMAND {
+        return decal_shows(field, values);
+    }
+    surfacing_shows(command, field, shown)
+}
+
+fn decal_shows(field: &str, values: &InitialPanelValues) -> bool {
+    if field != "wrap_to_face" {
+        return true;
+    }
+    !matches!(values.get("face"), Some(PanelValue::Selection(items)) if !items.is_empty())
+}
+
+fn strip_through_all_join(control: &mut PanelControlSpec) {
+    if let PanelControlSpec::EnumChoice {
+        id,
+        options,
+        selected,
+        ..
+    } = control
         && id == "boolean"
     {
         // A join through all material has no end. An option that is in use stays in view.
         options.retain(|option| option != "Join" || option == selected);
     }
-    control
 }

@@ -17,22 +17,31 @@ pub(crate) fn snapped_kind(
     sides: [&ConstraintGeomRef; 2],
     prefer: &str,
 ) -> Result<&'static str, DomainError> {
-    let mut placed = Vec::with_capacity(2);
-    for side in sides {
-        let anchor = source.anchor(side)?;
-        placed.push(anchor.primitive.placed(&pose_of(source.doc, anchor.body)?));
-    }
-    let (a, b) = (placed[0], placed[1]);
+    let (a, b) = (
+        placed_primitive(source, sides[0])?,
+        placed_primitive(source, sides[1])?,
+    );
     let permitted = permitted(&a, &b);
     let wanted = prefer.trim();
-    let found = permitted
+    permitted
         .iter()
-        .find(|kind| wanted.is_empty() || kind.eq_ignore_ascii_case(wanted));
-    found.copied().ok_or_else(|| {
-        let pair = format!("{} and {}", a.word(), b.word());
-        let detail = format!("prefer {wanted:?} for {pair}: expected one of {permitted:?}");
-        doc_err("snap", detail)
-    })
+        .find(|kind| wanted.is_empty() || kind.eq_ignore_ascii_case(wanted))
+        .copied()
+        .ok_or_else(|| snap_mismatch(a, b, wanted, permitted))
+}
+
+fn placed_primitive(
+    source: &GeometrySource<'_>,
+    side: &ConstraintGeomRef,
+) -> Result<Primitive, DomainError> {
+    let anchor = source.anchor(side)?;
+    Ok(anchor.primitive.placed(&pose_of(source.doc, anchor.body)?))
+}
+
+fn snap_mismatch(a: Primitive, b: Primitive, wanted: &str, permitted: &[&str]) -> DomainError {
+    let pair = format!("{} and {}", a.word(), b.word());
+    let detail = format!("prefer {wanted:?} for {pair}: expected one of {permitted:?}");
+    doc_err("snap", detail)
 }
 
 /// The kinds that the geometry permits; the first is the one without a preference.

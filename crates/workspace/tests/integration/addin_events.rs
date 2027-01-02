@@ -128,3 +128,30 @@ fn an_unknown_command_gets_a_refusal_that_names_it() {
     let refused = call_err(&host, METHOD_COMMANDS_EXECUTE, json!({"id": "Acme.None"}));
     assert!(refused.contains("Acme.None"), "{refused}");
 }
+
+#[test]
+fn task_panel_and_client_graphics_persist_between_hosts() {
+    let mut ws = Files::new(MemoryDocumentFiles::default());
+    let panel = json!({"panel": {"id": "probe.panel", "title": "t", "controls": []}});
+    assert_eq!(poll(&mut ws, METHOD_TASK_PANEL_SHOW, panel)["ok"], true);
+    assert_eq!(
+        poll(
+            &mut ws,
+            METHOD_TASK_PANEL_CLOSE,
+            json!({"id": "probe.panel"})
+        )["ok"],
+        true
+    );
+
+    poll(&mut ws, METHOD_DOCUMENTS_CREATE, json!({"type": "part"}));
+    let primitive =
+        json!({"kind": "triangles", "coordinates": [0.0, 0.0, 0.0, 1.0, 0.0, 0.0, 0.0, 1.0, 0.0]});
+    let group =
+        json!({"clientId": "probe.gfx", "nodes": [{"id": "tri", "primitives": [primitive]}]});
+    assert_eq!(
+        poll(&mut ws, METHOD_CLIENT_GRAPHICS_SET, group)["primitiveCount"],
+        1
+    );
+    let listed = poll(&mut ws, METHOD_CLIENT_GRAPHICS_LIST, json!({}));
+    assert_eq!(listed["groups"][0]["clientId"], "probe.gfx", "{listed}");
+}

@@ -77,3 +77,61 @@ fn invalid_color_or_identity_never_changes_the_document() {
     );
     assert!(sketches.same_recipe(&before));
 }
+
+#[test]
+fn the_line_of_an_instance_is_its_own_or_the_one_of_its_definition() {
+    let mut sketches = placed_block();
+    let shown = |sketches: &DocumentSketches| {
+        let sketch = sketches.get(DocumentSketchId(1)).unwrap();
+        sketches.shown_instance_line(&sketch.block_instances()[0])
+    };
+    assert_eq!(shown(&sketches), (None, None));
+    let dashed = Some("dashed".to_owned());
+    sketches
+        .set_block_definition_style("Rib", None, dashed, Some(0.61), None)
+        .unwrap();
+    assert_eq!(shown(&sketches), (Some("Dashed".into()), Some(0.61)));
+    let target = (DocumentSketchId(1), SketchEntityId(20));
+    let own = (Some("Dotted".to_owned()), Some(1.19), Some(0.0));
+    sketches
+        .set_block_instance_style(target, Some(color(255, 128, 64)), own)
+        .unwrap();
+    assert_eq!(shown(&sketches), (Some("Dotted".into()), Some(1.19)));
+    let sketch = sketches.get(DocumentSketchId(1)).unwrap();
+    assert_eq!(sketch.block_instances()[0].line_scale(), Some(0.0));
+}
+
+#[test]
+fn a_definition_shows_the_line_that_all_its_curves_have() {
+    let mut sketches = placed_block();
+    let mut geometry = Sketch2D::default();
+    for (line, ends, y) in [(6, [4, 5], 0.0), (9, [7, 8], 1.0)] {
+        let ends = ends.map(SketchEntityId);
+        let places = [[0.0, y], [1.0, y]];
+        for (end, place) in ends.into_iter().zip(places) {
+            geometry.add_point(end, place).unwrap();
+        }
+        geometry.add_line(SketchEntityId(line), ends).unwrap();
+    }
+    let format = |line_weight| oblikovati_api::types::SketchEntityFormat {
+        line_type: oblikovati_api::types::SKETCH_LINE_DASHED,
+        line_weight,
+        ..Default::default()
+    };
+    for line in [6, 9] {
+        geometry
+            .set_entity_format(SketchEntityId(line), format(0.61))
+            .unwrap();
+    }
+    sketches
+        .define_block_geometry("Dash", geometry.clone())
+        .unwrap();
+    let last =
+        |sketches: &DocumentSketches| sketches.block_definitions().last().unwrap().shown_line();
+    assert_eq!(last(&sketches), (Some("Dashed".into()), Some(0.61)));
+    geometry
+        .set_entity_format(SketchEntityId(9), format(1.0))
+        .unwrap();
+    sketches.define_block_geometry("Mixed", geometry).unwrap();
+    assert_eq!(last(&sketches), (None, None));
+}

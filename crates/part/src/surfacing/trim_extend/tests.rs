@@ -3,10 +3,9 @@
 //! orientation/shell normal unification (#4253).
 
 use super::{
-    ExtendMode, TrimKeepRegion, extend_surface_edge, project_curve_onto_surface,
-    reverse_surface_orientation, surface_plane_intersection_cos, trim_convert_uv_region,
-    trim_surface_by_3d_curve, trim_surface_by_plane, trim_surface_with_uv_loop,
-    unify_shell_normals, untrim_surface,
+    ExtendMode, TrimKeepRegion, UntrimStages, cos_intersect::surface_plane_intersection_cos,
+    extend_surface_edge, project_curve_onto_surface, trim_surface_by_3d_curve,
+    trim_surface_by_plane, trim_surface_with_uv_loop, untrim_surface_stages,
 };
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, primitive_plane, primitive_sphere};
@@ -147,7 +146,7 @@ fn trim_and_untrim_build_valid_adr0044_loops_for_all_modes() {
     assert_eq!(divided.faces[0].loops.len(), 1);
     assert_eq!(divided.faces[1].loops.len(), 2);
 
-    let restored = untrim_surface(&inside, 0).expect("untrim");
+    let restored = untrim_surface_stages(&inside, 0, UntrimStages::All).expect("untrim");
     assert!(restored.faces[0].loops.is_empty());
     assert_eq!(restored.faces[0].surface, inside.faces[0].surface);
 }
@@ -202,37 +201,6 @@ fn extend_surface_edge_preserves_continuity_and_exact_distance() {
 }
 
 #[test]
-fn reverse_and_unify_shell_normals_align_multi_patch_shell() {
-    let p0 = curved_crown_patch(0.0);
-    let p1_raw = curved_crown_patch(10.0);
-    let p2 = curved_crown_patch(20.0);
-
-    // Flip p1 so it opposes p0 and p2.
-    let p1_flipped = reverse_surface_orientation(&p1_raw).expect("reverse p1");
-    let n_orig = p1_raw.normal(0.5, 0.5).expect("orig normal");
-    let n_rev = p1_flipped.normal(0.5, 0.5).expect("rev normal");
-    assert!(
-        vec3::dot(n_orig, n_rev) < -0.999999,
-        "reversed normal should oppose original: {n_orig:?} vs {n_rev:?}"
-    );
-    // Geometry must be undistorted at center.
-    let c_orig = p1_raw.eval(0.5, 0.5);
-    let c_rev = p1_flipped.eval(0.5, 0.5);
-    assert!(vec3::norm(vec3::sub(c_orig, c_rev)) < 1e-12);
-
-    let unified = unify_shell_normals(&[p0, p1_flipped, p2], 1e-4).expect("unify shell");
-    assert_eq!(unified.shared_edge_count, 2);
-    assert_eq!(unified.flipped, vec![false, true, false]);
-    for (idx, patch) in unified.patches.iter().enumerate() {
-        let n = patch.normal(0.5, 0.5).expect("normal");
-        assert!(
-            n[2] > 0.9,
-            "unified patch[{idx}] normal should point +Z, got {n:?}"
-        );
-    }
-}
-
-#[test]
 fn trim_by_3d_curve_open_and_closed_builds_valid_loops() {
     let plane =
         primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 4.0).expect("plane");
@@ -259,8 +227,9 @@ fn trim_by_3d_curve_open_and_closed_builds_valid_loops() {
     assert_eq!(divided.faces.len(), 2);
 
     // Closed 3D circle elevated at z = 2.0 above the center (5, 2) with radius 1.0.
-    let circle = crate::surfacing::keypoint_circle([5.0, 2.0, 2.0], [0.0, 0.0, 1.0], 1.0)
-        .expect("3D circle");
+    let circle =
+        crate::surfacing::keypoint_curves::keypoint_circle([5.0, 2.0, 2.0], [0.0, 0.0, 1.0], 1.0)
+            .expect("3D circle");
     let hole = trim_surface_by_3d_curve(
         &plane,
         &circle,
@@ -295,55 +264,6 @@ fn trim_by_plane_open_and_closed_contours_produce_trimmed_bodies() {
     .expect("plane trim crown cap");
     assert_eq!(dome_cap.faces.len(), 1);
     assert_eq!(dome_cap.faces[0].loops.len(), 1);
-}
-
-#[test]
-fn trim_convert_uv_region_matches_original_patch_to_machine_precision() {
-    let crown = curved_crown_patch(0.0);
-    let (u0, u1, v0, v1) = (0.2, 0.85, 0.15, 0.75);
-    let sub = trim_convert_uv_region(&crown, u0, u1, v0, v1).expect("trim convert crown");
-    assert_eq!(sub.u_domain(), (0.0, 1.0));
-    assert_eq!(sub.v_domain(), (0.0, 1.0));
-
-    let mut max_err = 0.0f64;
-    for iu in 0..=10 {
-        let s = iu as f64 / 10.0;
-        let u = u0 + s * (u1 - u0);
-        for iv in 0..=10 {
-            let t = iv as f64 / 10.0;
-            let v = v0 + t * (v1 - v0);
-            let err = vec3::norm(vec3::sub(sub.eval(s, t), crown.eval(u, v)));
-            max_err = max_err.max(err);
-        }
-    }
-    assert!(
-        max_err < 1e-12,
-        "trim_convert polynomial max error {max_err:.3e} >= 1e-12"
-    );
-
-    // Also verify a rational NURBS surface (primitive cylinder).
-    let cyl =
-        crate::surfacing::primary_surfaces::primitive_cylinder([0.0; 3], [0.0, 0.0, 1.0], 3.0, 8.0)
-            .expect("cylinder");
-    let sub_cyl = trim_convert_uv_region(&cyl, 0.1, 0.6, 0.25, 0.9).expect("trim convert cyl");
-    let mut max_rat_err = 0.0f64;
-    for iu in 0..=10 {
-        let s = iu as f64 / 10.0;
-        let u = 0.1 + s * 0.5;
-        for iv in 0..=10 {
-            let t = iv as f64 / 10.0;
-            let v = 0.25 + t * 0.65;
-            let err = vec3::norm(vec3::sub(sub_cyl.eval(s, t), cyl.eval(u, v)));
-            max_rat_err = max_rat_err.max(err);
-        }
-    }
-    assert!(
-        max_rat_err < 1e-12,
-        "trim_convert rational max error {max_rat_err:.3e} >= 1e-12"
-    );
-
-    assert!(trim_convert_uv_region(&crown, 0.8, 0.2, 0.0, 1.0).is_err());
-    assert!(trim_convert_uv_region(&crown, -0.1, 0.5, 0.0, 1.0).is_err());
 }
 
 #[test]

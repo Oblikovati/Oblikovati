@@ -4,7 +4,10 @@
 
 use oblikovati_gui::BrowserFeatureRow;
 use oblikovati_viewport::{ViewportCamera, ViewportScene, ViewportTriangle};
-use oblikovati_workspace::{CameraState, WorkspaceBrowserItem, WorkspaceDisplaySnapshot};
+use oblikovati_workspace::{
+    CameraState, WorkspaceBrowserItem, WorkspaceDisplaySnapshot, WorkspaceFaceMesh,
+};
+use std::collections::BTreeSet;
 
 const DEFAULT_BACKGROUND_RGB: [f64; 3] = [0.16, 0.19, 0.23];
 const DEFAULT_PART_RGBA: [f32; 4] = [0.72, 0.76, 0.82, 1.0];
@@ -20,14 +23,28 @@ const SURROUNDING_RGBA: [f32; 4] = [0.55, 0.60, 0.68, 0.35];
 /// ```
 pub fn build_viewport_scene(snapshot: &WorkspaceDisplaySnapshot) -> ViewportScene {
     let mut triangles = Vec::new();
+    let dotted_faces = old_faces(snapshot);
     for (face_index, face) in snapshot.faces.iter().enumerate() {
         append_face_triangles(face_index, face, &mut triangles);
     }
     triangles.extend(snapshot.surroundings.iter().map(surrounding_triangle));
     ViewportScene {
         background: DEFAULT_BACKGROUND_RGB,
+        dotted_faces,
         triangles,
     }
+}
+
+/// The faces that a feature keeps from its last valid shape, because it does not build now (#4405).
+fn old_faces(snapshot: &WorkspaceDisplaySnapshot) -> BTreeSet<usize> {
+    let failed = snapshot.browser_features.iter();
+    let failed = failed.filter(|feature| !feature.healthy && !feature.suppressed);
+    let failed: BTreeSet<_> = failed.map(|feature| feature.id).collect();
+    let faces = snapshot.faces.iter().enumerate();
+    let is_old = |face: &WorkspaceFaceMesh| failed.contains(&face.feature_id);
+    faces
+        .filter_map(|(index, face)| is_old(face).then_some(index))
+        .collect()
 }
 
 /// The components around the edited one are in the picture only: a click goes to the edited one.
@@ -42,7 +59,7 @@ fn surrounding_triangle(positions: &[[f64; 3]; 3]) -> ViewportTriangle {
 
 fn append_face_triangles(
     face_index: usize,
-    face: &oblikovati_workspace::WorkspaceFaceMesh,
+    face: &WorkspaceFaceMesh,
     out: &mut Vec<ViewportTriangle>,
 ) {
     for (tri_idx, positions) in face.triangles.iter().enumerate() {
@@ -63,6 +80,7 @@ fn append_face_triangles(
 pub fn empty_viewport_scene() -> ViewportScene {
     ViewportScene {
         background: DEFAULT_BACKGROUND_RGB,
+        dotted_faces: Default::default(),
         triangles: Vec::new(),
     }
 }
@@ -84,6 +102,7 @@ pub fn build_viewport_camera(camera: &CameraState) -> ViewportCamera {
         near,
         far,
         perspective: !camera.orthographic,
+        ..ViewportCamera::default()
     }
 }
 

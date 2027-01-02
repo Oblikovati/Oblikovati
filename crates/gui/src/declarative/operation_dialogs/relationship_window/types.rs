@@ -109,6 +109,7 @@ const ANGLE: [&str; 3] = [
 ];
 const TANGENT: [&str; 2] = ["Inside", "Outside"];
 const INSERT: [&str; 2] = ["Opposed", "Aligned"];
+const SYMMETRY: [&str; 2] = ["Solution 1", "Solution 2"];
 const MOTION: [&str; 2] = ["Forward", "Reverse"];
 const OFFSET: GuiConstraintValue = ("Offset", "mm", "0.000 mm");
 
@@ -154,6 +155,7 @@ impl GuiConstraintKind {
             Self::Angle => &ANGLE,
             Self::Tangent => &TANGENT,
             Self::Insert => &INSERT,
+            Self::Symmetry => &SYMMETRY,
             Self::Rotation | Self::RotationTranslation => &MOTION,
             _ => &[],
         }
@@ -213,6 +215,14 @@ impl GuiConstraintKind {
             self,
             Self::Mate | Self::Angle | Self::Tangent | Self::Insert
         )
+    }
+
+    /// Directed Angle (solution 0) does not support limits; Undirected and Reference Vector do.
+    pub const fn has_limits_for(self, solution: usize) -> bool {
+        match self {
+            Self::Angle => solution != 0,
+            _ => self.has_limits(),
+        }
     }
 }
 
@@ -280,6 +290,10 @@ pub struct GuiJointInputs {
     pub inverted: bool,
     /// The user cleared Automatic Playing, thus only the Animate button starts the animation.
     pub plays_by_hand: bool,
+    /// Angular limits were unchecked during this edit session without subsequent value edits.
+    pub angular_toggled_off: bool,
+    /// Dropping angular limits on commit when a linear limit is cleared after toggling angular off.
+    pub drop_angular_on_commit: bool,
     pub angular: GuiJointRange,
     pub linear: GuiJointRange,
 }
@@ -324,6 +338,15 @@ pub struct GuiRelationshipConflict {
     pub undo: Option<&'static str>,
 }
 
+/// State of the 3-step Recover wizard for an inconsistent relationship.
+#[derive(Clone, Debug, Default, PartialEq, Eq)]
+pub struct GuiRecoverWindow {
+    pub name: String,
+    pub step: u8,
+    pub highlighted: bool,
+    pub treatment: u8,
+}
+
 /// The state of the relationship windows.
 #[derive(Clone, Debug, Default, PartialEq, Eq)]
 pub struct GuiRelationshipWindow {
@@ -337,6 +360,10 @@ pub struct GuiRelationshipWindow {
     pub conflict: Option<GuiRelationshipConflict>,
     /// A question about the last selection of a joint; empty when there is none.
     pub question: String,
+    /// Out-of-range expression warning popup; empty when there is none.
+    pub range_warning: String,
+    /// Recover wizard for an inconsistent relationship.
+    pub recover: Option<GuiRecoverWindow>,
 }
 
 #[derive(Clone, Debug, PartialEq, Eq)]
@@ -348,6 +375,12 @@ pub enum GuiRelationshipAction {
     Answer(GuiConflictAnswer),
     /// The answer to the question about the last selection.
     Confirm(bool),
+    /// Dismiss the out-of-range expression warning popup.
+    DismissWarning,
+    /// Update Recover wizard state.
+    Recover(GuiRecoverWindow),
+    /// Execute the selected Recover treatment.
+    RecoverFinish,
     /// Show the connection and the free motions of the joint.
     Animate,
 }

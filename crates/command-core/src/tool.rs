@@ -16,6 +16,23 @@ pub enum ToolPick {
     Entity { id: String, role: String },
 }
 
+impl ToolPick {
+    /// The text of this pick in the selection field of a property panel.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::ToolPick;
+    /// assert_eq!(ToolPick::Point2D([1.0, 2.5]).field_text(), "pt2:1.000,2.500");
+    /// ```
+    pub fn field_text(&self) -> String {
+        match self {
+            Self::Point2D([x, y]) => format!("pt2:{x:.3},{y:.3}"),
+            Self::Point3D([x, y, z]) => format!("pt3:{x:.3},{y:.3},{z:.3}"),
+            Self::Entity { id, role } => format!("{role}:{id}"),
+        }
+    }
+}
+
 /// Outcome of one step inside an [`InteractiveTool`].
 #[derive(Clone, Debug, PartialEq, Eq)]
 pub enum ToolStepOutcome {
@@ -45,6 +62,9 @@ pub trait InteractiveTool {
     fn on_enter(&mut self) -> ToolStepOutcome;
     fn on_escape(&mut self) -> ToolStepOutcome;
 
+    /// Tell the tool which selector of its panel the user activated.
+    fn focus_selector(&mut self, _field_id: Option<&str>) {}
+
     /// Report whether this tool currently owns a focused in-canvas dimension input box
     /// so [`crate::KeyboardRouter`] routes typed digits, `Tab`, and `Enter` here before the Command Bar.
     fn dimension_input_focused(&self) -> bool {
@@ -73,25 +93,22 @@ fn extract_panel_values(spec: &PropertyPanelSpec) -> BTreeMap<String, PanelValue
 }
 
 fn insert_control_value(control: &PanelControlSpec, out: &mut BTreeMap<String, PanelValue>) {
-    match control {
+    let entry = match control {
         PanelControlSpec::QuantityInput { id, expression, .. } => {
-            out.insert(id.clone(), PanelValue::Expression(expression.clone()));
+            Some((id, PanelValue::Expression(expression.clone())))
         }
         PanelControlSpec::EnumChoice { id, selected, .. } => {
-            out.insert(id.clone(), PanelValue::Choice(selected.clone()));
+            Some((id, PanelValue::Choice(selected.clone())))
         }
-        PanelControlSpec::Toggle { id, checked, .. } => {
-            out.insert(id.clone(), PanelValue::Toggle(*checked));
-        }
+        PanelControlSpec::Toggle { id, checked, .. } => Some((id, PanelValue::Toggle(*checked))),
         PanelControlSpec::TextInput { id, value, .. } => {
-            out.insert(id.clone(), PanelValue::Text(value.clone()));
+            Some((id, PanelValue::Text(value.clone())))
         }
         // The tool itself has the state of a table.
-        PanelControlSpec::Selector { .. }
-        | PanelControlSpec::CustomView { .. }
-        | PanelControlSpec::Button { .. }
-        | PanelControlSpec::Note { .. }
-        | PanelControlSpec::Table { .. } => {}
+        _ => None,
+    };
+    if let Some((id, value)) = entry {
+        out.insert(id.clone(), value);
     }
 }
 

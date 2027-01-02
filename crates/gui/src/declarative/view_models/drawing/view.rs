@@ -21,6 +21,7 @@ pub struct GuiDrawingBaseViewDefinition {
 }
 
 impl GuiDrawingBaseViewDefinition {
+    /// Creates a new base drawing view definition with the given name, scale, and center in millimeters.
     pub fn new(name: &str, scale: f64, center_mm: [f64; 2]) -> Result<Self, String> {
         Ok(Self {
             name: name.into(),
@@ -35,6 +36,7 @@ impl GuiDrawingBaseViewDefinition {
         })
     }
 
+    /// Returns the drawing view's display identifier.
     pub fn display_identifier(&self) -> &str {
         &self.identifier
     }
@@ -67,6 +69,7 @@ pub enum GuiDrawingAnnotationDefinition {
 }
 
 impl GuiDrawingAnnotationDefinition {
+    /// Returns the display label for this drawing annotation in the browser.
     pub fn display_label(&self) -> String {
         match self {
             Self::GeneralTable(table) => table.title.clone(),

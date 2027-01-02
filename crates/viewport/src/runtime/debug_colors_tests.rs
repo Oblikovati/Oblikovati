@@ -12,6 +12,7 @@ use oblikovati_api::types::Rgba;
 fn sample_scene(face_index: Option<usize>) -> ViewportScene {
     ViewportScene {
         background: [0.08, 0.09, 0.11],
+        dotted_faces: Default::default(),
         triangles: vec![ViewportTriangle {
             positions: [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
             normals: Some([[0.0, 0.0, 1.0]; 3]),
@@ -59,9 +60,10 @@ fn diagnostic_shader_normal_debug_and_mesh_colors_toggle_cleanly() {
     assert!(view.set_normal_debug(Some(&indexed), true).unwrap());
     assert!(!view.set_normal_debug(Some(&indexed), true).unwrap());
     assert!(view.set_normal_debug(Some(&indexed), false).unwrap());
-    view.set_mesh_colors(Some(&indexed), true, false).unwrap();
-    view.set_mesh_colors(Some(&indexed), true, true).unwrap();
-    view.set_mesh_colors(Some(&indexed), false, false).unwrap();
+    assert!(view.set_mesh_colors(Some(&indexed), true, false).unwrap());
+    assert!(!view.set_mesh_colors(Some(&indexed), true, false).unwrap());
+    assert!(view.set_mesh_colors(Some(&indexed), true, true).unwrap());
+    assert!(view.set_mesh_colors(Some(&indexed), false, false).unwrap());
     assert_clean_validation(&runtime);
 }
 
@@ -142,6 +144,7 @@ fn datum_axes_overlay_renders_selected_and_unselected_lines_and_coalesces() {
             },
             width: 1.5,
             selected: false,
+            over_faces: true,
         },
         ViewportDatumAxis {
             endpoints: [[0.0, 0.0, 0.0], [0.0, 10.0, 0.0]],
@@ -153,6 +156,7 @@ fn datum_axes_overlay_renders_selected_and_unselected_lines_and_coalesces() {
             },
             width: 2.0,
             selected: true,
+            over_faces: false,
         },
     ];
     assert!(view.set_datum_axes(&axes).unwrap());

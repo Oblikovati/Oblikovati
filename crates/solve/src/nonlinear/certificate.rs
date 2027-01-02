@@ -76,12 +76,26 @@ pub fn certify_nonlinear_preference(
         domain_bounds,
         options,
     };
+    certify_problem(initial, problem, &mut cancelled)
+}
+
+fn certify_problem(
+    initial: &[f64],
+    problem: DescentProblem<'_>,
+    cancelled: &mut impl FnMut() -> bool,
+) -> Result<NonlinearPreferenceOutcome, SolveError> {
     validate_certificate_inputs(initial, problem)?;
-    let solution = iteration::run(initial, blocks, constants, options.solve, &mut cancelled)?;
+    let solution = iteration::run(
+        initial,
+        problem.blocks,
+        problem.constants,
+        problem.options.solve,
+        cancelled,
+    )?;
     if let Some(decline) = check_feasible_termination(&solution) {
         return Ok(NonlinearPreferenceOutcome::Declined(decline));
     }
-    run_escape_loop(solution, problem, &mut cancelled)
+    run_escape_loop(solution, problem, cancelled)
 }
 
 fn run_escape_loop(

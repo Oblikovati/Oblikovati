@@ -8,8 +8,9 @@ use std::collections::BTreeMap;
 
 const COMMAND: &str = "Create.Extrude";
 const DIRECTION: &str = "direction";
-/// The fields that tell which operation the extrusion does, and where.
-const CAUSES: [&str; 3] = ["boolean", "profiles", EXTENT];
+/// The fields that tell which operation the extrusion does, and where. The extent does this only
+/// when it makes a cut of a join; otherwise it must not replace the direction of the user.
+const CAUSES: [&str; 2] = ["boolean", "profiles"];
 const EXTENT: &str = "extent";
 
 impl<F: DocumentFiles> Workspace<F> {
@@ -17,11 +18,9 @@ impl<F: DocumentFiles> Workspace<F> {
     /// direction finds no material there. A join and a new solid go away from the solid again.
     /// The user can change the direction after that.
     pub(crate) fn follow_extrude_side(&mut self, field_id: &str) {
-        if !CAUSES.contains(&field_id) {
+        let is_new_cut = field_id == EXTENT && self.cut_through_all();
+        if !is_new_cut && !CAUSES.contains(&field_id) {
             return;
-        }
-        if field_id == EXTENT {
-            self.cut_through_all();
         }
         let Some((wanted, profile)) = self.other_direction() else {
             return;
@@ -33,16 +32,19 @@ impl<F: DocumentFiles> Workspace<F> {
     }
 
     /// Only a cut or an intersection can go through all material: a join has no end there.
-    fn cut_through_all(&mut self) {
+    /// True when the operation is a cut because of this.
+    fn cut_through_all(&mut self) -> bool {
         let Some((values, profile)) = self.new_extrusion() else {
-            return;
+            return false;
         };
         let is = |id: &str, name: &str| values.get(id) == Some(&PanelValue::Choice(name.into()));
         let is_join = is("boolean", "Join") || !values.contains_key("boolean");
-        if is(EXTENT, "Through All") && is_join && self.has_solid_behind(&profile) {
+        let becomes_cut = is(EXTENT, "Through All") && is_join && self.has_solid_behind(&profile);
+        if becomes_cut {
             let value = PanelValue::Choice("Cut".into());
             self.state.repl.apply_panel_edit("boolean", value);
         }
+        becomes_cut
     }
 
     /// The values and the first profile of the panel of a new extrusion.

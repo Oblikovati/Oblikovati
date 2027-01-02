@@ -12,7 +12,7 @@ use oblikovati_assembly::{
     EvaluatedOccurrence, compose_placements, identity_transform, inverse_placement,
 };
 use oblikovati_foundation::{DocumentId, Vec3};
-use oblikovati_part::PrismMeshOptions;
+use oblikovati_part::DisplayDetail;
 
 type Triangles = Vec<[[f64; 3]; 3]>;
 
@@ -20,7 +20,7 @@ impl WorkspaceState {
     /// The components that are not edited, in the frame of the edited component.
     pub(crate) fn in_place_surroundings(
         &mut self,
-        options: PrismMeshOptions,
+        detail: DisplayDetail,
     ) -> Result<Triangles, WorkspaceError> {
         let session = self.awake_in_place().filter(|it| !it.levels.is_empty());
         let Some((top, levels)) = session.map(|it| (it.top, it.levels.clone())) else {
@@ -34,7 +34,7 @@ impl WorkspaceState {
         let mut shown = Triangles::new();
         for placed in evaluated.occurrences().iter().filter(around) {
             let placement = compose_placements(&to_component, &placed.world_transform);
-            shown.extend(placed.triangles_placed_at(&placement, options)?);
+            shown.extend(placed.triangles_placed_at(&placement, detail)?);
         }
         Ok(shown)
     }
@@ -77,14 +77,7 @@ impl WorkspaceState {
         camera: Option<DocumentCamera>,
     ) {
         if !is_top {
-            let own = self
-                .session_scalars
-                .document_cameras
-                .get(&document)
-                .cloned();
-            let kept = self.in_place.as_mut();
-            kept.into_iter()
-                .for_each(|session| session.own_camera = Some((document, own.clone())));
+            self.remember_own_camera(document);
         }
         if let Some((camera, projection)) = camera {
             self.camera = camera;
@@ -92,9 +85,24 @@ impl WorkspaceState {
         }
     }
 
+    fn remember_own_camera(&mut self, document: DocumentId) {
+        let own = self
+            .session_scalars
+            .document_cameras
+            .get(&document)
+            .cloned();
+        if let Some(session) = self.aux.in_place.as_mut() {
+            session.own_camera = Some((document, own));
+        }
+    }
+
     /// The window of the component by itself has its own camera again.
     pub(crate) fn restore_own_camera(&mut self) {
-        let kept = self.in_place.as_mut().and_then(|it| it.own_camera.take());
+        let kept = self
+            .aux
+            .in_place
+            .as_mut()
+            .and_then(|it| it.own_camera.take());
         let Some((document, camera)) = kept else {
             return;
         };

@@ -12,9 +12,16 @@ pub fn check_api_version(
             host.0, host.1
         )));
     }
-    let version = reported.ok_or_else(|| Error(format!(
-        "add-in API version {reported:?}: expected ObkAddInApiMajor and ObkAddInApiMinor exports for host {}.{}", host.0, host.1
-    )))?;
+    let version = reported.ok_or_else(|| {
+        Error(format!(
+            "add-in API version {reported:?}: expected ObkAddInApiMajor and ObkAddInApiMinor exports for host {}.{}",
+            host.0, host.1
+        ))
+    })?;
+    verify_reported_version(version, host)
+}
+
+fn verify_reported_version(version: (i32, i32), host: (i32, i32)) -> Result<(i32, i32), Error> {
     if version.0 < 0 || version.1 < 0 || version.0 != host.0 || version.1 > host.1 {
         return Err(Error(format!(
             "add-in API {}.{}: expected nonnegative version with major {} and minor <= {} for host {}.{}",
