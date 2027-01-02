@@ -15,7 +15,6 @@ use crate::{
             },
             shared::{click_ui_widget, send_key, start_named_tool, submit_line, submit_line_raw},
             tool_picks::{accept, begin, pick_edge_near},
-            tool_windows::fill_field,
         },
         expect,
         part::panel_scroll::scroll_to,
@@ -27,9 +26,8 @@ use oblikovati_api::wire::{WorkAxisInfo, WorkPointInfo};
 use serde_json::json;
 
 const TOOL: &str = "Construction Vector";
-const CURVE: &str = "BaseCurve";
+pub(in crate::steps::advanced_surfacing) const CURVE: &str = "BaseCurve";
 const LAST_PLACE: &str = "work-point-place";
-const FREE_CM: Point3 = [10.0, 5.0, 0.0];
 /// Number of samples of the curve for the middle of its length.
 const SAMPLES: usize = 401;
 /// Largest distance in cm between the point and the middle from the samples.
@@ -64,6 +62,33 @@ fn vectors(world: &BddWorld) -> Vec<WorkAxisInfo> {
 #[when("I create a vector from 0 0 0 toward 0 0 1")]
 fn when_create_vector_z(world: &mut BddWorld) {
     type_vector(world, [0.0; 3], [0.0, 0.0, 1.0]);
+}
+
+#[when("I create a vector from 0 0 0 to 4 0 0")]
+fn when_create_vector_x(world: &mut BddWorld) {
+    type_vector(world, [0.0; 3], [4.0, 0.0, 0.0]);
+}
+
+#[given("a vector from 0 0 0 to 0 3 4")]
+fn given_sloped_vector(world: &mut BddWorld) {
+    type_vector(world, [0.0; 3], [0.0, 3.0, 4.0]);
+}
+
+/// The user gives the places in mm, and the API gives the length in cm.
+#[then(regex = r"^the vector reports the direction (\S+) (\S+) (\S+) and the length (\S+)$")]
+fn then_vector_reports(world: &mut BddWorld, x: f64, y: f64, z: f64, length: f64) {
+    let [vector] = vectors(world).try_into().expect("one vector");
+    let direction = vector.direction.as_deref().expect("a direction");
+    let direction = direction.try_into().expect("three coordinates");
+    assert!(
+        distance(direction, [x, y, z]) <= SAME_POINT_CM,
+        "expected {x} {y} {z}, got {vector:?}"
+    );
+    let found = vector.length.as_deref().expect("a length") * 10.0;
+    assert!(
+        (found - length).abs() <= SAME_POINT_CM,
+        "expected {length} mm, got {found} mm"
+    );
 }
 
 #[when("I create a vector from 1 1 1 to 1 1 1")]
@@ -113,7 +138,7 @@ fn then_projection_names_vector(world: &mut BddWorld) {
     close_with(world, "Cancel");
 }
 
-fn points(world: &BddWorld) -> Vec<WorkPointInfo> {
+pub(in crate::steps::advanced_surfacing) fn points(world: &BddWorld) -> Vec<WorkPointInfo> {
     let client = world.client().expect("wire client");
     let listed = client.work_points().list();
     let points = listed.expect("workPoints.list").points.unwrap_or_default();
@@ -123,13 +148,13 @@ fn points(world: &BddWorld) -> Vec<WorkPointInfo> {
         .collect()
 }
 
-fn position(point: WorkPointInfo) -> Point3 {
+pub(in crate::steps::advanced_surfacing) fn position(point: WorkPointInfo) -> Point3 {
     let at = point.position.expect("a position");
     at.try_into().expect("three coordinates")
 }
 
 /// The places in cm of the Work Points of the part, which must be good.
-fn places(world: &BddWorld) -> Vec<Point3> {
+pub(in crate::steps::advanced_surfacing) fn places(world: &BddWorld) -> Vec<Point3> {
     let place = |point: WorkPointInfo| {
         assert!(point.healthy, "the point: {}", point.reason);
         position(point)
@@ -138,7 +163,7 @@ fn places(world: &BddWorld) -> Vec<Point3> {
 }
 
 /// The place of the one Work Point of the part.
-fn work_point(world: &BddWorld) -> Point3 {
+pub(in crate::steps::advanced_surfacing) fn work_point(world: &BddWorld) -> Point3 {
     let found = places(world);
     assert_eq!(found.len(), 1, "expected one Work Point, got {found:?}");
     found[0]
@@ -201,13 +226,6 @@ fn given_curve_present(world: &mut BddWorld) {
     ensure_cv_curve(world, CURVE);
 }
 
-#[given("a Work Point attached to a curve")]
-fn given_point_on_curve(world: &mut BddWorld) {
-    ensure_cv_curve(world, CURVE);
-    when_create_point_at_middle(world);
-    assert_at_middle(world);
-}
-
 #[when("I create a Work Point on the curve at its middle")]
 fn when_create_point_at_middle(world: &mut BddWorld) {
     let places = edge_samples(world, CURVE, 0, 3);
@@ -216,7 +234,7 @@ fn when_create_point_at_middle(world: &mut BddWorld) {
     accept(world);
 }
 
-fn move_curve(world: &mut BddWorld) {
+pub(in crate::steps::advanced_surfacing) fn move_curve(world: &mut BddWorld) {
     let moved: Vec<Point3> = edge_poles(world, CURVE, 0)
         .into_iter()
         .map(|[x, y, z]| [x, y + 2.0, z + 1.0])
@@ -233,33 +251,6 @@ fn then_point_stays_on_curve(world: &mut BddWorld) {
     assert_at_middle(world);
     let step = distance(work_point(world), before);
     assert!(step > 2.0, "the point went {step} cm with the curve");
-}
-
-#[given("a free Work Point at 100 50 0 and a Work Point attached to a curve")]
-fn given_free_and_attached_points(world: &mut BddWorld) {
-    given_point_on_curve(world);
-    begin(world, "WorkPoint.Coordinates");
-    for (field, value) in [("X", "100 mm"), ("Y", "50 mm"), ("Z", "0 mm")] {
-        fill_field(world, field, value);
-    }
-    accept(world);
-}
-
-/// The attached point still follows its curve.
-#[then("the free point is at 100 50 0 and the other point is still attached to the curve")]
-fn then_points_keep_kinds(world: &mut BddWorld) {
-    let found = places(world);
-    assert_eq!(found.len(), 2, "expected two Work Points, got {found:?}");
-    assert!(
-        distance(found[1], FREE_CM) <= SAME_POINT_CM,
-        "expected the free point at {FREE_CM:?} cm, got {found:?}"
-    );
-    assert_near_middle(world, found[0]);
-    move_curve(world);
-    let moved = places(world);
-    assert_near_middle(world, moved[0]);
-    assert!(distance(moved[0], found[0]) > 2.0, "{moved:?}");
-    assert!(distance(moved[1], found[1]) <= SAME_POINT_CM, "{moved:?}");
 }
 
 #[when("I delete the curve")]

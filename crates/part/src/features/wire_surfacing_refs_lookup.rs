@@ -98,7 +98,7 @@ fn match_surface_solid(evaluated: &EvaluatedPart, solid: &NamedSolid, want: &str
     place_of_key(&solid.face_reference_keys(scope, guid).ok()?, want)
 }
 
-pub(super) fn locate_curve_slot(
+pub(in crate::features) fn locate_curve_slot(
     doc: &PartDocument,
     evaluated: &EvaluatedPart,
     selector: &SurfacingEntityRef,

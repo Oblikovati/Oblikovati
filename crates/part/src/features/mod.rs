@@ -45,6 +45,7 @@ mod loft;
 mod mark;
 mod mirror;
 mod move_body;
+mod new_datum;
 mod own_sizes;
 #[cfg(test)]
 mod own_sizes_tests;
@@ -126,6 +127,7 @@ mod wire_surfacing_subd;
 mod wire_surfacing_trim;
 mod wire_threads_model;
 mod work_axis;
+mod work_feature_edit;
 mod work_plane;
 mod work_point;
 

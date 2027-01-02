@@ -1,16 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Show Name: the name of a construction object in the view. The document keeps the switch as an
-//! attribute of the work feature, thus Undo and the file include it (#4405).
+//! Show Name: the name of a construction object in the view. The work feature keeps the switch,
+//! thus Undo and the file include it (#4405, #4430).
 
-use crate::runtime::{
-    DesktopRuntime, body_flags::BodyAttribute, shell_actions::requests::WireRequest,
-};
-use oblikovati_api::{
-    types::VariantValue,
-    wire::{
-        ListWorkAxesResult, ListWorkPlanesResult, ListWorkPointsResult, METHOD_FEATURES_RENAME,
-        METHOD_WORK_AXES_LIST, METHOD_WORK_PLANES_LIST, METHOD_WORK_POINTS_LIST,
-    },
+use crate::runtime::{DesktopRuntime, shell_actions::requests::WireRequest};
+use oblikovati_api::wire::{
+    ListWorkAxesResult, ListWorkPlanesResult, ListWorkPointsResult, METHOD_WORK_AXES_LIST,
+    METHOD_WORK_PLANES_LIST, METHOD_WORK_POINTS_LIST,
 };
 use oblikovati_gui::GuiCommandState;
 use oblikovati_workspace::DocumentFiles;
@@ -18,7 +13,6 @@ use serde::Deserialize;
 use serde_json::json;
 use std::collections::BTreeMap;
 
-const ATTRIBUTE: BodyAttribute = ["oblikovati.display", "showName"];
 const COLOR: [f32; 4] = [0.95, 0.85, 0.35, 1.0];
 /// From the place of the object to its name, in pixels.
 const OFFSET: [i32; 2] = [10, -18];
@@ -36,8 +30,6 @@ pub(in crate::runtime::direct_body_tools) struct Naming<'a> {
 
 #[derive(Deserialize)]
 struct Created {
-    #[serde(rename = "ref")]
-    reference: String,
     name: String,
 }
 
@@ -64,36 +56,23 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         create: &WireRequest,
         naming: &Naming,
     ) -> Result<String, String> {
-        let name = naming.prefix.map(|prefix| self.free_name(prefix));
+        let request = self.with_name(create, naming)?;
         let mut made = String::new();
         self.in_one_step(label, |rt| {
-            let created = rt.created(label, create)?;
-            if naming.is_shown {
-                let on = Some(VariantValue::Boolean(true));
-                rt.write_body_attribute(ATTRIBUTE, &created.reference, on)?;
-            }
-            made = rt.rename_created(created, name)?;
+            let reply = rt.request_reply(&request)?;
+            let created: Created = serde_json::from_slice(&reply)
+                .map_err(|cause| format!("{label} reply: expected a name: {cause}"))?;
+            made = created.name;
             Ok(())
         })?;
         self.sync_display_from_workspace()?;
         Ok(made)
     }
 
-    fn created(&mut self, label: &str, create: &WireRequest) -> Result<Created, String> {
-        let reply = self.request_reply(create)?;
-        serde_json::from_slice(&reply)
-            .map_err(|cause| format!("{label} reply: expected a reference: {cause}"))
-    }
-
-    fn rename_created(&mut self, made: Created, name: Option<String>) -> Result<String, String> {
-        let Some(name) = name else {
-            return Ok(made.name);
-        };
-        let id = feature_number(&made.reference);
-        let id = id.ok_or_else(|| format!("{}: expected a work feature", made.reference))?;
-        let args = json!({ "id": id, "name": name });
-        self.request_reply(&WireRequest::new(METHOD_FEATURES_RENAME, &args)?)?;
-        Ok(name)
+    fn with_name(&self, create: &WireRequest, naming: &Naming) -> Result<WireRequest, String> {
+        let name = naming.prefix.map(|prefix| self.free_name(prefix));
+        let name = json!(name.unwrap_or_default());
+        create.with([("name", name), ("showName", json!(naming.is_shown))])
     }
 
     fn free_name(&self, prefix: &str) -> String {
@@ -111,25 +90,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// A deleted object and a hidden object have no name in the view.
+    /// A hidden object has no name in the view.
     fn read_shown_names(&mut self) -> Result<Vec<(String, [f64; 3])>, String> {
-        let marked = self.body_attributes(ATTRIBUTE)?;
-        if marked.is_empty() {
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        let features = part.map(|part| part.document().features().features());
+        let shown: BTreeMap<u64, String> = features
+            .into_iter()
+            .flatten()
+            .filter(|feature| feature.shows_name() && feature.is_visible())
+            .map(|feature| (feature.id().0, feature.name().to_owned()))
+            .collect();
+        if shown.is_empty() {
             return Ok(Vec::new());
         }
-        let places = self.places_of_work_features()?;
-        let part = self.workspace.active_document().and_then(|it| it.as_part());
-        let part = part.ok_or("Show Name: expected an open part")?;
-        let features = part.document().features().features().iter();
-        let visible: BTreeMap<u64, &str> = features
-            .filter(|feature| feature.is_visible())
-            .map(|feature| (feature.id().0, feature.name()))
-            .collect();
-        let shown = marked.keys().filter_map(|reference| {
-            let name = visible.get(&feature_number(reference)?)?;
-            Some(((*name).to_owned(), *places.get(reference)?))
+        let places = self.places_of_work_features()?.into_iter();
+        let named = places.filter_map(|(reference, at)| {
+            let name = shown.get(&feature_number(&reference)?)?;
+            Some((name.clone(), at))
         });
-        Ok(shown.collect())
+        Ok(named.collect())
     }
 
     fn places_of_work_features(&mut self) -> Result<BTreeMap<String, [f64; 3]>, String> {

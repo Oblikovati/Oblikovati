@@ -7,7 +7,6 @@ use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
     its first point is attached to the same curve end at G2 and its last point is free|\
     its geometry is displayed but is not stored inside the scene file|\
-    its origin and axes are unchanged by the scaling|\
     its start and end keypoints coincide|\
     its symmetry plane has origin 0 0 0 and normal 0 1 0|\
     layer \"body\" has symmetry on and layer \"trim\" has symmetry off|\

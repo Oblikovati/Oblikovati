@@ -3,12 +3,13 @@
 //! reopen of the document (#4405).
 
 use super::super::{
+    domain_checks::save_close_and_reopen_active_part,
     geometry_probe::{Point3, SAME_POINT_CM, distance},
     menu_studio2::plane_editor::{assert_listed, open_row},
     shared::{ensure_part_doc, list_model_features, rename_feature},
 };
 use crate::world::BddWorld;
-use cucumber::{given, then};
+use cucumber::{given, then, when};
 use oblikovati_api::types::WORK_PLANE_OFFSET;
 use oblikovati_api::wire::{
     CreateSketchArgs, CreateWorkPlaneArgs, RedefineWorkPlaneArgs, ScalarEdit,
@@ -17,6 +18,9 @@ use oblikovati_api::wire::{
 
 /// Origin in cm of the tilted plane, for the position 1 2 3 mm.
 const TILTED_ORIGIN: Point3 = [0.1, 0.2, 0.3];
+
+/// The sizes along X and Y of a scaled plane.
+const SIZES_CM: [f64; 2] = [0.3, 0.2];
 
 /// Tilt of the plane about its X axis.
 const TILT_DEG: f64 = 25.0;
@@ -170,6 +174,51 @@ fn then_plane_frame_is_kept(world: &mut BddWorld) {
             "expected {wanted:?}, got {read:?} in {plane:?}"
         );
     }
+}
+
+#[given("a construction plane")]
+fn given_construction_plane(world: &mut BddWorld) {
+    given_tilted_plane(world);
+}
+
+/// The sizes are in mm, as the places of the other steps.
+#[when("I scale it to 3 along its X axis and 2 along its Y axis, save the document and reopen it")]
+fn when_scale_plane_and_reopen(world: &mut BddWorld) {
+    let [x, y] = tilted_axes();
+    let corner = |sign: f64| {
+        let at = |i: usize| {
+            TILTED_ORIGIN[i] + sign * (0.5 * SIZES_CM[0] * x[i] + 0.5 * SIZES_CM[1] * y[i])
+        };
+        Some((0..3).map(at).collect())
+    };
+    let args = RedefineWorkPlaneArgs {
+        index: only_plane(world).index,
+        size: Some(vec![corner(-1.0), corner(1.0)]),
+        ..Default::default()
+    };
+    let client = world.client().expect("wire client");
+    let scaled = client.work_planes().redefine(&args);
+    scaled.unwrap_or_else(|e| panic!("workPlanes.redefine({args:?}): {e}"));
+    save_close_and_reopen_active_part(world);
+}
+
+#[then("the plane is drawn 3 along its X axis and 2 along its Y axis")]
+fn then_plane_keeps_sizes(world: &mut BddWorld) {
+    let plane = only_plane(world);
+    let size = plane.size.as_deref().expect("the corners of the plane");
+    let [low, high] = [0, 1].map(|end| triple(size[end].as_deref()));
+    for (axis, wanted) in tilted_axes().into_iter().zip(SIZES_CM) {
+        let side: f64 = (0..3).map(|i| (high[i] - low[i]) * axis[i]).sum();
+        assert!(
+            (side - wanted).abs() <= SAME_POINT_CM,
+            "{wanted} cm: {plane:?}"
+        );
+    }
+}
+
+#[then("its origin and axes are unchanged by the scaling")]
+fn then_scaled_plane_keeps_frame(world: &mut BddWorld) {
+    then_plane_frame_is_kept(world);
 }
 
 #[given("a construction plane renamed to \"seat datum\"")]

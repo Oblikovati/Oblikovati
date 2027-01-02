@@ -142,7 +142,6 @@ fn given_audit_group_25(_world: &mut BddWorld, step: &Step) {
     a variant captured while a layer had symmetry on|\
     a variant named \"Trim off\" in a variant group named \"Review\"|\
     a variant that hides a surface named \"trim_a\"|\
-    a vector from 0 0 0 to 0 3 4|\
     a working document with a second stage that refers to a geometry file|\
     an Align 2008 preview between two surfaces with Continuity Tangent|\
     an Align 2008 preview between two surfaces with Partial Joins General|\

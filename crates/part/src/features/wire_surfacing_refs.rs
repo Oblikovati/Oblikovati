@@ -7,8 +7,8 @@ mod lookup;
 
 pub(in crate::features) use lookup::{
     eval_length_expr, eval_length_expr_or, eval_scalar_expr, eval_scalar_expr_or,
-    locate_surface_slot, parse_canonical_points, parse_continuity_str, resolve_sketch_curve_input,
-    resolve_sketch_item,
+    locate_curve_slot, locate_surface_slot, parse_canonical_points, parse_continuity_str,
+    resolve_sketch_curve_input, resolve_sketch_item,
 };
 
 use crate::{

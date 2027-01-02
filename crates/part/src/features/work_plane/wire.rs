@@ -4,7 +4,7 @@
 use super::linked;
 use super::{
     wire_add::{parse_plane_def, redefine_plane},
-    wire_display::{editable_scalars, new_settings, require_rectangle, with_display},
+    wire_display::{editable_scalars, new_settings, require_rectangle, set_lengths, with_display},
 };
 use crate::{
     document::PartDocument,
@@ -16,6 +16,7 @@ use crate::{
     },
     features::{
         linked_args::SizeLinks,
+        new_datum::DatumLabel,
         sized_datum::{size_text, with_sizes},
         wire_ext::{decode_json, encode_json},
         wire_helpers::{scalar, wire_err},
@@ -71,7 +72,16 @@ fn create_sized(
     let def = with_sizes(doc, &sizes, links, |doc, sizes| {
         sized_plane(doc, req, sizes)
     })?;
-    place(doc, eval, def, req.visible.as_deref().copied())
+    let size = req.size.as_deref().unwrap_or_default();
+    place(doc, eval, def, label_of(req), size)
+}
+
+fn label_of(req: &CreateWorkPlaneArgs) -> DatumLabel<'_> {
+    DatumLabel {
+        name: &req.name,
+        shows_name: req.show_name,
+        visible: req.visible.as_deref().copied(),
+    }
 }
 
 /// The plane of `req` with the texts in `sizes` for its numbers.
@@ -90,14 +100,12 @@ fn place(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     def: PartFeatureDefinition,
-    visible: Option<bool>,
+    label: DatumLabel<'_>,
+    size: &[String],
 ) -> Result<CreateWorkPlaneResult, DomainError> {
-    let name = WorkList::Planes.next_name(doc);
-    let id = doc.append_feature(&name, def)?;
-    if let Some(visible) = visible {
-        doc.set_datum_visible(id, visible)?;
-    }
+    let (id, name) = label.append(doc, WorkList::Planes, def)?;
     let evaluated = eval.evaluate(doc)?;
+    set_lengths(doc, &evaluated, id, size)?;
     Ok(CreateWorkPlaneResult {
         index: WorkList::Planes.index_of(doc, id)?,
         ref_: format!("plane/{}", id.0),
@@ -239,6 +247,7 @@ fn plane_info(
     let info = WorkPlaneInfo {
         index: WorkList::Planes.index_of(doc, id)?,
         visible: feat.is_visible(),
+        show_name: feat.shows_name(),
         scalars: editable_scalars(feat.definition(), doc.parameters()),
         ..build_plane_info(id, feat.name(), feat.definition(), eval)
     };
@@ -252,31 +261,33 @@ fn build_plane_info(
     def: &PartFeatureDefinition,
     eval: &EvaluatedPart,
 ) -> WorkPlaneInfo {
-    let (origin, normal, healthy, reason) = plane_eval_fields(eval, id);
     WorkPlaneInfo {
         name: name.into(),
         ref_: format!("plane/{}", id.0),
-        origin,
-        normal,
-        healthy,
-        reason,
         kind: plane_wire_kind(def),
-        ..WorkPlaneInfo::default()
+        ..plane_frame(eval, id)
     }
 }
 
-fn plane_eval_fields(
-    eval: &EvaluatedPart,
-    id: FeatureId,
-) -> (Option<Vec<f64>>, Option<Vec<f64>>, bool, String) {
+/// The current frame, or why the plane has none.
+fn plane_frame(eval: &EvaluatedPart, id: FeatureId) -> WorkPlaneInfo {
     match eval.datum_plane(id) {
-        Ok(p) => (
-            Some(p.recipe().origin.to_vec()),
-            Some(crate::vec3::cross(p.recipe().x_axis, p.recipe().y_axis).to_vec()),
-            true,
-            String::new(),
-        ),
-        Err(err) => (None, None, false, eval.datum_reason(id, &err)),
+        Ok(plane) => {
+            let frame = plane.recipe();
+            let normal = crate::vec3::cross(frame.x_axis, frame.y_axis);
+            WorkPlaneInfo {
+                origin: Some(frame.origin.to_vec()),
+                normal: Some(normal.to_vec()),
+                x_axis: Some(frame.x_axis.to_vec()),
+                y_axis: Some(frame.y_axis.to_vec()),
+                healthy: true,
+                ..WorkPlaneInfo::default()
+            }
+        }
+        Err(cause) => WorkPlaneInfo {
+            reason: eval.datum_reason(id, &cause),
+            ..WorkPlaneInfo::default()
+        },
     }
 }
 
