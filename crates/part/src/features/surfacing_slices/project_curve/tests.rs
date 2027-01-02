@@ -10,7 +10,7 @@ use crate::{
     surfacing::NurbsCurve3D,
 };
 use oblikovati_command_core::PanelValue;
-use serde_json::json;
+use serde_json::{Value, json};
 
 type Pick = (&'static str, PanelValue);
 
@@ -72,6 +72,46 @@ fn a_projection_along_z_makes_a_curve_on_the_face() {
     assert_eq!(part.body_count(), bodies + 1);
     assert_eq!(part.shown("create"), chosen("Curves On Surfaces"));
     part.assert_panel_shows_all_inputs();
+}
+
+/// The browser names this curve "Curve on Surface", thus it has the same report as a drawn curve.
+#[test]
+fn a_projected_curve_reports_its_surface_and_the_trim_that_uses_it() {
+    let mut part = fixture();
+    let surface = part.add_surface(0.0, 0.0);
+    part.panel(
+        Kind::CvCurve,
+        &[("points", selected(["3,-1,2", "3,1,2", "3,5,2", "3,7,2"]))],
+    );
+    let line = part.doc.features().features().last().unwrap().id().0;
+    let picks = |output: &str| {
+        let curve = ("curve", selected([&format!("feature:{line}")]));
+        let along = ("vectorOptions", chosen("Z"));
+        vec![
+            curve,
+            ("surface", selected([&surface])),
+            along,
+            ("create", chosen(output)),
+        ]
+    };
+    let free = part.clone_of().panel(Kind::ProjectCurve, &picks("Curves"));
+    assert!(state(&free).is_null(), "{free}");
+    let made = part.panel(Kind::ProjectCurve, &picks("Curves On Surfaces"));
+    assert_eq!(state(&made)["usedByTrim"], false, "{made}");
+    assert!(state(&made)["maxDistance"].as_f64().unwrap() < 1e-5);
+    let face = part.face([1.0, 3.0, 0.0], [0.0, 0.0, 1.0]);
+    let args = json!({ "toolRef": part.edge([3.0, 3.0, 0.0]), "trimMode": "keepInside",
+        "targetFaceKey": face.trim_start_matches("face:") });
+    part.try_add("trim", args).unwrap();
+    let report = part
+        .request("features.get", &json!({ "id": made["id"] }))
+        .unwrap();
+    assert_eq!(state(&report["feature"])["usedByTrim"], true, "{report}");
+    assert!(state(&report["feature"])["maxDistance"].as_f64().unwrap() < 1e-5);
+}
+
+fn state(reply: &Value) -> &Value {
+    &reply["outputs"]["surfaceReport"]["curveOnSurface"]
 }
 
 #[test]

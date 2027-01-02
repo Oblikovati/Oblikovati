@@ -9,6 +9,7 @@ pub mod boundary_patch;
 pub mod checked_shape;
 pub mod coil;
 pub mod copy_object;
+pub(crate) mod curve_face_gap;
 pub(crate) mod curve_projection;
 mod curve_projection_sides;
 pub mod decal;
