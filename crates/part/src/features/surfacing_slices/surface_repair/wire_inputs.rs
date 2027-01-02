@@ -38,7 +38,12 @@ pub(super) fn tool_inputs(
 }
 
 /// A list of numbers from 0; an empty one when the request does not have it.
-pub(super) fn listed_numbers(source: SourceArgs<'_>, key: &str) -> Result<Vec<usize>, DomainError> {
+///
+/// Example: `let borders = listed_numbers(source, "borders")?;`
+pub(in super::super) fn listed_numbers(
+    source: SourceArgs<'_>,
+    key: &str,
+) -> Result<Vec<usize>, DomainError> {
     let Some(given) = source.args.get(key).filter(|it| !it.is_null()) else {
         return Ok(Vec::new());
     };

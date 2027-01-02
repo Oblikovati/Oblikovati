@@ -135,6 +135,7 @@ impl SurfacingFeatureDefinition {
         !self.side_roles().is_empty()
             || self.joins_sources()
             || is_on_surface
+            || (self.mesh_curve_tool().is_some() && self.input_refs().has_geometry())
             || self.reads_side_output()
             || self.has_implied_side()
             || self.followed_axis().is_some()

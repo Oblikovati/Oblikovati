@@ -47,6 +47,7 @@ mod inputs_face_key;
 mod inputs_resolve;
 pub mod kinds;
 mod live_inputs;
+mod mesh_curves;
 mod mesh_kinds;
 mod mesh_sizes;
 mod network;
@@ -118,6 +119,8 @@ pub use kinds::{
 };
 pub(crate) use last_mesh_edit::MeasuredMesh;
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
+pub use mesh_curves::MeshCurveTool;
+pub(crate) use mesh_curves::curves_on_meshes;
 pub(crate) use mesh_kinds::BOTH_PIECES;
 pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 pub(crate) use network::join_profile;

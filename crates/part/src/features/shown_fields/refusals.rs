@@ -8,7 +8,8 @@ use crate::features::{
     source_files::derive_panel,
     spec::InitialPanelValues,
     surfacing_slices::{
-        align_panel, attach, contour, detach, place_tool, planarize, project_curve, symmetry_align,
+        align_panel, attach, contour, detach, mesh_curves, place_tool, planarize, project_curve,
+        symmetry_align,
     },
 };
 use oblikovati_command_core::PanelValue;
@@ -40,6 +41,7 @@ fn surface_refusal(command: &str, field: &str, values: &InitialPanelValues) -> O
         "Surface.RuledSurface" => ruled_refusal(field, values),
         planarize::COMMAND => planarize::refusal(field, values),
         project_curve::COMMAND => project_curve::refusal(field, values),
+        mesh_curves::COMMAND => mesh_curves::refusal(field, values),
         detach::COMMAND => detach::refusal(field, values),
         attach::COMMAND => attach::refusal(field, values),
         place_tool::COMMAND => place_tool::refusal(field, values),

@@ -149,7 +149,6 @@ fn when_audit_group_5(world: &mut BddWorld) {
     I place a cylinder primitive by typing the position 0 0 0|\
     I place a sphere primitive by typing the position 0 0 0|\
     I place two blend points on the interior of the surface and finish|\
-    I project it along a direction vector|\
     I project tangent at that end with Transform Control Tangent|\
     I read its structure|\
     I rebuild it with Rebuild Type Reduce Spans|\
@@ -241,12 +240,10 @@ fn when_audit_group_8(world: &mut BddWorld, step: &Step) {
 
 #[when(regex = "^(?:\
     I save the document, reopen it and edit the projection|\
-    I save the document, reopen it and edit the projection feature|\
     I save the document, reopen it and edit the reform feature|\
     I save the document, reopen it and edit the retopo feature|\
     I save the document, reopen it and make that point active|\
     I save the document, reopen it and move a neighbouring blend point|\
-    I save the document, reopen it and move the source curve|\
     I save the document, reopen it and pick an edge of the chain with Modify Subdiv Crease|\
     I save the document, reopen it and rebuild the fillet with a new radius|\
     I save the document, reopen it and turn on symmetry for layer \"trim\"|\

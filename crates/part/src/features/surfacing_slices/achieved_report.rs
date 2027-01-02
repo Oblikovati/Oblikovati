@@ -5,6 +5,7 @@ use super::{
     achieved::{
         current_operation, curve_joint, is_measured, joint, largest_distance, reached, source,
     },
+    mesh_curves::source_lines,
     project_curve::vector_lines,
     surface_repair::{is_measured_mesh, mesh_lines},
     symmetry_align::{edge_name, end_name},
@@ -191,7 +192,7 @@ pub(crate) fn result_lines(
     match current_operation(doc, Some(evaluated), (id, has_lines)) {
         Some(SurfacingOperation::SurfaceFillet { spec }) => fillet_lines(&spec),
         Some(mesh) => mesh_lines(&mesh),
-        _ => vector_lines(doc, evaluated, id),
+        _ => [vector_lines(doc, evaluated, id), source_lines(doc, id)].concat(),
     }
 }
 

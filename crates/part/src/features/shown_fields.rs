@@ -19,7 +19,7 @@ use super::{
         achieved, align_panel, attach, boundary_panel, break_join, contour, curve_edit,
         curve_fillet, curve_options, curve_panels, curve_surface, detach, fill_panel, fillet_panel,
         freeform_edits, freeform_face, freeform_mirror, freeform_thicken, keypoint_curve,
-        object_copy, object_scale, place_tool, planarize, project_curve, shape_panels,
+        mesh_curves, object_copy, object_scale, place_tool, planarize, project_curve, shape_panels,
         subdiv_tools, surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
     },
     sweep, thicken_offset, work_plane,
@@ -69,29 +69,31 @@ pub(crate) fn is_shown(command: &str, field: &str, values: &InitialPanelValues) 
         extrude::COMMAND => extrude::ends::is_shown(field, values),
         hole::COMMAND | "Modify.Slot" => slot_shows(command, field, shown, values),
         derive_panel::COMMAND => derive_panel::is_shown(field, values),
-        planarize::COMMAND | project_curve::COMMAND => projection_shows(command, field, values),
-        "Modify.Fillet" => fillet_shows(field, shown),
-        "Modify.Chamfer" => chamfer_shows(field, shown),
+        planarize::COMMAND => planarize::is_shown(field, values),
+        project_curve::COMMAND => project_curve::is_shown(field, values),
+        mesh_curves::COMMAND => mesh_curves::is_shown(field, values),
+        "Modify.Fillet" | "Modify.Chamfer" => edge_tool_shows(command, field, shown),
         "Modify.CopyObject" | "Surface.Extend" | "Surface.RuledSurface" | decal::COMMAND => {
             surfacing_or_decal_shows(command, field, shown, values)
         }
         emboss::COMMAND => emboss_shows(field, shown),
         revolve::COMMAND | sweep::COMMAND => swept_shows(command, field, shown),
         "Pattern.Mirror" => mirror_shows(field, shown),
-        "Pattern.Circular" | "Pattern.Rectangular" => pattern_shows(field, shown),
         _ => modify_shows(command, field, shown),
     }
 }
 
-fn projection_shows(command: &str, field: &str, values: &InitialPanelValues) -> bool {
+fn edge_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
     match command {
-        planarize::COMMAND => planarize::is_shown(field, values),
-        _ => project_curve::is_shown(field, values),
+        "Modify.Fillet" => fillet_shows(field, shown),
+        _ => chamfer_shows(field, shown),
     }
 }
 
 fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
     match command {
+        "Pattern.Circular" | "Pattern.Rectangular" => pattern_shows(field, shown),
+        "Pattern.SketchDriven" => driven_shows(field, shown),
         "Modify.MoveBodies" => move_shows(field, shown),
         // A selected axis has its own place, thus the coordinate system has no effect.
         "Modify.DirectEdit" => field != "coordinate" || missing_selection("axis", shown.0),
@@ -99,10 +101,6 @@ fn modify_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         "Modify.Sculpt" => field != "solid" || shown.choice("operation", "Fill") != NEW_SOLID,
         "Surface.CvSculpt" => shape_panels::sculpt_shows(field, shown.choice("falloff", "None")),
         "Modify.Thread" => !matches!(field, "length" | "offset") || shown.is_off("full_length"),
-        "Pattern.SketchDriven" => {
-            field != "reference_face"
-                || shown.choice("orientation", "Identical") == "Reference Face"
-        }
         thicken_offset::COMMAND => thicken_shows(field, shown),
         loft::COMMAND => loft_shows(field, shown),
         "Part.Simplify" => simplify_shows(field, shown),
@@ -287,6 +285,10 @@ fn mirror_shows(field: &str, shown: Shown<'_>) -> bool {
 }
 
 /// The two patterns do not have a field with the same name and another condition.
+fn driven_shows(field: &str, shown: Shown<'_>) -> bool {
+    field != "reference_face" || shown.choice("orientation", "Identical") == "Reference Face"
+}
+
 fn pattern_shows(field: &str, shown: Shown<'_>) -> bool {
     match field {
         "base_point" => shown.choice("orientation", "Rotational") == "Fixed",

@@ -94,6 +94,10 @@ pub enum CurveEditRecipe {
     ProjectOn {
         projection: super::CurveProjection,
     },
+    /// Curves of degree 1 on meshes.
+    OnMesh {
+        tool: super::MeshCurveTool,
+    },
     Keypoint {
         shape: KeypointShape,
         /// None for the exact curve.

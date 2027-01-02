@@ -413,6 +413,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.part_panel.is_active() && self.workspace.repl().active_tool().is_none() {
             return self.commit_part_panel(keep_open);
         }
+        self.follow_current_view();
         let committed = self.workspace.commit_active_tool(keep_open);
         committed.map_err(|err| err.to_string())
     }

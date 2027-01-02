@@ -9,6 +9,7 @@ mod mesh_history;
 pub(super) mod mesh_ops_a;
 mod mesh_ops_b;
 pub(super) mod mesh_ops_c;
+mod mesh_projection;
 pub(super) mod mesh_repair;
 mod mesh_subset;
 pub(super) mod meshes;

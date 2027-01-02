@@ -95,19 +95,17 @@ impl Fan {
             Rays::From(eye) => (eye, vec3::sub(start, eye), vec3::sub(end, eye)),
         };
         let normal = vec3::cross(one, other);
-        let size = vec3::dot(normal, normal);
-        if size <= f64::MIN_POSITIVE {
-            return None;
-        }
-        let share = |a, b| vec3::scale(vec3::cross(a, b), 1.0 / size);
-        let first = share(other, normal);
+        let size = Some(vec3::dot(normal, normal)).filter(|size| *size > f64::MIN_POSITIVE)?;
+        let turned = |(a, b)| vec3::scale(vec3::cross(a, b), 1.0 / size);
+        let [first, last] = [(other, normal), (normal, one)].map(turned);
         let shares = match rays {
             Rays::Along(_) => [(vec3::scale(first, -1.0), 1.0), (first, 0.0)],
-            Rays::From(_) => [(first, 0.0), (share(normal, one), 0.0)],
+            Rays::From(_) => [(first, 0.0), (last, 0.0)],
         };
+        let normal = vec3::scale(normal, size.sqrt().recip());
         Some(Self {
             origin,
-            normal: vec3::scale(normal, size.sqrt().recip()),
+            normal,
             shares,
         })
     }

@@ -148,7 +148,7 @@ impl Fixture {
         self.request(METHOD_FEATURES_ADD, &json!({ "kind": kind, "args": args }))
     }
 
-    pub(super) fn add(&mut self, kind: &str, args: Value) -> Value {
+    pub(crate) fn add(&mut self, kind: &str, args: Value) -> Value {
         let reply = self.try_add(kind, args).expect(kind);
         assert_eq!(reply["healthy"], true, "{reply}");
         reply

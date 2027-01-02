@@ -15,7 +15,7 @@ use crate::{
             self, NETWORK_SURFACE_SPEC, attach, break_join, contour,
             curve_edit::{EDIT_CURVE_SPEC, REBUILD_CURVE_SPEC},
             curve_fillet, curve_surface, detach, freeform_bridge, freeform_edits, freeform_face,
-            freeform_mirror, freeform_round, freeform_thicken, keypoint_curve,
+            freeform_mirror, freeform_round, freeform_thicken, keypoint_curve, mesh_curves,
             object_copy::{OBJECT_COPY_SPEC, OBJECT_MIRROR_SPEC},
             object_scale::{AXIS_SCALE_SPEC, ROTATIONAL_SCALE_SPEC},
             place_tool, planarize, project_curve,
@@ -310,6 +310,7 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (PartFeatureKind::RotationalScale, &ROTATIONAL_SCALE_SPEC),
     (PartFeatureKind::BreakJoin, &break_join::BREAK_JOIN_SPEC),
     (PartFeatureKind::EditSubdiv, &subdiv_tools::SPEC),
+    (PartFeatureKind::MeshCurves, &mesh_curves::MESH_CURVES_SPEC),
     (PartFeatureKind::PlaceTool, &place_tool::SPEC),
 ];
 

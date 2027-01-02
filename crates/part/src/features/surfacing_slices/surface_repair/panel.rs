@@ -24,7 +24,7 @@ use oblikovati_command_core::PanelControlSpec;
 use serde_json::{Value, json};
 
 /// The holes that a patch fills.
-pub(super) const BORDERS: &str = "borders";
+pub(crate) const BORDERS: &str = "borders";
 
 pub(super) const UNTRIM: &[SectionBlueprint] = &[open_section(
     "untrim_surface",
@@ -160,19 +160,18 @@ pub(super) fn mesh_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, D
     match name {
         BOUNDARIES => boundary_curves(input),
         INTERSECT => crossing_curves(input),
-        cut::CUT => {
-            let surface = target(input)?;
-            cut::cut_request(input, surface)
-        }
-        subset::SUBSET => {
-            let surface = target(input)?;
-            subset::request(input, surface)
-        }
-        subset::DELETE_REGION => {
-            let surface = target(input)?;
-            subset::delete_request(input, surface)
-        }
+        cut::CUT | subset::SUBSET | subset::DELETE_REGION => part_request(input, name),
         _ => edit_request(input, name, tool.fields),
+    }
+}
+
+/// The tools that work on a part of one mesh.
+fn part_request(input: &mut PanelInput<'_>, name: &str) -> Result<PanelRequest, DomainError> {
+    let surface = target(input)?;
+    match name {
+        cut::CUT => cut::cut_request(input, surface),
+        subset::SUBSET => subset::request(input, surface),
+        _ => subset::delete_request(input, surface),
     }
 }
 
@@ -182,25 +181,27 @@ fn edit_request(
     fields: &[&'static str],
 ) -> Result<PanelRequest, DomainError> {
     let mut args = match name {
-        "merge" => json!({ "surfaces": input.surfaces("surfaces")? }),
-        _ => json!({ "surface": target(input)? }),
+        "merge" => json!({ "operation": name, "surfaces": input.surfaces("surfaces")? }),
+        _ => json!({ "operation": name, "surface": target(input)? }),
     };
-    args["operation"] = json!(name);
+    if name == "patch" {
+        args[BORDERS] = json!(chosen_borders(input)?);
+    }
     match name {
         "repair" => repair::add_settings(input, &mut args)?,
         "reduce" => reduce::add_limit(input, &mut args)?,
         "smooth" => smooth::add_settings(input, &mut args)?,
-        "patch" => {
-            args[BORDERS] = json!(chosen_borders(input)?);
-            add_settings(fields, input, &mut args)?;
-        }
         _ => add_settings(fields, input, &mut args)?,
     }
     Ok(PanelRequest::feature(KIND_EDIT_MESH, args))
 }
 
-/// The numbers of the borders that an edited patch fills; `None` is all of them.
-fn chosen_borders(input: &mut PanelInput<'_>) -> Result<Option<Vec<usize>>, DomainError> {
+/// The numbers of the borders that an edited feature uses; `None` is all of them.
+///
+/// Example: `args["borders"] = json!(chosen_borders(input)?);`
+pub(crate) fn chosen_borders(
+    input: &mut PanelInput<'_>,
+) -> Result<Option<Vec<usize>>, DomainError> {
     let Some(text) = input.note(BORDERS)? else {
         return Ok(None);
     };
@@ -345,13 +346,19 @@ fn shown_component(inputs: &MeshToolInputs) -> InitialPanelValues {
 }
 
 fn shown_patch(longest: f64, inputs: &MeshToolInputs) -> InitialPanelValues {
-    let numbers = inputs.borders.iter().map(ToString::to_string);
-    let numbers = numbers.collect::<Vec<_>>().join(",");
     panel_map([
         ("maxEdgeLength", expr_val(longest, "cm")),
         ("patchTolerance", expr_val(inputs.tolerance, "cm")),
-        (BORDERS, PanelValue::Text(numbers)),
+        (BORDERS, shown_borders(&inputs.borders)),
     ])
+}
+
+/// The text that [`chosen_borders`] reads.
+///
+/// Example: `shown_borders(&[0, 2])` is the text "0,2".
+pub(crate) fn shown_borders(numbers: &[usize]) -> PanelValue {
+    let numbers = numbers.iter().map(ToString::to_string);
+    PanelValue::Text(numbers.collect::<Vec<_>>().join(","))
 }
 
 fn tolerance(field: &'static str, distance: f64) -> InitialPanelValues {

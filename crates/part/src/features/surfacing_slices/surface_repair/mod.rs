@@ -5,6 +5,8 @@
 mod curves;
 mod cut;
 #[cfg(test)]
+pub(crate) use mesh_tools::tests::add_mesh;
+#[cfg(test)]
 mod edit_args_tests;
 #[cfg(test)]
 mod entity_places_tests;
@@ -29,11 +31,13 @@ use crate::{
     },
 };
 pub(crate) use mesh_tools::{disabled, fit_panel, is_shown, mesh_size_field, prompt};
+pub(crate) use panel::{chosen_borders, shown_borders};
 pub(crate) use reduce::follow_edit;
 pub(crate) use report::{is_measured_mesh, mesh_lines};
 pub(crate) use result_map::{result_display, shows_display};
 pub(crate) use subset::{hides_subset, is_new_subset};
 pub(crate) use wire_add::{EDIT_MESH_ARGS, UNTRIM_ARGS, add_edited_mesh, add_untrim};
+pub(super) use wire_inputs::listed_numbers;
 
 pub(crate) const EDIT_MESH_COMMAND: &str = "Surface.EditMesh";
 pub(crate) const KIND_UNTRIM: &str = "untrim";

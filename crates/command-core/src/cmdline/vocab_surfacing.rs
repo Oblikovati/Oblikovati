@@ -98,6 +98,8 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.MeshCut", "MESHCUT", &[], CommandCategory::Surface, CommandContext::Part, "Divide a mesh along a curve of degree 1 on it.", "MESHCUT (mesh) (curve)"),
     CommandSpec::new("Surface.MeshSubset", "MESHSUBSET", &[], CommandCategory::Surface, CommandContext::Part, "Split a region of triangles off a mesh.", "MESHSUBSET (mesh)"),
     CommandSpec::new("Surface.MeshIntersect", "MESHINTERSECT", &[], CommandCategory::Surface, CommandContext::Part, "Make the curves in which two meshes or surfaces cross.", "MESHINTERSECT (mesh) (mesh)"),
+    CommandSpec::new("Surface.MeshProjectCurve", "MESHPROJECTCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Project curves on meshes along the view or a vector.", "MESHPROJECTCURVE (curves) (meshes)"),
+    CommandSpec::new("Surface.MeshProjectNormal", "MESHPROJECTNORMAL", &[], CommandCategory::Surface, CommandContext::Part, "Make the curves on meshes that are nearest to other curves.", "MESHPROJECTNORMAL (curves) (meshes)"),
     CommandSpec::new("Surface.SubdivAlignToCurve", "SUBDIVALIGNCURVE", &[], CommandCategory::Surface, CommandContext::Part, "Put a row of subdivision vertices on a curve.", "SUBDIVALIGNCURVE (vertices) (curve)"),
     CommandSpec::new("Surface.SubdivAlignToSurface", "SUBDIVALIGNSURFACE", &[], CommandCategory::Surface, CommandContext::Part, "Continue a surface with a border of a subdivision body.", "SUBDIVALIGNSURFACE (vertices) (surface)"),
     CommandSpec::new("Surface.SubdivBevel", "SUBDIVBEVEL", &[], CommandCategory::Surface, CommandContext::Part, "Replace subdivision edges by strips of faces.", "SUBDIVBEVEL (edges) [distance]"),

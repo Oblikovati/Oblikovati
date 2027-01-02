@@ -132,6 +132,7 @@ pub enum PartFeatureKind {
     RotationalScale,
     BreakJoin,
     EditSubdiv,
+    MeshCurves,
     PlaceTool,
 }
 
@@ -259,6 +260,7 @@ impl PartFeatureKind {
         Self::RotationalScale,
         Self::BreakJoin,
         Self::EditSubdiv,
+        Self::MeshCurves,
         Self::PlaceTool,
     ];
 

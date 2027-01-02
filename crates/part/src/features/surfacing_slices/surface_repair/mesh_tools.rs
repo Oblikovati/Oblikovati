@@ -324,4 +324,4 @@ pub(crate) fn mesh_size_field(operation: &SurfacingOperation, size: &str) -> Opt
 
 #[cfg(test)]
 #[path = "mesh_tools_tests.rs"]
-pub(super) mod tests;
+pub(crate) mod tests;

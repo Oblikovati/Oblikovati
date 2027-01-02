@@ -27,8 +27,7 @@ pub(crate) fn projected_normal(
     let Some(grid) = TriangleGrid::new(mesh).filter(|_| !mesh.triangles.is_empty()) else {
         return Err(MeshError::InvalidMesh("Empty mesh".into()));
     };
-    let sides = sides(&mesh.triangles);
-    let trace = Trace { mesh, grid, sides };
+    let trace = Trace::new(mesh, grid);
     let curves = trace.curves(&trace.stops(path));
     match curves.is_empty() {
         false => Ok(curves),
@@ -49,18 +48,29 @@ struct Trace<'a> {
     mesh: &'a TriangleMesh,
     grid: TriangleGrid<'a>,
     sides: Sides,
+    /// The largest distance between two points on the source: half of the mean length of the sides.
+    step: f64,
 }
 
-impl Trace<'_> {
+impl<'a> Trace<'a> {
+    fn new(mesh: &'a TriangleMesh, grid: TriangleGrid<'a>) -> Self {
+        let sides = sides(&mesh.triangles);
+        let lengths = sides.keys();
+        let lengths = lengths.map(|(a, b)| vec3::dist(mesh.vertices[*a], mesh.vertices[*b]));
+        let step = lengths.sum::<f64>() / sides.len().max(1) as f64 / 2.0;
+        Self {
+            mesh,
+            grid,
+            sides,
+            step,
+        }
+    }
+
     /// Points on the path at not more than half of the mean length of the sides of the mesh.
     fn stops(&self, path: &[Vec3]) -> Vec<Vec3> {
-        let lengths = self.sides.keys();
-        let lengths =
-            lengths.map(|(a, b)| vec3::dist(self.mesh.vertices[*a], self.mesh.vertices[*b]));
-        let step = lengths.sum::<f64>() / self.sides.len().max(1) as f64 / 2.0;
         let mut stops: Vec<Vec3> = path.first().copied().into_iter().collect();
         for ends in path.windows(2) {
-            let count = (vec3::dist(ends[0], ends[1]) / step).ceil().max(1.0) as usize;
+            let count = (vec3::dist(ends[0], ends[1]) / self.step).ceil().max(1.0) as usize;
             let part = |at: usize| vec3::lerp(ends[0], ends[1], at as f64 / count as f64);
             stops.extend((1..=count).map(part));
         }
@@ -91,20 +101,25 @@ impl Trace<'_> {
         extend(&mut curves, last);
         for step in stops.windows(2) {
             let next = self.foot(step[1]);
-            match (last, next) {
-                (Some(from), Some(to)) => self.join(&mut curves, [from, to]),
-                (Some(from), None) => self.join(&mut curves, [from, self.end(step[0], step[1])]),
-                (None, Some(to)) => {
-                    let start = self.end(step[1], step[0]);
-                    curves.push(vec![start.place]);
-                    self.join(&mut curves, [start, to]);
-                }
-                (None, None) => {}
-            }
+            self.extend_over([step[0], step[1]], [last, next], &mut curves);
             last = next;
         }
         curves.retain(|curve| curve.len() > 1);
         curves
+    }
+
+    /// Continue the curves below one step on the source between two points with these feet.
+    fn extend_over(&self, step: [Vec3; 2], feet: [Option<Foot>; 2], curves: &mut Vec<Vec<Vec3>>) {
+        match feet {
+            [Some(from), Some(to)] => self.join(curves, [from, to]),
+            [Some(from), None] => self.join(curves, [from, self.end(step[0], step[1])]),
+            [None, Some(to)] => {
+                let start = self.end(step[1], step[0]);
+                curves.push(vec![start.place]);
+                self.join(curves, [start, to]);
+            }
+            [None, None] => {}
+        }
     }
 
     /// The last place on the mesh between a point over the mesh and one that is not.
@@ -129,13 +144,24 @@ impl Trace<'_> {
         if vec3::dist(from.place, to.place) <= GEOMETRIC_COINCIDENCE_TOL {
             return;
         }
-        match self.way(from, to) {
+        let way = self
+            .is_near([from.place, to.place])
+            .then(|| self.way(from, to));
+        match way.flatten() {
             Some(way) => curves
                 .last_mut()
                 .into_iter()
                 .for_each(|last| last.extend(&way[1..])),
             None => curves.push(vec![to.place]),
         }
+    }
+
+    /// The line between two places stays near the mesh. Else there is a gap or a deep valley
+    /// between them, and one curve over it is not a curve on the mesh.
+    fn is_near(&self, [from, to]: [Vec3; 2]) -> bool {
+        let count = (vec3::dist(from, to) / self.step).ceil().max(1.0) as usize;
+        let mut inner = (1..count).map(|at| vec3::lerp(from, to, at as f64 / count as f64));
+        inner.all(|at| self.grid.distance(at) <= 2.0 * self.step)
     }
 
     /// The line on the mesh between two near places, in the plane with the mean normal there.

@@ -73,6 +73,7 @@ mod in_place_edits_tests;
 mod keep_source;
 pub(crate) mod keypoint_curve;
 pub(crate) mod linked_sizes;
+pub(crate) mod mesh_curves;
 mod modify;
 pub(crate) mod object_copy;
 pub(crate) mod object_pivots;
@@ -104,7 +105,9 @@ pub(crate) mod symmetric_fillet;
 pub(crate) mod symmetry_align;
 pub(crate) mod zero_transforms;
 
-use oblikovati_api::wire::featureargs::{KIND_BOUNDARY_PATCH, KIND_SYMMETRIC_FILLET};
+use oblikovati_api::wire::featureargs::{
+    KIND_BOUNDARY_PATCH, KIND_MESH_CURVES, KIND_SYMMETRIC_FILLET,
+};
 
 pub(crate) use curves::{
     BLEND_CURVE_SPEC, CV_CURVE_SPEC, CV_SCULPT_SPEC, DEFORM_SPEC, EDIT_POINT_CURVE_SPEC,
@@ -172,6 +175,7 @@ pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<
     match command {
         surface_repair::EDIT_MESH_COMMAND => Some(surface_repair::prompt(values)),
         subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
+        mesh_curves::COMMAND => Some(mesh_curves::prompt(values)),
         curve_edit::REBUILD_COMMAND => curve_edit::rebuild_prompt(values),
         place_tool::COMMAND => Some(place_tool::prompt(values)),
         _ => None,
@@ -330,6 +334,7 @@ const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
         (surface_repair::KIND_UNTRIM, Kind::UntrimSurface),
         (surface_repair::KIND_EDIT_MESH, Kind::EditMesh),
         (subdiv_tools::KIND, Kind::EditSubdiv),
+        (KIND_MESH_CURVES, Kind::MeshCurves),
     ]
 };
 

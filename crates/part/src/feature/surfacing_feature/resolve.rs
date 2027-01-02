@@ -11,6 +11,7 @@ use super::followed_axis::refresh_axis;
 use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
 };
+use super::mesh_curves::refresh_mesh_curves;
 use super::network::{
     refresh_network, refresh_planar_loops, refresh_rail_curves, refresh_ruled_profile,
     refresh_skin_sections,
@@ -479,6 +480,7 @@ fn refresh_trim_or_curve_inputs(
             body, face_index, ..
         } => refresh_untrimmed(body, face_index, ctx),
         SurfacingOperation::MeshSurface { mesh, inputs, .. } => refresh_mesh((mesh, inputs), ctx),
+        SurfacingOperation::ProjectedCurves { curves, .. } => refresh_mesh_curves(curves, ctx),
         _ => refresh_cage(op, ctx),
     }
 }

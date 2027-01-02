@@ -47,7 +47,6 @@ fn then_audit_group_42(world: &mut BddWorld, step: &Step) {
     the point reports Directed and the tangent at that point is parallel to world X|\
     the primary range is from 0\\.2 to 0\\.8|\
     the primary surface is trimmed along the boundary of the corner surface|\
-    the projected curve updates to the new closest positions on the mesh|\
     the radius station of 4 mm at the middle is still present|\
     the radius stations show 1\\.5 mm at the start, 3 mm at the middle and 1\\.5 mm at the end|\
     the radius stations show 2 mm at the start, 4 mm at the middle and 2 mm at the end\
@@ -70,7 +69,6 @@ fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
     the result has a primary rolled edge, a primary flange, a secondary rolled edge and a secondary flange|\
     the result has no closeout surface|\
     the result is a curve-on-surface on the same patch|\
-    the result is one group that holds the projected curves|\
     the retopo feature lists no projection target\
     )$")]
 fn then_audit_group_44(world: &mut BddWorld, step: &Step) {

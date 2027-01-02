@@ -59,3 +59,18 @@ fn a_jump_to_another_part_starts_a_new_curve() {
         assert!((found - expected).abs() < 1e-8, "{spans:?}");
     }
 }
+
+/// Below a point that goes across a deep valley, the nearest place jumps from one side to the other.
+#[test]
+fn a_jump_over_a_deep_valley_starts_a_new_curve() {
+    let valley = |x: f64, _| -10.0 * (1.0 - (x - 5.0).abs() / 3.0).max(0.0);
+    let path = [[1.0, 5.0, 1.0], [9.0, 5.0, 1.0]];
+    let curves = projected_normal(&sheet(20, valley), &path).unwrap();
+    let ends: Vec<f64> = curves.iter().map(|it| it[it.len() - 1][0]).collect();
+    assert_eq!(curves.len(), 2, "{ends:?}");
+    let shallow = |x: f64, _| -0.5 * (1.0 - (x - 5.0).abs() / 3.0).max(0.0);
+    assert_eq!(
+        projected_normal(&sheet(20, shallow), &path).unwrap().len(),
+        1
+    );
+}
