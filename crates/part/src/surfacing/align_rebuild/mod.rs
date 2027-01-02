@@ -16,9 +16,11 @@ pub(super) mod curve_math;
 mod curve_refit;
 mod refit_knots;
 mod refit_solve;
-pub(crate) use curve_math::closest_point_distance;
-pub(crate) use curve_refit::refit_curve;
+pub(crate) use curve_math::{
+    closest_point_distance, from_homogeneous, sample_curve_params_at_arc_fractions, to_homogeneous,
+};
 pub use curve_refit::{CurveRefit, RebuildType, SpanLimit};
+pub(crate) use curve_refit::{MOST_SPANS, refit_curve};
 pub(crate) use surface_align_refine::closest_param_on_curve_norm;
 mod detach;
 pub mod edge_continuity;

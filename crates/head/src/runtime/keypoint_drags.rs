@@ -3,6 +3,7 @@
 //! follow (#4405). The change comes with the release of the button as one undo step.
 
 mod arc_side;
+mod stretch;
 mod stroke;
 
 use super::{DesktopRuntime, blend_curve_tools::front_part, blend_drags::ring};
@@ -34,6 +35,8 @@ pub(super) struct KeypointDrags {
     /// The keypoint that the pointer holds, and its new place.
     held: Option<(Keypoint, Option<[f64; 3]>)>,
     stroke: stroke::StrokeTool,
+    /// The end of a curve that the pointer holds in the Stretch tool.
+    stretched: Option<stretch::HeldEnd>,
 }
 
 impl KeypointDrags {
@@ -82,12 +85,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     pub(super) fn holds_keypoint(&self) -> bool {
-        self.frame.keypoint_drags.held.is_some() || self.holds_stroke()
+        self.frame.keypoint_drags.held.is_some() || self.holds_stroke() || self.holds_curve_end()
     }
 
     /// Give the event to the tool; `true` when it must not go to other consumers.
     pub(super) fn try_route_keypoint_drag(&mut self, event: &ViewportEvent) -> bool {
-        self.try_route_stroke(event) || self.try_route_held_keypoint(event)
+        self.try_route_stroke(event)
+            || self.try_route_stretch_drag(event)
+            || self.try_route_held_keypoint(event)
     }
 
     fn try_route_held_keypoint(&mut self, event: &ViewportEvent) -> bool {
@@ -172,9 +177,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         })
     }
 
-    /// The square of each keypoint, and the way of the one that the pointer holds.
     pub(super) fn apply_keypoint_drags(&self, commands: &mut GuiCommandState) {
         self.show_stroke(commands);
+        self.apply_stretch_drag(commands);
+        self.show_keypoints(commands);
+    }
+
+    /// The square of each keypoint, and the way of the one that the pointer holds.
+    fn show_keypoints(&self, commands: &mut GuiCommandState) {
         let drags = &self.frame.keypoint_drags;
         let places = drags.keypoints.iter().map(|(at, _)| *at);
         let held = drags

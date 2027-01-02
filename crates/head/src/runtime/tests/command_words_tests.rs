@@ -115,6 +115,31 @@ fn a_name_of_two_tools_starts_the_tool_of_the_environment() {
     }
 }
 
+/// "Stretch" is also a sketch tool, which is disabled when no sketch is open (#4405).
+#[test]
+fn each_curve_edit_starts_with_its_name_and_its_operation() {
+    let _guard = lock_gui_runtime();
+    let mut rt = runtime_with("part");
+    for (name, operation) in [
+        ("Stretch", "Stretch"),
+        ("Curve Section", "Section"),
+        ("Duplicate Curve", "Duplicate"),
+        ("Transform Curve", "Transform to Rails"),
+        ("Project Tangent", "Project Tangent"),
+    ] {
+        let found = rt.workspace().repl().catalog().resolve_id_or_alias(name);
+        let command = found.expect(name).id.clone();
+        rt.start_command(&command).expect(name);
+        assert_eq!(active_tool(&rt), Some("Surface.EditCurve"), "{name}");
+        let values = rt.workspace().repl().active_tool().unwrap().commit_values();
+        assert_eq!(values["operation"], PanelValue::Choice(operation.into()));
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+        rt.handle_gui_event(&DeclarativeGuiEvent::EscapeCommandLine);
+    }
+    assert_eq!(rt.submit_repl_line("Stretch").error, "");
+    assert_eq!(active_tool(&rt), Some("Surface.EditCurve"));
+}
+
 #[test]
 fn a_sketch_word_scales_the_selected_geometry() {
     let _guard = lock_gui_runtime();

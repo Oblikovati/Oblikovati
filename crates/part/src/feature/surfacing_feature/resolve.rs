@@ -7,6 +7,7 @@ pub use super::resolve_params::apply_parameter_expressions;
 
 use super::cage_revolve::refresh_cage;
 use super::contour_sections::refresh_sections;
+use super::curve_pieces::refresh_pieces;
 use super::followed_axis::refresh_axis;
 use super::inputs::{
     SurfacingGeometryRef, resolve_curve_ref_before, resolve_surface_body_ref_before,
@@ -85,60 +86,6 @@ impl SurfacingFeatureDefinition {
                 opts.bind_ids(snapshot);
             }
         })
-    }
-
-    /// Return the referenced upstream feature `FeatureId` whose body this feature supersedes
-    /// in place, or `None` when not an in-place edit or when no ID is bound yet.
-    ///
-    /// # Example
-    /// ```ignore
-    /// use oblikovati_part::feature::surfacing_feature::SurfacingFeatureDefinition;
-    /// fn target_id(def: &SurfacingFeatureDefinition) {
-    ///     let _ = def.in_place_target_feature_id();
-    /// }
-    /// ```ignore
-    pub fn in_place_target_feature_id(&self) -> Option<FeatureId> {
-        self.replaced_source()
-            .and_then(SurfacingGeometryRef::bound_feature_id)
-    }
-
-    /// The reference to the body that the first body of this feature replaces.
-    pub(crate) fn replaced_source(&self) -> Option<&SurfacingGeometryRef> {
-        let is_edit = self.divides_or_joins() || self.operation().is_in_place_edit();
-        if self.recipe.keeps_source || !is_edit {
-            return None;
-        }
-        self.in_place_target_ref()
-    }
-
-    /// Return the referenced upstream feature name whose body this feature replaces in place,
-    /// or `None` for creation operations and unreferenced standalone operations.
-    ///
-    /// # Example
-    /// ```ignore
-    /// use oblikovati_part::feature::surfacing_feature::SurfacingFeatureDefinition;
-    /// fn target_name(def: &SurfacingFeatureDefinition) -> Option<&str> {
-    ///     def.in_place_target_feature_name()
-    /// }
-    /// ```ignore
-    pub fn in_place_target_feature_name(&self) -> Option<&str> {
-        self.replaced_source()
-            .and_then(SurfacingGeometryRef::body_feature_name)
-    }
-
-    fn in_place_target_ref(&self) -> Option<&SurfacingGeometryRef> {
-        let refs = self.input_refs();
-        let is_target = |r: &&SurfacingGeometryRef| {
-            matches!(
-                r,
-                SurfacingGeometryRef::SurfaceBody { .. } | SurfacingGeometryRef::ModelEdge { .. }
-            )
-        };
-        let body_faces = refs.body_refs.iter().chain(&refs.face_refs);
-        if matches!(self.operation(), SurfacingOperation::AlignSurface { .. }) {
-            return body_faces.filter(is_target).nth(1);
-        }
-        body_faces.chain(&refs.sketch_curve_refs).find(is_target)
     }
 
     /// A curve with its own points is made from them again also when it has no snaps.
@@ -477,6 +424,7 @@ fn refresh_trim_or_curve_inputs(
             ..
         } => refresh_trim_surface(base_surface, base_body, tool, ctx),
         SurfacingOperation::Curve3D { kind, curve } => refresh_curve3d(*kind, curve, ctx),
+        SurfacingOperation::CurvePieces { .. } => refresh_pieces(op, ctx),
         SurfacingOperation::UntrimSurface {
             body, face_index, ..
         } => refresh_untrimmed(body, face_index, ctx),

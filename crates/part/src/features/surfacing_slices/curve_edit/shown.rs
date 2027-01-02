@@ -6,13 +6,19 @@ use super::{
         keep_source::{KEEP_ORIGINALS, replaces_source},
         panel_parts::{number, shown_reference, shown_surfaces},
     },
-    AXES, KEPT_PARTS, edited_curve,
+    AXES, KEPT_PARTS, TARGET_CURVES,
+    division_args::shown_division,
+    edited_curve,
+    reshape_args::shown_reshape,
+    tool_fields::KEEP_SOURCE,
 };
 use crate::{
     feature::surfacing_feature::{
-        CurveEditRecipe, SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingOperation,
+        CurveEditRecipe, CurveReshape, SurfacingCurveKind, SurfacingFeatureDefinition,
+        SurfacingGeometryRef, SurfacingOperation,
     },
     features::spec::prelude::*,
+    surfacing::{curve_tools::reshape::CutPlaces, iso_curve::IsoCurve},
 };
 
 pub(super) fn show(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
@@ -24,14 +30,54 @@ pub(super) fn show(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPa
         ("surfaces", shown_surfaces(def)),
         ("plane", shown_plane(edited)),
         ("operation", choice_value(shown_tool(edited))),
-        ("cutter", shown_curve(def, 1)),
-        ("second", shown_curve(def, 1)),
     ]);
+    shown.extend(shown_others(edited, def));
     let keeps = PanelValue::Toggle(!replaces_source(edited, doc));
-    shown.insert(KEEP_ORIGINALS.into(), keeps);
+    shown.insert(KEEP_ORIGINALS.into(), keeps.clone());
+    shown.insert(KEEP_SOURCE.into(), keeps);
     let sizes = edited.curve_edit_recipe().map(shown_sizes);
     shown.extend(sizes.unwrap_or_default());
     shown
+}
+
+/// The fields with the other curves. Only the operation of the feature shows its own ones.
+fn shown_others(
+    edited: &SurfacingFeatureDefinition,
+    def: &PartFeatureDefinition,
+) -> InitialPanelValues {
+    let references = edited.input_refs().sketch_curve_refs.iter().skip(1);
+    let others = || sel_val(references.clone().filter_map(shown_reference).collect());
+    panel_map([
+        ("cutter", shown_curve(def, 1)),
+        ("second", shown_curve(def, 1)),
+        ("rail1", shown_curve(def, 1)),
+        ("rail2", shown_curve(def, 2)),
+        ("curves", shown_source(edited, def)),
+        ("cutters", others()),
+        ("moreCurves", others()),
+        (TARGET_CURVES, others()),
+    ])
+}
+
+/// The copied curve can be inside a surface.
+fn shown_source(edited: &SurfacingFeatureDefinition, def: &PartFeatureDefinition) -> PanelValue {
+    let Some(CurveEditRecipe::Reshape {
+        reshape: CurveReshape::Duplicate { iso: Some(iso) },
+    }) = edited.curve_edit_recipe()
+    else {
+        return shown_curve(def, 0);
+    };
+    let surfaces = edited.input_refs().body_refs.iter();
+    let keys = surfaces.filter_map(|surface| match surface {
+        SurfacingGeometryRef::SurfaceBody { reference_key, .. } => reference_key.clone(),
+        _ => None,
+    });
+    let name = |face| IsoCurve {
+        constant_v: iso.constant_v,
+        at: iso.at,
+        face,
+    };
+    sel_val(keys.map(|face| name(face).to_string()).collect())
 }
 
 fn shown_plane(edited: &SurfacingFeatureDefinition) -> PanelValue {
@@ -39,24 +85,46 @@ fn shown_plane(edited: &SurfacingFeatureDefinition) -> PanelValue {
     sel_val(references.filter_map(shown_reference).collect())
 }
 
+/// The operation that makes each kind of curve.
+const MADE_BY: [(SurfacingCurveKind, &str); 14] = [
+    (SurfacingCurveKind::ReverseCurve, "Reverse"),
+    (SurfacingCurveKind::RebuildCurve, "Rebuild"),
+    (SurfacingCurveKind::FairCurve, "Fair"),
+    (SurfacingCurveKind::OffsetCurve, "Offset"),
+    (SurfacingCurveKind::TrimmedCurve, "Trim"),
+    (SurfacingCurveKind::ProjectedCurve, "Project"),
+    (SurfacingCurveKind::CombinedCurve, "Combine"),
+    (SurfacingCurveKind::TangentLine, "Line Tangent"),
+    (SurfacingCurveKind::ExtendedCurve, "Add Points"),
+    (SurfacingCurveKind::StretchedCurve, "Stretch"),
+    (SurfacingCurveKind::DuplicateCurve, "Duplicate"),
+    (SurfacingCurveKind::FittedCurve, "Fit"),
+    (SurfacingCurveKind::RailedCurve, "Transform to Rails"),
+    (SurfacingCurveKind::ProjectedTangent, "Project Tangent"),
+];
+
 /// A curve of a different tool shows no operation, and the edit then refuses the feature.
 fn shown_tool(edited: &SurfacingFeatureDefinition) -> &'static str {
-    let SurfacingOperation::Curve3D { kind, .. } = edited.operation() else {
+    let kind = match edited.operation() {
+        SurfacingOperation::CurvePieces { .. } => return shown_cuts(edited),
+        SurfacingOperation::Curve3D { kind, .. } => *kind,
+        _ => return "",
+    };
+    if kind == SurfacingCurveKind::OffsetCurve && !edited.input_refs().body_refs.is_empty() {
+        return "Offset on Surface";
+    }
+    let found = MADE_BY.iter().find(|(made, _)| *made == kind);
+    found.map_or("", |(_, label)| *label)
+}
+
+fn shown_cuts(edited: &SurfacingFeatureDefinition) -> &'static str {
+    let Some(CurveEditRecipe::Divide { division }) = edited.curve_edit_recipe() else {
         return "";
     };
-    match kind {
-        SurfacingCurveKind::ReverseCurve => "Reverse",
-        SurfacingCurveKind::RebuildCurve => "Rebuild",
-        SurfacingCurveKind::FairCurve => "Fair",
-        SurfacingCurveKind::OffsetCurve if !edited.input_refs().body_refs.is_empty() => {
-            "Offset on Surface"
-        }
-        SurfacingCurveKind::OffsetCurve => "Offset",
-        SurfacingCurveKind::TrimmedCurve => "Trim",
-        SurfacingCurveKind::ProjectedCurve => "Project",
-        SurfacingCurveKind::CombinedCurve => "Combine",
-        SurfacingCurveKind::TangentLine => "Line Tangent",
-        _ => "",
+    match division.places {
+        CutPlaces::Inflections {} => "Break at Inflections",
+        CutPlaces::Crossings { with_itself: true } => "Break at Crossings",
+        _ => "Section",
     }
 }
 
@@ -120,6 +188,8 @@ fn shown_two_curves(recipe: &CurveEditRecipe) -> InitialPanelValues {
     match recipe {
         CurveEditRecipe::Trim { keep_end } => shown_kept_part(*keep_end),
         CurveEditRecipe::Combine { directions } => shown_directions(*directions),
+        CurveEditRecipe::Reshape { reshape } => shown_reshape(reshape),
+        CurveEditRecipe::Divide { division } => shown_division(division),
         CurveEditRecipe::TangentLine { solution } => {
             panel_map([("solution", number(*solution as f64))])
         }

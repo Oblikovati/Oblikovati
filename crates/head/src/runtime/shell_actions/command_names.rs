@@ -179,6 +179,36 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Line Tangent",
     ),
     (
+        "Surface.StretchCurve",
+        "Surface.EditCurve",
+        "operation",
+        "Stretch",
+    ),
+    (
+        "Surface.CurveSection",
+        "Surface.EditCurve",
+        "operation",
+        "Section",
+    ),
+    (
+        "Surface.DuplicateCurve",
+        "Surface.EditCurve",
+        "operation",
+        "Duplicate",
+    ),
+    (
+        "Surface.TransformCurve",
+        "Surface.EditCurve",
+        "operation",
+        "Transform to Rails",
+    ),
+    (
+        "Surface.ProjectTangent",
+        "Surface.EditCurve",
+        "operation",
+        "Project Tangent",
+    ),
+    (
         "Surface.NurbsToMesh",
         "Surface.EditMesh",
         "operation",

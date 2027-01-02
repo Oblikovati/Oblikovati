@@ -15,7 +15,7 @@ use crate::{
     eval_source::PartEvalSnapshot,
     feature::work_point::cloud_anchor::cloud_item,
     kernel::{
-        NamedSolid, SKETCH_PROJECTION_MIN_NORMAL_COSINE, body_queries::hex_key,
+        SKETCH_PROJECTION_MIN_NORMAL_COSINE, body_queries::hex_key,
         sketch_prism::pick_sketch_region_index, sketch_projection,
     },
     sketch::SketchPlane,
@@ -39,7 +39,7 @@ pub(super) struct Sight<'a> {
     pub(super) part: &'a PartDocument,
     pub(super) line: [[f64; 3]; 2],
     pub(super) spans: &'a [VisibleSpan],
-    aperture: [f64; 2],
+    pub(super) aperture: [f64; 2],
     snapshot: OnceCell<PartEvalSnapshot>,
 }
 
@@ -215,32 +215,13 @@ impl EvaluatedPart {
     }
 
     pub(super) fn edge_hit(&self, sight: &Sight<'_>) -> Result<Option<EdgeHit>, DomainError> {
-        let mut nearest: Option<(f64, EdgeHit)> = None;
-        let bodies = self.evaluation().ordered_bodies();
-        for body in bodies.filter(|body| self.is_shown(sight.part, body)) {
-            self.collect_body_edge_hits(body, sight, &mut nearest)?;
+        let mut near = Vec::new();
+        let bodies = self.evaluation().ordered_bodies().enumerate();
+        for (index, body) in bodies.filter(|(_, body)| self.is_shown(sight.part, body)) {
+            near.extend(self.edges_near(index, body, sight)?);
         }
-        Ok(nearest.map(|(_, item)| item))
-    }
-
-    pub(super) fn collect_body_edge_hits(
-        &self,
-        body: &NamedSolid,
-        sight: &Sight<'_>,
-        nearest: &mut Option<(f64, EdgeHit)>,
-    ) -> Result<(), DomainError> {
-        let (scope, document) = (self.scope(), self.document_guid());
-        let hits = body.edge_hits_in_cone(scope, document, sight.line, sight.aperture);
-        for hit in hits.map_err(|cause| eval_err("pick_edge", cause))? {
-            let closer = nearest
-                .as_ref()
-                .is_none_or(|(best, _)| hit.distance < *best);
-            if closer && self.is_seen(sight, hit.point)? {
-                let edge = format!("edge:{}", hex_key(&hit.key));
-                *nearest = Some((hit.distance, (edge, hit.point)));
-            }
-        }
-        Ok(())
+        let front = self.front_edge(sight, &near)?;
+        Ok(front.map(|edge| (format!("edge:{}", hex_key(&edge.hit.key)), edge.hit.point)))
     }
 
     /// True when no surface is in front of `point`. The line goes through the point itself,
