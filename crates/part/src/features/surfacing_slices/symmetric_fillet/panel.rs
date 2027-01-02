@@ -3,9 +3,10 @@
 use super::{
     super::{
         curve_input::shown_curves,
+        curve_line::CONTACT_CURVES,
         panel_parts::{RESET, choice, number, quantity, toggle},
     },
-    CONTACT_CURVES, FLOWS, MODES, SECTIONS, SIDES, TRIMS, fillet, place,
+    FLOWS, MODES, SECTIONS, SIDES, TRIMS, fillet, place,
 };
 use crate::{
     feature::surfacing_feature::SurfacingGeometryRef,

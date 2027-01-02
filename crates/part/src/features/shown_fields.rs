@@ -19,8 +19,10 @@ use super::{
         achieved, align_panel, attach, boundary_panel, break_join, contour, curve_edit,
         curve_fillet, curve_options, curve_panels, curve_surface, detach, fill_panel, fillet_panel,
         freeform_edits, freeform_face, freeform_mirror, freeform_thicken, keypoint_curve,
-        object_copy, object_scale, place_tool, planarize, project_curve, shape_panels,
-        subdiv_tools, surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
+        object_copy, object_scale, place_tool, planarize, project_curve,
+        rolled_edge::{fillet_flange, panel_gap, tube_flange},
+        shape_panels, subdiv_tools, surface_primitive, surface_repair, symmetric_fillet,
+        symmetry_align,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -147,6 +149,15 @@ fn curve_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         keypoint_curve::COMMAND => keypoint_curve::is_shown(field, shown.0),
         break_join::COMMAND => break_join::is_shown(field, shown.0),
         place_tool::COMMAND => place_tool::is_shown(field, shown.0),
+        _ => flange_tool_shows(command, field, shown),
+    }
+}
+
+fn flange_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    match command {
+        fillet_flange::COMMAND => fillet_flange::is_shown(field, shown.0),
+        tube_flange::COMMAND => tube_flange::is_shown(field, shown.0),
+        panel_gap::COMMAND => panel_gap::is_shown(field, shown.0),
         _ => true,
     }
 }

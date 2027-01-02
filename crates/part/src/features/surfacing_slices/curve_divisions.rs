@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Where Break Curve at Inflections and Intersect Curves and Detach divide curves (#4405).
-use super::symmetric_fillet::curve_edges;
+use super::curve_line::curve_edges;
 use crate::{
     eval::EvaluatedPart,
     surfacing::{

@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of Symmetric Fillet.
 use super::{
-    super::source_args::SourceArgs,
-    CONTACT_CURVES, FLOWS, MODES, SECTIONS, SIDES, TRIMS,
-    contact_input::{ContactInput, contact_input},
-    place,
+    super::{
+        curve_line::{CONTACT_CURVES, CurveLine, EdgeUse, LineRequest, curve_line},
+        source_args::SourceArgs,
+    },
+    FLOWS, MODES, SECTIONS, SIDES, TRIMS, place,
 };
 use crate::{
     feature::surfacing_feature::{SurfacingInputRefs, SurfacingOperation},
@@ -60,7 +61,7 @@ pub(crate) fn add_symmetric_fillet(
     let kind = KIND_SYMMETRIC_FILLET;
     let source = SourceArgs { args, kind };
     let follows_line = follows_line(source)?;
-    let line = contact_input((doc, eval), &request)?;
+    let line = contact_line((doc, eval), source, &request)?;
     let second = resolve_set_surface(doc, eval, request.set_b.as_deref(), SET_B_LABEL)?;
     let contact = contact(&request, line.curves.clone(), follows_line);
     let sides = [line.host.patch.clone(), second.patch.clone()];
@@ -70,7 +71,22 @@ pub(crate) fn add_symmetric_fillet(
     Ok((NAME.into(), made))
 }
 
-fn references(line: ContactInput, second: ResolvedSurfaceInput) -> SurfacingInputRefs {
+/// The fillet needs the surface on the two sides of its contact line.
+fn contact_line(
+    part: (&mut PartDocument, &mut PartEvaluationService),
+    source: SourceArgs<'_>,
+    request: &SymmetricFillet,
+) -> Result<CurveLine, DomainError> {
+    let line = LineRequest {
+        items: request.contact_curves.as_deref(),
+        label: source.label(CONTACT_CURVES),
+        edges: EdgeUse::Refused,
+        chain: request.chain_select,
+    };
+    curve_line(part, &line)
+}
+
+fn references(line: CurveLine, second: ResolvedSurfaceInput) -> SurfacingInputRefs {
     SurfacingInputRefs {
         body_refs: collect_refs([line.host.geom_ref, second.geom_ref]),
         sketch_curve_refs: line.references,

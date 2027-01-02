@@ -298,6 +298,12 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
     (PartFeatureKind::BreakJoin, detach::KIND_DETACH),
     (PartFeatureKind::EditSubdiv, subdiv_tools::KIND),
     (PartFeatureKind::PlaceTool, featureargs::KIND_MOVE_BODY),
+    (
+        PartFeatureKind::FilletFlange,
+        featureargs::KIND_FILLET_FLANGE,
+    ),
+    (PartFeatureKind::TubeFlange, featureargs::KIND_TUBE_FLANGE),
+    (PartFeatureKind::PanelGap, featureargs::KIND_PANEL_GAP),
 ];
 
 const _: () = {

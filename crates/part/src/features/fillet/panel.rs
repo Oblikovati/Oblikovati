@@ -17,20 +17,24 @@ pub(crate) const POSITIONS: RowSpec = RowSpec {
     ],
     defaults: &[&["0", "2 mm"], &["1", "2 mm"]],
     add_label: "Add Position",
-    new_row: middle_of_largest_gap,
+    new_row: |rows| middle_of_largest_gap(rows, "2 mm"),
 };
 
-/// A new position goes where the edge has the fewest positions; it takes the radius before it.
-fn middle_of_largest_gap(rows: &[Vec<String>]) -> Vec<String> {
-    let mut at: Vec<(f64, &str)> = rows
+/// A new position goes where the edge has the fewest positions. It takes the value before it, or
+/// `first` when no position is before it. The two ends of the edge count as positions.
+pub(crate) fn middle_of_largest_gap(rows: &[Vec<String>], first: &str) -> Vec<String> {
+    let given = rows
         .iter()
-        .filter_map(|row| Some((row.first()?.trim().parse().ok()?, row.get(1)?.as_str())))
+        .filter_map(|row| Some((row.first()?.trim().parse().ok()?, row.get(1)?.as_str())));
+    let mut at: Vec<(f64, &str)> = [(0.0, first), (1.0, first)]
+        .into_iter()
+        .chain(given)
         .collect();
     at.sort_by(|a, b| a.0.total_cmp(&b.0));
     let gaps = at.windows(2).map(|pair| (pair[1].0 - pair[0].0, pair[0]));
     let largest = gaps.reduce(|best, gap| if gap.0 > best.0 { gap } else { best });
-    let (gap, (start, radius)) = largest.unwrap_or((1.0, (0.0, "2 mm")));
-    vec![(start + gap / 2.0).to_string(), radius.to_owned()]
+    let (gap, (start, value)) = largest.unwrap_or((1.0, (0.0, first)));
+    vec![(start + gap / 2.0).to_string(), value.to_owned()]
 }
 
 const OPTIONAL_FIELDS: &[&str] = &[

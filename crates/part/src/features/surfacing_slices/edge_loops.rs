@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The closed loops of curve features that Automatic Edge Chain makes from one side of each (#4405).
-use super::symmetric_fillet::{curve_edges, free_curves};
+use super::curve_line::{curve_edges, free_curves};
 use crate::{
     eval::EvaluatedPart,
     surfacing::{NurbsCurve3D, advanced_ops::closed_loops},

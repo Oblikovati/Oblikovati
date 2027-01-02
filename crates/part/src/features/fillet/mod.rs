@@ -41,7 +41,7 @@ use oblikovati_api::{
 use oblikovati_command_core::{PanelValue, SelectorKind, WireEndpoint};
 use oblikovati_foundation::{Dimension, DomainError};
 use oblikovati_parameters::ParameterSheet;
-pub(crate) use panel::{POSITIONS, panel_request};
+pub(crate) use panel::{POSITIONS, middle_of_largest_gap, panel_request};
 
 const WIRE: &[WireEndpoint] = &[
     WireEndpoint::host_command(METHOD_FEATURES_ADD, "Add a Fillet feature"),

@@ -122,6 +122,19 @@ pub(super) fn shown_reference(reference: &SurfacingGeometryRef) -> Option<String
     }
 }
 
+/// The name of the parameter that gives the size at this place of the arguments.
+pub(super) fn linked_name(
+    def: &PartFeatureDefinition,
+    doc: &PartDocument,
+    place: &str,
+) -> Option<String> {
+    let PartFeatureDefinition::Surfacing(surface) = def else {
+        return None;
+    };
+    let id = surface.parameter_links().get(place)?;
+    Some(doc.parameters().get(*id)?.name.clone())
+}
+
 /// A button that gives the first value to each field and keeps the selections.
 pub(super) const RESET: FieldBlueprint = FieldBlueprint::Button {
     id: "reset",
