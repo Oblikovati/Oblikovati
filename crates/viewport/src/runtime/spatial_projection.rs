@@ -70,4 +70,4 @@ fn within_pick_radius([x, y]: [i32; 2], [u, v]: [i32; 2]) -> bool {
 }
 
 #[cfg(all(test, target_os = "linux"))]
-mod tests;
+mod native_window_tests;

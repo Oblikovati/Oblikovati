@@ -1,7 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for crate-scoped and `--affected` inner-loop developer commands.
 
-use super::{args, commands::display_plan_on, run};
+use super::{
+    ResolvedCrate, args,
+    commands::{build_test_args, display_plan_on},
+    run,
+};
 use crate::{
     display_broker::{HostCapabilities, detect_host},
     process::{BuildResult, Runner, SystemRunner},
@@ -374,6 +378,22 @@ fn fallback_without_nextest_runs_the_integration_tests_in_parallel() {
         calls
             .iter()
             .any(|c| c.contains(&"--tests".into()) && !c.contains(&"--test-threads=1".into()))
+    );
+}
+
+/// Only the window tests of a display crate wait for a display (#4405).
+#[test]
+fn a_display_crate_runs_its_tests_in_parallel() {
+    let pkg = ResolvedCrate {
+        name: "oblikovati-head".into(),
+        rel_dir: "crates/head".into(),
+        requires_display: true,
+    };
+    let options = args::parse("test", &["-p", "oblikovati-head"]).unwrap();
+    let args = build_test_args(&pkg, &options, true);
+    assert!(
+        args.ends_with(&["--test-threads".into(), "num-cpus".into()]),
+        "{args:?}"
     );
 }
 

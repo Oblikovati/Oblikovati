@@ -197,8 +197,7 @@ pub(crate) fn run_display_coverage(
     packages: &[String],
     broker: &BrokerPlan,
 ) -> BuildResult<()> {
-    let owned =
-        build_display_cov_args(report, packages, broker.slots, available(runner, workspace));
+    let owned = build_display_cov_args(report, packages, available(runner, workspace));
     let cmd = DisplayCommand {
         root,
         workspace,
@@ -268,19 +267,14 @@ fn build_headless_cov_args(
     args
 }
 
-fn build_display_cov_args(
-    report: &Path,
-    packages: &[String],
-    slots: usize,
-    use_nextest: bool,
-) -> Vec<String> {
+fn build_display_cov_args(report: &Path, packages: &[String], use_nextest: bool) -> Vec<String> {
     let mut args = llvm_cov_prefix(use_nextest);
     args.push("--locked".into());
     for name in packages {
         args.extend(["-p".into(), name.clone()]);
     }
     append_json_cov_tail(&mut args, report);
-    append_display_threads(&mut args, slots, use_nextest);
+    append_display_threads(&mut args, use_nextest);
     args
 }
 
@@ -298,7 +292,7 @@ fn bdd_package_args(use_nextest: bool) -> Vec<String> {
 
 fn build_bdd_args(slots: usize, use_nextest: bool) -> Vec<String> {
     let mut args = bdd_package_args(use_nextest);
-    append_display_threads(&mut args, slots, use_nextest);
+    append_threads(&mut args, &slots.max(1).to_string(), use_nextest);
     args
 }
 
@@ -313,9 +307,15 @@ fn build_bdd_shard_args(partition: Option<&str>, use_nextest: bool) -> Vec<Strin
     args
 }
 
-fn append_display_threads(args: &mut Vec<String>, slots: usize, use_nextest: bool) {
+/// The test group of nextest limits the tests that open a window, and the wrapper gives each its own
+/// display. The other tests of these crates can use all cores.
+fn append_display_threads(args: &mut Vec<String>, use_nextest: bool) {
+    append_threads(args, "num-cpus", use_nextest);
+}
+
+fn append_threads(args: &mut Vec<String>, threads: &str, use_nextest: bool) {
     if use_nextest {
-        args.extend(["--test-threads".into(), slots.max(1).to_string()]);
+        args.extend(["--test-threads".into(), threads.into()]);
     } else {
         args.extend(["--".into(), "--test-threads=1".into()]);
     }
@@ -377,5 +377,7 @@ fn append_coverage_tail(
     }
 }
 
+#[cfg(test)]
+mod display_tests;
 #[cfg(test)]
 mod tests;
