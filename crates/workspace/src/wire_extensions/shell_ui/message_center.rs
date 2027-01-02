@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The message center: `errors.*` (#4217, #4423).
 
-use super::panels::Reply;
+use super::panels::{PanelStore, Reply};
 use crate::host::{decode_wire_arguments as decode, encode_wire_reply as encode};
 use oblikovati_api::{
     Error,
@@ -54,12 +54,30 @@ impl MessageSectionNode {
     }
 }
 
+impl PanelStore {
+    /// Tell about the problems of an opened file. Without a warning the log does not change.
+    pub(crate) fn warn_about_file(&mut self, file: String, warnings: Vec<String>) {
+        if warnings.is_empty() {
+            return;
+        }
+        self.messages.add_file_warnings(file, warnings);
+        self.revision += 1;
+    }
+
+    /// The warnings about opened files that no window showed yet.
+    pub(crate) fn take_file_warnings(&mut self) -> Vec<String> {
+        std::mem::take(&mut self.messages.unread)
+    }
+}
+
 /// All messages, and the sections that are open for the next message.
 pub(super) struct MessageCenter {
     root_section: MessageSectionNode,
     section_stack: Vec<i64>,
     next_section_id: i64,
     last_message: String,
+    /// The notes of the opened files that no window showed yet.
+    unread: Vec<String>,
     /// The window shows the messages.
     pub(super) open: bool,
 }
@@ -71,12 +89,32 @@ impl Default for MessageCenter {
             section_stack: vec![0],
             next_section_id: 1,
             last_message: String::new(),
+            unread: Vec::new(),
             open: false,
         }
     }
 }
 
 impl MessageCenter {
+    /// Put the warnings about an opened file below the name of the file. They go to the top level,
+    /// because the section that an add-in opened belongs to its own work.
+    fn add_file_warnings(&mut self, file: String, warnings: Vec<String>) {
+        let id = self.next_section_id;
+        self.next_section_id += 1;
+        self.last_message = warnings.last().cloned().unwrap_or_default();
+        self.unread.extend(warnings.iter().cloned());
+        let entry = |text| MessageEntry {
+            text,
+            severity: SEVERITY_WARNING,
+        };
+        self.root_section.children.push(MessageSectionNode {
+            id,
+            title: file,
+            messages: warnings.into_iter().map(entry).collect(),
+            children: Vec::new(),
+        });
+    }
+
     pub(super) fn dispatch(&mut self, method: &str, request: &[u8]) -> Option<Reply> {
         Some(match method {
             METHOD_ERRORS_ADD_MESSAGE => self.add_error_message(request),
@@ -149,6 +187,7 @@ impl MessageCenter {
         self.root_section = MessageSectionNode::default();
         self.section_stack = vec![0];
         self.last_message.clear();
+        self.unread.clear();
         encode(&OKResult { ok: true })
     }
 }

@@ -71,6 +71,26 @@ fn a_file_that_does_not_open_gives_the_reason_and_the_next_file_opens() {
 }
 
 #[test]
+fn a_file_with_an_old_form_shows_its_warning_one_time() {
+    let _lease = crate::test_context::acquire();
+    let mut files = oblikovati_workspace::MemoryDocumentFiles::default();
+    let path = std::path::Path::new("/work/old-plane.opd");
+    let bytes = include_bytes!(
+        "../../../../../test-utilities/fixtures/old-freeform/edited-plane-delete-face.opd"
+    );
+    files.insert(path, bytes.to_vec()).unwrap();
+    let mut rt = Runtime::new(files, "0.171.0").unwrap();
+    rt.open_initial_paths(&[path.to_path_buf()]).unwrap();
+    frame(&mut rt);
+    let shown = rt.status_message().to_owned();
+    assert!(shown.contains("is from an older version"), "{shown}");
+
+    rt.status_message = "Ready".into();
+    frame(&mut rt);
+    assert_eq!(rt.status_message(), "Ready");
+}
+
+#[test]
 fn save_as_close_and_reopen_resets_stale_save_as_status_to_ready() {
     let _lease = crate::test_context::acquire();
     let mut rt = open_sketch();

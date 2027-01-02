@@ -40,6 +40,7 @@ mod model_state_editing;
 mod new_window_options;
 mod numbered_saves;
 mod open_document;
+mod opened_file_warnings;
 mod outdated_pictures;
 mod panel_body_name;
 mod panel_values;

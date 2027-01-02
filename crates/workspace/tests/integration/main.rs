@@ -80,6 +80,7 @@ mod linked_parameters;
 mod live_effects_4423;
 mod loops_of_arcs_4436;
 mod mass_rollup_host;
+mod old_freeform_files_4405;
 mod parameter_refusals_4430;
 mod part_harness;
 mod part_live_effects_4423;

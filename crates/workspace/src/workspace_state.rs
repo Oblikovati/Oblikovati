@@ -348,6 +348,7 @@ impl WorkspaceState {
         initial_camera: Option<(CameraState, ProjectionTypeEnum)>,
     ) {
         self.save_active_camera();
+        self.warn_about_opened(&session);
         let previous = self.session_scalars.active_document;
         self.documents.insert(id, session);
         self.session_scalars.note_active(id);
