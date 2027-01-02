@@ -67,7 +67,7 @@ fn closed_sketch_regions_preserve_boundary_curves_and_nested_holes() {
     assert_eq!(ids(&ring.holes[0]), [111, 112, 113, 114]);
 }
 #[test]
-fn construction_curves_are_excluded_and_unconverted_splines_decline() {
+fn construction_curves_are_excluded_and_a_spline_on_a_side_adds_no_region() {
     let mut document = selected_sketch_document();
     add_fixed_sketch_hole(&mut document);
     let mut sketch = document.sketches.get(SKETCH).unwrap().geometry().clone();
@@ -88,12 +88,12 @@ fn construction_curves_are_excluded_and_unconverted_splines_decline() {
         .unwrap();
     document.sketches.replace_geometry(SKETCH, sketch).unwrap();
     solve_selected_sketches(&mut document);
-    let error = certified_sketch_regions(&document, SKETCH, resolution()).unwrap_err();
-    assert_eq!(
-        error.kind(),
-        crate::tests::harness::oblikovati_martensite::EvaluationFailureKind::Incomplete
-    );
-    assert_eq!(error.sketch(), Some(SKETCH));
+    // The straight spline lies on the line between the same points (#4405).
+    let regions = certified_sketch_regions(&document, SKETCH, resolution()).unwrap();
+    assert_eq!(regions.len(), 1);
+    let mut boundary = ids(&regions[0].outer);
+    boundary.sort_unstable();
+    assert_eq!(boundary, [101, 102, 103, 104]);
 }
 
 #[test]
