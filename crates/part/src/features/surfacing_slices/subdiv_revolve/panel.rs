@@ -18,7 +18,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     "subdiv_revolve",
     "Subdiv Revolve",
     &[
-        one_pick("curve", "Curve", SelectorKind::Edge),
+        one_pick("curve", "Curve", SelectorKind::Curve),
         choice(
             "axis",
             "Axis",

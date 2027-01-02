@@ -51,6 +51,7 @@ pub(super) fn empty_blend_data(shape: Shape, body: Vec<u8>) -> BlendNamedData {
         cached_properties: None,
         cached_face_volumes: None,
         cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
+        sight_index: std::sync::Arc::new(std::sync::OnceLock::new()),
         cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
     }
 }

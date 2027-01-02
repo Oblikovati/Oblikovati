@@ -105,7 +105,7 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
     picks(
         "reference",
         "Reference Line",
-        SelectorKind::Edge,
+        SelectorKind::Curve,
         1,
         Some(1),
     ),

@@ -5,7 +5,7 @@ use super::loft_inputs::{self, SOLID, SURFACE, TITLE};
 use crate::{
     steps::{
         expect,
-        part::{panel, shared::assert_panel_closed},
+        part::{panel, shared::execute_part_command},
     },
     world::BddWorld,
 };
@@ -25,7 +25,7 @@ fn empty_part_has_no_loft_inputs(world: &mut BddWorld) {
 
 #[when("Loft is clicked")]
 fn open_loft(world: &mut BddWorld) {
-    panel::open(world, "Create.Loft", TITLE);
+    execute_part_command(world, "Create.Loft");
 }
 
 #[then("a tip says Loft requires a body or at least two visible sketches")]
@@ -35,7 +35,7 @@ fn loft_geometry_tip(world: &mut BddWorld) {
 
 #[then("the tip closes")]
 fn loft_tip_is_dismissed(world: &mut BddWorld) {
-    assert_panel_closed(world, "Loft");
+    expect::dialog_open(world, false);
 }
 
 #[given("Loft is open and Sketch1 contains a visible circle and center point")]

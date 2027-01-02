@@ -26,8 +26,8 @@ pub(super) const SECTION: &[SectionBlueprint] = &[open_section(
     "curve_fillet",
     "Curve Fillet Control",
     &[
-        one_pick("curve", "Curve", SelectorKind::Edge),
-        one_pick("second", "Second Curve", SelectorKind::Edge),
+        one_pick("curve", "Curve", SelectorKind::Curve),
+        one_pick("second", "Second Curve", SelectorKind::Curve),
         choice(
             SHAPE,
             "Section Type",

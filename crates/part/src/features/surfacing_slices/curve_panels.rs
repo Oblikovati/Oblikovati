@@ -104,7 +104,7 @@ pub(super) const BLEND_SECTIONS: &[SectionBlueprint] = &[SectionBlueprint {
         FieldBlueprint::Selector {
             id: "curves",
             label: "Curves",
-            kind: SelectorKind::Edge,
+            kind: SelectorKind::Curve,
             min_count: 2,
             max_count: Some(2),
         },

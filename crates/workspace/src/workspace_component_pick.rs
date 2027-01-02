@@ -103,7 +103,7 @@ impl<F: DocumentFiles> Workspace<F> {
             return self.sketch_item_of_assembly(kind, sight);
         }
         let shown = self.shown_beside(other)?;
-        if kind == SelectorKind::Edge {
+        if matches!(kind, SelectorKind::Edge | SelectorKind::Curve) {
             return self.edge_of_component(&shown, sight);
         }
         let front = self.front_face(&shown, sight)?;

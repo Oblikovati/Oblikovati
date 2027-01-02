@@ -58,7 +58,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[
 ];
 
 const CURVE_FIELDS: &[FieldBlueprint] = &[
-    one_pick("curve", "Curve", SelectorKind::Edge),
+    one_pick("curve", "Curve", SelectorKind::Curve),
     choice("operation", "Operation", LABELS, "Reverse"),
     picks("surfaces", "Surface", SelectorKind::Face, 0, Some(1)),
     picks("plane", "Plane", SelectorKind::WorkPlane, 0, Some(1)),
@@ -67,7 +67,7 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
     quantity("iterations", "Iterations", Dimension::Unitless, "10"),
     toggle("lockEnds", "Keep End Tangents", true),
     toggle("cutLoops", "Cut Curve Loops", false),
-    picks("cutter", "Cutting Curve", SelectorKind::Edge, 0, Some(1)),
+    picks("cutter", "Cutting Curve", SelectorKind::Curve, 0, Some(1)),
     choice(
         "keep",
         "Keep",
@@ -75,7 +75,7 @@ const CURVE_FIELDS: &[FieldBlueprint] = &[
         KEPT_PARTS[0].0,
     ),
     keep_originals(true),
-    picks("second", "Second Curve", SelectorKind::Edge, 0, Some(1)),
+    picks("second", "Second Curve", SelectorKind::Curve, 0, Some(1)),
     quantity("solution", "Solution", Dimension::Unitless, "1"),
     achieved::ROW,
     RESET,
