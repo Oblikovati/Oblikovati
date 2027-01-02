@@ -6,6 +6,7 @@ pub mod bend_part;
 pub(crate) mod body_outline;
 pub mod body_queries;
 pub mod boundary_patch;
+pub(crate) mod box_tree;
 pub mod checked_shape;
 pub mod coil;
 pub mod copy_object;

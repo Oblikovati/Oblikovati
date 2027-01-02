@@ -133,6 +133,7 @@ pub(crate) use edge_pick::edge_segments;
 pub use reference_shape::ReferenceShape;
 pub use surface_pick::NamedSurfaceHit;
 mod reference_shape;
+mod sight_index;
 mod subentities;
 mod surface_pick;
 pub use blend::{BlendCandidate, BlendNamedTopology, RigidMotion};
