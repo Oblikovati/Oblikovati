@@ -9,6 +9,7 @@
 mod curve_fixture;
 mod dressup_fixture;
 mod linked_datum_fixture;
+mod mesh_sample;
 mod modify_fixture;
 mod part_kinds_fixture;
 mod repair_fixture;

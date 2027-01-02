@@ -2,6 +2,7 @@
 //! Wire methods of the API contract that this application cannot do yet. A call gets an error that
 //! names the missing part. It never gets an invented result.
 
+use super::unsupported_surfacing;
 use oblikovati_api::{Error, wire::*};
 
 const NO_FLAT_PATTERN: &str = "sheet-metal features and a flat-pattern solver";
@@ -33,6 +34,6 @@ fn missing_part(method: &str) -> Option<&'static str> {
         METHOD_STYLES_IMPORT_LIBRARY => Some(NO_STYLE_LIBRARY),
         METHOD_WIRE_OFFSET_PLANAR => Some(NO_WIRE_OFFSET),
         METHOD_SCRIPT_RUN => Some(NO_SCRIPT_ENGINE),
-        _ => None,
+        _ => unsupported_surfacing::missing_part(method),
     }
 }

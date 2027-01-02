@@ -19,6 +19,7 @@ fn collections_round_trip_through_opd_codec() {
             })),
             reference_lock: false,
             body_keys: Some(vec!["body:0".to_owned(), "body:1".to_owned()]),
+            ..Default::default()
         },
         BodyCollectionInfo {
             id: "c3".to_owned(),
@@ -27,6 +28,7 @@ fn collections_round_trip_through_opd_codec() {
             color: None,
             reference_lock: true,
             body_keys: None,
+            ..Default::default()
         },
     ];
     doc.mutate_collections(|items| items.extend(expected.clone()));
@@ -55,6 +57,7 @@ fn empty_collections_omit_section_and_clear_on_reset() {
             color: None,
             reference_lock: false,
             body_keys: None,
+            ..Default::default()
         });
     });
     let with_layer = PartCodec::save_opd(&doc).expect("save with layer");
@@ -85,6 +88,7 @@ fn a_cleared_color_stays_absent_through_the_file() {
         color: Some(Box::new(red.clone())),
         reference_lock: false,
         body_keys: Some(vec![format!("body:{id}")]),
+        ..Default::default()
     };
     doc.mutate_collections(|items| items.extend([layer("c1"), layer("c2")]));
     let before = doc.collections().to_vec();
