@@ -128,9 +128,7 @@ impl SheetNoticeUi {
     ) {
         let asked = state.sheet_notice.as_ref().map(|notice| notice.title);
         if let Some(title) = asked.filter(|_| asked != self.open) {
-            self.frequency = frequency_of(title, state);
-            self.shows_help = false;
-            ui.open_popup(title);
+            self.start(ui, title, state);
         }
         let Some(title) = asked.or(self.open) else {
             return;
@@ -140,6 +138,12 @@ impl SheetNoticeUi {
         if let Some(_notice) = config.begin_popup() {
             self.draw_notice_body(ui, title, state, actions);
         }
+    }
+
+    fn start(&mut self, ui: &Ui, title: &str, state: &GuiCommandState) {
+        self.frequency = frequency_of(title, state);
+        self.shows_help = false;
+        ui.open_popup(title);
     }
 
     fn draw_notice_body(

@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! OK in a panel does not evaluate the features again that the document has already (#4482).
 use crate::wave4_edit_commit_tests::{add_feature, new_part_ws};
-use oblikovati_command_core::{PanelValue, ToolLaunchMode};
 use oblikovati_foundation::{DomainError, FeatureId};
 use serde_json::json;
 

@@ -20,6 +20,9 @@ pub(crate) struct BoxProbe {
     pub(crate) margin: f64,
 }
 
+/// An item with its number.
+type BoxItem = (usize, ItemBox);
+
 #[derive(Debug)]
 struct Node {
     bounds: ItemBox,
@@ -37,7 +40,7 @@ enum Content {
 #[derive(Debug)]
 pub(crate) struct BoxTree {
     nodes: Vec<Node>,
-    items: Vec<(usize, ItemBox)>,
+    items: Vec<BoxItem>,
 }
 
 impl ItemBox {
@@ -56,6 +59,12 @@ impl ItemBox {
             low: std::array::from_fn(|axis| sum.low[axis].min(item.low[axis])),
             high: std::array::from_fn(|axis| sum.high[axis].max(item.high[axis])),
         })
+    }
+
+    fn longest_axis(&self) -> usize {
+        let size = |axis: &usize| self.high[*axis] - self.low[*axis];
+        let longest = (0..3).max_by(|a, b| size(a).total_cmp(&size(b)));
+        longest.unwrap_or(0)
     }
 
     fn middle(&self, axis: usize) -> f64 {
@@ -105,49 +114,59 @@ impl BoxTree {
         mut look: impl FnMut(usize) -> Result<f64, String>,
     ) -> Result<(), String> {
         let mut farthest = probe.span[1];
-        let mut open = Vec::new();
-        self.open(0, probe, &mut open);
+        let mut open = Vec::from_iter(self.opened(0, probe));
         while let Some((enter, place)) = open.pop() {
-            if enter > farthest + probe.margin {
-                continue;
-            }
             match self.nodes[place].content {
-                Content::Children { second } => {
-                    self.open_both([place + 1, second], probe, &mut open)
-                }
+                _ if enter > farthest + probe.margin => {}
+                Content::Children { second } => self.open_both(place, second, probe, &mut open),
                 Content::Items { first, end } => {
-                    for (item, bounds) in &self.items[first..end] {
-                        let enter = bounds.entry(probe);
-                        if enter.is_some_and(|enter| enter <= farthest + probe.margin) {
-                            farthest = farthest.min(look(*item)?);
-                        }
-                    }
+                    farthest = self.look_at(first..end, probe, farthest, &mut look)?;
                 }
             }
         }
         Ok(())
     }
 
-    fn open(&self, place: usize, probe: &BoxProbe, open: &mut Vec<(f64, usize)>) {
-        let enter = self
-            .nodes
-            .get(place)
-            .and_then(|node| node.bounds.entry(probe));
-        open.extend(enter.map(|enter| (enter, place)));
+    /// Give the items of an end node to `look`. The answer is the new farthest distance.
+    fn look_at(
+        &self,
+        items: std::ops::Range<usize>,
+        probe: &BoxProbe,
+        mut farthest: f64,
+        look: &mut impl FnMut(usize) -> Result<f64, String>,
+    ) -> Result<f64, String> {
+        for (item, bounds) in &self.items[items] {
+            let enter = bounds.entry(probe);
+            if enter.is_some_and(|enter| enter <= farthest + probe.margin) {
+                farthest = farthest.min(look(*item)?);
+            }
+        }
+        Ok(farthest)
     }
 
-    /// The last entry is visited first, thus the nearer child goes to the end.
-    fn open_both(&self, children: [usize; 2], probe: &BoxProbe, open: &mut Vec<(f64, usize)>) {
+    fn opened(&self, place: usize, probe: &BoxProbe) -> Option<(f64, usize)> {
+        let enter = self.nodes.get(place)?.bounds.entry(probe)?;
+        Some((enter, place))
+    }
+
+    /// Open the two children of `parent`. The last entry is visited first, thus the nearer child
+    /// goes to the end.
+    fn open_both(
+        &self,
+        parent: usize,
+        second: usize,
+        probe: &BoxProbe,
+        open: &mut Vec<(f64, usize)>,
+    ) {
         let start = open.len();
-        for child in children {
-            self.open(child, probe, open);
-        }
+        open.extend(self.opened(parent + 1, probe));
+        open.extend(self.opened(second, probe));
         open[start..].sort_by(|a, b| b.0.total_cmp(&a.0));
     }
 }
 
 /// Divide the items at the middle of the longest side. `first` is the number of items before them.
-fn add_node(nodes: &mut Vec<Node>, items: &mut [(usize, ItemBox)], first: usize) {
+fn add_node(nodes: &mut Vec<Node>, items: &mut [BoxItem], first: usize) {
     let (place, bounds) = (nodes.len(), ItemBox::around(items));
     let end = first + items.len();
     let content = Content::Items { first, end };
@@ -155,21 +174,22 @@ fn add_node(nodes: &mut Vec<Node>, items: &mut [(usize, ItemBox)], first: usize)
     if items.len() <= LEAF_BOXES {
         return;
     }
-    let size = |axis: &usize| bounds.high[*axis] - bounds.low[*axis];
-    let axis = (0..3)
-        .max_by(|a, b| size(a).total_cmp(&size(b)))
-        .unwrap_or(0);
+    let axis = bounds.longest_axis();
     let half = items.len() / 2;
-    items.select_nth_unstable_by(half, |(a, a_box), (b, b_box)| {
-        let order = a_box.middle(axis).total_cmp(&b_box.middle(axis));
-        order.then(a.cmp(b))
-    });
-    let (near, far) = items.split_at_mut(half);
+    let (near, far) = divide(items, half, axis);
     add_node(nodes, near, first);
     nodes[place].content = Content::Children {
         second: nodes.len(),
     };
     add_node(nodes, far, first + half);
+}
+
+fn divide(items: &mut [BoxItem], half: usize, axis: usize) -> (&mut [BoxItem], &mut [BoxItem]) {
+    items.select_nth_unstable_by(half, |(a, a_box), (b, b_box)| {
+        let order = a_box.middle(axis).total_cmp(&b_box.middle(axis));
+        order.then(a.cmp(b))
+    });
+    items.split_at_mut(half)
 }
 
 #[cfg(test)]

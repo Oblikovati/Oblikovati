@@ -19,15 +19,10 @@ impl EvaluatedPart {
     /// ```
     pub fn only_profile(&self, part: &PartDocument) -> Result<Option<String>, DomainError> {
         let mut found = None;
-        for sketch in part.sketches().sketches() {
-            let is_used = part
-                .features()
-                .sketch_consumers(sketch.id())
-                .next()
-                .is_some();
-            if is_used || !sketch.visible() {
-                continue;
-            }
+        let is_used = |id| part.features().sketch_consumers(id).next().is_some();
+        let shown = part.sketches().sketches().iter();
+        let shown = shown.filter(|sketch| sketch.visible() && !is_used(sketch.id()));
+        for sketch in shown {
             let count = self.profile_count(part, sketch.id())?;
             if count > 1 || (count == 1 && found.is_some()) {
                 return Ok(None);

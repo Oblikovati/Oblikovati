@@ -6,10 +6,15 @@ use oblikovati_command_core::SelectorKind;
 use oblikovati_workspace::DocumentFiles;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// A new panel starts with the selected items, and then with the only profile.
+    pub(in crate::runtime) fn fill_new_panel(&mut self) {
+        self.use_selection_in_panel();
+        self.take_only_profile();
+    }
+
     /// Give the only closed profile of the visible sketches to a field that needs one profile. An
     /// open sketch can still change, thus its panel waits for the end of the sketch.
-    pub(in crate::runtime) fn take_only_profile(&mut self) {
-        self.frame.own_profile = None;
+    fn take_only_profile(&mut self) {
         let Some(field) = self.empty_profile_field() else {
             return;
         };

@@ -2,7 +2,7 @@
 //! Black-box solid-model `sweep` (sweep_steps_a) Cucumber steps (#4305, #4432).
 
 use super::sweep_core::{
-    COMMAND, ORIENTATION, SOLID, TAPER, TITLE, TWIST, create_tapered_sweep, keep_preview,
+    COMMAND, ORIENTATION, SOLID, TAPER, TWIST, create_tapered_sweep, keep_preview,
     open_with_sketches, preview_changed, reopen_solid,
 };
 use crate::{

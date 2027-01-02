@@ -66,16 +66,18 @@ pub(crate) fn measured_edit(
         numbers,
         inputs,
     };
-    LAST_EDIT.get_or_make(key, || {
-        if kind != SurfacingMeshKind::MeshReduce {
-            let mesh = new_edit(kind, mesh, numbers, inputs)?;
-            let deviation = None;
-            return Ok(MeasuredMesh { mesh, deviation });
-        }
-        let welded = weld_duplicate_vertices(mesh, GEOMETRIC_COINCIDENCE_TOL).map_err(refused)?;
-        let (mesh, deviation) = reduced_mesh(&welded, numbers, inputs.percent)?;
-        Ok(MeasuredMesh { mesh, deviation })
-    })
+    LAST_EDIT.get_or_make(key, || make_edit(&key))
+}
+
+fn make_edit(key: &MeshEditKey<'_>) -> Result<MeasuredMesh, PrimarySurfaceError> {
+    if key.kind != SurfacingMeshKind::MeshReduce {
+        let mesh = new_edit(key.kind, key.mesh, key.numbers, key.inputs)?;
+        let deviation = None;
+        return Ok(MeasuredMesh { mesh, deviation });
+    }
+    let welded = weld_duplicate_vertices(key.mesh, GEOMETRIC_COINCIDENCE_TOL).map_err(refused)?;
+    let (mesh, deviation) = reduced_mesh(&welded, key.numbers, key.inputs.percent)?;
+    Ok(MeasuredMesh { mesh, deviation })
 }
 
 fn new_edit(

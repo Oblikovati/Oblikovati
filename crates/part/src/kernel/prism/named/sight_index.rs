@@ -42,11 +42,7 @@ impl SightIndex {
         face_at: impl Fn(usize) -> Result<(&'a [u8], &'a Shape), String>,
     ) -> Result<(Option<NamedSurfaceHit>, usize), String> {
         let line = sight_line(point, direction)?;
-        let probe = BoxProbe {
-            line: [point, *line.direction().coordinates()],
-            span,
-            margin: PICK_TOLERANCE,
-        };
+        let probe = probe_of(point, &line, span);
         let (mut best, mut tests) = (None::<NamedSurfaceHit>, 0);
         self.tree.visit(&probe, |item| {
             let (key, face) = face_at(self.places[item])?;
@@ -71,28 +67,42 @@ impl BlendNamedTopology {
         span: [f64; 2],
     ) -> Result<(Option<NamedSurfaceHit>, usize), String> {
         let keys = self.bindings.shared_keys(history, document)?;
-        let face = |key| self.native_face(history, document, key);
+        let face = |key: &Vec<u8>| self.native_face(history, document, key);
         if self.sight_index.get().is_none() {
-            let mut faces = Vec::new();
-            for (place, key) in keys.iter().enumerate() {
-                if ReferenceEnvelope::decode(key).map_err(text)?.kind == 1 {
-                    faces.push((place, face(key)?));
-                }
-            }
-            let _ = self.sight_index.set(SightIndex::new(faces.into_iter()));
+            let _ = self.sight_index.set(indexed_faces(&keys, face)?);
         }
-        let index = self
-            .sight_index
-            .get()
-            .ok_or("view line: expected the boxes of the faces")?;
+        let index = self.sight_index.get();
+        let index = index.ok_or("view line: expected the boxes of the faces")?;
         index.nearest_hit(line, span, |place| {
             Ok((keys[place].as_slice(), face(&keys[place])?))
         })
     }
 }
 
+/// The boxes of the keys that name a face; the other keys name edges and corners.
+fn indexed_faces<'a>(
+    keys: &'a [Vec<u8>],
+    face: impl Fn(&Vec<u8>) -> Result<&'a Shape, String>,
+) -> Result<SightIndex, String> {
+    let mut faces = Vec::new();
+    for (place, key) in keys.iter().enumerate() {
+        if ReferenceEnvelope::decode(key).map_err(text)?.kind == 1 {
+            faces.push((place, face(key)?));
+        }
+    }
+    Ok(SightIndex::new(faces.into_iter()))
+}
+
 fn text(cause: impl std::fmt::Display) -> String {
     cause.to_string()
+}
+
+fn probe_of(point: [f64; 3], line: &martensite_tkmath::gp::Line3, span: [f64; 2]) -> BoxProbe {
+    BoxProbe {
+        line: [point, *line.direction().coordinates()],
+        span,
+        margin: PICK_TOLERANCE,
+    }
 }
 
 /// A face without a known box gets an exact intersection each time, and it is never lost.

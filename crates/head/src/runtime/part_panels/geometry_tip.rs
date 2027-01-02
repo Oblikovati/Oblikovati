@@ -5,6 +5,7 @@
 //! their panel has nothing to select in an empty part.
 
 use super::DesktopRuntime;
+use oblikovati_command_core::ToolLaunchMode;
 use oblikovati_gui::{GuiSheetNotice, LOFT_TIP_TITLE, PartPanelKind, SWEEP_TIP_TITLE};
 use oblikovati_workspace::DocumentFiles;
 
@@ -14,8 +15,15 @@ const SWEEP_TIP: &str = "Sweep requires a profile and a path:\n\
 const LOFT_TIP: &str = "Loft requires a body or at least two visible sketches.";
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
+    /// Open the panel of a new feature, or show what geometry the tool needs first.
+    pub(in crate::runtime) fn start_part_tool(&mut self, kind: PartPanelKind) {
+        if !self.tells_missing_geometry(kind) {
+            self.open_part_panel(kind, ToolLaunchMode::Create);
+        }
+    }
+
     /// Show the tip of the tool when the part is empty. False when the panel can open.
-    pub(in crate::runtime) fn tells_missing_geometry(&mut self, kind: PartPanelKind) -> bool {
+    fn tells_missing_geometry(&mut self, kind: PartPanelKind) -> bool {
         let Some((title, text)) = tip_of(kind) else {
             return false;
         };

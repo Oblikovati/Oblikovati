@@ -34,6 +34,16 @@ struct Kept {
 }
 
 impl Kept {
+    fn new(key: &MeshEditKey<'_>, result: Arc<MeasuredMesh>) -> Self {
+        Self {
+            kind: key.kind,
+            mesh: key.mesh.clone(),
+            numbers: key.numbers,
+            inputs: key.inputs.clone(),
+            result,
+        }
+    }
+
     fn is_of(&self, key: &MeshEditKey<'_>) -> bool {
         self.kind == key.kind
             && self.numbers == key.numbers
@@ -67,13 +77,7 @@ impl LastMeshEdit {
         // Another document does not wait for this edit.
         drop(kept);
         let result = Arc::new(make()?);
-        let kept = Kept {
-            kind: key.kind,
-            mesh: key.mesh.clone(),
-            numbers: key.numbers,
-            inputs: key.inputs.clone(),
-            result: Arc::clone(&result),
-        };
+        let kept = Kept::new(&key, Arc::clone(&result));
         *self.0.lock().unwrap_or_else(PoisonError::into_inner) = Some(kept);
         Ok(result)
     }
