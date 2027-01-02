@@ -7,30 +7,18 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::{finalize_with_eval_options, finalize_with_refs},
     },
     surfacing::primary_surfaces::SquareFill,
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
-pub(crate) const RAIL_ARGS: ArgTable = ArgTable {
-    text: rail_options::TEXT_ARGS,
-    number: rail_options::NUMBER_ARGS,
-    boolean: rail_options::SWITCH_ARGS,
-    list: &["moreProfiles"],
-    object: &["profile", "rail1", "rail2"],
-    ..NO_ARGS
-};
+pub(crate) const RAIL_ARGS: ArgTable = ArgTable::of(fields_of::<featureargs::Rail>);
 
-pub(crate) const SQUARE_ARGS: ArgTable = ArgTable {
-    text: square_options::TEXT_ARGS,
-    number: square_options::NUMBER_ARGS,
-    boolean: square_options::SWITCH_ARGS,
-    object: &["c0", "c1", "d0", "d1"],
-    ..NO_ARGS
-};
+pub(crate) const SQUARE_ARGS: ArgTable = ArgTable::of(fields_of::<featureargs::Square>);
 
 /// Validate the surface now: the feature holds only operations that make a surface.
 pub(super) fn finish(mut curves: CurveInputs<'_>, operation: SurfacingOperation) -> AddedFeature {

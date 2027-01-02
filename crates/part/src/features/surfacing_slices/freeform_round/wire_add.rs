@@ -11,30 +11,18 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         datum_refs::plane_link,
         feature_args::{flag_arg, optional_index_arg, positive_length},
         spec::prelude::*,
     },
 };
 
-pub(crate) const SPHERE_ARGS: ArgTable = ArgTable {
-    integer: &["facesAround", "facesAlong"],
-    text: &["plane", "radius"],
-    boolean: &["symX", "symY", "symZ"],
-    ..NO_ARGS
-};
+pub(crate) const SPHERE_ARGS: ArgTable = ArgTable::of(fields_of::<featureargs::FreeformSphere>);
 
-pub(crate) const TORUS_ARGS: ArgTable = ArgTable {
-    text: &["plane", "radius", "ring"],
-    ..SPHERE_ARGS
-};
+pub(crate) const TORUS_ARGS: ArgTable = ArgTable::of(fields_of::<featureargs::FreeformTorus>);
 
-pub(crate) const CYLINDER_ARGS: ArgTable = ArgTable {
-    text: &["plane", "radius", "height"],
-    boolean: &["capped", "symmetric", "symX", "symY", "symZ"],
-    ..SPHERE_ARGS
-};
+pub(crate) const CYLINDER_ARGS: ArgTable = ArgTable::of(fields_of::<featureargs::FreeformCylinder>);
 
 /// The arguments of one cage, and the name of its kind for an error.
 struct Cage<'a> {

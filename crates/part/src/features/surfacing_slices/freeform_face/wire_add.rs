@@ -10,25 +10,31 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::{ResolvedSurfaceInput, resolve_canonical_surface, single_body_refs},
     },
     surfacing::subd::spaced_cage,
     vec3,
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 pub(crate) const FACE_ARGS: ArgTable = ArgTable {
-    list: &["corners"],
-    ..NO_ARGS
+    limited: &[
+        ("target", &[]),
+        ("snapDistance", &[]),
+        ("support", &[]),
+        ("align", &["limitSurface"]),
+        ("persistentProjection", &["false"]),
+        ("regionLoop", &[]),
+        ("divisions", &["0"]),
+        ("blendFactor", &["0"]),
+    ],
+    ..ArgTable::of(fields_of::<featureargs::FreeformFace>)
 };
 
-pub(crate) const CONVERT_ARGS: ArgTable = ArgTable {
-    integer: &["facesLength", "facesWidth"],
-    text: &["surface", "deviationLength", "deviationWidth"],
-    ..NO_ARGS
-};
+pub(crate) const CONVERT_ARGS: ArgTable = ArgTable::of(fields_of::<featureargs::FreeformConvert>);
 
 /// Faces in each direction when the caller gives no number.
 const GRID_FACES: usize = 4;

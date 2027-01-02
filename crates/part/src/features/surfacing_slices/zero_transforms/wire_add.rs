@@ -7,23 +7,23 @@ use crate::{
     feature::zero_transforms::ZeroTransformsDefinition,
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         selection::find_body_by_key,
         spec::prelude::*,
         wire_ext::body_key_and_topo,
     },
     kernel::NamedSolid,
 };
-use oblikovati_api::wire::featureargs::{KIND_ZERO_TRANSFORMS, SurfacingEntityRef, ZeroTransforms};
+use oblikovati_api::wire::featureargs::{
+    self, KIND_ZERO_TRANSFORMS, SurfacingEntityRef, ZeroTransforms,
+};
 use serde_json::Value;
 
 /// The start of the name of a new feature.
 const NAME: &str = "ZeroTransforms";
 
-pub(crate) const ZERO_TRANSFORMS_ARGS: ArgTable = ArgTable {
-    list: &[TARGETS],
-    ..NO_ARGS
-};
+pub(crate) const ZERO_TRANSFORMS_ARGS: ArgTable =
+    ArgTable::of(fields_of::<featureargs::ZeroTransforms>);
 
 /// Forget the motions of bodies of the part. Their pivots are then at the origin.
 pub(crate) fn add_zero_transforms(

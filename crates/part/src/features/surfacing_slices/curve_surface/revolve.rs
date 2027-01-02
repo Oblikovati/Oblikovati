@@ -14,7 +14,7 @@ use crate::{
     feature::surfacing_feature::SurfacingOperation,
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         field::one_pick,
         panel_input::{PanelInput, PanelRequest},
         panel_values::axis_values,
@@ -24,6 +24,7 @@ use crate::{
     surfacing::primary_surfaces::RevolveTurn,
     tolerances::DIRECTION_TOL,
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::{Value, json};
 use std::f64::consts::{FRAC_PI_2, TAU};
 
@@ -61,12 +62,9 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
 )];
 
 pub(crate) const REVOLVE_ARGS: ArgTable = ArgTable {
-    integer: &["segments", "degree"],
-    text: &["angle", "startAngle", "pitch"],
     choice: &[("surfaceType", &["freeform", "barrel"])],
-    list: &["axisOrigin", "axisDirection"],
-    object: &["profile"],
-    ..NO_ARGS
+    limited: &[("axisRef", &[]), ("periodic", &["false"])],
+    ..ArgTable::of(fields_of::<featureargs::SurfaceRevolve>)
 };
 
 /// The arguments that only a freeform turn has.
