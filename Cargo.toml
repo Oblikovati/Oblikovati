@@ -19,7 +19,7 @@ oblikovati-bdd-part = { path = "crates/bdd-part" }
 oblikovati-bdd-application = { path = "crates/bdd-application" }
 oblikovati-bdd-sketch = { path = "crates/bdd-sketch" }
 oblikovati-bdd-sketch3d = { path = "crates/bdd-sketch3d" }
-oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "c012899391444fcf302e038a3919edc5f86c035c", version = "=0.173.0" }
+oblikovati-api = { git = "https://github.com/Oblikovati/Oblikovati.API.git", rev = "bbabb31d9ba524f58311ddd81a5829a9ac7d74ad", version = "=0.174.0" }
 martensite-render-core = { git = "https://github.com/Oblikovati/Martensite", rev = "d2298fa61b136870286abbe8c209256e8612ea7f", version = "=0.2.0" }
 martensite-tkbo = { git = "https://github.com/Oblikovati/Martensite", rev = "d2298fa61b136870286abbe8c209256e8612ea7f", version = "=0.10.2" }
 martensite-tkbrep = { git = "https://github.com/Oblikovati/Martensite", rev = "d2298fa61b136870286abbe8c209256e8612ea7f", version = "=0.5.1" }

@@ -68,6 +68,7 @@ fn surfacing_f10_freeform_primitives_and_convert_to_base_feature_roundtrip() {
             size_y: "4 cm".into(),
             size_z: "3 cm".into(),
             level: 2,
+            ..Default::default()
         },
     );
     assert!(ff_box["health"].as_str().unwrap_or_default().is_empty());
@@ -78,6 +79,7 @@ fn surfacing_f10_freeform_primitives_and_convert_to_base_feature_roundtrip() {
             size_x: "6 cm".into(),
             size_y: "5 cm".into(),
             level: 2,
+            ..Default::default()
         },
     );
     assert!(ff_plane["health"].as_str().unwrap_or_default().is_empty());
@@ -87,6 +89,7 @@ fn surfacing_f10_freeform_primitives_and_convert_to_base_feature_roundtrip() {
         &FreeformQuadBall {
             radius: "3 cm".into(),
             level: 2,
+            ..Default::default()
         },
     );
     assert!(ff_ball["health"].as_str().unwrap_or_default().is_empty());
@@ -176,8 +179,7 @@ fn surfacing_f10_declines_excessive_freeform_level_and_missing_body_key() {
                 size_x: "4 cm".into(),
                 size_y: "4 cm".into(),
                 size_z: "4 cm".into(),
-                level: 9,
-            }
+                level: 9, ..Default::default() }
         }),
     );
     assert!(bad_level.contains("0..=4"), "{bad_level}");
@@ -203,6 +205,7 @@ fn surfacing_f10_declines_excessive_freeform_level_and_missing_body_key() {
             size_y: "4 cm".into(),
             size_z: "3 cm".into(),
             level: 2,
+            ..Default::default()
         },
     );
     assert!(ff["health"].as_str().unwrap_or_default().is_empty());

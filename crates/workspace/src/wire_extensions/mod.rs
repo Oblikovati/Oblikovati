@@ -7,6 +7,7 @@
 mod scene_gizmos;
 mod shell_ui;
 mod unsupported;
+mod unsupported_surfacing;
 mod views_styles;
 mod w3a;
 

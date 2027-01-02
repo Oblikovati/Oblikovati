@@ -11,8 +11,8 @@ c-abi = "obk-cabi-v0.170"
 
 [api]
 repository = "Oblikovati/Oblikovati.API"
-version = "0.173.0"
-revision = "c012899391444fcf302e038a3919edc5f86c035c"
+version = "0.174.0"
+revision = "bbabb31d9ba524f58311ddd81a5829a9ac7d74ad"
 
 [kernel]
 repository = "Oblikovati/Martensite"

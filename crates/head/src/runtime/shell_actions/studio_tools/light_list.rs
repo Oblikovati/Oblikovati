@@ -103,11 +103,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// A new light is at the eye and shines in the direction of the view.
     fn add_light_at_eye(&mut self, definition_type: LightDefinitionTypeEnum) -> Result<(), String> {
-        let args = AddLightArgs { definition_type };
-        let request = WireRequest::new(METHOD_LIGHTING_ADD_LIGHT, &args)?;
-        let reply = self.request_reply(&request)?;
-        let mut light: LightInfo = serde_json::from_slice(&reply)
-            .map_err(|cause| format!("{METHOD_LIGHTING_ADD_LIGHT} reply: {cause}"))?;
+        let mut light = self.new_light(definition_type)?;
         let camera = self.workspace.camera();
         let ([x, y, z], target) = (camera.eye, camera.target);
         light.position = Point { x, y, z };
@@ -123,9 +119,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok(())
     }
 
+    fn new_light(&mut self, definition_type: LightDefinitionTypeEnum) -> Result<LightInfo, String> {
+        let args = AddLightArgs {
+            definition_type,
+            ..Default::default()
+        };
+        let request = WireRequest::new(METHOD_LIGHTING_ADD_LIGHT, &args)?;
+        let reply = self.request_reply(&request)?;
+        serde_json::from_slice(&reply)
+            .map_err(|cause| format!("{METHOD_LIGHTING_ADD_LIGHT} reply: {cause}"))
+    }
+
     pub(super) fn change_light(&mut self, light: LightInfo) -> Result<(), String> {
         let index = light.index;
-        let args = SetLightArgs { index, light };
+        let args = SetLightArgs {
+            index,
+            light,
+            ..Default::default()
+        };
         self.run_request(&WireRequest::new(METHOD_LIGHTING_SET_LIGHT, &args)?)
     }
 

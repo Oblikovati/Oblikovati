@@ -57,6 +57,7 @@ fn add_planar_panel(host: &dyn Caller) -> String {
         &NetworkSurface {
             u_curves: Some(vec![row(0.0), row(6.0)]),
             v_curves: None,
+            ..Default::default()
         },
     );
     call(host, METHOD_BODY_LIST, json!({}))["bodies"]

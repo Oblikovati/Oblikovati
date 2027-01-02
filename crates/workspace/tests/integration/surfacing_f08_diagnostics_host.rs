@@ -66,6 +66,7 @@ fn surfacing_f08_diagnostic_shading_modes_and_curvature_eval() {
         &FreeformQuadBall {
             radius: "4 cm".into(),
             level: 2,
+            ..Default::default()
         },
     );
     assert!(ball["health"].as_str().unwrap_or_default().is_empty());

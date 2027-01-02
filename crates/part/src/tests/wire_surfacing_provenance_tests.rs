@@ -75,6 +75,7 @@ fn add_network_plane(
         &NetworkSurface {
             u_curves: Some(vec![row(0.0), row(1.5), row(3.0), row(4.0)]),
             v_curves: None,
+            ..Default::default()
         },
     );
     let key = body_key_for_last(doc, eval);
@@ -106,6 +107,7 @@ fn surfacing_offset_records_reads_against_latest_surface() {
         &mut eval,
         &SurfaceOffset {
             distance: "1.25 cm".into(),
+            ..Default::default()
         },
     );
     let off_feat = doc.features().get(FeatureId(offset.id)).expect("offset");
@@ -204,6 +206,7 @@ fn surfacing_in_place_edits_record_reads_and_supersede_consumed_bodies() {
             range_min: "0.0".into(),
             range_max: "1.0".into(),
             lattice_counts: [0, 0, 0],
+            ..Default::default()
         },
     );
     assert_eq!(live_body_count(&mut doc, &mut eval), 1);

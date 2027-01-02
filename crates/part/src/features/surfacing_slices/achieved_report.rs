@@ -170,6 +170,7 @@ fn side_report(side: i64, found: &FilletSide) -> FilletSideReport {
         achieved: contract_continuity(found.achieved).into(),
         max_g1_angle_deg: found.max_angle_deg,
         max_g2_curv_diff: found.max_curvature_diff,
+        ..Default::default()
     }
 }
 
