@@ -7,29 +7,26 @@ use super::{
     fillet_checks::{MADE_SETS, assert_circular_sections, assert_curvature_of_sides},
 };
 use crate::{
-    a11y::A11yNode,
-    input_actions::KEYSYM_CONTROL_L,
     steps::{
         advanced_surfacing::{
             assertions::assert_feature_healthy,
             edit_panel,
             geometry_probe::feature_id,
             shared::click_ui_widget,
+            table_cells::{add_row, row_cell},
             tool_picks::{accept, made},
             tool_windows::fill_field,
         },
         expect,
-        part::panel_scroll::reveal,
     },
-    wait::wait_for,
     world::BddWorld,
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{FeatureRefArgs, RadiusStationReport};
-use std::time::Duration;
 
 const FILLET: &str = "SurfaceFillet1";
-const CELL_TIME: Duration = Duration::from_secs(10);
+/// The titles of the table of stations.
+const STATION: [&str; 2] = ["Position", "Radius"];
 
 #[when("I set Construction Type to Existing Theoretical and enter a contact width")]
 fn when_enter_contact_width(world: &mut BddWorld) {
@@ -116,43 +113,9 @@ fn given_variable_preview(world: &mut BddWorld) {
     expect::widget_checked(world, &["Variable Fillets"], true);
 }
 
-/// The cells of a table column, from the top to the bottom.
-fn cells(world: &BddWorld, title: &str) -> Vec<A11yNode> {
-    let nodes = world.query_widgets().expect("query AccessKit widgets");
-    let is_cell = |node: &A11yNode| node.role == "text" && node.name == title;
-    let mut cells: Vec<_> = nodes.into_iter().filter(is_cell).collect();
-    cells.sort_by_key(|node| node.bounds.map(|[_, top, ..]| top));
-    cells
-}
-
-/// Wait until the cell in the row with this position fulfils `wanted`.
-fn radius_cell(world: &BddWorld, position: &str, wanted: impl Fn(&str) -> bool) -> A11yNode {
-    let found = wait_for(CELL_TIME, || {
-        let row = cells(world, "Position")
-            .iter()
-            .position(|cell| cell.value == position)?;
-        let cell = cells(world, "Radius").get(row)?.clone();
-        wanted(&cell.value).then_some(cell)
-    });
-    found.unwrap_or_else(|| {
-        let shown = ["Position", "Radius"].map(|title| cells(world, title));
-        panic!("expected a station at {position}, got {shown:?}")
-    })
-}
-
 #[when("I add a station at the middle of the fillet with radius 3 mm and accept")]
 fn when_add_middle_station(world: &mut BddWorld) {
-    reveal(world, "Add Position");
-    click_ui_widget(world, "Add Position");
-    let cell = radius_cell(world, "0.5", |_| true);
-    world
-        .click_at(cell.center().expect("a cell on the screen"))
-        .expect("click the cell");
-    world
-        .key_combo(&[KEYSYM_CONTROL_L], u32::from(b'a'))
-        .expect("select the text");
-    world.type_text("3 mm").expect("type the radius");
-    radius_cell(world, "0.5", |radius| radius == "3 mm");
+    add_row(world, "Add Position", STATION, ["0.5", "3 mm"]);
     accept(world);
 }
 
@@ -172,7 +135,7 @@ fn then_stations_are_listed(world: &mut BddWorld) {
     );
     edit_panel::open(world, &fillet);
     for (position, radius) in [("0", "2 mm"), ("0.5", "3 mm"), ("1", "2 mm")] {
-        radius_cell(world, position, |shown| shown == radius);
+        row_cell(world, STATION, position, |shown| shown == radius);
     }
     edit_panel::close_with(world, "Cancel");
 }

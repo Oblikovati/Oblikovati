@@ -2,8 +2,8 @@
 //! A free curve as the target of Symmetry Plane Align (#4405).
 use super::{
     super::{
+        curve_line::bounds_a_face,
         source_args::{SourceArgs, finalize_from_sources},
-        symmetric_fillet::bounds_a_face,
     },
     CURVE_END, EDGE, ENDS, TARGET,
 };

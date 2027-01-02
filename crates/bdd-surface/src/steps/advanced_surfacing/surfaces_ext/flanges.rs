@@ -1,20 +1,27 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Fillet flange, and the projected length of a draft flange. The application has no fillet flange.
-//! It has the draft flange with the name Ruled Surface (#4304, review of #4453).
+//! Fillet flange, and the projected length of a draft flange. The application has the draft flange
+//! with the name Ruled Surface (#4304, review of #4453).
 
 use crate::{
-    steps::{
-        advanced_surfacing::{
-            audit::collections::{add_flat_patch, body_box},
-            edit_panel::set_open_choice,
-            geometry_probe::Point3,
-            joints::{assert_smooth_seams, assert_tangent_to_others},
-            shared::click_ui_widget,
-            surfaces_ext::faces::{assert_extent, face_count},
-            tool_picks::{accept, assert_value_refused, begin, made, pick_edge_near},
-            tool_windows::fill_field,
+    steps::advanced_surfacing::{
+        audit::{
+            collections::{add_flat_patch, body_box, box_of},
+            drawn_panels::look_down_at,
         },
-        expect,
+        edit_panel::set_open_choice,
+        geometry_probe::Point3,
+        joints::assert_body_tangent,
+        shared::click_ui_widget,
+        surfaces_ext::{
+            faces::assert_extent,
+            panel_settings::{
+                Setting::{On, Size},
+                assert_settings, enter_settings,
+            },
+            rolled_bodies::{common_edge, new_surfaces},
+        },
+        tool_picks::{accept, assert_value_refused, begin, made, pick_edge_near},
+        tool_windows::fill_field,
     },
     world::BddWorld,
 };
@@ -25,9 +32,13 @@ const DRAFT_FLANGE: &str = "Surface.RuledSurface";
 const PANEL: &str = "FlangePanel";
 /// The side of the panel at x = 10 cm, in the fixture and in the panel below.
 const SIDE: Point3 = [10.0, 5.0, 0.0];
+/// Largest distance in cm between a measured place and its place in a step (0.01 mm).
+const PLACE_CM: f64 = 1e-3;
 
+/// The view looks down at the panel, thus the draft vector is the Z axis.
 #[given("Fillet Flange is active with Wall Type Draft along the view direction")]
 fn given_fillet_flange_active(world: &mut BddWorld) {
+    look_down_at(world, SIDE);
     begin(world, FILLET_FLANGE);
     set_open_choice(world, "Wall Type", "Draft");
     set_open_choice(world, "Draft Vector", "View");
@@ -36,39 +47,40 @@ fn given_fillet_flange_active(world: &mut BddWorld) {
 #[when("I select the panel boundary edge and set fillet radius 3 mm")]
 fn when_select_panel_boundary_r3(world: &mut BddWorld) {
     pick_edge_near(world, "Edges", SIDE);
-    fill_field(world, "Radius", "3 mm");
+    enter_settings(world, &[Size("Radius", "3 mm")]);
     accept(world);
 }
 
-/// The fillet is tangent to the panel, on the inner side of its edge.
+/// The fillet is tangent to the panel, on the inner side of its edge, and to the flange. The turn
+/// between the curved panel and the wall is not 90 degrees, thus the contact is not at 3 mm.
 #[then("a rolled fillet is built inside the boundary")]
 fn then_rolled_fillet_built(world: &mut BddWorld) {
-    let fillet = made(world);
-    assert_tangent_to_others(world, &fillet, 1);
-    let [low, high] = body_box(world, &fillet);
+    let [fillet, _flange] = new_surfaces(world);
+    assert_body_tangent(world, &fillet, 2);
+    let [low, high] = box_of(world, fillet.key);
     assert!(
-        low[0] >= SIDE[0] - 0.3 - 1e-3 && high[0] <= SIDE[0] + 1e-3,
-        "expected the fillet in the last 3 mm of the panel, got {low:?} to {high:?}"
+        low[0] >= SIDE[0] - 0.4 && high[0] <= SIDE[0] + PLACE_CM,
+        "expected the fillet in the last 4 mm of the panel, got {low:?} to {high:?}"
     );
 }
 
 #[then("the outline seen along the draft vector is unchanged")]
 fn then_outline_unchanged(world: &mut BddWorld) {
-    let fillet = made(world);
-    let reach = body_box(world, &fillet)[1][0];
+    let [fillet, _flange] = new_surfaces(world);
+    let reach = box_of(world, fillet.key)[1][0];
     assert!(
-        (reach - SIDE[0]).abs() < 1e-3,
+        (reach - SIDE[0]).abs() < PLACE_CM,
         "expected the outline at x = 10 cm, got {reach}"
     );
 }
 
 /// A flat panel, with the fillet flange panel open and one side of the flat panel picked.
-#[given("a fillet flange preview")]
+#[given(regex = "^a fillet flange preview(?: with Create Flange on)?$")]
 fn given_fillet_flange_preview(world: &mut BddWorld) {
     add_flat_patch(world, PANEL, [0.0, 10.0], [0.0, 10.0]);
     begin(world, FILLET_FLANGE);
     pick_edge_near(world, "Edges", SIDE);
-    fill_field(world, "Radius", "3 mm");
+    enter_settings(world, &[Size("Radius", "3 mm")]);
 }
 
 #[given("the fillet flange panel")]
@@ -78,17 +90,27 @@ fn given_fillet_flange_panel(world: &mut BddWorld) {
 
 #[when("I enable the flange with length 10 mm")]
 fn when_enable_flange_10mm(world: &mut BddWorld) {
-    click_ui_widget(world, "Create Flange");
-    expect::widget_checked(world, &["Create Flange"], true);
-    fill_field(world, "Length", "10 mm");
+    enter_settings(world, &[On("Create Flange"), Size("Length", "10 mm")]);
+    accept(world);
+}
+
+#[when("I accept the fillet flange")]
+fn when_accept_fillet_flange(world: &mut BddWorld) {
+    assert_settings(world, &[On("Create Flange")]);
     accept(world);
 }
 
 #[then("a flange surface continues from the fillet's free edge")]
 fn then_flange_continues(world: &mut BddWorld) {
-    let flange = made(world);
-    assert_eq!(face_count(world, &flange), 2, "one fillet and one flange");
-    assert_smooth_seams(world, &flange, false);
+    let [fillet, flange] = new_surfaces(world);
+    common_edge(world, &fillet, &flange);
+    assert_body_tangent(world, &flange, 1);
+    let [low, high] = box_of(world, flange.key);
+    let depth = high[2] - low[2];
+    assert!(
+        (depth - 1.0).abs() < PLACE_CM,
+        "expected a flange of 1 cm below the edge, got {depth}"
+    );
 }
 
 #[when(regex = r"^I enter a Wall Angle of (-?\d+) degrees$")]

@@ -64,6 +64,7 @@ mod resolve_mesh_subd;
 mod resolve_offset;
 mod resolve_params;
 mod resolve_pieces;
+pub(crate) mod rolled_edge;
 mod side_outputs;
 mod sketch_curves;
 mod stored_plane;
@@ -136,25 +137,22 @@ pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
 pub use trim_tool::SurfaceTrimTool;
 
 use crate::feature::{FeatureId, non_parametric_base::BrepBodyModel};
-use crate::surfacing::advanced_ops::OffsetRecipe;
-use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
-use crate::surfacing::primary_surfaces::{
-    NurbsSurfacePatch, RevolveTurn, SkinOptions, SquareFill, rail::RailShape,
-};
 use crate::surfacing::{
     ContinuityOrder, NurbsCurve3D,
+    advanced_ops::OffsetRecipe,
     align_rebuild::AlignSurfaceOptions,
+    fillets_blends::{FlangeSpec, FreeformBlendSpec, RolledEdgeSpec, SurfaceFilletSpec},
     mesh::TriangleMesh,
+    primary_surfaces::{NurbsSurfacePatch, RevolveTurn, SkinOptions, SquareFill, rail::RailShape},
     symmetry::SurfaceBoundaryEdge,
     trim_extend::{ExtendMode, TrimKeepRegion},
 };
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
-
 use kinds::{
     default_edge_influence, default_fair_iterations, default_lock_boundary, default_planarity_tol,
     default_subd_levels, default_true, is_default_edge_influence, is_true, is_zero_f64, is_zero_u8,
 };
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// First-class Class-A surfacing operation stored in a `SurfacingFeatureDefinition`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -331,6 +329,9 @@ pub enum SurfacingOperation {
     },
     SurfaceFillet {
         spec: Box<SurfaceFilletSpec>,
+    },
+    RolledEdge {
+        spec: Box<RolledEdgeSpec>,
     },
     TrimSurface {
         base_surface: NurbsSurfacePatch,

@@ -152,7 +152,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         role: OutputRole,
     ) -> Result<Option<ReplacedPart>, SurfacingFailure> {
         let source = edit.2.replaced_by(role);
-        if source.is_none() && edit.2.detach().is_some() {
+        if source.is_none() && (role.is_new_body() || edit.2.detach().is_some()) {
             return Ok(None);
         }
         let part = source.map(|source| self.replaced_part(backend, edit, source));
