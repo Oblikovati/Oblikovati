@@ -468,6 +468,7 @@ pub(super) const fn kind_name(kind: SelectorKind) -> &'static str {
     match kind {
         SelectorKind::Face => "face",
         SelectorKind::Edge => "edge",
+        SelectorKind::Curve => "edge or sketch curve",
         SelectorKind::Vertex => "point",
         SelectorKind::Body => "body",
         SelectorKind::Profile => "closed profile",

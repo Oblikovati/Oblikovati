@@ -146,6 +146,7 @@ impl EvaluatedPart {
             SelectorKind::AnyEntity => self.any_item(sight),
             SelectorKind::Boundary => self.boundary_item(sight),
             SelectorKind::Edge => Ok(self.edge_hit(sight)?.map(|(edge, _)| edge)),
+            SelectorKind::Curve => self.edge_or_curve_item(sight),
             _ => self.pick_secondary_item(sight, kind),
         }
     }
@@ -190,25 +191,6 @@ impl EvaluatedPart {
         Ok(pick.map(|pick| format!("face:{}", hex_key(&pick.hit.face_key))))
     }
 
-    /// The smallest item under the cursor: a sketch curve, then an edge, then a face.
-    fn any_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
-        if let Some(curve) = self.curve_item(sight, false) {
-            return Ok(Some(curve));
-        }
-        match self.edge_hit(sight)? {
-            Some((edge, _)) => Ok(Some(edge)),
-            None => self.surface_item(sight),
-        }
-    }
-
-    /// The smallest boundary under the cursor: a point, then a work plane or a face.
-    fn boundary_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
-        if let Some(point) = self.point_item(sight)? {
-            return Ok(Some(point));
-        }
-        self.surface_item(sight)
-    }
-
     /// The visible edge under a view line as `edge:<key>`, and the exact position on it that is
     /// nearest to the line. The arguments are as in [`Self::pick_item`].
     ///
@@ -232,7 +214,7 @@ impl EvaluatedPart {
         self.edge_hit(&Sight::new(part, line, spans, aperture))
     }
 
-    fn edge_hit(&self, sight: &Sight<'_>) -> Result<Option<EdgeHit>, DomainError> {
+    pub(super) fn edge_hit(&self, sight: &Sight<'_>) -> Result<Option<EdgeHit>, DomainError> {
         let widest = self.widest_pick_radius(sight)?;
         let mut nearest: Option<(f64, EdgeHit)> = None;
         let bodies = self.evaluation().ordered_bodies();
@@ -285,7 +267,7 @@ impl EvaluatedPart {
     }
 
     /// A work point, or the coordinates of a vertex of a body or of a point of a visible sketch.
-    fn point_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+    pub(super) fn point_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
         self.point_item_or(sight, Vec::new())
     }
 
@@ -404,7 +386,7 @@ impl EvaluatedPart {
         Ok(None)
     }
 
-    fn curve_item(&self, sight: &Sight<'_>, lines_only: bool) -> Option<String> {
+    pub(super) fn curve_item(&self, sight: &Sight<'_>, lines_only: bool) -> Option<String> {
         self.seen_sketches(sight).into_iter().find_map(|sketch| {
             let radius = sight.radius(sketch.reach);
             let (geometry, at) = (sketch.geometry, sketch.at);

@@ -30,7 +30,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     "planarize",
     "Curve Planarize Options",
     &[
-        one_pick("curve", "Curve", SelectorKind::Edge),
+        one_pick("curve", "Curve", SelectorKind::Curve),
         choice(
             PROJECTION,
             "Default Projection Plane",

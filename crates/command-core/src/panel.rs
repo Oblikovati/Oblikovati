@@ -15,6 +15,8 @@ pub enum SelectorKind {
     Axis,
     Face,
     Edge,
+    /// An edge of a body or a curve of a sketch.
+    Curve,
     Vertex,
     Body,
     SketchEntity,
