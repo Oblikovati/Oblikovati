@@ -126,7 +126,7 @@ fn surface_piece(
 ) -> Result<FirstPiece, DomainError> {
     let label = source.label("surface");
     let surface = selected_surface(doc, eval, source, "surface")?;
-    let sources = live_sources(doc, eval)?;
+    let sources = live_sources(doc, eval, [&surface])?;
     let found = surface_and_trim(&sources, &surface, doc.first_rolled_back());
     let (patch, trimmed) = found.map_err(|cause| wire_err(label, cause))?;
     let pieces = detach.patches((&patch, trimmed.as_deref()));

@@ -63,3 +63,44 @@ fn the_earlier_boundaries_of_a_trimmed_face_get_the_unit_domain() {
     let pole = &face.loops[0].uses[0].pcurve.as_ref().unwrap().poles[0];
     assert_eq!([pole.x, pole.y], [0.5, 0.25]);
 }
+
+fn face_reference(kind: u32) -> SurfacingGeometryRef {
+    let document = "33330000-0000-4000-8000-000000000001".parse().unwrap();
+    let name =
+        crate::identity::SemanticReferenceName::new(document, 2, kind, "sweep", "side", &[1]);
+    SurfacingGeometryRef::SurfaceBody {
+        feature: "Sweep1".into(),
+        feature_id: Some(FeatureId(2)),
+        face_index: 0,
+        reference_key: Some(crate::kernel::body_queries::hex_key(
+            &name.unwrap().encode().unwrap(),
+        )),
+    }
+}
+
+#[test]
+fn only_the_key_of_a_face_selects_a_face() {
+    assert_eq!(face_identity(&face_reference(1)).unwrap().0, FeatureId(2));
+    assert_eq!(face_identity(&face_reference(4)), None);
+    assert_eq!(
+        face_identity(&SurfacingGeometryRef::surface_body("Sweep1", 1)),
+        None
+    );
+}
+
+/// A replay that uses an earlier result again must have the faces that the feature read (#4405).
+#[test]
+fn a_feature_that_is_not_computed_again_keeps_its_inputs() {
+    let (reader, other) = (FeatureId(5), FeatureId(6));
+    let source = face_identity(&face_reference(1)).unwrap();
+    let mut earlier = LiveInputs::default();
+    earlier.set_face(Some(reader), source.clone(), BrepBodyModel::default());
+    earlier.set_face_order(reader, FaceOrder::of(vec![1, 0]));
+    earlier.set_face_order(other, FaceOrder::of(vec![2, 1, 0]));
+    let mut present = LiveInputs::default();
+    present.carry_forward(&earlier, reader);
+    assert!(present.face(Some(reader), source.0, &source.1).is_some());
+    assert!(present.face(None, source.0, &source.1).is_none());
+    assert_eq!(present.face_order(reader), Some(&FaceOrder::of(vec![1, 0])));
+    assert_eq!(present.face_order(other), None);
+}

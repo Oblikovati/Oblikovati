@@ -64,8 +64,8 @@ fn a_straight_spline_gives_its_line_and_a_bent_spline_gives_no_axis() {
     let edge_of = |points: Vec<[f64; 3]>| -> Shape {
         let curve = crate::surfacing::NurbsCurve3D::from_cvs(3, points, None).unwrap();
         let model = curve.to_brep_body_model();
-        let (shape, _, _) =
-            crate::kernel::transient_brep::build_model_definition_shape(&model).unwrap();
+        let built = crate::kernel::transient_brep::build_model_definition_shape(&model);
+        let shape = built.unwrap().shape;
         Explorer::new(&shape, ShapeEnum::Edge, ShapeEnum::Shape)
             .unwrap()
             .current()

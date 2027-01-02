@@ -21,7 +21,7 @@ use crate::surfacing::{
 use crate::vec3;
 
 use super::{
-    form_names::FORM_TAG,
+    inputs_face_key::resolve_body_face_index,
     primitive_cages::{edited_cage, form_cage},
 };
 
@@ -83,23 +83,11 @@ pub(crate) fn promote_freeform_face(
     let edits = snapshot.freeform_cages.get(&owner_name.0.0);
     let (cage, level) = edited_cage(freeform_to_subd_cage(snapshot, def)?, edits);
     let conv = subd_to_nurbs_patches(&cage, level).map_err(|e| e.to_string())?;
-    let idx = resolve_freeform_face_idx(conv.patches.len(), target, owner_name)?;
-    let n = conv.patches.len();
-    let patch = conv
-        .patches
-        .get(idx)
-        .cloned()
-        .ok_or_else(|| format!("freeform face {idx} out of 0..{n}"))?;
+    let (live, body, (owner, name)) = (&snapshot.live_inputs, &conv.brep_body, owner_name);
+    let idx = resolve_body_face_index(live, body, (name, (owner, owner)), target)?;
+    let missing = || format!("freeform face {idx} out of 0..{}", conv.patches.len());
+    let patch = conv.patches.get(idx).cloned().ok_or_else(missing)?;
     Ok((patch, Some(conv.brep_body)))
-}
-
-fn resolve_freeform_face_idx(
-    len: usize,
-    (face_index, ref_key): (usize, Option<&str>),
-    (owner, name): (crate::feature::FeatureId, &str),
-) -> Result<usize, String> {
-    let tags = &[FORM_TAG];
-    super::inputs_face_key::resolve_tagged_face_index(len, tags, name, face_index, ref_key, owner)
 }
 
 pub(crate) fn promote_brep_body_face(

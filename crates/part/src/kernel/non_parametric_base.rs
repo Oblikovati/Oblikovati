@@ -9,9 +9,8 @@ use crate::feature::{
 use crate::kernel::{
     BlendNamedTopology, CertifiedNamedSolidEvaluator, EvaluationFailure, EvaluationFailureKind,
     NamedSolid, PrismResolution,
-    transient_brep::{build_model_definition_shape, certify_shape},
+    transient_brep::{DefinitionShape, build_model_definition_shape, certify_shape},
 };
-use martensite_tkbrep::topods::Shape;
 
 impl CertifiedNamedSolidEvaluator<'_> {
     /// Evaluate a `NonParametricBaseFeature` into a certified Martensite `NamedSolid`.
@@ -24,18 +23,17 @@ impl CertifiedNamedSolidEvaluator<'_> {
         if input.output_type == NonParametricBaseOutputType::Surface {
             input.definition.solid = false;
         }
-        let (shape, _, has_faces) = build_model_definition_shape(&input.definition).map_err(err)?;
-        certify_shape(&shape, "nonParametricBaseFeature").map_err(err)?;
-        let res = self.source_body_resolution(&shape).map_err(err)?;
-        self.build_base_topology(feature, input.output_type, has_faces, shape, res)
+        let built = build_model_definition_shape(&input.definition).map_err(err)?;
+        certify_shape(&built.shape, "nonParametricBaseFeature").map_err(err)?;
+        let res = self.source_body_resolution(&built.shape).map_err(err)?;
+        self.build_base_topology(feature, input.output_type, built, res)
     }
 
     fn build_base_topology(
         &mut self,
         feature: FeatureId,
         output_type: NonParametricBaseOutputType,
-        has_faces: bool,
-        shape: Shape,
+        built: DefinitionShape,
         res: Option<PrismResolution>,
     ) -> Result<NamedSolid, PartFeatureFailure<EvaluationFailure>> {
         let topo = BlendNamedTopology::from_non_parametric_base(
@@ -43,12 +41,13 @@ impl CertifiedNamedSolidEvaluator<'_> {
             self.document,
             feature,
             output_type,
-            has_faces,
-            shape,
+            built.has_faces,
+            built.shape,
             res,
         )
         .map_err(|msg| base_err(feature, msg))?;
-        Ok(NamedSolid::Derived(Box::new(topo)))
+        let named = topo.with_face_order(built.face_order);
+        Ok(NamedSolid::Derived(Box::new(named)))
     }
 }
 

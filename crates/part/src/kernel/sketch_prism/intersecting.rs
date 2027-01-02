@@ -1,18 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Decompose intersecting planar sketch profiles into individually certified atomic regions.
-use super::intersecting_arrange::{build_bounded_faces, split_edges};
-pub(super) use super::intersecting_arrange::{build_profile_edges, fuse_edges};
+use super::intersecting_arrange::build_bounded_faces;
 use super::intersecting_cells::face_to_single_profile;
+use super::profile_decline::certify_planar_regions;
 use super::regions::{SketchRegionBoundary, region_boundary};
 use super::*;
+use super::{curve_pieces::SplitCurves, distinct_curves::distinct_curves};
 use crate::feature::sketch_prism::{SketchDirectedCurve, SketchPrismSelection};
 use crate::kernel::RegionSelectionError;
 use martensite_tkbo::profile_extrusion::{
-    DeclineCause, PlanarRegion, PlanarRegionSet, PlanarRegionWorkFailure, ProfileVertexId,
-    Resolution, SketchProfile, build_planar_regions,
+    DeclineCause, PlanarRegion, PlanarRegionSet, PlanarRegionWorkFailure, Resolution, SketchProfile,
 };
 use martensite_tkbrep::topods::Face;
-use std::collections::BTreeMap;
 
 /// Either a single non-intersecting certified arrangement or per-cell certified intersecting regions.
 pub(crate) enum ResolvedRegionList {
@@ -45,17 +44,18 @@ impl ResolvedRegionList {
         resolution: Resolution,
         failure: PlanarRegionWorkFailure,
     ) -> Result<Self, EvaluationFailure> {
+        use DeclineCause as Cause;
+        let arranged = || build_intersecting_regions(profile, resolution).map(Self::Intersecting);
+        let declined = |failure| super::profile_decline::enrich_work_failure(profile, failure);
         match failure.decline().cause {
-            DeclineCause::SelfIntersecting { .. } | DeclineCause::BranchingProfile { .. } => {
-                build_intersecting_regions(profile, resolution).map(Self::Intersecting)
-            }
+            Cause::SelfIntersecting { .. } | Cause::BranchingProfile { .. } => arranged(),
             // An open chain can cross a closed profile, and then a part of it divides the profile.
-            DeclineCause::OpenProfile { .. } => build_intersecting_regions(profile, resolution)
-                .map(Self::Intersecting)
-                .map_err(|_| super::profile_decline::enrich_work_failure(profile, failure)),
-            _ => Err(super::profile_decline::enrich_work_failure(
-                profile, failure,
-            )),
+            // The certificate has no answer for curves that lie on each other, as in the section of
+            // two bodies with a common side (#4405).
+            Cause::OpenProfile { .. } | Cause::IncompleteCertification { .. } => {
+                arranged().map_err(|_| declined(failure))
+            }
+            _ => Err(declined(failure)),
         }
     }
 
@@ -179,14 +179,11 @@ fn build_intersecting_regions(
     profile: &SketchProfile,
     resolution: Resolution,
 ) -> Result<Vec<(SketchRegionBoundary, PlanarRegionSet)>, EvaluationFailure> {
-    let vertices: BTreeMap<ProfileVertexId, [f64; 2]> = profile
-        .vertices
-        .iter()
-        .map(|vertex| (vertex.id, vertex.point))
-        .collect();
-    let edges = build_profile_edges(&profile.curves, &vertices)?;
-    let faces = build_bounded_faces(&split_edges(&edges)?)?;
-    let results = certify_atomic_faces(faces, profile, &vertices, resolution)?;
+    let profile = &*distinct_curves(profile);
+    let split = SplitCurves::new(profile)?;
+    let faces = build_bounded_faces(&split.edges)?;
+    let certify = |face: &Face| certify_one_face(face, profile, &split, resolution);
+    let results: Vec<_> = faces.iter().map(certify).collect::<Result<_, _>>()?;
     if results.is_empty() {
         let msg = "intersecting sketch profile: expected at least one certified bounded region";
         return Err(Phase::Profile.refused(Kind::InvalidInput, Entity::Body, msg.into()));
@@ -194,36 +191,23 @@ fn build_intersecting_regions(
     Ok(results)
 }
 
-fn certify_atomic_faces(
-    faces: Vec<Face>,
-    profile: &SketchProfile,
-    vertices: &BTreeMap<ProfileVertexId, [f64; 2]>,
-    resolution: Resolution,
-) -> Result<Vec<(SketchRegionBoundary, PlanarRegionSet)>, EvaluationFailure> {
-    let mut results = Vec::new();
-    for atomic_face in faces {
-        if let Some(item) = certify_one_face(&atomic_face, profile, vertices, resolution)? {
-            results.push(item);
-        }
-    }
-    Ok(results)
-}
-
 fn certify_one_face(
     atomic_face: &Face,
     profile: &SketchProfile,
-    vertices: &BTreeMap<ProfileVertexId, [f64; 2]>,
+    split: &SplitCurves,
     resolution: Resolution,
-) -> Result<Option<(SketchRegionBoundary, PlanarRegionSet)>, EvaluationFailure> {
-    let Some((boundary, cell_profile)) =
-        face_to_single_profile(atomic_face, profile, vertices, resolution.weld)?
-    else {
-        return Ok(None);
-    };
-    let Ok(certified) = build_planar_regions(&cell_profile, resolution) else {
-        return Ok(None);
-    };
-    Ok((!certified.regions().is_empty()).then_some((boundary, certified)))
+) -> Result<(SketchRegionBoundary, PlanarRegionSet), EvaluationFailure> {
+    let (boundary, cell) = face_to_single_profile(atomic_face, profile, split, resolution.weld)?;
+    let certified = certify_planar_regions(&cell, resolution)
+        .map_err(|cause| Phase::Profile.operation(Entity::Body, cause.decline().clone()))?;
+    if certified.regions().is_empty() {
+        let msg = format!(
+            "the cell with the boundary {:?}: expected one region",
+            boundary.outer
+        );
+        return Err(Phase::Profile.refused(Kind::InvalidGeometry, Entity::Body, msg));
+    }
+    Ok((boundary, certified))
 }
 
 fn same_directed_boundary(actual: &SketchPrismSelection, expected: &SketchPrismSelection) -> bool {

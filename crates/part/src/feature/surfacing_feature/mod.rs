@@ -38,6 +38,7 @@ mod keypoint_form;
 mod last_mesh_edit;
 pub(crate) use eval_rail::rail_side;
 mod eval_square;
+mod face_names;
 mod followed_axis;
 mod form_names;
 mod freeform_grid;
@@ -86,8 +87,7 @@ pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
 pub(crate) use cage_targets::CageTargets;
 pub use cage_thicken::CageThicken;
-pub(crate) use cage_thicken::to_operation as cage_operation;
-pub(crate) use cage_thicken::{cage_of_feature, source_cage};
+pub(crate) use cage_thicken::{cage_of_feature, source_cage, to_operation as cage_operation};
 pub use cage_tool::{BridgeForm, BridgeProfile, CageCutPoint, CagePick, CageTool, CageToolUse};
 pub use contour_sections::{SectionCurve, SectionPlanes};
 pub(crate) use contour_sections::{section_plane, sectioned_surfaces};
@@ -107,8 +107,6 @@ pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL, edited_mesh, measured_
 pub(crate) use form_names::{FORM_TAG, is_old_form_name, old_form_cause};
 pub(crate) use freeform_grid::{GridSpacing, grid_cage};
 pub use freeform_promote::freeform_to_subd_cage;
-#[cfg(test)]
-pub use inputs::resolve_surface_body_ref;
 pub use inputs::{
     SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref, resolve_surface_ref,
     resolve_work_plane_ref,
@@ -121,7 +119,9 @@ pub use kinds::{
     SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
 };
 pub(crate) use last_mesh_edit::MeasuredMesh;
-pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
+pub(crate) use live_inputs::{
+    LiveInputs, edge_identity, edge_nurbs, face_identity, face_nurbs, nurbs_from_bspline_curve,
+};
 pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 pub(crate) use network::join_profile;
 pub(crate) use object_copy::{copy_operation, object_body};
@@ -132,7 +132,7 @@ pub(crate) use replacement_chain::current_body;
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve::orient_square_quad_curves;
 pub(crate) use resolve_mesh_subd::{CageTuple, faceted_mesh, mesh_of_body, patch_to_triangle_mesh};
-pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
+pub(crate) use resolve_offset::{offset_operation, selected_face, surface_and_trim};
 pub use side_outputs::{OutputRole, SideOutput};
 pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
 pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
