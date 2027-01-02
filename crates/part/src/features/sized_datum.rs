@@ -158,13 +158,13 @@ fn with_size(
     }
 }
 
-fn with_axis_size(
+pub(super) fn with_axis_size(
     doc: &PartDocument,
     mut axis: LocatedAxis,
     (index, size): (i64, &Value),
 ) -> Definition {
     match index {
-        3 => {
+        LocatedAxis::LENGTH => {
             let args = json!({ "length": size });
             axis.length = Some(positive_length(doc, &args, "length", "work axis")?);
         }

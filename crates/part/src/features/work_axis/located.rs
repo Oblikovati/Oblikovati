@@ -31,6 +31,9 @@ pub(crate) struct LocatedAxis {
 }
 
 impl LocatedAxis {
+    /// The index of the length in the sizes of the API.
+    pub(crate) const LENGTH: i64 = 3;
+
     /// The inputs of `def`, or nothing when the axis follows other geometry.
     pub(crate) fn of(def: &PartFeatureDefinition) -> Option<Self> {
         let (origin, direction, length) = match def {

@@ -124,6 +124,7 @@ mod wire_surfacing_subd;
 mod wire_surfacing_trim;
 mod wire_threads_model;
 mod work_axis;
+mod work_feature_edit;
 mod work_plane;
 mod work_point;
 
