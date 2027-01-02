@@ -1,10 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Resolve an exact body or face name without accepting ambiguous matches.
 use super::body_lineage::{BodyLineageIndex, BodySlot};
+use crate::feature::surfacing_feature::{is_old_form_name, old_form_cause};
 use crate::feature::{
     FeatureId, work_geometry::WorkGeometryError, work_plane::WorkPlaneFaceReference,
 };
-use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator};
+use crate::kernel::{EvaluationFailure, NamedSolid, PartKernelEvaluator, body_queries::hex_key};
 use std::collections::BTreeMap;
 
 pub(super) fn resolve_body_slot(
@@ -18,6 +19,25 @@ pub(super) fn resolve_body_slot(
         backend.verify_body_reference(body, key)
     })
     .map(|(id, ())| id)
+    .map_err(|cause| cause_of_form(bodies, backend, (source, key), cause))
+}
+
+/// A form that got a new shape has other names than before (#4405). The user reads this instead of
+/// the bytes of the name.
+fn cause_of_form(
+    bodies: &BTreeMap<BodySlot, NamedSolid>,
+    backend: &PartKernelEvaluator<'_>,
+    (source, key): (FeatureId, &[u8]),
+    cause: String,
+) -> String {
+    let body = bodies.get(&source.into());
+    let present = body.map(|body| body.body_reference_key(backend.history, backend.document));
+    match present {
+        Some(Ok(present)) if is_old_form_name(present, key) => {
+            old_form_cause(&format!("{source:?}"), &hex_key(key))
+        }
+        _ => cause,
+    }
 }
 
 pub(super) fn resolve_body_face_slot(
@@ -26,14 +46,12 @@ pub(super) fn resolve_body_face_slot(
     backend: &PartKernelEvaluator<'_>,
     reference: &WorkPlaneFaceReference,
 ) -> Result<BodySlot, String> {
-    resolve_reference(
-        bodies,
-        lineage,
-        reference.source(),
-        reference.key(),
-        |body| backend.verify_face_reference(body, reference.key()),
-    )
+    let (source, key) = (reference.source(), reference.key());
+    resolve_reference(bodies, lineage, source, key, |body| {
+        backend.verify_face_reference(body, key)
+    })
     .map(|(slot, ())| slot)
+    .map_err(|cause| cause_of_form(bodies, backend, (source, key), cause))
 }
 
 pub(super) fn resolve_body_face(
@@ -42,14 +60,12 @@ pub(super) fn resolve_body_face(
     backend: &PartKernelEvaluator<'_>,
     reference: &WorkPlaneFaceReference,
 ) -> Result<crate::sketch::SketchPlane, WorkGeometryError> {
-    resolve_reference(
-        bodies,
-        lineage,
-        reference.source(),
-        reference.key(),
-        |body| backend.resolve_planar_face(body, reference.key()),
-    )
+    let (source, key) = (reference.source(), reference.key());
+    resolve_reference(bodies, lineage, source, key, |body| {
+        backend.resolve_planar_face(body, key)
+    })
     .map(|(_, plane)| plane)
+    .map_err(|cause| cause_of_form(bodies, backend, (source, key), cause))
     .map_err(WorkGeometryError::BodyReference)
 }
 

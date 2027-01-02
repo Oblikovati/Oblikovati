@@ -71,6 +71,7 @@ impl SurfacingFeatureDefinition {
             boundary_options,
             sides: self.side_outputs(&part, self_id)?,
             role: None,
+            body_name: None,
             trims,
             checked: self.checked_body(),
         })

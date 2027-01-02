@@ -348,6 +348,7 @@ impl WorkspaceState {
         initial_camera: Option<(CameraState, ProjectionTypeEnum)>,
     ) {
         self.save_active_camera();
+        self.warn_about_opened(&session);
         let previous = self.session_scalars.active_document;
         self.documents.insert(id, session);
         self.session_scalars.note_active(id);
@@ -355,10 +356,9 @@ impl WorkspaceState {
         self.sync_catalog_state();
         self.events
             .publish(DomainEvent::DocumentOpened { id, kind });
-        self.events.publish(DomainEvent::ActiveDocumentChanged {
-            previous,
-            current: Some(id),
-        });
+        let current = Some(id);
+        self.events
+            .publish(DomainEvent::ActiveDocumentChanged { previous, current });
     }
 
     fn apply_active_camera(

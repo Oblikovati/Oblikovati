@@ -8,7 +8,7 @@ pub(super) const PART_AND_SURFACE_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Create.Extrude", "EXTRUDE", &["EXT"], CommandCategory::PartCreate, CommandContext::Part, "Extrude a profile into a solid.", "EXTRUDE (profile) 10"),
     CommandSpec::new("Create.Revolve", "REVOLVE", &["REV"], CommandCategory::PartCreate, CommandContext::Part, "Revolve a profile about an axis.", "REVOLVE (profile) (axis) 360"),
     CommandSpec::new("Create.Sweep", "SWEEP", &["SW"], CommandCategory::PartCreate, CommandContext::Part, "Sweep a profile along a path.", "SWEEP (profile) (path)"),
-    CommandSpec::new("Create.Loft", "LOFT", &[], CommandCategory::PartCreate, CommandContext::Part, "Loft between two or more profiles.", "LOFT (profile1) (profile2)"),
+    CommandSpec::new("Create.Loft", "LOFT", &["SKIN", "SURFSKIN"], CommandCategory::PartCreate, CommandContext::Part, "Loft between two or more profiles, or skin a surface across open curves.", "LOFT (section1) (section2)"),
     CommandSpec::new("Create.Coil", "HELIX", &["COIL"], CommandCategory::PartCreate, CommandContext::Part, "Create a helical coil from a profile.", "HELIX (profile) (axis)"),
     CommandSpec::new("Create.Rib", "RIB", &[], CommandCategory::PartCreate, CommandContext::Part, "Create a rib/web from an open profile.", "RIB (profile) 2"),
     CommandSpec::new("Create.Emboss", "EMBOSS", &[], CommandCategory::PartCreate, CommandContext::Part, "Emboss or engrave sketch geometry onto a face.", "EMBOSS (profile) 1"),

@@ -15,8 +15,6 @@ pub enum SelectorKind {
     Axis,
     Face,
     Edge,
-    /// An edge of a body or a curve of a sketch.
-    Curve,
     Vertex,
     Body,
     SketchEntity,
@@ -24,6 +22,12 @@ pub enum SelectorKind {
     AnyEntity,
     /// Where a feature starts or ends: a face, a work plane, or a point.
     Boundary,
+    /// What a loft goes through: a closed profile, an open curve of a sketch, or an edge.
+    Section,
+    /// A curve that a tool copies or projects: a curve of a sketch, or an edge of a body.
+    Curve,
+    /// Where an object goes: a point, or a work plane, which gives a point and two directions.
+    Place,
     /// A copy that the pattern in the panel makes.
     Occurrence,
 }
@@ -37,6 +41,20 @@ impl SelectorKind {
     /// assert_eq!(oblikovati_command_core::SelectorKind::SURFACE_POINTS, "surface_points");
     /// ```
     pub const SURFACE_POINTS: &str = "surface_points";
+
+    /// True when `item` of a [`Self::Section`] field is an open curve or an edge, and not a closed
+    /// profile. A sketch without a part stands for its only profile.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_command_core::SelectorKind;
+    /// assert!(SelectorKind::is_open_section("sketch:1/entity/4"));
+    /// assert!(!SelectorKind::is_open_section("sketch:1/profile/0"));
+    /// ```
+    #[must_use]
+    pub fn is_open_section(item: &str) -> bool {
+        !item.starts_with("sketch:") || item.contains("/entity/")
+    }
 }
 
 /// Typed value written into a property panel control by the UI, tool, or headless test.

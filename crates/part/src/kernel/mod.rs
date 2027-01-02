@@ -22,7 +22,6 @@ pub mod evaluation_failure;
 pub mod export;
 pub(crate) mod face_outline;
 pub mod fit_mesh_face;
-pub mod freeform;
 pub mod import;
 mod kernel_messages;
 pub mod loft;

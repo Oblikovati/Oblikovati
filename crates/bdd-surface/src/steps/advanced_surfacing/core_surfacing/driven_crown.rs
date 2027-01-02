@@ -53,11 +53,11 @@ fn given_two_sections(world: &mut BddWorld) {
 
 #[when(r#"I create a Skin surface and enter "0.05 * panel_width" in Crown Height"#)]
 fn when_make_crowned_skin(world: &mut BddWorld) {
-    begin(world, "Surface.Skin");
+    begin(world, "Create.Loft");
     for (y, z) in [(ROWS[0], 0.0), (ROWS[1], 40.0)] {
-        pick_at(world, "U Curves", [LENGTH / 2.0, y, z]);
+        pick_at(world, "Sections", [LENGTH / 2.0, y, z]);
     }
-    expect::field_value(world, "U Curves", "2 (min 2)");
+    expect::field_value(world, "Sections", "2 (min 2)");
     edit_panel::set_open_choice(world, "Crown Mode", "Absolute");
     fill_field(world, "Crown Value", CROWN);
     accept(world);

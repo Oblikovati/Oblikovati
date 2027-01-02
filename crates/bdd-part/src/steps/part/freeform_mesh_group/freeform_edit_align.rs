@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Black-box Cucumber steps for Freeform Edit Form and Align Form (#4305).
 
-use super::{form_shape, select_on_form};
+use super::{form_shape, newest_form, select_on_form};
 use crate::steps::expect;
 use crate::{
     steps::part::{
@@ -155,8 +155,23 @@ fn ff_align_form_given_vertex_mode_active(world: &mut BddWorld) {
 fn ff_align_form_when_freeform_vertex_selected(world: &mut BddWorld) {
     form_shape::keep(world);
     panel::press(world, "Geometry", "button");
-    solid_pick::click_body(world, 0);
+    let form = form_shape::FormShape::read(world);
+    let (corner, place) = corner_of(&form);
+    assert!(place[0] > 1.0, "corner {corner} at {place:?}: on YZ Plane");
+    solid_pick::click_space(world, place);
     expect::status(world, &["Geometry: ", " selected, 1"]);
+    let picked = format!("freeform/{}/vertex/{corner}", newest_form(world));
+    expect::field_value(world, "Picks of Geometry", &picked);
+}
+
+/// The vertex of the cage that is the farthest along +X, -Y and +Z, and its place (cm). The camera
+/// looks at it, and it is not on YZ Plane, thus the alignment to this plane moves the form.
+fn corner_of(form: &form_shape::FormShape) -> (usize, [f64; 3]) {
+    let vertices = form.cage.vertices.as_deref().unwrap_or_default();
+    let reach = |[x, y, z]: [f64; 3]| x - y + z;
+    let places = vertices.iter().copied().enumerate();
+    let corner = places.max_by(|a, b| reach(a.1).total_cmp(&reach(b.1)));
+    corner.expect("a cage with vertices")
 }
 
 #[then("Target Plane becomes active")]
@@ -178,8 +193,10 @@ fn ff_align_form_then_preview_appears_and_ok_available(world: &mut BddWorld) {
 #[then("the dialog closes and the form is visibly repositioned")]
 fn ff_align_form_then_dialog_closes_and_form_repositioned(world: &mut BddWorld) {
     assert_panel_closed(world, "Align Form");
-    form_shape::becomes(world, "other places of the vertices", |old, new| {
-        new.cage.vertices != old.cage.vertices
+    form_shape::becomes(world, "the selected vertex on YZ Plane", |old, new| {
+        let (corner, old_place) = corner_of(old);
+        let place = new.cage.vertices.as_deref().and_then(|all| all.get(corner));
+        place.is_some_and(|at| at[0].abs() < 1.0e-6 && at[1..] == old_place[1..])
     });
 }
 

@@ -426,11 +426,8 @@ fn a_network_goes_through_the_selected_curves() {
         ],
     );
     let along = PanelValue::Selection(along);
-    part.panel(Kind::NetworkSurface, &[("uCurves", along.clone())]);
-    assert!(matches!(
-        surfacing(&part).operation(),
-        SurfacingOperation::Skin { .. }
-    ));
+    let one_way = [("uCurves", along.clone())];
+    part.assert_panel_refused(Kind::NetworkSurface, &one_way, "vCurves");
     let values = [
         ("uCurves", along),
         ("vCurves", PanelValue::Selection(across)),

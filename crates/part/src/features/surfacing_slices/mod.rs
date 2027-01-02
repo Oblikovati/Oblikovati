@@ -77,6 +77,7 @@ pub(crate) mod object_copy;
 pub(crate) mod object_pivots;
 pub(crate) mod object_scale;
 mod panel_parts;
+pub(crate) mod piece_names;
 pub(crate) mod place_tool;
 pub(crate) mod planarize;
 mod primary;
@@ -107,6 +108,7 @@ use oblikovati_api::wire::featureargs::{KIND_BOUNDARY_PATCH, KIND_SYMMETRIC_FILL
 pub(crate) use curves::{
     BLEND_CURVE_SPEC, CV_CURVE_SPEC, CV_SCULPT_SPEC, DEFORM_SPEC, EDIT_POINT_CURVE_SPEC,
 };
+pub(crate) use edits::{network_edit, network_scalars};
 pub(crate) use freeform_mesh::{
     CONVERT_TO_BASE_SPEC, FREEFORM_BOX_SPEC, FREEFORM_PLANE_SPEC, FREEFORM_QUAD_BALL_SPEC,
     MESH_SPEC,
@@ -386,8 +388,8 @@ const fn primary_surfacing_op_kind(op: &SurfacingOperation) -> Option<PartFeatur
         O::Square { .. } => Some(PartFeatureKind::FillSurface),
         O::FreeformBlend { .. } => Some(PartFeatureKind::BridgeSurface),
         O::SurfaceOffset { .. } => Some(PartFeatureKind::SurfaceOffset),
-        O::Skin { .. }
-        | O::Network { .. }
+        O::Skin { .. } => Some(PartFeatureKind::Loft),
+        O::Network { .. }
         | O::Revolve { .. }
         | O::PrimitivePlane { .. }
         | O::PrimitiveCylinder { .. }

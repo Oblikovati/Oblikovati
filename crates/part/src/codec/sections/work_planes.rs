@@ -45,8 +45,7 @@ impl DocumentPackage {
                 self.manifest().schema_version
             )));
         }
-        let stored: StoredWorkPlanes =
-            serde_yaml_ng::from_value(section.clone()).map_err(work_plane_codec_error)?;
+        let stored = stored_program(section)?;
         let program = FeatureSequence::from_work_plane_recipe(&stored.recipe)
             .map_err(work_plane_codec_error)?;
         restore_program(program, stored.feature_high_water)
@@ -72,6 +71,25 @@ impl DocumentPackage {
             feature_high_water: mark,
         })
     }
+    /// Change the stored features of a file before they are restored. A file without features stays
+    /// as it is.
+    ///
+    /// # Example
+    /// ```ignore
+    /// let package = package.with_changed_program(|program| replace(program))?;
+    /// ```
+    pub(super) fn with_changed_program(
+        &self,
+        change: impl FnOnce(&mut PartFeatureProgramRecipe) -> Result<(), String>,
+    ) -> Result<Self, PackageCodecError> {
+        let model = self.root().get("model");
+        let Some(section) = model.and_then(|model| model.get("workPlanes")) else {
+            return Ok(self.clone());
+        };
+        let mut stored = stored_program(section)?;
+        change(&mut stored.recipe).map_err(work_plane_codec_error)?;
+        self.capture_work_planes(stored)
+    }
     fn capture_work_planes(&self, stored: StoredWorkPlanes) -> Result<Self, PackageCodecError> {
         let encoded = serde_yaml_ng::to_value(stored).map_err(work_plane_codec_error)?;
         let candidate = self.with_model_section("workPlanes", encoded);
@@ -96,6 +114,9 @@ impl DocumentPackage {
         candidate.manifest_mut().schema_version = 3;
         candidate
     }
+}
+fn stored_program(section: &Value) -> Result<StoredWorkPlanes, PackageCodecError> {
+    serde_yaml_ng::from_value(section.clone()).map_err(work_plane_codec_error)
 }
 fn restore_program(
     program: FeatureSequence<WorkPlaneDefinition>,

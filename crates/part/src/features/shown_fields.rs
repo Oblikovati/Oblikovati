@@ -19,7 +19,7 @@ use super::{
         achieved, align_panel, attach, boundary_panel, break_join, contour, curve_edit,
         curve_fillet, curve_options, curve_panels, curve_surface, detach, fill_panel, fillet_panel,
         freeform_edits, freeform_face, freeform_mirror, freeform_thicken, keypoint_curve,
-        object_copy, object_scale, place_tool, planarize, project_curve, shape_panels, skin,
+        object_copy, object_scale, place_tool, planarize, project_curve, shape_panels,
         subdiv_tools, surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
     },
     sweep, thicken_offset, work_plane,
@@ -120,7 +120,6 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         freeform_thicken::COMMAND => freeform_thicken::is_shown(field, shown.0),
         curve_edit::COMMAND => curve_edit::is_shown(field, shown.0),
         contour::COMMAND => contour::is_shown(field, shown.0),
-        "Surface.NetworkSurface" => skin::is_shown(field, shown.0),
         "Surface.CvCurve" | "Surface.EditPointCurve" => curve_options::is_shown(field, shown.0),
         "Surface.Primitive" => surface_primitive::is_shown(field, shown.0),
         boundary_panel::COMMAND => boundary_panel::is_shown(field, shown.0),
@@ -154,7 +153,8 @@ fn curve_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
 
 fn loft_shows(field: &str, shown: Shown<'_>) -> bool {
     let path = shown.choice("path", loft::RAILS);
-    loft::is_shown(field, path, shown.choice("start", "Free"))
+    let has_effect = loft::is_shown(field, path, shown.choice("start", "Free"));
+    has_effect && loft::permits(field, shown.0)
 }
 
 fn simplify_shows(field: &str, shown: Shown<'_>) -> bool {

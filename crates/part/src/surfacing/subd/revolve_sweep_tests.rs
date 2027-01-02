@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The cage of a profile that turns about an axis for a part of a turn (#4405).
-use super::{CageSweep, subd_revolve, subd_revolve_sweep};
+use super::{CageSweep, subd_revolve_sweep};
 use std::f64::consts::{PI, TAU};
 
 const PROFILE: [[f64; 3]; 3] = [[4.0, 0.0, 0.0], [4.0, 0.0, 3.0], [4.0, 0.0, 6.0]];
@@ -11,12 +11,9 @@ fn sweep(angles: [f64; 2], segments: usize) -> CageSweep {
 }
 
 #[test]
-fn a_full_turn_is_the_same_as_a_revolve() {
-    let whole = subd_revolve(&PROFILE, [0.0; 3], UP, 8).unwrap();
-    let turned = subd_revolve_sweep(&PROFILE, [0.0; 3], UP, sweep([0.0, TAU], 8)).unwrap();
+fn a_full_turn_has_no_seam() {
+    let whole = subd_revolve_sweep(&PROFILE, [0.0; 3], UP, sweep([0.0, TAU], 8)).unwrap();
     assert_eq!((whole.vertices.len(), whole.faces.len()), (24, 16));
-    assert_eq!(whole.vertices, turned.vertices);
-    assert_eq!(whole.faces, turned.faces);
 }
 
 #[test]

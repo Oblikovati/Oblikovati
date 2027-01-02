@@ -4,22 +4,24 @@
 //! When the tool has the picks that it needs, the next plain click makes the feature and is the
 //! first pick of the next one. A click with Ctrl or Shift adds a pick to the open feature.
 
-use super::DesktopRuntime;
-use oblikovati_command_core::ToolLaunchMode;
+use super::{DesktopRuntime, shell_actions::command_names::panel_name};
+use oblikovati_command_core::{SelectorKind, ToolLaunchMode};
 use oblikovati_workspace::DocumentFiles;
 
 /// A tool that continues after a click, and the picks that complete its feature.
 struct ContinuousTool {
-    /// The command of the user. Two commands can have one panel, and only one of them continues.
     command: &'static str,
     field: &'static str,
     complete: usize,
+    /// True for a pick that takes part. A loft through closed profiles takes all plain clicks.
+    continues: fn(&str) -> bool,
 }
 
 const TOOLS: &[ContinuousTool] = &[ContinuousTool {
-    command: "Surface.Skin",
-    field: "uCurves",
+    command: "Create.Loft",
+    field: "sections",
     complete: 2,
+    continues: SelectorKind::is_open_section,
 }];
 
 #[derive(Default)]
@@ -31,6 +33,7 @@ pub(super) struct ContinuousPicks {
 
 impl ContinuousPicks {
     pub(super) fn note_command(&mut self, command: &str) {
+        let command = panel_name(command);
         self.tool = TOOLS.iter().find(|tool| tool.command == command);
     }
 
@@ -38,10 +41,13 @@ impl ContinuousPicks {
         self.adds = adds;
     }
 
-    /// The number of picks that completes `field`, when a plain click can start the next feature.
-    fn complete_count(&self, field: &str) -> Option<usize> {
-        let tool = self.tool.filter(|tool| !self.adds && tool.field == field)?;
-        Some(tool.complete)
+    /// True when a plain click on `field` can start the next feature, because `picks` complete
+    /// this one.
+    fn is_complete(&self, field: &str, picks: &[String]) -> bool {
+        let tool = self.tool.filter(|tool| !self.adds && tool.field == field);
+        tool.is_some_and(|tool| {
+            picks.len() >= tool.complete && picks.iter().all(|pick| (tool.continues)(pick))
+        })
     }
 }
 
@@ -52,13 +58,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         field: &str,
         clicked: &[String],
     ) -> Result<(), String> {
-        let count = self.frame.continuous_picks.complete_count(field);
-        let Some(count) = count.filter(|_| self.makes_new_feature()) else {
-            return Ok(());
-        };
         let picks = self.selected_items(field);
+        let is_complete = self.frame.continuous_picks.is_complete(field, &picks);
         let is_same = clicked.iter().any(|item| picks.contains(item));
-        if picks.len() < count || is_same {
+        if !is_complete || is_same || !self.makes_new_feature() {
             return Ok(());
         }
         self.commit_part_panel(true)?;

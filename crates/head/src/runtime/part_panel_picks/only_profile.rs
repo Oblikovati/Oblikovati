@@ -66,8 +66,8 @@ fn toggle_item_group(
     if all_present {
         return "removed";
     }
-    // A full selector takes the new item in place of its newest one.
-    items.truncate(most.unwrap_or(usize::MAX).saturating_sub(1));
+    // A full selector takes the new items in place of its newest ones.
+    items.truncate(most.unwrap_or(usize::MAX).saturating_sub(group.len()));
     items.extend(group);
     "selected"
 }

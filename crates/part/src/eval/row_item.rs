@@ -4,6 +4,7 @@
 use super::{
     default_part_policy,
     evaluated::{EvaluatedPart, eval_err},
+    section_pick::section_of,
     text_item::{is_text_item, only_text},
 };
 use crate::{document::PartDocument, kernel::sketch_prism::sketch_region_count};
@@ -42,7 +43,7 @@ impl EvaluatedPart {
         let is_body = datum.is_none() && (row.starts_with("feature:") || row.starts_with("body/"));
         let item = datum.unwrap_or_else(|| row.to_owned());
         row_matches_kind(part, kind, &item, is_body)
-            .then_some(item)
+            .then(|| selected_row(part, kind, item))
             .ok_or_else(|| refused(wanted_row(kind)))
     }
 
@@ -66,7 +67,9 @@ impl EvaluatedPart {
         let refused = |expected: String| eval_err(format!("browser row {row:?}"), expected);
         match kind {
             SelectorKind::SketchEntity | SelectorKind::AnyEntity => Ok(row),
-            SelectorKind::Profile => self.sketch_profile_row_item(part, sketch, &row),
+            SelectorKind::Profile | SelectorKind::Section => {
+                self.sketch_profile_row_item(part, sketch, &row)
+            }
             _ => Err(refused(wanted_row(kind).into())),
         }
     }
@@ -111,12 +114,24 @@ const fn wanted_row(kind: SelectorKind) -> &'static str {
         SelectorKind::Body => "a body or a feature",
         SelectorKind::Face => "a face; select it in the window",
         SelectorKind::Edge => "an edge; select it in the window",
-        SelectorKind::Curve => "an edge or a curve of a sketch; select it in the window",
-        SelectorKind::Profile | SelectorKind::SketchEntity => "a sketch",
+        SelectorKind::Curve => "an edge or a sketch curve; select it in the window",
+        SelectorKind::Profile | SelectorKind::SketchEntity | SelectorKind::Section => "a sketch",
         SelectorKind::AnyEntity => "an item",
-        SelectorKind::Boundary => "a work plane or a work point",
+        SelectorKind::Boundary | SelectorKind::Place => "a work plane or a work point",
         SelectorKind::Occurrence => "an occurrence; select it in the window",
     }
+}
+
+/// A selected curve of a closed profile stands for the profile, as a click on it does.
+fn selected_row(part: &PartDocument, kind: SelectorKind, item: String) -> String {
+    match kind {
+        SelectorKind::Section => section_of(part, item, None),
+        _ => item,
+    }
+}
+
+fn has_word(item: &str, words: &[&str]) -> bool {
+    words.iter().any(|word| item.contains(word))
 }
 
 fn row_matches_kind(part: &PartDocument, kind: SelectorKind, item: &str, is_body: bool) -> bool {
@@ -127,13 +142,13 @@ fn row_matches_kind(part: &PartDocument, kind: SelectorKind, item: &str, is_body
         SelectorKind::Body => is_body,
         SelectorKind::Face => item.starts_with("face:"),
         SelectorKind::Edge => item.starts_with("edge:"),
-        SelectorKind::Curve => item.starts_with("edge:") || item.contains("/entity/"),
         SelectorKind::SketchEntity => item.contains("/entity/"),
         SelectorKind::Profile => item.contains("/profile/") || is_text_item(part, item),
         SelectorKind::AnyEntity => true,
-        SelectorKind::Boundary => ["plane/", "point/", "face:"]
-            .iter()
-            .any(|word| item.contains(word)),
+        SelectorKind::Section => has_word(item, &["/profile/", "/entity/", "edge:"]),
+        SelectorKind::Curve => has_word(item, &["/entity/", "edge:"]),
+        SelectorKind::Boundary => has_word(item, &["plane/", "point/", "face:"]),
+        SelectorKind::Place => has_word(item, &["plane/", "point/"]),
         SelectorKind::Occurrence => false,
     }
 }

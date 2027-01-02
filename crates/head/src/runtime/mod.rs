@@ -362,7 +362,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.sync_panel_visibility_from_repl();
         self.note_option_input(&raw_events);
         self.sync_display_options();
-        self.note_open_files();
+        self.follow_open_files();
         let _ = self.sync_display_from_workspace()?;
         self.offer_panel_parameters();
         self.name_panel_picks();

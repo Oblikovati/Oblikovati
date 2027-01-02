@@ -78,7 +78,8 @@ fn direct_curve_entries() -> [SurfacingRibbonEntry; 4] {
 
 pub(super) fn create_panel_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
-        entry("Skin", "Surface.Skin"),
+        entry("Skin / Loft", "Create.Loft"),
+        entry("Network Surface", "Surface.NetworkSurface"),
         entry("Rail", "Surface.Rail"),
         entry("Square", "Surface.Square"),
         entry("Revolve", "Surface.Revolve"),

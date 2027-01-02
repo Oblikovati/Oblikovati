@@ -1,8 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` for `Create.Loft` (alias `"LOFT"`, wire `KIND_LOFT`).
 
+mod open_sections;
 mod panel;
 mod wire_add;
+pub(crate) use open_sections::permits;
 pub(crate) use panel::{RAILS, is_shown, panel_request};
 pub(crate) use wire_add::wire_add;
 
@@ -18,6 +20,7 @@ use crate::{
     },
     features::{
         spec::{InitialPanelValues, PartSliceMeta, PartSliceSpec, SectionBlueprint},
+        surfacing_slices::{network_edit, network_scalars, skin},
         wire_helpers::{json_bool, json_u64, parse_leading_f64, scalar, scalar_int, wire_err},
     },
     sketch::SketchEntityId,
@@ -56,6 +59,7 @@ const SECTIONS: &[SectionBlueprint] = &[
         collapsed: false,
         fields: panel::CONDITIONS,
     },
+    skin::SECTION,
 ];
 
 pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
@@ -66,7 +70,7 @@ pub(crate) const SPEC: PartSliceSpec = PartSliceSpec {
         category: "Create",
         alias: "LOFT",
         primary_word: "LOFT",
-        aliases: &[],
+        aliases: &["SKIN", "SURFSKIN"],
         syntax: "LOFT (section1) (section2) [Solid|Surface]",
         prompt: "Select two or more loft sections",
         options: &["Solid", "Surface"],
@@ -102,14 +106,14 @@ fn parse_section(v: &Value, sk_key: &str, cir_key: &str) -> Result<SketchLoftSec
 
 fn hydrate_edit(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
     let PartFeatureDefinition::SketchLoft(d) = def else {
-        return InitialPanelValues::new();
+        return open_sections::shown_values(def);
     };
     panel::shown_values(d.recipe(), doc)
 }
 
-fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<FeatureScalar> {
+fn scalars(def: &PartFeatureDefinition, params: &ParameterSheet) -> Vec<FeatureScalar> {
     let PartFeatureDefinition::SketchLoft(d) = def else {
-        return Vec::new();
+        return network_scalars(def, params);
     };
     let r = d.recipe();
     if let Some(takeoff) = r.takeoff {
@@ -129,13 +133,13 @@ fn scalars(def: &PartFeatureDefinition, _params: &ParameterSheet) -> Vec<Feature
 }
 
 fn apply_edit(
-    _doc: &mut PartDocument,
-    _eval: &mut PartEvaluationService,
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     let PartFeatureDefinition::SketchLoft(d) = def else {
-        return Err(wire_err("edit loft", "SketchLoft definition"));
+        return network_edit(doc, eval, def, req);
     };
     let mut recipe = d.recipe().clone();
     let args = req.args.0.as_ref();

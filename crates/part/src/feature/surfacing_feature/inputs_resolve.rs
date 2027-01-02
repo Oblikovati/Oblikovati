@@ -171,6 +171,7 @@ fn side_surface(
         boundary_options: None,
         sides: Vec::new(),
         role: Some(role),
+        body_name: None,
         trims: None,
         checked: Default::default(),
     })

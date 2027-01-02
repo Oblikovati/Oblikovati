@@ -28,8 +28,16 @@ fn a_pick_of_body_geometry_does_not_copy_the_sketches() {
 
 #[test]
 fn a_pick_of_sketch_geometry_reads_the_sketches() {
-    use SelectorKind::{AnyEntity, Boundary, Curve, Profile, SketchEntity, Vertex};
-    for kind in [AnyEntity, Boundary, Curve, Profile, SketchEntity, Vertex] {
+    use SelectorKind::{AnyEntity, Boundary, Curve, Place, Profile, SketchEntity, Vertex};
+    for kind in [
+        AnyEntity,
+        Boundary,
+        Curve,
+        Place,
+        Profile,
+        SketchEntity,
+        Vertex,
+    ] {
         assert!(copies_sketches(kind), "{kind:?}");
     }
 }
@@ -71,10 +79,16 @@ fn a_click_on_a_curve_finds_its_body() {
         "kind": "block", "min": [0, 0, 0], "max": [2, 2, 2]
     }));
     let mut eval = crate::eval::PartEvaluationService::new();
-    let points = [[3.0, 0.0, 0.0], [6.0, 0.0, 0.0]];
-    let args = json!({ "points": points, "degree": 1 });
-    let request = json!({ "kind": "cvCurve", "args": args }).to_string();
-    PartFeatureSlice::dispatch_wire(&mut part, &mut eval, METHOD_FEATURES_ADD, &request).unwrap();
+    for points in [
+        [[3.0, 0.0, 0.0], [6.0, 0.0, 0.0]],
+        [[0.2, 0.5, 2.0], [1.8, 0.5, 2.0]],
+        [[0.2, 1.5, 4.0], [1.8, 1.5, 4.0]],
+    ] {
+        let args = json!({ "points": points, "degree": 1 });
+        let request = json!({ "kind": "cvCurve", "args": args }).to_string();
+        PartFeatureSlice::dispatch_wire(&mut part, &mut eval, METHOD_FEATURES_ADD, &request)
+            .unwrap();
+    }
     let evaluated = eval.evaluate(&mut part).unwrap();
     let all = [([0.0, 100.0], false)];
     let body_at = |x: f64, y: f64| {
@@ -85,4 +99,6 @@ fn a_click_on_a_curve_finds_its_body() {
     assert_eq!(body_at(4.0, 0.02).as_deref(), Some("body/1"));
     assert_eq!(body_at(1.0, 1.0).as_deref(), Some("body/0"));
     assert_eq!(body_at(4.0, 1.0), None, "beside the curve");
+    assert_eq!(body_at(1.0, 0.5).as_deref(), Some("body/0"), "on the face");
+    assert_eq!(body_at(1.0, 1.5).as_deref(), Some("body/3"), "in front");
 }

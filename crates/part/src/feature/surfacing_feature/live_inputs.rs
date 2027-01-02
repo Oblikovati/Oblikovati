@@ -180,6 +180,14 @@ impl SurfacingFeatureDefinition {
 
     /// The names of the features, as the author picked them, whose geometry this feature reads.
     pub(crate) fn feature_references(&self) -> impl Iterator<Item = &str> {
+        self.references().filter_map(|reference| match reference {
+            SurfacingGeometryRef::WorkPlane { plane, .. } => Some(plane.as_str()),
+            other => other.body_feature_name(),
+        })
+    }
+
+    /// All references of this feature to other geometry.
+    pub(super) fn references(&self) -> impl Iterator<Item = &SurfacingGeometryRef> {
         let refs = self.input_refs();
         let boundary = self.boundary_options().into_iter();
         let boundary = boundary.flat_map(|options| {
@@ -189,11 +197,7 @@ impl SurfacingFeatureDefinition {
             masters.chain(&options.guide_rail_refs).chain(sides)
         });
         let inputs = refs.sketch_curve_refs.iter().chain(&refs.body_refs);
-        let all = inputs.chain(&refs.face_refs).chain(boundary);
-        all.filter_map(|reference| match reference {
-            SurfacingGeometryRef::WorkPlane { plane, .. } => Some(plane.as_str()),
-            other => other.body_feature_name(),
-        })
+        inputs.chain(&refs.face_refs).chain(boundary)
     }
 
     /// Whether the feature reads the geometry of another feature.
