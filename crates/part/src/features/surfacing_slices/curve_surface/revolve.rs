@@ -48,7 +48,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     "revolve_surface",
     "Revolved Surface",
     &[
-        one_pick("profile", "Profile", SelectorKind::Edge),
+        one_pick("profile", "Profile", SelectorKind::Curve),
         one_pick("axis", "Axis", SelectorKind::Axis),
         choice("surfaceType", "Surface Type", &[FREEFORM, BARREL], FREEFORM),
         quantity(START.0, "Start Angle", Dimension::Angle, "0 deg"),

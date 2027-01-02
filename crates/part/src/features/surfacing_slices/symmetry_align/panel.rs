@@ -33,7 +33,7 @@ pub(super) const SECTION: &[SectionBlueprint] = &[open_section(
     &[
         // The target is a surface or a curve.
         picks(TARGET, "Surface", SelectorKind::Face, 0, Some(1)),
-        picks(CURVE, "Curve", SelectorKind::Edge, 0, Some(1)),
+        picks(CURVE, "Curve", SelectorKind::Curve, 0, Some(1)),
         choice(EDGE, "Edge", SIDES, NEAREST),
         choice(CURVE_END, "Curve End", CURVE_ENDS, NEAREST),
         // Without a pick it is the symmetry plane of the part.

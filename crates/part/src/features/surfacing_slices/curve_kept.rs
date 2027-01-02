@@ -22,9 +22,9 @@ const ENDS: [[&str; 3]; 2] = [
 pub(super) const FIELDS: [FieldBlueprint; 6] = [
     kept(KNOTS, "Knots"),
     kept(WEIGHTS, "Weights"),
-    picks(ENDS[0][0], "Start Target", SelectorKind::Edge, 0, Some(1)),
+    picks(ENDS[0][0], "Start Target", SelectorKind::Curve, 0, Some(1)),
     kept(ENDS[0][1], "Start Attachment"),
-    picks(ENDS[1][0], "End Target", SelectorKind::Edge, 0, Some(1)),
+    picks(ENDS[1][0], "End Target", SelectorKind::Curve, 0, Some(1)),
     kept(ENDS[1][1], "End Attachment"),
 ];
 

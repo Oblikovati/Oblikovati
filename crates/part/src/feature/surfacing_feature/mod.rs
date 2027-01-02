@@ -33,6 +33,7 @@ mod eval_ops_prim;
 mod eval_primitives;
 mod eval_rail;
 mod keypoint_form;
+mod last_mesh_edit;
 pub(crate) use eval_rail::rail_side;
 mod eval_square;
 mod followed_axis;
@@ -95,7 +96,7 @@ pub use definition::{
 };
 pub use detach::DetachRecipe;
 pub(crate) use eval_helpers::to_edge_side;
-pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL, edited_mesh, reduced_mesh};
+pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL, edited_mesh, measured_edit};
 pub(crate) use form_names::{FORM_TAG, is_old_form_name, old_form_cause};
 pub(crate) use freeform_grid::{GridSpacing, grid_cage};
 pub use freeform_promote::freeform_to_subd_cage;
@@ -112,6 +113,7 @@ pub use kinds::{
     CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
     SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
 };
+pub(crate) use last_mesh_edit::MeasuredMesh;
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
 pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 pub(crate) use network::join_profile;

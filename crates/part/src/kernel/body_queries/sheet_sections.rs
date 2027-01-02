@@ -13,6 +13,7 @@ use martensite_tkbrep::topods::Shape;
 use martensite_tkernel::standard::Failure;
 use martensite_tkg3d::top_abs::ShapeEnum;
 use martensite_tkmath::gp::{Direction3, Plane3, Point3};
+use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeShape;
 
 /// The curves in which the infinite plane `[origin, normal]` cuts `sheet`.
 ///
@@ -24,17 +25,27 @@ pub(crate) fn sheet_section_curves(
 ) -> Result<Vec<NurbsCurve3D>, String> {
     let normal = Direction3::new(along_x, along_y, along_z).map_err(text)?;
     let plane = Plane3::new(Point3::new(x, y, z), normal).map_err(text)?;
-    let mut section = BRepAlgoAPISection::from_shape_plane(sheet, plane, false).map_err(text)?;
-    // Without this, a section of a free surface is a line through points and has no curvature.
-    section.approximation(true);
-    section.build().map_err(text)?;
-    let edges = section.shape().to_shape();
-    let edges = collect_unique_shapes(&edges, ShapeEnum::Edge, ShapeEnum::Shape)?;
-    let curves = edges
+    let curves = plane_section_edges(sheet, plane)?
         .iter()
         .map(space_curve)
         .collect::<Result<Vec<_>, _>>()?;
     Ok(curves.into_iter().filter(has_length).collect())
+}
+
+/// The edges in which `plane` cuts `shape`. An edge on a free surface is one smooth curve.
+///
+/// # Example
+/// `let edges = plane_section_edges(&body, plane)?;`
+pub(crate) fn plane_section_edges(shape: &Shape, plane: Plane3) -> Result<Vec<Shape>, String> {
+    let mut section = BRepAlgoAPISection::from_shape_plane(shape, plane, false).map_err(text)?;
+    // Without this, a section of a free surface is a line through points and has no curvature.
+    section.approximation(true);
+    section.build().map_err(text)?;
+    if !section.is_done() {
+        return Err("plane section: expected a completed section of the body".into());
+    }
+    let edges = section.shape().to_shape();
+    collect_unique_shapes(&edges, ShapeEnum::Edge, ShapeEnum::Shape)
 }
 
 /// A plane through a corner of the body gives an edge without length.

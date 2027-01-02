@@ -229,6 +229,23 @@ fn a_question_runs_its_command_only_with_ok() {
 }
 
 #[test]
+fn the_button_help_of_a_tip_shows_the_steps_and_ok_closes_the_tip() {
+    let _lease = crate::test_context::acquire();
+    let mut probe = assembly();
+    probe.request.commands.sheet_notice = Some(GuiSheetNotice {
+        title: crate::SWEEP_TIP_TITLE,
+        text: "Sweep requires a profile and a path.".into(),
+        answer: "OK",
+    });
+    let actions = probe.press("Help", GuiPointerButton::Left);
+    assert!(!actions.contains(&GuiShellAction::CloseSheetNotice));
+    let steps = crate::notice_help(crate::SWEEP_TIP_TITLE).unwrap();
+    probe.find(steps);
+    let actions = probe.press("OK", GuiPointerButton::Left);
+    assert!(actions.contains(&GuiShellAction::CloseSheetNotice));
+}
+
+#[test]
 fn the_message_about_an_outdated_component_offers_its_frequency() {
     let _lease = crate::test_context::acquire();
     let mut probe = assembly();

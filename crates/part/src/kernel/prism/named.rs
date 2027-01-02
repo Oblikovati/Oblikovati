@@ -133,6 +133,7 @@ pub(crate) use edge_pick::edge_segments;
 pub use reference_shape::ReferenceShape;
 pub use surface_pick::NamedSurfaceHit;
 mod reference_shape;
+mod sight_index;
 mod subentities;
 mod surface_pick;
 pub use blend::{BlendCandidate, BlendNamedTopology, RigidMotion};
@@ -350,8 +351,6 @@ pub fn named_part_properties<'a>(
 
 #[path = "named/assembly_projection.rs"]
 pub(crate) mod assembly_projection;
-#[path = "named/chord_corners.rs"]
-mod chord_corners;
 #[path = "named/cut_edges.rs"]
 mod cut_edges;
 #[path = "named/discretize.rs"]
@@ -369,7 +368,6 @@ mod work_plane_queries;
 #[path = "named/work_point_queries.rs"]
 pub(crate) mod work_point_queries;
 
-pub use cut_edges::CutEdgeCurve2D;
 pub(crate) use discretize::curve_parameters;
 pub use projection::DrawingProjectionFrame;
 pub use work_axis_queries::AnalyticEdgeAxisKind;

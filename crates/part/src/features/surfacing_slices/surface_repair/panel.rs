@@ -78,7 +78,7 @@ const COMMON: &[FieldBlueprint] = &[
         "10 mm",
     ),
     quantity("component", "Component (0 = all)", Dimension::Unitless, "0"),
-    one_pick(cut::CURVE, "Curves", SelectorKind::Edge),
+    one_pick(cut::CURVE, "Curves", SelectorKind::Curve),
     toggle(cut::KEEP_HISTORY, "Keep intersection history", true),
     // A feature that is one region of a cut keeps the number of it here, which has no control.
     FieldBlueprint::Text {
