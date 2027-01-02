@@ -53,6 +53,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.status_message = kind.viewport_prompt().to_owned();
         if mode == ToolLaunchMode::Create {
             self.use_selection_in_panel();
+            self.take_only_profile();
         }
     }
 

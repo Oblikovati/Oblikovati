@@ -88,7 +88,7 @@ impl EvaluatedPart {
         }
     }
 
-    fn profile_count(
+    pub(super) fn profile_count(
         &self,
         part: &PartDocument,
         sketch: DocumentSketchId,
