@@ -5,7 +5,7 @@ use super::{
         cut_places::{CutPlaces, Cutters},
         test_curves::*,
     },
-    CurveDivision, CutOutput, divide_curve,
+    CurveDivision, CutOutput, KeptPieces, divide_curve,
 };
 use crate::surfacing::{curve_tools::build_rational_arc, curves::NurbsCurve3D};
 
@@ -66,4 +66,22 @@ fn edit_points_do_not_change_the_form() {
     assert_at(made[0].eval(0.3), bow().eval(0.3));
     let again = divided(&made[0], &[0.5], CutOutput::EditPoints).expect("edit points");
     assert_eq!(again[0].control_points.len(), 5);
+}
+
+#[test]
+fn a_trim_keeps_the_selected_pieces() {
+    let kept = |pieces| divided(&bow(), &[0.25, 0.5, 0.75], CutOutput::Kept { pieces });
+    let starts = |pieces| {
+        let made = kept(pieces).expect("kept");
+        made.iter().map(|piece| ends(piece)[0]).collect::<Vec<_>>()
+    };
+    assert_at(starts(KeptPieces::First)[0], bow().eval(0.0));
+    assert_at(starts(KeptPieces::Last)[0], bow().eval(0.75));
+    let two = starts(KeptPieces::Listed(vec![3, 1]));
+    assert_eq!(two.len(), 2);
+    assert_at(two[0], bow().eval(0.25));
+    for wrong in [vec![], vec![4]] {
+        let said = kept(KeptPieces::Listed(wrong)).expect_err("refused");
+        assert!(said.contains("0 to 3"), "{said}");
+    }
 }

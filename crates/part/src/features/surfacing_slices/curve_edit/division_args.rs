@@ -1,14 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read and show the operations of Edit Curve that cut a curve (#4405).
-use super::super::{panel_parts::number, source_args::SourceArgs};
+use super::{
+    super::{panel_parts::number, source_args::SourceArgs},
+    KEPT_PARTS,
+};
 use crate::{
     features::spec::prelude::*,
-    surfacing::curve_tools::reshape::{CurveDivision, CutOutput, CutPlaces},
+    surfacing::curve_tools::reshape::{CurveDivision, CutOutput, CutPlaces, KeptPieces},
 };
 use serde_json::Value;
 
 /// Panel text and API name of a section mode.
 pub(super) const MODES: [(&str, &str); 2] = [("Segment", "segment"), ("Slice", "slice")];
+/// The panel text of a section that keeps only one side. The API has the operation "trim" for it.
+pub(super) const TRIM: &str = "Trim";
 /// Panel text and API name of what a slice makes.
 pub(super) const SLICES: [(&str, &str); 2] = [
     ("Create Curve", "curve"),
@@ -20,6 +25,8 @@ pub(super) const CRITERIA: [(&str, &str); 3] = [
     ("Parameter", "parameter"),
     ("Distance", "distance"),
 ];
+/// The argument with the numbers of the pieces that stay.
+const KEPT: &str = "keptPieces";
 /// The arguments of each rule, in the order of [`CRITERIA`].
 const OWN: [&[&str]; 3] = [
     &["cutters", "plane"],
@@ -36,12 +43,34 @@ pub(super) fn division(
     let places = match name {
         "breakAtInflections" => CutPlaces::Inflections {},
         "breakAtCrossings" => CutPlaces::Crossings { with_itself: true },
+        "trim" => return trim(source),
         _ => return section(doc, source),
     };
     Ok(CurveDivision {
         places,
         output: CutOutput::Pieces,
     })
+}
+
+/// A trim with several cutters or with a plane. The request gives the end or the numbers that stay.
+fn trim(source: SourceArgs<'_>) -> Result<CurveDivision, DomainError> {
+    let pieces = match (is_given(source, KEPT), source.text("keep")) {
+        (true, None) => KeptPieces::Listed(source.typed(KEPT, "a list of numbers from 0")?),
+        (false, Some(_)) if source.choice("keep", &KEPT_PARTS)? == KEPT_PARTS[1].1 => {
+            KeptPieces::Last
+        }
+        (false, Some(_)) => KeptPieces::First,
+        _ => return Err(wire_err(source.label(KEPT), "one of keptPieces and keep")),
+    };
+    Ok(CurveDivision {
+        places: crossed_places(source)?,
+        output: CutOutput::Kept { pieces },
+    })
+}
+
+/// A trim with one cutting curve follows that curve with its own recipe.
+pub(super) fn is_division(source: SourceArgs<'_>, name: &str) -> bool {
+    name != "trim" || source.args.get("cutter").is_none_or(Value::is_null)
 }
 
 fn section(doc: &PartDocument, source: SourceArgs<'_>) -> Result<CurveDivision, DomainError> {
@@ -87,8 +116,8 @@ fn crossed_places(source: SourceArgs<'_>) -> Result<CutPlaces, DomainError> {
         (true, None) => Ok(CutPlaces::Crossings { with_itself: false }),
         (false, Some(_)) => Ok(CutPlaces::Plane {}),
         _ => Err(wire_err(
-            source.label("criterion"),
-            "cutters or a plane for the criterion \"geometry\"",
+            source.label("cutters"),
+            "a list of curves, or a plane and no list",
         )),
     }
 }
@@ -129,6 +158,7 @@ fn output(source: SourceArgs<'_>) -> Result<CutOutput, DomainError> {
 /// The values of the cuts in the panel.
 pub(super) fn shown_division(division: &CurveDivision) -> InitialPanelValues {
     let (mode, slice) = match division.output {
+        CutOutput::Kept { .. } => (TRIM, SLICES[0].0),
         CutOutput::Pieces => (MODES[0].0, SLICES[0].0),
         CutOutput::Curve => (MODES[1].0, SLICES[0].0),
         CutOutput::EditPoints => (MODES[1].0, SLICES[1].0),
@@ -137,8 +167,23 @@ pub(super) fn shown_division(division: &CurveDivision) -> InitialPanelValues {
         ("sectionMode", choice_value(mode)),
         ("sliceOutput", choice_value(slice)),
     ]);
+    if let CutOutput::Kept { pieces } = &division.output {
+        shown.extend(shown_kept(pieces));
+    }
     shown.extend(shown_places(&division.places));
     shown
+}
+
+fn shown_kept(pieces: &KeptPieces) -> InitialPanelValues {
+    let end = match pieces {
+        KeptPieces::First => 0,
+        KeptPieces::Last => 1,
+        KeptPieces::Listed(places) => {
+            let texts = places.iter().map(usize::to_string).collect::<Vec<_>>();
+            return panel_map([(KEPT, PanelValue::Text(texts.join(", ")))]);
+        }
+    };
+    panel_map([("keep", choice_value(KEPT_PARTS[end].0))])
 }
 
 fn shown_places(places: &CutPlaces) -> InitialPanelValues {
@@ -147,7 +192,7 @@ fn shown_places(places: &CutPlaces) -> InitialPanelValues {
         CutPlaces::Fractions { fractions } => {
             let texts = fractions.iter().map(f64::to_string).collect::<Vec<_>>();
             let list = PanelValue::Text(texts.join(", "));
-            panel_map([rule(1), ("parameters", list)])
+            panel_map([rule(1), ("cutParameter", list)])
         }
         CutPlaces::Even { count } => panel_map([rule(1), ("count", number(*count as f64))]),
         CutPlaces::Distance { distance, repeat } => panel_map([

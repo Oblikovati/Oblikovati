@@ -10,7 +10,9 @@ use super::{
 };
 use crate::{
     feature::surfacing_feature::{CurveReshape, IsoLine, SurfacingCurveKind, SurfacingInputRefs},
-    features::{spec::prelude::*, wire_surfacing_refs::resolve_canonical_surface},
+    features::{
+        panel_input::point_text, spec::prelude::*, wire_surfacing_refs::resolve_canonical_surface,
+    },
     surfacing::{
         NurbsCurve3D,
         curve_tools::reshape::{ChainFit, RailTransform},
@@ -194,27 +196,35 @@ pub(super) fn shown_reshape(reshape: &CurveReshape) -> InitialPanelValues {
         } => shown_stretch(*moves_start, *position, *is_floating),
         CurveReshape::ToRails { transform, params } => shown_rails(*transform, *params),
         CurveReshape::ProjectTangent { options } => shown_tangent(options),
-        CurveReshape::Fit { fit } => panel_map([
-            ("degree", number(fit.degree as f64)),
-            ("spans", number(fit.spans as f64)),
+        CurveReshape::Fit { fit } => shown_fit(fit),
+        CurveReshape::AddPoints { points, at_start } => panel_map([
+            (
+                "points",
+                sel_val(points.iter().map(|at| point_text(*at)).collect()),
+            ),
+            ("extendedEnd", choice_value(ENDS[usize::from(*at_start)].0)),
         ]),
-        CurveReshape::AddPoints { .. } | CurveReshape::Duplicate { .. } => {
-            InitialPanelValues::new()
-        }
+        CurveReshape::Duplicate { .. } => InitialPanelValues::new(),
     }
 }
 
-fn shown_stretch(moves_start: bool, position: [f64; 3], is_floating: bool) -> InitialPanelValues {
+fn shown_fit(fit: &ChainFit) -> InitialPanelValues {
     let mut shown = panel_map([
-        ("movedEnd", choice_value(ENDS[usize::from(moves_start)].0)),
-        (
-            "fixedEnd",
-            choice_value(FIXED_ENDS[usize::from(is_floating)].0),
-        ),
+        ("degree", number(fit.degree as f64)),
+        ("spans", number(fit.spans as f64)),
     ]);
-    let places = super::POSITION.iter().zip(position);
-    shown.extend(places.map(|(field, at)| ((*field).to_owned(), expr_val(at, "cm"))));
+    let tolerance = fit.tolerance.map(|limit| format!("{limit} cm"));
+    shown.extend(tolerance.map(|text| ("tolerance".into(), PanelValue::Text(text))));
     shown
+}
+
+fn shown_stretch(moves_start: bool, position: [f64; 3], is_floating: bool) -> InitialPanelValues {
+    let far_end = FIXED_ENDS[usize::from(is_floating)].0;
+    panel_map([
+        ("movedEnd", choice_value(ENDS[usize::from(moves_start)].0)),
+        ("fixedEnd", choice_value(far_end)),
+        ("position", sel_val(vec![point_text(position)])),
+    ])
 }
 
 fn shown_rails(transform: RailTransform, params: [Option<f64>; 2]) -> InitialPanelValues {
@@ -222,7 +232,8 @@ fn shown_rails(transform: RailTransform, params: [Option<f64>; 2]) -> InitialPan
     let label = TRANSFORMS[place.unwrap_or_default()].0;
     let mut shown = panel_map([("transform", choice_value(label))]);
     for (field, param) in ["param1", "param2"].into_iter().zip(params) {
-        shown.extend(param.map(|at| (field.to_owned(), number(at))));
+        let text = param.map(|at| PanelValue::Text(at.to_string()));
+        shown.extend(text.map(|text| (field.to_owned(), text)));
     }
     shown
 }

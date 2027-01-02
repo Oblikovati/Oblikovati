@@ -6,7 +6,7 @@ use super::{
         keep_source::{KEEP_ORIGINALS, keep_originals},
         panel_parts::{choice, quantity, toggle},
     },
-    AXES, CurveTool, KEPT_PARTS, KIND_EDIT_CURVE, TOOLS,
+    AXES, CurveTool, KEPT_PARTS, KIND_EDIT_CURVE, TOOLS, tool_fields, tool_request,
 };
 use crate::features::{
     field::{one_pick, picks},
@@ -15,16 +15,16 @@ use crate::features::{
 };
 use serde_json::{Value, json};
 
-const LABELS: &[&str] = &[
-    TOOLS[0].label,
-    TOOLS[2].label,
-    TOOLS[3].label,
-    TOOLS[4].label,
-    TOOLS[5].label,
-    TOOLS[6].label,
-    TOOLS[7].label,
-    TOOLS[8].label,
-];
+/// Rebuild has a panel of its own, thus it is not in the list.
+const LABELS: &[&str] = &{
+    let mut labels = [TOOLS[0].label; TOOLS.len() - 1];
+    let mut place = 1;
+    while place < labels.len() {
+        labels[place] = TOOLS[place + 1].label;
+        place += 1;
+    }
+    labels
+};
 
 const AXIS_LABELS: &[&str] = &[AXES[0].0, AXES[1].0, AXES[2].0];
 
@@ -55,10 +55,17 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[
             ),
         ],
     ),
+    tool_fields::STRETCH,
+    tool_fields::SECTION,
+    tool_fields::TRANSFORM,
+    tool_fields::TANGENT,
+    tool_fields::FIT,
+    tool_fields::ADD_POINTS,
 ];
 
 const CURVE_FIELDS: &[FieldBlueprint] = &[
     one_pick("curve", "Curve", SelectorKind::Curve),
+    picks("curves", "Curves", SelectorKind::Curve, 1, None),
     choice("operation", "Operation", LABELS, "Reverse"),
     picks("surfaces", "Surface", SelectorKind::Face, 0, Some(1)),
     picks("plane", "Plane", SelectorKind::WorkPlane, 0, Some(1)),
@@ -109,6 +116,9 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
         Some(PanelValue::Choice(label)) => label,
         _ => TOOLS[0].label,
     };
+    if let Some(is_shown) = tool_fields::is_shown(field, label, values) {
+        return is_shown;
+    }
     let tool = TOOLS.iter().find(|tool| tool.label == label);
     let argument = FIELDS.iter().find(|(shown, _)| *shown == field);
     match (tool, argument) {
@@ -119,14 +129,21 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
 
 /// The tool reads the argument with these values: automatic directions replace the given ones.
 fn is_read(tool: &CurveTool, argument: &str, values: &InitialPanelValues) -> bool {
+    // A trim with one cutting curve has no plane.
+    if tool.name == "trim" && argument == "plane" {
+        return false;
+    }
     let is_automatic = values.get("automaticDirection") != Some(&PanelValue::Toggle(false));
     tool.args.contains(&argument) && !(is_automatic && argument.starts_with("direction"))
 }
 
 pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
     let tool = selected_tool(input)?;
+    leave_out_others(input, tool);
+    if let Some(request) = tool_request::request(input, tool)? {
+        return Ok(request);
+    }
     input.single_pick("curve")?;
-    input.not_applicable(&[achieved::FIELD]);
     let mut args = json!({
         "curve": input.curves("curve")?.remove(0),
         "operation": tool.name,
@@ -139,6 +156,14 @@ pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, Domain
         }
     }
     Ok(PanelRequest::feature(KIND_EDIT_CURVE, args))
+}
+
+/// The fields of the other tools stay without a use. Each request reads its own fields.
+fn leave_out_others(input: &mut PanelInput<'_>, tool: &CurveTool) {
+    input.not_applicable(&[achieved::FIELD, "curve", "curves"]);
+    input.not_applicable(&tool_fields::of_others(tool.label));
+    let others = FIELDS.iter().filter(|(_, arg)| !tool.args.contains(arg));
+    input.not_applicable(&others.map(|(field, _)| *field).collect::<Vec<_>>());
 }
 
 fn selected_tool(input: &mut PanelInput<'_>) -> Result<&'static CurveTool, DomainError> {

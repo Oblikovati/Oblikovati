@@ -8,7 +8,7 @@ use super::{
     },
     AXES, CURVE_LISTS, CurveTool, DUPLICATE, ENDS, KEPT_PARTS, KIND_EDIT_CURVE, OTHER_CURVES,
     REBUILD, TARGET_CURVES, TOOLS,
-    division_args::division,
+    division_args::{division, is_division},
     refit,
     reshape_args::{reshape, resolve_iso_curve},
 };
@@ -67,7 +67,6 @@ pub(crate) const EDIT_CURVE_ARGS: ArgTable = ArgTable {
         ("startCondition", &["free"]),
         ("endCondition", &["free"]),
         ("trimType", &[]),
-        ("keptPieces", &[]),
         ("rangeStart", &["0"]),
         ("rangeEnd", &["1"]),
         ("sliceOutput", &["curve", "editPoints"]),
@@ -99,7 +98,7 @@ fn resolve_curve_refs(
 /// A rebuild has a second curve only for the knots of it, and no list of curves is necessary for
 /// all uses of a tool.
 fn is_left_out(source: SourceArgs<'_>, tool: &CurveTool, key: &str) -> bool {
-    let is_optional = tool.name == REBUILD || CURVE_LISTS.contains(&key);
+    let is_optional = [REBUILD, "trim"].contains(&tool.name) || CURVE_LISTS.contains(&key);
     is_optional && source.args.get(key).is_none_or(Value::is_null)
 }
 
@@ -205,6 +204,7 @@ fn offset_recipe(doc: &PartDocument, source: SourceArgs<'_>) -> Result<Recipe, D
 }
 
 fn trim(source: SourceArgs<'_>) -> Result<CurveEditRecipe, DomainError> {
+    source.only(&["curve", "operation", "cutter", "keep", KEEP_ORIGINALS])?;
     let keep = source.choice("keep", &KEPT_PARTS)?;
     Ok(CurveEditRecipe::Trim {
         keep_end: keep == KEPT_PARTS[1].1,
@@ -226,6 +226,7 @@ fn recipe(
             return offset_recipe(doc, source);
         }
         "offsetOnSurface" => return offset_recipe(doc, source),
+        "trim" if is_division(source, tool.name) => return changed_curve(doc, source, tool),
         "trim" | "combine" | "tangentLine" => return from_two_curves(source, tool),
         _ => return changed_curve(doc, source, tool),
     })
@@ -253,7 +254,7 @@ fn changed_curve(
             SurfacingCurveKind::ProjectedCurve,
             CurveEditRecipe::Project { direction: None },
         ),
-        "section" | "breakAtInflections" | "breakAtCrossings" => cut(doc, source, tool)?,
+        "trim" | "section" | "breakAtInflections" | "breakAtCrossings" => cut(doc, source, tool)?,
         name => {
             let (kind, reshape) = reshape(doc, source, name)?;
             (kind, CurveEditRecipe::Reshape { reshape })

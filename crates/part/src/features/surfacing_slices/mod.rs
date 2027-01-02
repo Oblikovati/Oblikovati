@@ -162,6 +162,7 @@ pub(crate) fn follow_edit(
 pub(crate) fn tool_title(command: &str, values: &InitialPanelValues) -> Option<&'static str> {
     match command {
         curve_edit::REBUILD_COMMAND => curve_edit::rebuild_title(values),
+        curve_edit::COMMAND => curve_edit::title(values),
         _ => None,
     }
 }
@@ -172,6 +173,7 @@ pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<
         surface_repair::EDIT_MESH_COMMAND => Some(surface_repair::prompt(values)),
         subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
         curve_edit::REBUILD_COMMAND => curve_edit::rebuild_prompt(values),
+        curve_edit::COMMAND => curve_edit::prompt(values),
         place_tool::COMMAND => Some(place_tool::prompt(values)),
         _ => None,
     }

@@ -6,17 +6,18 @@ use super::{
         keep_source::{KEEP_ORIGINALS, replaces_source},
         panel_parts::{number, shown_reference, shown_surfaces},
     },
-    AXES, KEPT_PARTS,
+    AXES, KEPT_PARTS, TARGET_CURVES,
     division_args::shown_division,
     edited_curve,
     reshape_args::shown_reshape,
 };
 use crate::{
     feature::surfacing_feature::{
-        CurveEditRecipe, SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingOperation,
+        CurveEditRecipe, CurveReshape, SurfacingCurveKind, SurfacingFeatureDefinition,
+        SurfacingGeometryRef, SurfacingOperation,
     },
     features::spec::prelude::*,
-    surfacing::curve_tools::reshape::CutPlaces,
+    surfacing::{curve_tools::reshape::CutPlaces, iso_curve::IsoCurve},
 };
 
 pub(super) fn show(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
@@ -28,16 +29,53 @@ pub(super) fn show(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPa
         ("surfaces", shown_surfaces(def)),
         ("plane", shown_plane(edited)),
         ("operation", choice_value(shown_tool(edited))),
-        ("cutter", shown_curve(def, 1)),
-        ("second", shown_curve(def, 1)),
-        ("rail1", shown_curve(def, 1)),
-        ("rail2", shown_curve(def, 2)),
     ]);
+    shown.extend(shown_others(edited, def));
     let keeps = PanelValue::Toggle(!replaces_source(edited, doc));
     shown.insert(KEEP_ORIGINALS.into(), keeps);
     let sizes = edited.curve_edit_recipe().map(shown_sizes);
     shown.extend(sizes.unwrap_or_default());
     shown
+}
+
+/// The fields with the other curves. Only the operation of the feature shows its own ones.
+fn shown_others(
+    edited: &SurfacingFeatureDefinition,
+    def: &PartFeatureDefinition,
+) -> InitialPanelValues {
+    let references = edited.input_refs().sketch_curve_refs.iter().skip(1);
+    let others = || sel_val(references.clone().filter_map(shown_reference).collect());
+    panel_map([
+        ("cutter", shown_curve(def, 1)),
+        ("second", shown_curve(def, 1)),
+        ("rail1", shown_curve(def, 1)),
+        ("rail2", shown_curve(def, 2)),
+        ("curves", shown_source(edited, def)),
+        ("cutters", others()),
+        ("moreCurves", others()),
+        (TARGET_CURVES, others()),
+    ])
+}
+
+/// The copied curve can be inside a surface.
+fn shown_source(edited: &SurfacingFeatureDefinition, def: &PartFeatureDefinition) -> PanelValue {
+    let Some(CurveEditRecipe::Reshape {
+        reshape: CurveReshape::Duplicate { iso: Some(iso) },
+    }) = edited.curve_edit_recipe()
+    else {
+        return shown_curve(def, 0);
+    };
+    let surfaces = edited.input_refs().body_refs.iter();
+    let keys = surfaces.filter_map(|surface| match surface {
+        SurfacingGeometryRef::SurfaceBody { reference_key, .. } => reference_key.clone(),
+        _ => None,
+    });
+    let name = |face| IsoCurve {
+        constant_v: iso.constant_v,
+        at: iso.at,
+        face,
+    };
+    sel_val(keys.map(|face| name(face).to_string()).collect())
 }
 
 fn shown_plane(edited: &SurfacingFeatureDefinition) -> PanelValue {

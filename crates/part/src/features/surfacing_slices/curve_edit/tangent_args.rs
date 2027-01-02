@@ -3,6 +3,7 @@
 use super::{
     super::{object_copy::three, panel_parts::number, source_args::SourceArgs},
     ENDS,
+    tool_fields::{CONTROL, CONTROLS},
 };
 use crate::{
     features::spec::prelude::*,
@@ -80,29 +81,36 @@ fn tangent_scale(doc: &PartDocument, source: SourceArgs<'_>) -> Result<f64, Doma
 
 /// The values of the options in the panel.
 pub(super) fn shown_tangent(options: &TangentProjection) -> InitialPanelValues {
-    let align = TANGENT_ALIGNS.iter().position(|it| *it == options.align);
-    let align = ALIGNS[align.unwrap_or_default()].0;
-    let region = REGIONS[usize::from(options.is_global)].0;
     let tolerance = expr_val(options.contact_tolerance, "cm");
     let mut shown = panel_map([
-        ("end", choice_value(ENDS[usize::from(options.at_start)].0)),
-        ("tangentAlign", choice_value(align)),
         ("parameter", number(options.parameter)),
         ("tangentScale", number(options.tangent_scale)),
-        ("region", choice_value(region)),
         ("contactTolerance", tolerance),
     ]);
+    shown.extend(shown_choices(options));
     shown.extend(shown_switches(options));
+    let contact = options.target_uv.map(|[u, v]| format!("{u}, {v}"));
+    shown.extend(contact.map(|text| ("targetUv".into(), PanelValue::Text(text))));
     let turns = TURNS.into_iter().zip(options.rotation);
     shown.extend(turns.map(|(field, turn)| (field.into(), expr_val(turn.to_degrees(), "deg"))));
     shown
+}
+
+fn shown_choices(options: &TangentProjection) -> InitialPanelValues {
+    let align = TANGENT_ALIGNS.iter().position(|it| *it == options.align);
+    let choices = [
+        ("end", ENDS[usize::from(options.at_start)].0),
+        ("tangentAlign", ALIGNS[align.unwrap_or_default()].0),
+        ("region", REGIONS[usize::from(options.is_global)].0),
+        (CONTROL, CONTROLS[usize::from(options.match_curvature)]),
+    ];
+    panel_map(choices.map(|(field, label)| (field, choice_value(label))))
 }
 
 fn shown_switches(options: &TangentProjection) -> InitialPanelValues {
     let switches = [
         ("matchPosition", options.match_position),
         ("matchTangent", options.match_tangent),
-        ("matchCurvature", options.match_curvature),
         ("keepTangentLength", options.keep_tangent_length),
         ("reverse", options.reverse),
     ];

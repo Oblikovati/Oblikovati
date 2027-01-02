@@ -37,6 +37,24 @@ fn a_plane_divides_the_curve() {
 }
 
 #[test]
+fn a_trim_keeps_the_pieces_of_its_cutters() {
+    let (mut part, line) = part_with_line();
+    let cutter = |part: &mut Fixture, x: f64| add_curve(part, &[[x, -1.0, 0.0], [x, 1.0, 0.0]]);
+    let cutters = [cutter(&mut part, 0.0), cutter(&mut part, 2.0)];
+    let more = json!({ "cutters": cutters, "keptPieces": [0, 2] });
+    edit(&mut part, &line, "trim", more);
+    assert_cuts(&part, &[0.0, 3.0]);
+    assert_saved(&part);
+    let plane = json!({ "plane": "origin/plane/yz", "keep": "end" });
+    edit(&mut part, &line, "trim", plane);
+    assert_near(ends(&curves(&part)[0])[0], [0.0; 3]);
+    assert_eq!(part.shown("sectionMode"), chosen("Trim"));
+    let both = json!({ "cutter": cutters[0], "cutters": cutters, "keep": "end" });
+    let said = refusal(&mut part, with_curve(&line, "trim", both));
+    assert!(said.contains("cutters"), "{said}");
+}
+
+#[test]
 fn each_rule_gives_its_cuts() {
     let (mut part, line) = part_with_line();
     let rules = [
@@ -117,7 +135,7 @@ fn a_piece_is_a_source_of_the_next_edit() {
 fn a_wrong_rule_is_refused_by_its_name() {
     let (mut part, line) = part_with_line();
     let wrong = [
-        (json!({}), "criterion"),
+        (json!({}), "cutters"),
         (json!({ "plane": "origin/plane/yz", "count": 3 }), "count"),
         (json!({ "criterion": "parameter", "count": 1 }), "count"),
         (

@@ -11,6 +11,8 @@ mod refit;
 mod reshape_args;
 mod shown;
 mod tangent_args;
+mod tool_fields;
+mod tool_request;
 mod wire_add;
 
 use super::{SurfacingSliceConfig, keep_source::KEEP_ORIGINALS, surfacing_slice_spec};
@@ -26,6 +28,7 @@ pub(crate) use rebuild::{
     COMMAND as REBUILD_COMMAND, REBUILD_CURVE_SPEC, is_shown as rebuild_shows,
     prompt as rebuild_prompt, title as rebuild_title,
 };
+pub(crate) use tool_fields::{disabled, prompt, title};
 pub(crate) use wire_add::{EDIT_CURVE_ARGS, add_edited_curve};
 
 pub(crate) const COMMAND: &str = "Surface.EditCurve";
@@ -48,8 +51,6 @@ const KEPT_PARTS: [(&str, &str); 2] = [("Start", "start"), ("End", "end")];
 const AXES: [(&str, &str); 3] = [("X", "x"), ("Y", "y"), ("Z", "z")];
 /// Panel text and API name of an end of the curve.
 const ENDS: [(&str, &str); 2] = [("End", "end"), ("Start", "start")];
-/// The panel fields of the position of a stretched end.
-const POSITION: [&str; 3] = ["positionX", "positionY", "positionZ"];
 /// The two curves whose crossing takes the place of a surface.
 const TARGET_CURVES: &str = "targetCurves";
 /// The arguments with a list of curves.
@@ -111,7 +112,16 @@ const TOOLS: [CurveTool; 18] = [
     tool(
         "Trim",
         "trim",
-        &["curve", "operation", "cutter", "keep", KEEP_ORIGINALS],
+        &[
+            "curve",
+            "operation",
+            "cutter",
+            "cutters",
+            "plane",
+            "keep",
+            "keptPieces",
+            KEEP_ORIGINALS,
+        ],
     ),
     tool(
         "Combine",

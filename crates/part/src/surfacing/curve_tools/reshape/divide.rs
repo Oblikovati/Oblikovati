@@ -11,15 +11,48 @@ use serde::{Deserialize, Serialize};
 const SLICE_DEGREE: usize = 3;
 
 /// What the cuts make.
-#[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase")]
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", rename_all_fields = "camelCase")]
 pub enum CutOutput {
     /// Each part of the curve.
     Pieces,
+    /// Only these parts. The others go away.
+    Kept { pieces: KeptPieces },
     /// One curve through the places of the cuts.
     Curve,
     /// The source with an edit point at each cut.
     EditPoints,
+}
+
+/// The parts of a curve that a trim keeps.
+#[derive(Clone, Debug, PartialEq, Eq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase")]
+pub enum KeptPieces {
+    /// The part at the start of the curve.
+    First,
+    Last,
+    /// The numbers of the parts from the start, from 0.
+    Listed(Vec<usize>),
+}
+
+impl KeptPieces {
+    fn of(&self, mut pieces: Vec<NurbsCurve3D>) -> Result<Vec<NurbsCurve3D>, String> {
+        let count = pieces.len();
+        let kept = match self {
+            Self::First => vec![0],
+            Self::Last => vec![count - 1],
+            Self::Listed(places) => places.clone(),
+        };
+        if kept.is_empty() || kept.iter().any(|place| *place >= count) {
+            return Err(format!(
+                "kept pieces {kept:?}: expected one or more numbers from 0 to {}",
+                count - 1
+            ));
+        }
+        let mut places = 0..;
+        pieces.retain(|_| places.next().is_some_and(|place| kept.contains(&place)));
+        Ok(pieces)
+    }
 }
 
 /// The cuts of a curve and their result.
@@ -40,8 +73,9 @@ pub(crate) fn divide_curve(
     division: &CurveDivision,
 ) -> Result<Vec<NurbsCurve3D>, String> {
     let places = division.places.find(curve, cutters)?;
-    match division.output {
+    match &division.output {
         CutOutput::Pieces => pieces(curve, &places),
+        CutOutput::Kept { pieces: kept } => kept.of(pieces(curve, &places)?),
         CutOutput::Curve => slice_curve(curve, &places).map(|made| vec![made]),
         CutOutput::EditPoints => with_edit_points(curve, &places).map(|made| vec![made]),
     }

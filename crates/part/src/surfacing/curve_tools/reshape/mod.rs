@@ -16,7 +16,7 @@ mod stretch;
 pub use cut_places::CutPlaces;
 pub(crate) use cut_places::Cutters;
 pub(crate) use divide::divide_curve;
-pub use divide::{CurveDivision, CutOutput};
+pub use divide::{CurveDivision, CutOutput, KeptPieces};
 pub(crate) use extend::extend_curve;
 pub use fit_chain::ChainFit;
 pub(crate) use fit_chain::fit_chain;
