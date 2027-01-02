@@ -17,6 +17,8 @@ type Vec3 = [f64; 3];
 /// The first division of the curve for the fit of a surface.
 const FIRST_PARTS: usize = 8;
 
+const NO_FRAME: &str = "the panel has no normal, or the curve no direction";
+
 /// One place of the curve. The three directions are unit vectors at right angles.
 #[derive(Clone, Copy, Debug)]
 pub(super) struct RailPlace {
@@ -75,22 +77,12 @@ impl<'a> RollRail<'a> {
     pub(super) fn place_at(&self, position: f64) -> Result<RailPlace, String> {
         let at = self.line.place_at(position);
         let point = self.line.eval(at);
-        let (uv, gap) = foot_on_patch(&self.side.panel, point);
-        if gap > SPATIAL_CLOSURE_TOL_CM {
-            return Err(at_position(
-                position,
-                format!("the curve is {gap:.3e} cm from the panel, expected a curve on it"),
-            ));
-        }
-        let along = self.line.direction(at);
-        let frame = along.zip(self.side.panel.normal(uv[0], uv[1]));
-        let outward = frame.and_then(|(along, normal)| unit(vec3::cross(normal, along)));
-        let ((_, normal), outward) = frame.zip(outward).ok_or_else(|| {
-            at_position(
-                position,
-                "the panel has no normal, or the curve no direction",
-            )
-        })?;
+        let uv = self
+            .foot(point)
+            .map_err(|cause| at_position(position, cause))?;
+        let frame = self.left_and_normal(at, uv);
+        let missing = || at_position(position, NO_FRAME);
+        let [outward, normal] = frame.ok_or_else(missing)?;
         Ok(RailPlace {
             position,
             uv,
@@ -99,6 +91,24 @@ impl<'a> RollRail<'a> {
             normal,
             outward: vec3::scale(outward, self.left),
         })
+    }
+
+    /// The place of a point of the curve in the parameters of the panel.
+    fn foot(&self, point: Vec3) -> Result<[f64; 2], String> {
+        let (uv, gap) = foot_on_patch(&self.side.panel, point);
+        match gap > SPATIAL_CLOSURE_TOL_CM {
+            true => Err(format!(
+                "the curve is {gap:.3e} cm from the panel, expected a curve on it"
+            )),
+            false => Ok(uv),
+        }
+    }
+
+    /// The direction to the left of the curve, and the normal of the panel there.
+    fn left_and_normal(&self, at: f64, [u, v]: [f64; 2]) -> Option<[Vec3; 2]> {
+        let normal = self.side.panel.normal(u, v)?;
+        let along = self.line.direction(at)?;
+        Some([unit(vec3::cross(normal, along))?, normal])
     }
 
     /// The place of the panel edge that is nearest to `point`.
@@ -163,7 +173,7 @@ pub(super) fn uv_direction(
     let area = uu * vv - uv * uv;
     let (a, b) = (vec3::dot(tangent, su), vec3::dot(tangent, sv));
     let is_regular = area > SINGULARITY_TOL * uu * vv;
-    is_regular.then(|| [(vv * a - uv * b) / area, (uu * b - uv * a) / area])
+    is_regular.then_some([(vv * a - uv * b) / area, (uu * b - uv * a) / area])
 }
 
 pub(super) fn unit(vector: Vec3) -> Option<Vec3> {

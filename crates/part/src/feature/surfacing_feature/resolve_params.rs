@@ -60,6 +60,15 @@ fn quantity_to_deg(qty: Quantity) -> f64 {
     }
 }
 
+/// The value in each unit; the size that it changes takes the one that it needs.
+fn new_size(qty: Quantity, scale: f64) -> NewSize {
+    NewSize {
+        cm: quantity_to_cm(qty, scale),
+        degrees: quantity_to_deg(qty),
+        number: qty.value,
+    }
+}
+
 /// `false` when the operation has no size with this name.
 pub(super) fn apply_single_parameter(
     op: &mut SurfacingOperation,
@@ -69,15 +78,7 @@ pub(super) fn apply_single_parameter(
 ) -> bool {
     let cm = quantity_to_cm(qty, scale);
     if let SurfacingOperation::RolledEdge { spec } = op {
-        let (degrees, number) = (quantity_to_deg(qty), qty.value);
-        return spec.set_size(
-            key,
-            NewSize {
-                cm,
-                degrees,
-                number,
-            },
-        );
+        return spec.set_size(key, new_size(qty, scale));
     }
     apply_primary_parameter(op, key, qty, cm)
         || apply_square_parameter(op, key, qty, cm)

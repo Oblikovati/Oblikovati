@@ -220,10 +220,7 @@ impl SurfacingFeatureDefinition {
     ) -> Result<SideOutput, String> {
         match role {
             OutputRole::AlignedFixed => return self.aligned_fixed(snapshot, self_id),
-            OutputRole::Rolled(piece) => {
-                let operation = self.rolled_piece(piece, snapshot, self_id)?;
-                return Ok(SideOutput::without_trims(role, operation));
-            }
+            OutputRole::Rolled(piece) => return self.rolled_output(piece, snapshot, self_id),
             _ => {}
         }
         if self.detach().is_some() {
@@ -231,6 +228,27 @@ impl SurfacingFeatureDefinition {
             let found = made.find(|side| side.role == role);
             return found.ok_or_else(|| format!("{role:?}: the closed source has only one piece"));
         }
+        self.trimmed_curve(role, snapshot, self_id)
+    }
+
+    fn rolled_output(
+        &self,
+        piece: RollPiece,
+        snapshot: &DocumentSnapshot,
+        self_id: Option<FeatureId>,
+    ) -> Result<SideOutput, String> {
+        let operation = self.rolled_piece(piece, snapshot, self_id)?;
+        let role = OutputRole::Rolled(piece);
+        Ok(SideOutput::without_trims(role, operation))
+    }
+
+    /// One of the two curves of a fillet, without the part that the arc replaces.
+    fn trimmed_curve(
+        &self,
+        role: OutputRole,
+        snapshot: &DocumentSnapshot,
+        self_id: Option<FeatureId>,
+    ) -> Result<SideOutput, String> {
         let operation = SurfacingOperation::Curve3D {
             kind: SurfacingCurveKind::CurveFillet,
             curve: self.trimmed_source(role, snapshot, self_id)?,

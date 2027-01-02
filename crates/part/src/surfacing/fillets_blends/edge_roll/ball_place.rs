@@ -2,7 +2,10 @@
 //! The ball of a rolled edge at one place of the curve (#4405).
 
 use super::{
-    super::fillet_ball::{BallDrive, BallProblem, solve_ball_station},
+    super::{
+        fillet_ball::{BallDrive, BallProblem, solve_ball_station},
+        fillet_solver::FilletStation,
+    },
     RollStart,
     roll_rail::{RailPlace, RollRail, at_position, unit},
     wall::{WallPlace, WallSurface},
@@ -39,6 +42,24 @@ impl BallPlace {
             ahead: place.outward,
             wall_turn: None,
         }
+    }
+
+    /// The ball touches the panel and the wall. Nothing for a ball without a size.
+    fn on_wall(station: &FilletStation, radius: f64) -> Option<Self> {
+        let [inside, from_wall] = [station.pb, station.pa].map(|at| vec3::sub(station.center, at));
+        let inside = unit(inside)?;
+        let to_wall = vec3::scale(from_wall, -1.0);
+        let flat = vec3::sub(to_wall, vec3::scale(inside, vec3::dot(to_wall, inside)));
+        let ahead = unit(flat)?;
+        let turn = vec3::dot(to_wall, ahead).atan2(-vec3::dot(to_wall, inside));
+        Some(Self {
+            contact: station.pb,
+            uv: [station.ub, station.vb],
+            radius,
+            inside,
+            ahead,
+            wall_turn: Some(turn),
+        })
     }
 
     /// The place of the circle after a turn in radians from the contact.
@@ -97,44 +118,43 @@ impl<'a> BallSolver<'a> {
         touched.map_err(|cause| at_position(place.position, cause))
     }
 
+    /// The signs tell on which side of the wall and of the panel the ball is.
+    fn ball_problem<'b>(
+        &'b self,
+        wall: &'b WallSurface,
+        (part, radius): (f64, f64),
+        [sign_a, sign_b]: [f64; 2],
+    ) -> BallProblem<'b> {
+        BallProblem {
+            sa: &wall.patch,
+            sb: &self.rail.side.panel,
+            sign_a,
+            sign_b,
+            drive: BallDrive::Sweep {
+                sweep_u_a: true,
+                t: part,
+                radius,
+            },
+        }
+    }
+
     fn touch_both(
         &self,
         wall: &WallSurface,
         (part, radius): (f64, f64),
         (place, line, inward): (&RailPlace, &WallPlace, Vec3),
     ) -> Result<BallPlace, String> {
-        let panel = &self.rail.side.panel;
         let reach = radius * (0.5 * line.turn(inward)).tan();
         let near = vec3::add(line.start, vec3::scale(inward, reach));
-        let ([u, v], _) = foot_on_patch(panel, near);
+        let ([u, v], _) = foot_on_patch(&self.rail.side.panel, near);
         let wall_normal = vec3::cross(place.along, line.direction);
-        let problem = BallProblem {
-            sa: &wall.patch,
-            sb: panel,
-            sign_a: vec3::dot(wall_normal, inward).signum(),
-            sign_b: line.side,
-            drive: BallDrive::Sweep {
-                sweep_u_a: true,
-                t: part,
-                radius,
-            },
-        };
-        let (_, station) = solve_ball_station(&problem, [reach / wall.length, u, v])
-            .map_err(|_| no_ball(radius))?;
-        let [inside, to_wall] = [station.pb, station.pa].map(|at| vec3::sub(station.center, at));
-        let inside = unit(inside).ok_or_else(|| no_ball(radius))?;
-        let to_wall = vec3::scale(to_wall, -1.0);
-        let flat = vec3::sub(to_wall, vec3::scale(inside, vec3::dot(to_wall, inside)));
-        let ahead = unit(flat).ok_or_else(|| no_ball(radius))?;
-        let turn = vec3::dot(to_wall, ahead).atan2(-vec3::dot(to_wall, inside));
-        Ok(BallPlace {
-            contact: station.pb,
-            uv: [station.ub, station.vb],
-            radius,
-            inside,
-            ahead,
-            wall_turn: Some(turn),
-        })
+        let signs = [vec3::dot(wall_normal, inward).signum(), line.side];
+        let problem = self.ball_problem(wall, (part, radius), signs);
+        let solved = solve_ball_station(&problem, [reach / wall.length, u, v]);
+        let station = solved.ok().map(|(_, station)| station);
+        station
+            .and_then(|station| BallPlace::on_wall(&station, radius))
+            .ok_or_else(|| no_ball(radius))
     }
 }
 

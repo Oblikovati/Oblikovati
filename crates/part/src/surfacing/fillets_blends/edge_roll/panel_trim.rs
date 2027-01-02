@@ -138,17 +138,19 @@ fn followed(
     while parts < MOST_PARTS {
         parts *= 2;
         let finer = places(parts, uv_at)?;
-        let is_near = finer.windows(3).step_by(2).all(|at| {
-            let middle = [0, 1].map(|axis| 0.5 * (at[0][axis] + at[2][axis]));
-            let [there, wanted] = [middle, at[1]].map(|[u, v]| panel.eval(u, v));
-            vec3::dist(there, wanted) <= SPATIAL_CLOSURE_TOL_CM
-        });
-        if is_near {
+        if finer.windows(3).step_by(2).all(|at| is_straight(panel, at)) {
             return Ok(line);
         }
         line = finer;
     }
     Ok(line)
+}
+
+/// The middle of three places is on the line between the other two.
+fn is_straight(panel: &NurbsSurfacePatch, at: &[[f64; 2]]) -> bool {
+    let middle = [0, 1].map(|axis| 0.5 * (at[0][axis] + at[2][axis]));
+    let [there, wanted] = [middle, at[1]].map(|[u, v]| panel.eval(u, v));
+    vec3::dist(there, wanted) <= SPATIAL_CLOSURE_TOL_CM
 }
 
 fn places(parts: usize, uv_at: &dyn Fn(f64) -> Result<[f64; 2], String>) -> Result<UvLine, String> {

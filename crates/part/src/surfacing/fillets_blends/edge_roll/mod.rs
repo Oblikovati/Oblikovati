@@ -163,7 +163,6 @@ pub struct RollGap {
 #[serde(rename_all = "camelCase")]
 pub enum RollVariable {
     #[default]
-    None,
     Radius,
     Length,
     Angle,

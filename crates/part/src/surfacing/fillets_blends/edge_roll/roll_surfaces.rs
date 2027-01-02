@@ -41,20 +41,21 @@ pub fn build_rolled_edge(spec: &RolledEdgeSpec) -> Result<BrepBodyModel, String>
         RollPiece::SecondFlange => Ok(flange(&side(spec, 1)?)?.to_brep_body_model()),
         RollPiece::Closeout => {
             require_tangent_panels(spec)?;
-            let closeout = closeout(&side(spec, 0)?, &side(spec, 1)?)?;
-            Ok(closeout.to_brep_body_model())
+            Ok(closeout(&side(spec, 0)?, &side(spec, 1)?)?.to_brep_body_model())
         }
-        RollPiece::Wall => {
-            let wall = side(spec, 0)?.balls.wall;
-            let wall = wall.ok_or("the wall of a tube: expected a roll with a wall")?;
-            Ok(wall.patch.to_brep_body_model())
-        }
+        RollPiece::Wall => temporary_wall(spec),
         RollPiece::FirstPanel if spec.gap.is_some() && !spec.has_two_panels() => {
             trimmed_by_gap(&side(spec, 0)?, &side(spec, 1)?)
         }
         RollPiece::FirstPanel => trimmed_by_side(&side(spec, 0)?),
         RollPiece::SecondPanel => trimmed_by_side(&side(spec, 1)?),
     }
+}
+
+fn temporary_wall(spec: &RolledEdgeSpec) -> Result<BrepBodyModel, String> {
+    let wall = side(spec, 0)?.balls.wall;
+    let wall = wall.ok_or("the wall of a tube: expected a roll with a wall")?;
+    Ok(wall.patch.to_brep_body_model())
 }
 
 /// The sections of one side. The gap moves its wall back from the curve.
@@ -153,14 +154,10 @@ fn along_curve(
 /// A roll that is larger than a concave curve permits goes back along the curve (#4405).
 fn refuse_fold(maker: &SectionMaker<'_>, made: &NurbsSurfacePatch) -> Result<(), String> {
     let rail = &maker.balls.rail;
-    let (first, last) = made.v_domain();
     let mut folded = Vec::new();
     for step in 0..=ALONG {
         let part = step as f64 / ALONG as f64;
-        let along = rail.place_at(rail.position(part))?.along;
-        let v = |place: usize| first + (last - first) * place as f64 / ACROSS as f64;
-        let goes_back = |place| vec3::dot(made.du(part, v(place)), along) <= 0.0;
-        if (0..=ACROSS).any(goes_back) {
+        if goes_back(made, part, rail.place_at(rail.position(part))?.along) {
             folded.push(rail.position(part) * 100.0);
         }
     }
@@ -174,6 +171,13 @@ fn refuse_fold(maker: &SectionMaker<'_>, made: &NurbsSurfacePatch) -> Result<(),
     }
 }
 
+/// The surface goes against the direction of the curve at a part of it.
+fn goes_back(made: &NurbsSurfacePatch, part: f64, along: [f64; 3]) -> bool {
+    let (first, last) = made.v_domain();
+    let v = |place: usize| first + (last - first) * place as f64 / ACROSS as f64;
+    (0..=ACROSS).any(|place| vec3::dot(made.du(part, v(place)), along) <= 0.0)
+}
+
 /// The two panels of a gap must continue each other, as one panel does.
 fn require_tangent_panels(spec: &RolledEdgeSpec) -> Result<(), String> {
     if !spec.has_two_panels() {
@@ -183,20 +187,33 @@ fn require_tangent_panels(spec: &RolledEdgeSpec) -> Result<(), String> {
     let (first, second) = (first?, second?);
     for step in 0..=ALONG {
         let position = step as f64 / ALONG as f64;
-        let place = first.place_at(position)?;
-        let other = second.nearest(place.point)?;
-        let limits = ClassAContinuityTolerances::default();
-        let gap = vec3::dist(place.point, other.point) * 10.0;
-        let sine = vec3::norm(vec3::cross(place.normal, other.normal));
-        let angle = sine.atan2(vec3::dot(place.normal, other.normal).abs());
-        let angle = angle.to_degrees();
-        if !limits.passes_g0(gap) || !limits.passes_g1(angle) {
-            return Err(format!(
-                "Inputs not tangent continuous: at {:.0} % of the primary curve the gap is \
-                 {gap:.3} mm and the angle is {angle:.2} degrees, expected panels that meet with G1",
-                position * 100.0
-            ));
-        }
+        require_tangent_at(&first, &second, position)?;
     }
     Ok(())
+}
+
+/// The angle in degrees between two tangent planes. The two normals can be opposite.
+fn angle_of_planes(first: [f64; 3], second: [f64; 3]) -> f64 {
+    let sine = vec3::norm(vec3::cross(first, second));
+    sine.atan2(vec3::dot(first, second).abs()).to_degrees()
+}
+
+fn require_tangent_at(
+    first: &RollRail<'_>,
+    second: &RollRail<'_>,
+    position: f64,
+) -> Result<(), String> {
+    let place = first.place_at(position)?;
+    let other = second.nearest(place.point)?;
+    let limits = ClassAContinuityTolerances::default();
+    let gap = vec3::dist(place.point, other.point) * 10.0;
+    let angle = angle_of_planes(place.normal, other.normal);
+    match limits.passes_g0(gap) && limits.passes_g1(angle) {
+        true => Ok(()),
+        false => Err(format!(
+            "Inputs not tangent continuous: at {:.0} % of the primary curve the gap is {gap:.3} mm \
+             and the angle is {angle:.2} degrees, expected panels that meet with G1",
+            position * 100.0
+        )),
+    }
 }

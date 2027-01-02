@@ -59,7 +59,7 @@ mod resolve_mesh_subd;
 mod resolve_offset;
 mod resolve_params;
 mod resolve_pieces;
-mod rolled_edge;
+pub(crate) mod rolled_edge;
 mod side_outputs;
 mod sketch_curves;
 mod stored_plane;

@@ -32,6 +32,11 @@ fn the_wall_angle_has_a_limit_of_89_degrees() {
         }
     });
     assert_eq!(text, "wall angle 95 degrees: expected -89 to 89 degrees");
+    let mut spec = walled(0.0);
+    if let RollStart::Wall(wall) = &mut spec.sides[0].start {
+        wall.angle = RollLaw::constant(89.000_000_000_000_01);
+    }
+    assert_eq!(spec.validate(), Ok(()));
 }
 
 #[test]

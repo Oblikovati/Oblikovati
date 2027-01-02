@@ -35,6 +35,10 @@ impl RolledEdgeSpec {
             })
         })?;
         self.validate_gap()?;
+        self.validate_piece()
+    }
+
+    fn validate_piece(&self) -> Result<(), String> {
         let has_piece =
             self.piece == RollPiece::FirstRoll || self.other_pieces().contains(&self.piece);
         match has_piece {
@@ -115,7 +119,7 @@ impl RollSide {
 }
 
 fn in_range(name: &str, law: &RollLaw, range: &RangeInclusive<f64>) -> Result<(), String> {
-    match law.values().find(|value| !range.contains(value)) {
+    match law.values().find(|value| !range.contains(&rounded(*value))) {
         None => Ok(()),
         Some(value) => Err(format!(
             "{name} {} mm: expected {} to {} mm",
@@ -128,12 +132,19 @@ fn in_range(name: &str, law: &RollLaw, range: &RangeInclusive<f64>) -> Result<()
 
 /// A length in mm without the noise of the last digits.
 fn in_mm(cm: f64) -> f64 {
-    const DIGITS: f64 = 1.0e6;
-    (cm * MM_PER_CM * DIGITS).round() / DIGITS
+    rounded(cm * MM_PER_CM)
+}
+
+/// A change of the unit leaves noise in the last digits. Without it, 89 degrees is at the limit and
+/// not after it.
+fn rounded(value: f64) -> f64 {
+    const DIGITS: f64 = 1.0e9;
+    (value * DIGITS).round() / DIGITS
 }
 
 fn degrees_within(name: &str, law: &RollLaw, most: f64) -> Result<(), String> {
-    match law.values().find(|angle| !(-most..=most).contains(angle)) {
+    let mut angles = law.values().map(rounded);
+    match angles.find(|angle| !(-most..=most).contains(angle)) {
         None => Ok(()),
         Some(angle) => Err(format!(
             "{name} {angle} degrees: expected -{most} to {most} degrees"

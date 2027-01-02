@@ -53,7 +53,7 @@ pub(super) fn tube(panel: NurbsSurfacePatch, curve: NurbsCurve3D) -> RolledEdgeS
         gap: None,
         trim: FilletTrimType::None,
         show_wall: false,
-        variable: RollVariable::None,
+        variable: RollVariable::Radius,
         chain: false,
         piece: RollPiece::FirstRoll,
     }
@@ -286,7 +286,9 @@ fn a_drafted_flange_has_its_angle_to_the_pull_direction() {
 #[test]
 fn each_law_changes_its_own_size() {
     let mut spec = tube(plate(), line_at(8.0));
-    let law = |ends: f64, middle| RollLaw::through(vec![(0.0, ends), (0.5, middle), (1.0, ends)]);
+    let law = |ends: f64, middle| {
+        RollLaw::constant(ends).through(vec![(0.0, ends), (0.5, middle), (1.0, ends)])
+    };
     spec.sides[0].section.size = law(0.2, 0.4).unwrap();
     spec.sides[0].flange.length = law(0.8, 1.2).unwrap();
     let flange = patch(&spec, RollPiece::FirstFlange);

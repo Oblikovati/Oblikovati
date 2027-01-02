@@ -4,13 +4,17 @@
 //! The first roll is the first body. Each other surface has a role, and a trimmed panel takes the
 //! place of the panel that the user selected.
 use super::{
-    SurfacingFeatureDefinition, SurfacingOperation, resolve::ResolveCtx,
+    SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingOperation, resolve::ResolveCtx,
     resolve_pieces::surface_and_parts,
 };
 use crate::{
-    feature::FeatureId,
+    feature::{FeatureId, non_parametric_base::BrepBodyModel},
     history::DocumentSnapshot,
-    surfacing::fillets_blends::edge_roll::{RollPiece, RollStart, RolledEdgeSpec},
+    surfacing::{
+        NurbsCurve3D,
+        fillets_blends::edge_roll::{RollPiece, RollSide, RollStart, RolledEdgeSpec},
+        primary_surfaces::NurbsSurfacePatch,
+    },
 };
 
 impl RollPiece {
@@ -85,29 +89,47 @@ impl SurfacingFeatureDefinition {
     }
 }
 
+/// A panel, and its trimmed parts when it has a trim.
+pub(crate) type RolledPanel = (NurbsSurfacePatch, Option<Box<BrepBodyModel>>);
+
+/// The panel that `source` names, before the feature `before`. A new feature and each recompute
+/// use this one function, thus they always see the same parts.
+pub(crate) fn rolled_panel(
+    snapshot: &DocumentSnapshot,
+    source: &SurfacingGeometryRef,
+    before: Option<FeatureId>,
+) -> Result<RolledPanel, String> {
+    let (panel, parts) = surface_and_parts(snapshot, source, before, 0)?;
+    Ok((panel, parts.map(|(body, _)| Box::new(body))))
+}
+
+/// The present curves of the sides, one after the other.
+fn contact_curves(
+    sides: &[RollSide],
+    ctx: &ResolveCtx<'_>,
+) -> Result<impl Iterator<Item = NurbsCurve3D> + use<>, String> {
+    let curves = ctx.resolve_curves()?;
+    let expected: usize = sides.iter().map(|side| side.curves.len()).sum();
+    match curves.len() == expected {
+        true => Ok(curves.into_iter()),
+        false => Err(format!(
+            "{} contact curves: expected {expected}",
+            curves.len()
+        )),
+    }
+}
+
 /// Read the panels and the curves again. The references have the curves of the first side before
 /// those of the second side. The two sides of one divided panel have the same references.
 pub(super) fn refresh_rolled_edge(
     spec: &mut RolledEdgeSpec,
     ctx: &ResolveCtx<'_>,
 ) -> Result<(), String> {
-    let mut curves = ctx.resolve_curves()?.into_iter();
     let has_two_panels = spec.has_two_panels();
-    let expected: usize = match has_two_panels {
-        true => spec.sides.iter().map(|side| side.curves.len()).sum(),
-        false => spec.sides.first().map_or(0, |side| side.curves.len()),
-    };
-    if curves.len() != expected {
-        return Err(format!(
-            "{} contact curves: expected {expected}",
-            curves.len()
-        ));
-    }
     let panels = if has_two_panels { 2 } else { 1 };
+    let mut curves = contact_curves(&spec.sides[..panels.min(spec.sides.len())], ctx)?;
     for (side, source) in spec.sides.iter_mut().take(panels).zip(&ctx.refs.body_refs) {
-        let (panel, parts) = surface_and_parts(ctx.snapshot, source, ctx.self_id, 0)?;
-        side.panel = panel;
-        side.panel_body = parts.map(|(body, _)| Box::new(body));
+        (side.panel, side.panel_body) = rolled_panel(ctx.snapshot, source, ctx.self_id)?;
         side.curves = curves.by_ref().take(side.curves.len()).collect();
     }
     if let ([first, second], false) = (&mut spec.sides[..], has_two_panels) {

@@ -257,7 +257,6 @@ impl super::SurfacingOperation {
             }
             Self::CurveOnSurface { .. } => Some(("CurveOnSurface", "Curve on Surface")),
             Self::ContourSections { .. } => Some(("Contour", "Contour")),
-            Self::RolledEdge { spec } => Some(rolled_edge_labels(spec)),
             _ => self.object_labels(),
         }
     }
@@ -266,6 +265,7 @@ impl super::SurfacingOperation {
         match self {
             Self::PlacedCopy { .. } => Some(("Copy", "Copy")),
             Self::ScaledObject { .. } => Some(("Scale", "Scale")),
+            Self::RolledEdge { spec } => Some(rolled_edge_labels(spec)),
             _ => None,
         }
     }

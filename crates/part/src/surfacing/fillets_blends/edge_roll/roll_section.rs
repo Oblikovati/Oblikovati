@@ -74,14 +74,11 @@ impl<'a> SectionMaker<'a> {
     /// the radius, and on a flat panel it is proportional to the radius.
     fn sized(&self, part: f64) -> Result<(BallPlace, f64), String> {
         let position = self.balls.rail.position(part);
-        let section = &self.balls.rail.side.section;
-        let wanted = section.size.eval(position);
+        let (measure, wanted) = self.wanted(position);
         let mut radius = wanted;
         for _ in 0..SIZE_STEPS {
             let ball = self.balls.ball(part, radius)?;
-            let named = |cause| at_position(position, cause);
-            let turn = self.turn(&ball, position).map_err(named)?;
-            let size = self.measured(ball, turn).map_err(named)?;
+            let (turn, size) = self.turn_and_size(ball, position)?;
             if (size - wanted).abs() < FINE_NUMERIC_TOL {
                 return Ok((ball, turn));
             }
@@ -90,11 +87,21 @@ impl<'a> SectionMaker<'a> {
             }
             radius *= wanted / size;
         }
-        let measure = section.measure;
-        Err(at_position(
-            position,
-            format!("no ball gives a {measure:?} of {wanted} cm, expected a different size"),
-        ))
+        let cause =
+            format!("no ball gives a {measure:?} of {wanted} cm, expected a different size");
+        Err(at_position(position, cause))
+    }
+
+    /// What the size measures, and its value at this place of the curve.
+    fn wanted(&self, position: f64) -> (RollMeasure, f64) {
+        let section = &self.balls.rail.side.section;
+        (section.measure, section.size.eval(position))
+    }
+
+    fn turn_and_size(&self, ball: BallPlace, position: f64) -> Result<(f64, f64), String> {
+        let named = |cause| at_position(position, cause);
+        let turn = self.turn(&ball, position).map_err(named)?;
+        Ok((turn, self.measured(ball, turn).map_err(named)?))
     }
 
     fn measured(&self, ball: BallPlace, turn: f64) -> Result<f64, String> {
@@ -134,12 +141,7 @@ impl<'a> SectionMaker<'a> {
         let end = ball.on_circle(turn);
         let direction = vec3::scale(ball.direction(turn), way);
         let start = vec3::scale(ball.ahead, way);
-        let order = match self.balls.rail.side.section.mode {
-            SurfaceFilletMode::G1Tangent => Some(ContinuityOrder::G1Tangent),
-            SurfaceFilletMode::G2Curvature => Some(ContinuityOrder::G2Curvature),
-            _ => None,
-        };
-        let curve = match order {
+        let curve = match free_order(self.balls.rail.side.section.mode) {
             Some(order) => self.free_section(&ball, [start, direction], end, order)?,
             None => circular_section(&ball, turn, self.arcs)?,
         };
@@ -161,20 +163,33 @@ impl<'a> SectionMaker<'a> {
     ) -> Result<NurbsCurve3D, String> {
         let side = self.balls.rail.side;
         let [curvature, _] = support_bend(&side.panel, ball.uv, start)?;
-        let state = |point, tangent, curvature| BlendEndpointState {
-            point,
-            tangent,
-            curvature,
-            d3: None,
-        };
+        let factor = side.section.form_factor;
         build_blend_curve(&BlendCurveSpec {
-            start: state(ball.contact, start, curvature),
-            end: state(end, direction, [0.0; 3]),
+            start: end_state(ball.contact, start, curvature),
+            end: end_state(end, direction, [0.0; 3]),
             continuity_a: order,
             continuity_b: order,
-            scale_a: side.section.form_factor,
-            scale_b: side.section.form_factor,
+            scale_a: factor,
+            scale_b: factor,
         })
+    }
+}
+
+/// The continuity of a section with free tangents; an arc has none.
+const fn free_order(mode: SurfaceFilletMode) -> Option<ContinuityOrder> {
+    match mode {
+        SurfaceFilletMode::G1Tangent => Some(ContinuityOrder::G1Tangent),
+        SurfaceFilletMode::G2Curvature => Some(ContinuityOrder::G2Curvature),
+        _ => None,
+    }
+}
+
+const fn end_state(point: Vec3, tangent: Vec3, curvature: Vec3) -> BlendEndpointState {
+    BlendEndpointState {
+        point,
+        tangent,
+        curvature,
+        d3: None,
     }
 }
 

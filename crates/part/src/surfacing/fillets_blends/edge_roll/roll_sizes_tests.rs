@@ -13,10 +13,11 @@ const SIZE: NewSize = NewSize {
 
 #[test]
 fn a_law_has_rising_positions() {
-    let law = RollLaw::through(vec![(0.0, 1.0), (1.0, 3.0)]).unwrap();
-    assert_eq!(law.eval(0.5), 2.0);
-    assert_eq!(law.stations().map(<[_]>::len), Some(2));
-    assert!(RollLaw::constant(4.0).stations().is_none());
+    let law = RollLaw::constant(4.0);
+    let law = law.through(vec![(0.0, 1.0), (1.0, 3.0)]).unwrap();
+    assert_eq!((law.eval(0.5), law.value()), (2.0, 4.0));
+    assert_eq!(law.stations().len(), 2);
+    assert!(RollLaw::constant(4.0).stations().is_empty());
     assert_eq!(RollLaw::constant(4.0).eval(0.7), 4.0);
     for wrong in [
         vec![(0.0, 1.0)],
@@ -24,7 +25,8 @@ fn a_law_has_rising_positions() {
         vec![(0.0, 1.0), (1.2, 2.0)],
         vec![(0.0, f64::NAN), (1.0, 2.0)],
     ] {
-        assert!(RollLaw::through(wrong.clone()).is_err(), "{wrong:?}");
+        let refused = RollLaw::constant(4.0).through(wrong.clone());
+        assert!(refused.is_err(), "{wrong:?}");
     }
 }
 
@@ -62,11 +64,14 @@ fn a_station_and_a_side_have_their_own_places() {
         crate::surfacing::NurbsCurve3D::from_cvs(1, vec![[8.0, 0.0, 0.0], [8.0, 10.0, 0.0]], None)
             .unwrap(),
     );
-    spec.sides[0].section.size = RollLaw::through(vec![(0.0, 0.2), (1.0, 0.2)]).unwrap();
+    let law = RollLaw::constant(0.5).through(vec![(0.0, 0.2), (1.0, 0.2)]);
+    spec.sides[0].section.size = law.unwrap();
     assert!(spec.set_size("section/radiusStations/1/radius", SIZE));
     assert!(!spec.set_size("section/radiusStations/2/radius", SIZE));
-    assert!(!spec.set_size("section/radius", SIZE));
     assert_eq!(spec.sides[0].section.size.eval(1.0), 0.3);
+    assert!(spec.set_size("section/radius", SIZE));
+    assert_eq!(spec.sides[0].section.size.value(), 0.3);
+    assert_eq!(spec.sides[0].section.size.eval(0.0), 0.2);
     spec.sides.push(spec.sides[0].clone());
     spec.sides[1].section.measure = RollMeasure::CenterRadius;
     spec.sides[1].section.size = RollLaw::constant(0.5);

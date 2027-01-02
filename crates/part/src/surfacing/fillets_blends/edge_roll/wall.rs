@@ -37,28 +37,14 @@ pub(super) struct WallPlace {
 
 impl WallPlace {
     pub(super) fn new(wall: &RollWall, place: &RailPlace, setback: f64) -> Result<Self, String> {
-        let given = match wall.direction {
-            WallDirection::Normal => place.normal,
-            WallDirection::Draft(vector) => unit(vector).ok_or_else(|| {
-                format!("wall direction {vector:?}: expected a vector that is not zero")
-            })?,
-        };
-        let sign = if wall.flip { -1.0 } else { 1.0 };
-        let reference = vec3::scale(given, sign);
+        let reference = reference_direction(wall, place)?;
         let side = vec3::dot(reference, place.normal).signum();
         let axis = vec3::cross(vec3::scale(place.normal, side), place.outward);
         let angle = wall.angle.eval(place.position).to_radians();
         let direction = turned(reference, axis, angle);
         let sine = vec3::dot(direction, place.normal) * side;
         if sine < MIN_SINE {
-            return Err(at_position(
-                place.position,
-                format!(
-                    "the wall is {:.1} degrees from the panel, expected 1 degree or more: change \
-                     the draft vector or the wall angle",
-                    sine.asin().to_degrees()
-                ),
-            ));
+            return Err(at_position(place.position, flat_wall(sine)));
         }
         Ok(Self {
             start: vec3::sub(place.point, vec3::scale(place.outward, setback)),
@@ -67,10 +53,34 @@ impl WallPlace {
         })
     }
 
+    /// The place of the wall at a distance from the curve.
+    fn at(&self, length: f64) -> Vec3 {
+        vec3::add(self.start, vec3::scale(self.direction, length))
+    }
+
     /// The turn from the panel on the side `inward` of the wall to the wall, in radians.
     pub(super) fn turn(&self, inward: Vec3) -> f64 {
         PI - vec3::dot(self.direction, inward).clamp(-1.0, 1.0).acos()
     }
+}
+
+/// The unit direction of the wall before its turn.
+fn reference_direction(wall: &RollWall, place: &RailPlace) -> Result<Vec3, String> {
+    let given = match wall.direction {
+        WallDirection::Normal => Some(place.normal),
+        WallDirection::Draft(vector) => unit(vector),
+    };
+    let given =
+        given.ok_or_else(|| format!("{:?}: expected a vector that is not zero", wall.direction))?;
+    Ok(vec3::scale(given, if wall.flip { -1.0 } else { 1.0 }))
+}
+
+fn flat_wall(sine: f64) -> String {
+    format!(
+        "the wall is {:.1} degrees from the panel, expected 1 degree or more: change the draft \
+         vector or the wall angle",
+        sine.asin().to_degrees()
+    )
 }
 
 /// `vector` after a turn about the unit vector `axis`.
@@ -101,13 +111,11 @@ impl WallSurface {
         let length = needed_length(rail, &at)?;
         let ends = |part: f64| {
             let (_, line) = at(part)?;
-            let end = vec3::add(line.start, vec3::scale(line.direction, length));
-            Ok(vec![plain_pole(line.start), plain_pole(end)])
+            Ok([line.start, line.at(length)].map(plain_pole).to_vec())
         };
-        let straight = FitAxis::uniform(1, 1);
         let parts = FitAxis::through(rail.first_parts());
-        let made = section_along_rail(parts, &straight, CONTACT_FIT_TOL_CM, &ends)?;
-        let patch = made.patch;
+        let straight = FitAxis::uniform(1, 1);
+        let patch = section_along_rail(parts, &straight, CONTACT_FIT_TOL_CM, &ends)?.patch;
         Ok(Self { patch, length })
     }
 }
