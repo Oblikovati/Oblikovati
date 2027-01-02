@@ -99,6 +99,7 @@ fn a_new_feature_is_a_source_of_the_next_edit() {
 #[test]
 fn a_wrong_value_is_refused_by_its_name() {
     let (mut part, line) = part_with_line();
+    let rail = add_curve(&mut part, &[[0.0, 2.0, 0.0], [0.0, 2.0, 4.0]]);
     let wrong = [
         ("stretch", json!({}), "position"),
         ("stretch", json!({ "position": [1.0, 2.0] }), "position"),
@@ -111,8 +112,13 @@ fn a_wrong_value_is_refused_by_its_name() {
         ("fit", json!({ "spans": 65 }), "65"),
         (
             "transformToRails",
-            json!({ "rail1": line, "rail2": line, "param1": 1.5 }),
+            json!({ "rail1": rail, "rail2": rail, "param1": 1.5 }),
             "1.5",
+        ),
+        (
+            "transformToRails",
+            json!({ "rail1": rail, "rail2": line }),
+            "a curve that is different from the changed curve",
         ),
         (
             "duplicate",

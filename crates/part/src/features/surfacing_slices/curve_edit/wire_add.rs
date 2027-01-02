@@ -14,8 +14,8 @@ use super::{
 };
 use crate::{
     feature::surfacing_feature::{
-        CurveEditRecipe, SurfacingCurveKind, SurfacingEvalOptions, SurfacingInputRefs,
-        SurfacingOperation,
+        CurveEditRecipe, SurfacingCurveKind, SurfacingEvalOptions, SurfacingGeometryRef,
+        SurfacingInputRefs, SurfacingOperation,
     },
     features::{
         add_registry::AddedFeature,
@@ -86,13 +86,30 @@ fn resolve_curve_refs(
         return Ok(found);
     }
     let mut refs = place_references(doc, eval, source, tool)?;
-    let others: Vec<&str> = OTHER_CURVES
-        .into_iter()
-        .filter(|key| tool.args.contains(key) && !is_left_out(source, tool, key))
-        .collect();
+    let is_given = |key: &&str| tool.args.contains(key) && !is_left_out(source, tool, key);
+    let others: Vec<&str> = OTHER_CURVES.into_iter().filter(is_given).collect();
     let (curve, followed) = followed_curves(doc, eval, source, ("curve", &others))?;
     refs.sketch_curve_refs = followed.sketch_curve_refs;
+    refuse_same_curve(source, &others, &refs.sketch_curve_refs)?;
     Ok((curve, refs))
+}
+
+/// A click near the end of the curve can select it a second time. A list can have it, because a
+/// curve can also meet itself.
+fn refuse_same_curve(
+    source: SourceArgs<'_>,
+    others: &[&str],
+    references: &[SurfacingGeometryRef],
+) -> Result<(), DomainError> {
+    let is_first = |reference| references.first() == Some(reference);
+    let mut single = others.iter().zip(references.iter().skip(1));
+    match single.find(|(key, reference)| !CURVE_LISTS.contains(key) && is_first(reference)) {
+        Some((key, _)) => Err(wire_err(
+            source.label(key),
+            "a curve that is different from the changed curve",
+        )),
+        None => Ok(()),
+    }
 }
 
 /// A rebuild has a second curve only for the knots of it, and no list of curves is necessary for
