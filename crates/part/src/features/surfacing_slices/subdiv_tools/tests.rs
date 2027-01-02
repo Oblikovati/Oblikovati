@@ -328,6 +328,11 @@ fn each_tool_shows_its_own_fields_and_disables_those_without_effect() {
     assert!(!is_shown("edges", &values) && is_shown("otherFaces", &values));
     values.insert("operation".into(), chosen("Weld"));
     assert_eq!(disabled(&values), ["weldTolerance"]);
+    values.insert("operation".into(), chosen("Symmetry Align"));
+    assert_eq!(disabled(&values), ["symmetryPlane"], "no body is picked");
+    values.insert("bodies".into(), selected(["freeform/1"]));
+    assert!(disabled(&values).is_empty());
+    values.insert("operation".into(), chosen("Weld"));
     values.insert("weldType".into(), chosen("To Tolerance"));
     assert!(disabled(&values).is_empty());
 }

@@ -9,7 +9,7 @@ pub const DEFAULT_CYLINDER_RADIUS_CM: f64 = 5.0;
 /// Default Freeform Cylinder height in internal model units (50 mm = 5.0 cm).
 pub const DEFAULT_CYLINDER_HEIGHT_CM: f64 = 5.0;
 /// Default Freeform Cylinder circumferential face count.
-pub const DEFAULT_CYLINDER_DIAMETER_FACES: u32 = 4;
+pub const DEFAULT_CYLINDER_DIAMETER_FACES: u32 = 8;
 /// Default Freeform Cylinder height face count.
 pub const DEFAULT_CYLINDER_HEIGHT_FACES: u32 = 2;
 /// Minimum allowed Freeform Cylinder circumferential face count.

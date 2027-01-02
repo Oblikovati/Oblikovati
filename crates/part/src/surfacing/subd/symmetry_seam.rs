@@ -19,7 +19,7 @@ impl SubdCage {
             let reason = format!("welding tolerance {tolerance} cm, expected more than 0");
             return Err(refused(reason));
         }
-        let seam = self.vertices_near(plane, tolerance)?;
+        let seam = self.seam_near(plane, tolerance)?;
         let mut made = self.clone();
         for vertex in &seam {
             made.vertices[*vertex] = plane.lowered(self.vertices[*vertex], 1.0);
@@ -39,24 +39,25 @@ impl SubdCage {
         self.vertices[vertex] = vec3::add(foot, vec3::sub(at, plane.lowered(at, 1.0)));
     }
 
-    fn vertices_near(
-        &self,
-        plane: MirrorPlane,
-        tolerance: f64,
-    ) -> Result<BTreeSet<usize>, SubdError> {
-        let far = |vertex: usize| plane.height(self.vertices[vertex]).abs();
-        let all = 0..self.vertices.len();
-        let nearest = all.clone().map(far).fold(f64::INFINITY, f64::min);
+    /// The ends of the border edges at the plane. A plane through the middle of a body also goes
+    /// through vertices, but the body has no open side there, and no image can continue it.
+    fn seam_near(&self, plane: MirrorPlane, tolerance: f64) -> Result<BTreeSet<usize>, SubdError> {
+        let far = |edge: &[usize; 2]| {
+            let ends = edge.map(|end| plane.height(self.vertices[end]).abs());
+            ends[0].max(ends[1])
+        };
+        let border = self.border();
+        let nearest = border.iter().map(far).fold(f64::INFINITY, f64::min);
         // The places are from a calculation, thus the limit has the size of its rounding.
         let limit = tolerance + GEOMETRIC_COINCIDENCE_TOL;
-        let seam: BTreeSet<usize> = all.filter(|vertex| far(*vertex) <= limit).collect();
-        match seam.is_empty() {
-            false => Ok(seam),
-            true => Err(refused(format!(
-                "the nearest vertex is {nearest} cm from the symmetry plane, expected at most \
-                 {tolerance} cm"
-            ))),
+        if nearest > limit {
+            return Err(refused(format!(
+                "the nearest edge of an open border is {nearest} cm from the symmetry plane, \
+                 expected at most {tolerance} cm"
+            )));
         }
+        let seam = border.into_iter().filter(|edge| far(edge) <= limit);
+        Ok(seam.flatten().collect())
     }
 
     /// The vertices with an edge to a smooth part of the seam, each with its ends of these edges.

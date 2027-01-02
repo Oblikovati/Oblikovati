@@ -414,6 +414,7 @@ pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
     match tool {
         "bevel" if divisions.parse() == Ok(1.0) => &[f::CROWN],
         "alignToCurve" => disabled_for_curve(values),
+        "symmetryAlign" if missing_selection(f::BODIES, values) => &[f::SYMMETRY_PLANE],
         "weld" if choice_or(values, f::WELD_TYPE, "To Target") != "To Tolerance" => {
             &[f::WELD_TOLERANCE]
         }

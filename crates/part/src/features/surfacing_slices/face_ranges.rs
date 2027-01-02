@@ -30,14 +30,10 @@ pub(super) fn follow_edit(
     values: &mut InitialPanelValues,
     sheet: &ParameterSheet,
 ) {
-    let Some(limits) = limits(command, field) else {
-        return;
-    };
-    let given = values
-        .get(field)
-        .and_then(|value| extract_quantity_value(value, sheet));
+    let given = values.get(field);
+    let given = given.and_then(|value| extract_quantity_value(value, sheet));
     // A text that is no number stays, and its field shows the reason.
-    let Some((Ok(given), _)) = given else {
+    let (Some(limits), Some((Ok(given), _))) = (limits(command, field), given) else {
         return;
     };
     let [least, most] = limits.map(f64::from);

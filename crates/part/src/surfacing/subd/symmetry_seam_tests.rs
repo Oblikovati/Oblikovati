@@ -72,6 +72,8 @@ fn a_far_body_and_a_wrong_tolerance_are_refused() {
         made.unwrap_err().to_string()
     };
     assert!(reason(0.2, 0.1).contains("at most 0.1 cm"));
+    let middle = reason(-2.0, 0.1);
+    assert!(middle.contains("open border is 1 cm"), "{middle}");
     assert!(reason(0.0, 0.0).contains("welding tolerance 0 cm"));
     assert!(reason(0.0, f64::NAN).contains("NaN"));
 }
