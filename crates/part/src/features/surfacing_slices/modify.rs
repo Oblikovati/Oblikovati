@@ -6,13 +6,11 @@ use super::{
     SurfacingSliceConfig,
     align_panel::{self, ALIGN_SECTIONS, hydrate_align},
     cut_panels::{
-        EXTEND_MODE_OPTS, EXTEND_SECTIONS, KEEP_OPTS, STITCH_SECTIONS, TRIM_SECTIONS,
-        hydrate_extend, hydrate_stitch, hydrate_trim,
+        EXTEND_MODE_OPTS, EXTEND_SECTIONS, KEEP_OPTS, TRIM_SECTIONS, hydrate_extend, hydrate_trim,
     },
     edits_modify::{
         align_edit, align_scalars, extend_edit, extend_scalars, fair_edit, fair_scalars,
-        fillet_edit, fillet_scalars, rebuild_edit, rebuild_scalars, stitch_edit, stitch_scalars,
-        trim_edit, trim_scalars,
+        fillet_edit, fillet_scalars, rebuild_edit, rebuild_scalars, trim_edit, trim_scalars,
     },
     fillet_panel::{FILLET_SECTIONS, SECTION_MODE_OPTS, hydrate_fillet},
     refine_panels::{FAIR_SECTIONS, REBUILD_SECTIONS, hydrate_fair, hydrate_rebuild},
@@ -150,26 +148,4 @@ pub(crate) const FAIR_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfaci
     scalars: fair_scalars,
     apply_edit: fair_edit,
     panel_request: super::refine_panels::fair_request,
-});
-
-pub(crate) const STITCH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Surface.Stitch",
-    label: "Stitch Surface",
-    tab: "Surface",
-    category: "Surface",
-    alias: "SURFSTITCH",
-    primary_word: "SURFSTITCH",
-    aliases: &["STITCH"],
-    syntax: "SURFSTITCH (surfaces)",
-    prompt: "Select adjacent surface bodies to stitch",
-    options: &["MaintainAsSurface"],
-    button_style: LARGE_ICON_BUTTON,
-    min_picks: 2,
-    sections: STITCH_SECTIONS,
-    primary_quantity_id: Some("tolerance"),
-    require_positive_primary: true,
-    hydrate_edit: hydrate_stitch,
-    scalars: stitch_scalars,
-    apply_edit: stitch_edit,
-    panel_request: super::cut_panels::stitch_request,
 });

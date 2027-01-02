@@ -93,6 +93,8 @@ pub(crate) mod shape_panels;
 mod sketch_loop;
 pub(crate) mod skin;
 mod source_args;
+pub(crate) mod stitch_options;
+pub(crate) mod stitch_panels;
 mod stroke_curve;
 pub(crate) mod subdiv_revolve;
 pub(crate) mod subdiv_tools;
@@ -116,8 +118,8 @@ pub(crate) use freeform_mesh::{
     MESH_SPEC,
 };
 pub(crate) use modify::{
-    ALIGN_SURFACE_SPEC, EXTEND_SPEC, FAIR_SURFACE_SPEC, REBUILD_SURFACE_SPEC, STITCH_SPEC,
-    SURFACE_FILLET_SPEC, TRIM_SPEC,
+    ALIGN_SURFACE_SPEC, EXTEND_SPEC, FAIR_SURFACE_SPEC, REBUILD_SURFACE_SPEC, SURFACE_FILLET_SPEC,
+    TRIM_SPEC,
 };
 pub(crate) use primary::{
     BOUNDARY_PATCH_SPEC, BRIDGE_SURFACE_SPEC, FILL_SURFACE_SPEC, FIT_SURFACE_SPEC,

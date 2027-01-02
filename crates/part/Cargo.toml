@@ -47,6 +47,7 @@ martensite-tkmath.workspace = true
 martensite-tkmesh.workspace = true
 martensite-tkoffset.workspace = true
 martensite-tkprim.workspace = true
+martensite-tkshhealing.workspace = true
 martensite-tksketch.workspace = true
 martensite-tktopalgo.workspace = true
 martensite-tkxcaf.workspace = true

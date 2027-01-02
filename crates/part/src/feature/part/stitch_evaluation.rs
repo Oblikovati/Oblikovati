@@ -16,7 +16,9 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         let slots = self.resolve_stitch_slots(backend, definition)?;
         let surfaces = self.load_bodies(&slots, "stitch surface slot")?;
         let result = backend.evaluate_stitch(feature, &surfaces, definition.resolve())?;
-        self.retire_slots(slots);
+        if !definition.options().keep_originals {
+            self.retire_slots(slots);
+        }
         self.register_single_body(feature, result)
     }
 

@@ -8,14 +8,16 @@ mod wire_brep_ext;
 pub(super) use crate::features::wire_body_queries;
 
 use crate::features::surfacing_slices::{
-    dynamic_section::try_dispatch_dynamic_section, zero_transforms::try_dispatch_object_transforms,
+    dynamic_section::try_dispatch_dynamic_section,
+    stitch_options::{require_one_tolerance, with_options},
+    zero_transforms::try_dispatch_object_transforms,
 };
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{
         part::PartFeatureDefinition,
-        stitch::{StitchDefinition, StitchRecipe},
+        stitch::{StitchDefinition, StitchOptions, StitchRecipe},
     },
     features::{body_name, wire_cut_edges, wire_helpers::wire_err},
     kernel::{NamedSolid, body_queries::hex_key},
@@ -130,6 +132,8 @@ fn build_stitch_recipe(
     input: &Stitch,
     raw: &Value,
 ) -> Result<StitchRecipe, DomainError> {
+    let options = with_options(raw, StitchOptions::default())?;
+    require_one_tolerance(options, &input.tolerance)?;
     let tol_opt = (!input.tolerance.trim().is_empty()).then_some(input.tolerance.as_str());
     let maintain = raw.get("maintainAsSurface").is_none() || input.maintain_as_surface;
     Ok(StitchRecipe {
@@ -139,6 +143,7 @@ fn build_stitch_recipe(
         maximum_tolerance_mm: parse_tolerance_mm(doc, tol_opt)?,
         show_edge_conditions: false,
         show_near_tangent: false,
+        options,
     })
 }
 

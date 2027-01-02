@@ -6,12 +6,6 @@ use oblikovati_api::wire::featureargs;
 pub(crate) const STITCH: ArgTable = ArgTable {
     // Requests of the previous host use this name for the bodies.
     list: &["surfaces"],
-    limited: &[
-        ("useDocumentTolerance", &["false"]),
-        ("detachPeriodic", &["false"]),
-        ("detachSingleCurveEdges", &["false"]),
-        ("keepOriginals", &["false"]),
-    ],
     ..ArgTable::of(fields_of::<featureargs::Stitch>)
 };
 

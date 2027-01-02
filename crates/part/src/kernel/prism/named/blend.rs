@@ -42,6 +42,7 @@ mod solid_boolean;
 mod split;
 mod split_tool;
 pub(super) mod stitch;
+mod stitch_detach;
 mod surface_trim;
 mod thicken_offset;
 mod thicken_offset_chain;

@@ -140,6 +140,7 @@ fn edit_panel_of(kind: PartFeatureKind) -> PartFeatureKind {
         // The tool makes a feature of Detach or of Attach.
         PartFeatureKind::BreakJoin => PartFeatureKind::Detach,
         PartFeatureKind::PlaceTool => PartFeatureKind::MoveBody,
+        PartFeatureKind::ShellStitch => PartFeatureKind::Stitch,
         other => other,
     }
 }

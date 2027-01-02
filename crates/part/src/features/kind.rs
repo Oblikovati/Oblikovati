@@ -134,6 +134,7 @@ pub enum PartFeatureKind {
     EditSubdiv,
     PlaceTool,
     VariableSurfaceOffset,
+    ShellStitch,
 }
 
 impl PartFeatureKind {
@@ -262,6 +263,7 @@ impl PartFeatureKind {
         Self::EditSubdiv,
         Self::PlaceTool,
         Self::VariableSurfaceOffset,
+        Self::ShellStitch,
     ];
 
     /// Resolve the canonical command ID (e.g. `"Create.Extrude"`, `"WorkPlane.Offset"`).

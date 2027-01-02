@@ -41,6 +41,7 @@ const SURFACING_EDIT_SCALARS: &[(PartFeatureKind, &str)] = &[
     (PartFeatureKind::ConvertToBaseFeature, "2"),
     (PartFeatureKind::Mesh, "1"),
     (PartFeatureKind::Stitch, "0.05"),
+    (PartFeatureKind::ShellStitch, "0.05"),
 ];
 
 impl PartFixture {
@@ -76,7 +77,7 @@ impl PartFixture {
             PartFeatureKind::AlignSurface => self.create_align_surface(),
             PartFeatureKind::RebuildSurface => self.create_rebuild_surface(),
             PartFeatureKind::FairSurface => self.create_fair_surface(),
-            PartFeatureKind::Stitch => self.create_stitch(),
+            PartFeatureKind::Stitch | PartFeatureKind::ShellStitch => self.create_stitch(),
             _ => return None,
         })
     }

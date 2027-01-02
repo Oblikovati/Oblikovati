@@ -20,8 +20,8 @@ use super::{
         curve_fillet, curve_options, curve_panels, curve_surface, detach, fill_panel, fillet_panel,
         freeform_edits, freeform_face, freeform_mirror, freeform_thicken, keypoint_curve,
         object_copy, object_scale, place_tool, planarize, project_curve, shape_panels,
-        subdiv_tools, surface_offset, surface_primitive, surface_repair, symmetric_fillet,
-        symmetry_align,
+        stitch_panels, subdiv_tools, surface_offset, surface_primitive, surface_repair,
+        symmetric_fillet, symmetry_align,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -147,8 +147,17 @@ fn curve_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         curve_surface::REVOLVE_COMMAND => curve_surface::revolve_shows(field, shown.0),
         keypoint_curve::COMMAND => keypoint_curve::is_shown(field, shown.0),
         break_join::COMMAND => break_join::is_shown(field, shown.0),
-        surface_offset::COMMAND => surface_offset::is_shown(field, shown.0),
-        place_tool::COMMAND => place_tool::is_shown(field, shown.0),
+        _ => body_tool_shows(command, field, shown.0),
+    }
+}
+
+fn body_tool_shows(command: &str, field: &str, values: &InitialPanelValues) -> bool {
+    match command {
+        surface_offset::COMMAND => surface_offset::is_shown(field, values),
+        place_tool::COMMAND => place_tool::is_shown(field, values),
+        stitch_panels::COMMAND | stitch_panels::SHELL_COMMAND => {
+            stitch_panels::is_shown(command, field, values)
+        }
         _ => true,
     }
 }

@@ -50,6 +50,7 @@ fn sample_stitch_def() -> PartFeatureDefinition {
         maximum_tolerance_mm: 0.25,
         show_edge_conditions: false,
         show_near_tangent: false,
+        options: Default::default(),
     };
     PartFeatureDefinition::Stitch(Box::new(StitchDefinition::from_recipe(recipe).unwrap()))
 }
@@ -319,7 +320,7 @@ fn trim_edit_rejects_unknown_args_even_with_scalars() {
 
 #[test]
 fn hydrate_stitch_emits_body_id_tokens() {
-    use super::modify::STITCH_SPEC;
+    use super::stitch_panels::STITCH_SPEC;
     let doc = PartDocument::new(DocumentId::new(11).unwrap(), "StitchHydrate");
     let def = sample_stitch_def();
     let values = (STITCH_SPEC.hydrate_edit)(&def, &doc);
@@ -405,13 +406,14 @@ fn stitch_def_from_keys(surfaces: Vec<Vec<u8>>) -> PartFeatureDefinition {
         maximum_tolerance_mm: 0.25,
         show_edge_conditions: false,
         show_near_tangent: false,
+        options: Default::default(),
     };
     PartFeatureDefinition::Stitch(Box::new(StitchDefinition::from_recipe(recipe).unwrap()))
 }
 
 #[test]
 fn hydrate_and_edit_stitch_preserves_multi_output_producer_surfaces() {
-    use super::modify::STITCH_SPEC;
+    use super::stitch_panels::STITCH_SPEC;
     let (mut doc, mut eval, [_, _, sid], _, _) = live_stitch_fixture(14);
     let (ka, kb) = (multi_output_key(5, 1), multi_output_key(5, 2));
     let def = stitch_def_from_keys(vec![ka.clone(), kb.clone()]);

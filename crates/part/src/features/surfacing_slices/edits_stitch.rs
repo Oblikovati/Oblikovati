@@ -1,10 +1,12 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit scalar extraction and non-destructive `features.edit` callbacks for `Modify.Stitch`.
 
+use super::stitch_options::{is_option, require_one_tolerance, with_options};
 use crate::{
     feature::stitch::{StitchDefinition, StitchRecipe},
     features::{
         spec::prelude::*,
+        wire_ext::parse_tolerance_mm,
         wire_helpers::dto::{
             evaluate_before_feature, resolve_body_selector, unique_body_source_index,
         },
@@ -18,6 +20,10 @@ pub(super) fn stitch_scalars(
     let PartFeatureDefinition::Stitch(s) = def else {
         return Vec::new();
     };
+    // The tolerance of the document is no value of the feature.
+    if s.options().use_document_tolerance {
+        return Vec::new();
+    }
     vec![scalar(0, "Tolerance", "cm", s.maximum_tolerance_mm() * 0.1)]
 }
 
@@ -73,9 +79,18 @@ fn apply_stitch_scalar(
     if !req.scalars.as_deref().is_some_and(|list| !list.is_empty()) {
         return Ok(false);
     }
-    recipe.maximum_tolerance_mm = first_scalar_f64(req)? * 10.0;
+    let tolerance = first_scalar_f64(req)?;
+    require_one_tolerance(recipe.options, &format!("{tolerance} cm"))?;
+    recipe.maximum_tolerance_mm = tolerance * 10.0;
     Ok(true)
 }
+
+const STITCH_KEYS: [&str; 4] = [
+    "tolerance",
+    "maintainAsSurface",
+    "surfaces",
+    "targetBodyKeys",
+];
 
 fn validate_stitch_args_obj(val: &Value) -> Result<&serde_json::Map<String, Value>, DomainError> {
     let exp = "non-empty JSON object (tolerance, maintainAsSurface, targetBodyKeys)";
@@ -83,12 +98,8 @@ fn validate_stitch_args_obj(val: &Value) -> Result<&serde_json::Map<String, Valu
         .as_object()
         .filter(|m| !m.is_empty())
         .ok_or_else(|| wire_err("stitch.edit", format!("{exp}, got {val}")))?;
-    if let Some(bad) = obj.keys().find(|k| {
-        !matches!(
-            k.as_str(),
-            "tolerance" | "maintainAsSurface" | "surfaces" | "targetBodyKeys"
-        )
-    }) {
+    let is_known = |key: &str| STITCH_KEYS.contains(&key) || is_option(key);
+    if let Some(bad) = obj.keys().find(|key| !is_known(key)) {
         let msg = format!("{exp}, got unknown key {bad:?}");
         return Err(wire_err("stitch.edit", msg));
     }
@@ -107,8 +118,31 @@ fn apply_stitch_args(
         return Ok(false);
     };
     let obj = validate_stitch_args_obj(val)?;
+    apply_tolerance(doc, recipe, val)?;
     apply_stitch_args_obj(doc, eval, current, edited_id, recipe, obj)?;
     Ok(true)
+}
+
+/// Change the options and the tolerance. A stitch that stops to use the tolerance of the document
+/// gets the usual one when the request has none.
+fn apply_tolerance(
+    doc: &PartDocument,
+    recipe: &mut StitchRecipe,
+    args: &Value,
+) -> Result<(), DomainError> {
+    let before = recipe.options;
+    recipe.options = with_options(args, before)?;
+    let tolerance = args.get("tolerance").filter(|it| !it.is_null());
+    if recipe.options.use_document_tolerance {
+        let text = tolerance.map(|it| it.as_str().map_or_else(|| it.to_string(), str::to_owned));
+        return require_one_tolerance(recipe.options, &text.unwrap_or_default());
+    }
+    if let Some(tolerance) = tolerance {
+        recipe.maximum_tolerance_mm = parse_stitch_tolerance_arg(doc, tolerance)?;
+    } else if before.use_document_tolerance {
+        recipe.maximum_tolerance_mm = parse_tolerance_mm(doc, None)?;
+    }
+    Ok(())
 }
 
 fn apply_stitch_args_obj(
@@ -119,9 +153,6 @@ fn apply_stitch_args_obj(
     recipe: &mut StitchRecipe,
     obj: &serde_json::Map<String, Value>,
 ) -> Result<(), DomainError> {
-    if let Some(tol) = obj.get("tolerance") {
-        recipe.maximum_tolerance_mm = parse_stitch_tolerance_arg(doc, tol)?;
-    }
     if let Some(f) = obj.get("maintainAsSurface") {
         recipe.maintain_as_surface = parse_stitch_bool(f)?;
     }
@@ -236,7 +267,7 @@ fn parse_stitch_tolerance_arg(doc: &PartDocument, val: &Value) -> Result<f64, Do
                 "non-empty tolerance, got \"\"",
             ));
         }
-        return crate::features::wire_ext::parse_tolerance_mm(doc, Some(trimmed));
+        return parse_tolerance_mm(doc, Some(trimmed));
     }
     if let Some(n) = val.as_f64().filter(|v| v.is_finite() && *v > 0.0) {
         return Ok(n);

@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! B-rep surface sewing via `BRepBuilderAPISewing` with edge-condition classification (#3918).
-use super::thicken_offset_chain::{collect_shapes, ensure_positive_solid};
 use super::*;
+use super::{
+    stitch_detach::detached,
+    thicken_offset_chain::{collect_shapes, ensure_positive_solid},
+};
 use crate::feature::{FeatureId, stitch::ResolvedStitch};
 use martensite_tkbrep::{
     brep::BRepTool,
@@ -73,6 +76,7 @@ pub(in crate::kernel::prism::named) fn evaluate_stitch_result(
     }
     let res = surfaces.first().and_then(|s| body_resolution(s));
     let shapes = collect_input_shapes(surfaces, history, document)?;
+    let shapes = detached(shapes, input.options)?;
     let (tol, keep_srf) = (input.maximum_tolerance_cm, input.maintain_as_surface);
     let (stitched, _) = stitch_shapes(&shapes, tol, keep_srf)?;
     wrap_stitched_shape(history, document, feature, stitched, res)

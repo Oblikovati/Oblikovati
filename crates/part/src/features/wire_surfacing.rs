@@ -282,6 +282,7 @@ fn build_symmetry_stitch_def(
         maximum_tolerance_mm: parse_tolerance_mm(doc, tol_opt)?,
         show_edge_conditions: false,
         show_near_tangent: false,
+        options: Default::default(),
     };
     StitchDefinition::from_recipe(recipe).map_err(|e| wire_err(METHOD_SYMMETRY_REALIZE, e))
 }

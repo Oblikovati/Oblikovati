@@ -350,6 +350,7 @@ fn promote_prism_revolve_loft_sweep_boundary_patch_ruled_and_stitch() {
         maximum_tolerance_mm: 0.1,
         show_edge_conditions: false,
         show_near_tangent: false,
+        options: Default::default(),
     })
     .unwrap();
     let st_id = append_feat(

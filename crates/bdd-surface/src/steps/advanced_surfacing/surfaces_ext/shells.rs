@@ -16,7 +16,7 @@ use crate::{
                 accept, assert_nothing_made, begin, made, pick_at, pick_from_corner,
                 pick_from_low_corner,
             },
-            tool_windows::fill_field,
+            tool_windows::{fill_field, set_checked},
         },
         expect,
     },
@@ -27,7 +27,7 @@ use oblikovati_api::json::EmptyObject;
 use serde_json::json;
 
 const COMBINE: &str = "Modify.Combine";
-const STITCH: &str = "Surface.Stitch";
+const SHELL_STITCH: &str = "Surface.ShellStitch";
 const BOX_FACES: &str = "BoxFace";
 /// Side of a shell in cm, when the text of the scenario gives no size.
 const SIDE_CM: f64 = 10.0;
@@ -183,9 +183,10 @@ fn given_box_surfaces_with_gap(world: &mut BddWorld) {
     add_level_patch(world, "LiftedTop", [sides, sides], SIDE_CM + 0.05);
 }
 
-/// Open the Stitch panel and pick the six sides: three from each of two opposite corners.
+/// Open the Shell Stitch panel, let the shell replace its surfaces, and pick the six sides: three from each of two opposite corners.
 fn pick_six_sides(world: &mut BddWorld) {
-    begin(world, STITCH);
+    begin(world, SHELL_STITCH);
+    set_checked(world, "Keep Originals", false);
     let [low, middle, high] = [0.0, SIDE_CM / 2.0, SIDE_CM];
     for at in [
         [high, middle, middle],
@@ -234,6 +235,7 @@ fn when_shell_stitch(world: &mut BddWorld) {
 #[when("I click Stitch")]
 fn when_click_stitch(world: &mut BddWorld) {
     pick_six_sides(world);
+    set_checked(world, "Use Construction Options", false);
     fill_field(world, "Tolerance", "0.01 mm");
     accept(world);
 }
