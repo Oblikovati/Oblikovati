@@ -165,11 +165,20 @@ pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
 /// These tools have their own panel, because the list of a collapsed panel does not scroll. With
 /// them, the list of Sculpt & Refine is longer than the window (#4405).
 pub(super) fn subdiv_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    let align = vec![
+        entry("Subdiv Align to Curve", "Surface.SubdivAlignToCurve"),
+        entry("Subdiv Align to Surface", "Surface.SubdivAlignToSurface"),
+    ];
+    [align, subdiv_form_entries()].concat()
+}
+
+fn subdiv_form_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
         entry("Subdiv Bevel", "Surface.SubdivBevel"),
         entry("Subdiv Bridge", "Surface.SubdivBridge"),
         entry("Subdiv Check Model", "Surface.SubdivCheckModel"),
         entry("Crease Subdiv Edge", "Surface.SubdivCreaseEdge"),
+        entry("Subdiv Cut", "Surface.SubdivCut"),
         entry("Subdiv Delete", "Surface.SubdivDelete"),
         entry("Subdiv Extract", "Surface.SubdivExtract"),
         entry("Subdiv Extrude", "Surface.SubdivExtrude"),
@@ -177,6 +186,7 @@ pub(super) fn subdiv_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Subdiv Insert Edge", "Surface.SubdivInsertEdge"),
         entry("Subdiv Planarize Edges", "Surface.SubdivPlanarizeEdges"),
         entry("Subdiv Smooth", "Surface.SubdivSmooth"),
+        entry("Subdiv Symmetry Align", "Surface.SubdivSymmetryAlign"),
         entry("Subdiv Thicken", "Surface.SubdivThicken"),
         entry("Subdiv Unweld Edges", "Surface.SubdivUnweldEdges"),
         entry("Subdiv Weld", "Surface.SubdivWeld"),

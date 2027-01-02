@@ -82,7 +82,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Put an item into the selection of the open Freeform panel, or take it out.
-    fn toggle_freeform_ref(&mut self, item: String) {
+    pub(super) fn toggle_freeform_ref(&mut self, item: String) {
         let known = &mut self.frame.pending_freeform_refs;
         let Some(at) = known.iter().position(|other| *other == item) else {
             return self.record_or_apply_freeform_refs(vec![item]);

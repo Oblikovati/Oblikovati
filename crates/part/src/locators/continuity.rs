@@ -3,6 +3,7 @@
 
 use super::{
     Locator, LocatorAnchor, LocatorKind, LocatorOptions,
+    continuity_verdict::edge_verdict,
     curvature_comb::{COMB_PLACES, CombLine, curvature_comb},
     deviation::COMB,
     deviation_samples::edge_samples,
@@ -213,17 +214,28 @@ fn reading(options: &LocatorOptions, checked: &CheckedLines) -> LocatorReading {
     let summaries: Vec<_> = summaries.collect();
     let mut notes = verdicts(edges, level, limits);
     notes.extend(checked.results(&summaries));
-    let stations = edges.iter().flat_map(|edge| &edge.stations);
-    let stations = stations.map(|it| (it.at, it.miss_with(level, limits)));
+    let verdicts = edges.iter().map(|it| edge_verdict(it, level, limits));
     let values = shown_if(is_on(MAX_LABELS), largest(edges, level));
     LocatorReading {
         values,
         notes,
-        stations: stations.collect(),
+        stations: station_misses(edges, level, limits),
         edges: shown_if(is_on(EDGE_LABELS), summaries),
-        samples: edge_samples(checked.lines.as_slice(), level),
+        samples: edge_samples(edges, level),
+        verdicts: verdicts.collect(),
         ..LocatorReading::default()
     }
+}
+
+/// Each place with the first difference that is too large.
+fn station_misses(
+    edges: &[SharedEdge],
+    level: usize,
+    limits: ClassAContinuityTolerances,
+) -> Vec<([f64; 3], Option<String>)> {
+    let stations = edges.iter().flat_map(|edge| &edge.stations);
+    let misses = stations.map(|it| (it.at, it.miss_with(level, limits)));
+    misses.collect()
 }
 
 /// The place of an edge, "G1 met" or the first difference that is too large, and whether it passes.

@@ -59,6 +59,21 @@ fn universal_package_declines_the_retired_sonoma_runner() {
 }
 
 #[test]
+fn only_a_pull_request_leaves_out_windows_on_arm() {
+    let all = ci_matrix().len();
+    let has_arm = |entries: &[CiMatrixEntry]| entries.iter().any(|it| it.suffix == "windows-arm64");
+    for event in ["push", "schedule", "workflow_dispatch", ""] {
+        let entries = ci_matrix_for_event(ReleasePlatform::All, event);
+        assert!(has_arm(&entries) && entries.len() == all, "event {event:?}");
+    }
+    let entries = ci_matrix_for_event(ReleasePlatform::All, "pull_request");
+    assert!(!has_arm(&entries));
+    assert_eq!(entries.len(), all - CI_NATIVE_SHARDS);
+    let workflow = include_str!("../../../.github/workflows/ci.yml");
+    assert!(workflow.contains("--event \"$EVENT\""));
+}
+
+#[test]
 fn rust_ci_runs_for_the_working_branch() {
     let workflow = include_str!("../../../.github/workflows/ci.yml");
     assert!(workflow.contains("branches: [rust, rust-work]"));

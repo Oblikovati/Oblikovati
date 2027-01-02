@@ -4,7 +4,7 @@
 use super::{
     LocatorOptions,
     document::refused,
-    model_check_breaks::{Found, largest_breaks, surface_breaks},
+    model_check_breaks::{Found, Measured, largest_breaks, surface_breaks},
     model_check_fields::{REPORT, check_limits},
     model_check_objects::CheckedObject,
     model_check_panel::Check,
@@ -44,6 +44,9 @@ pub struct ModelDefect {
     pub(super) check: Option<Check>,
     pub(super) value: String,
     pub(super) badness: f64,
+    pub(super) measured: Option<Measured>,
+    /// The key of the body; empty for a curve of a sketch.
+    pub(super) body: String,
 }
 
 impl ModelDefect {
@@ -100,7 +103,7 @@ impl<'a> ModelCheck<'a> {
 
     /// The problems of each object, then the ones between two objects. The report "All" also has a
     /// row for each object without a problem.
-    fn report(&self, objects: &[CheckedObject]) -> Result<Vec<ModelDefect>, String> {
+    pub(super) fn report(&self, objects: &[CheckedObject]) -> Result<Vec<ModelDefect>, String> {
         let found = objects.iter().map(|it| self.object_defects(it));
         let mut found = found.collect::<Result<Vec<_>, _>>()?.concat();
         found.extend(self.pair_defects(objects)?);
@@ -116,6 +119,12 @@ impl<'a> ModelCheck<'a> {
 
     pub(super) fn length(&self, value: f64) -> String {
         amount_text(value, Dimension::Length, self.units)
+    }
+
+    /// The problem of a length that is not in its limit.
+    pub(super) fn sized(&self, (check, name): (Check, &str), sizes: [f64; 2], at: Vec3) -> Found {
+        let texts = sizes.map(|it| self.length(it));
+        Found::new(check, name, texts, at).measured(sizes, "cm")
     }
 
     fn defects(&self, face: &Shape) -> Result<Vec<Found>, String> {
@@ -136,8 +145,7 @@ impl<'a> ModelCheck<'a> {
     pub(super) fn short_edges(&self, edges: impl Iterator<Item = (f64, Vec3)>) -> Vec<Found> {
         let least = SHORT_EDGE.of(self.options);
         let defect = |(size, at): (f64, Vec3)| {
-            let texts = [size, least].map(|it| self.length(it));
-            let short = Found::new(Check::ShortEdges, "Short Edge", texts, at);
+            let short = self.sized((Check::ShortEdges, "Short Edge"), [size, least], at);
             match size == 0.0 {
                 true => Found {
                     problem: "Zero Length Edge".into(),
@@ -207,7 +215,7 @@ impl<'a> ModelCheck<'a> {
         let limit = limit.of(self.options);
         let is_bad = check.is_on(self.options) && value > limit;
         let found = Found::new(check, name, [value, limit].map(|it| it.to_string()), at);
-        is_bad.then(|| found.worse_by(value / limit))
+        is_bad.then(|| found.worse_by(value / limit).measured([value, limit], ""))
     }
 
     /// The problems of the knots along one direction. `place` gives the place of a part of the range.
@@ -234,6 +242,7 @@ impl<'a> ModelCheck<'a> {
         most.map(|(part, count)| {
             let texts = [count.to_string(), "1".into()];
             let found = Found::new(Check::MultipleKnots, "Multi-Knot", texts, [0.0; 3]);
+            let found = found.measured([count as f64, 1.0], "");
             (found.worse_by(count as f64), part)
         })
     }
@@ -245,7 +254,7 @@ impl<'a> ModelCheck<'a> {
         near.map(|(gap, part)| {
             let texts = [gap, limit].map(|it| format!("{it:e}"));
             let found = Found::new(Check::IndistinctKnots, "Indistinct Knots", texts, [0.0; 3]);
-            (found.worse_by(limit / gap), part)
+            (found.worse_by(limit / gap).measured([gap, limit], ""), part)
         })
     }
 }
@@ -269,17 +278,28 @@ impl EvaluatedPart {
         fields: &[(String, PanelValue)],
         picked: &[String],
     ) -> Result<Vec<ModelDefect>, DomainError> {
-        let units = part.parameters().units();
-        let options = &LocatorOptions::shown(fields, units);
+        let options = LocatorOptions::shown(fields, part.parameters().units());
+        let (count, found) = self.checked_model(part, &options, picked)?;
+        if count == 0 {
+            return Err(refused("Nothing to check".into(), "one or more objects"));
+        }
+        self.locator_cache().last_check = Arc::new(found.clone());
+        Ok(found)
+    }
+
+    /// The number of the objects that were checked, and their problems. The window and a request
+    /// make the same check.
+    pub(super) fn checked_model(
+        &self,
+        part: &PartDocument,
+        options: &LocatorOptions,
+        picked: &[String],
+    ) -> Result<(usize, Vec<ModelDefect>), DomainError> {
         let refuse = |cause: String| refused("Check Model".into(), &cause);
         let objects = self.checked_objects(part, options, picked);
         let objects = objects.map_err(refuse)?;
-        if objects.is_empty() {
-            return Err(refused("Nothing to check".into(), "one or more objects"));
-        }
-        let check = ModelCheck::new(options, units);
+        let check = ModelCheck::new(options, part.parameters().units());
         let found = check.report(&objects).map_err(refuse)?;
-        self.locator_cache().last_check = Arc::new(found.clone());
-        Ok(found)
+        Ok((objects.len(), found))
     }
 }

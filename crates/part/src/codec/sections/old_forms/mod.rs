@@ -6,10 +6,11 @@
 //! the program knows the old shape, and a saved file has only present forms.
 mod body_keys;
 mod cage_numbers;
+mod face_counts;
 
 use super::{DocumentPackage, PackageCodecError, RawDocumentPackage, Value};
 use crate::{
-    document::ReplacedForm,
+    document::OpenedFileNote,
     feature::{
         FeatureId,
         freeform::{FORM_VERSION, FreeformDefinition, FreeformRecipe, OLD_FORM_VERSION},
@@ -17,12 +18,13 @@ use crate::{
     },
 };
 use cage_numbers::CageNumbers;
+use face_counts::raise_face_counts;
 use std::collections::BTreeSet;
 
-/// A file that has only present forms, and the forms that it had before.
+/// A file that has only present forms, and a note for each old form.
 pub(crate) struct PresentForms {
     pub(crate) package: RawDocumentPackage,
-    pub(crate) replaced: Vec<ReplacedForm>,
+    pub(crate) notes: Vec<OpenedFileNote>,
 }
 
 struct OldForm {
@@ -53,9 +55,9 @@ pub(crate) fn present_forms(
     let mut package = with_moved_cages(part, &old)?;
     let forms: BTreeSet<u64> = old.iter().map(|form| form.id.0).collect();
     body_keys::rename_bodies(package.root_mut(), &forms);
-    let replaced = old.into_iter().map(|form| ReplacedForm::new(form.name));
-    let replaced = replaced.collect();
-    Ok(Some(PresentForms { package, replaced }))
+    let names = old.into_iter().map(|form| form.name);
+    let notes = names.map(OpenedFileNote::replaced_form).collect();
+    Ok(Some(PresentForms { package, notes }))
 }
 
 /// Put the changes of the user at the same places of the present cages.
@@ -107,6 +109,7 @@ fn replace_forms(program: &mut PartFeatureProgramRecipe) -> Result<Vec<OldForm>,
 
 fn replace_form(form: &mut FreeformRecipe) -> Result<CageNumbers, String> {
     form.version = FORM_VERSION;
+    form.primitives.iter_mut().for_each(raise_face_counts);
     CageNumbers::of(&FreeformDefinition::from_recipe(form.clone())?)
 }
 

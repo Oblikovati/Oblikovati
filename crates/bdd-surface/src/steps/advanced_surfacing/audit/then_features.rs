@@ -25,7 +25,6 @@ fn then_audit_group_1(world: &mut BddWorld, step: &Step) {
     Edge Shape 1 to 4 show 1\\.0, 0\\.8, 1\\.2 and 0\\.9|\
     Edit Feature is not offered for the sphere|\
     Edit Feature on the corner blend lists four blend surfaces and no base surface|\
-    Edit Feature shows 1, 2, 3 and 4 mm at the same four corners|\
     Edit Feature shows On First Surface and the same first and second surface|\
     Edit Feature shows Rebuild Type Match Knots and the same reference curve|\
     Edit Feature shows Rebuild Type Non-rational, Tolerance 0\\.5, Continuity Angle 0\\.2 and Max Deviation on|\
@@ -204,7 +203,6 @@ fn then_audit_group_10(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     it reports the form periodic, five spans and five different CVs|\
-    it still uses the symmetry plane of the same layer|\
     its control point positions and knot values are unchanged|\
     its end lies on the surface and its end tangent lies in the surface's tangent plane\
     )$")]

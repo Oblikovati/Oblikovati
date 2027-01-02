@@ -97,8 +97,7 @@ impl ModelCheck<'_> {
         let limit = PLANE_FACTOR.of(self.options) * self.limits[0];
         let found = farthest.filter(|(distance, _)| *distance > limit);
         Ok(found.map(|(distance, at)| {
-            let texts = [distance, limit].map(|it| self.length(it));
-            let found = Found::new(Check::Planar, "Not Planar", texts, at);
+            let found = self.sized((Check::Planar, "Not Planar"), [distance, limit], at);
             found.worse_by(distance / limit)
         }))
     }

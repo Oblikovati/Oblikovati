@@ -165,10 +165,14 @@ fn print_matrix(args: &[&str]) -> BuildResult<()> {
 }
 
 fn print_ci_matrix(args: &[&str]) -> BuildResult<()> {
+    let (args, event) = match args {
+        [rest @ .., "--event", event] => (rest, *event),
+        _ => (args, ""),
+    };
     let filter = parse_matrix_platform(args)?;
     println!(
         "{}",
-        serde_json::json!({"include": platform::ci_matrix_for(filter)})
+        serde_json::json!({"include": platform::ci_matrix_for_event(filter, event)})
     );
     Ok(())
 }

@@ -238,7 +238,14 @@ fn apply_surface_modify_parameter(
 
 fn apply_offset_or_deform_parameter(op: &mut SurfacingOperation, key: &str, cm: f64) -> bool {
     match (op, key) {
-        (SurfacingOperation::SurfaceOffset { distance, .. }, "distance") => *distance = cm,
+        // With a distance for each corner, the one distance has no effect.
+        (
+            SurfacingOperation::SurfaceOffset {
+                distance, recipe, ..
+            },
+            "distance",
+        ) if recipe.corners.is_none() => *distance = cm,
+        (SurfacingOperation::SurfaceOffset { recipe, .. }, _) => return recipe.follow(key, cm),
         (SurfacingOperation::DeformSurface { magnitude, .. }, "magnitude") => *magnitude = cm,
         _ => return false,
     }

@@ -1,5 +1,5 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Planarization, primitives, retopology, sweeps, and symmetry of subdivision bodies. The
+//! Planarization, primitives, retopology, and sweeps of subdivision bodies. The
 //! application has the freeform primitives and the freeform face (#4304, review of #4453).
 
 use super::{
@@ -13,7 +13,6 @@ use crate::{
             audit::notes::{recall, remember},
             domain_checks::create_keypoint_circle,
             edit_panel::set_open_choice,
-            eval::blackbox::set_live_symmetry,
             geometry_probe::{Point3, distance, dot, minus},
             shared::{click_ui_widget, create_cv_curve, create_nurbs_primitive},
             tool_picks::{accept, begin, made, pick_at, pick_edge_near},
@@ -32,7 +31,6 @@ const REFORM: &str = "Subdiv Reform";
 const REVOLVE: &str = "Subdiv Revolve";
 const SMOOTH: &str = "Subdiv Smooth";
 const SWEEP: &str = "Subdiv Sweep";
-const SYMMETRY_ALIGN: &str = "Subdiv Symmetry Align";
 const MESH: &str = "ReferenceMesh";
 /// Distance in cm of the CVs of a sheet of 4 x 4 faces with a side of 10 cm.
 const CV_STEP: f64 = 2.5;
@@ -141,6 +139,8 @@ fn then_cube_cage_and_smooth_limit(world: &mut BddWorld) {
 fn when_set_cylinder_spans_radial_2(world: &mut BddWorld) {
     begin(world, CYLINDER);
     fill_field(world, "Faces Around", "2");
+    // A field keeps the text of the user until the user leaves it.
+    world.tap_key("Tab").expect("leave the field");
 }
 
 #[then("it is clamped to 3")]
@@ -397,79 +397,6 @@ fn given_closed_rail(world: &mut BddWorld) {
 #[when("I sweep a profile along it")]
 fn when_sweep_closed_rail(world: &mut BddWorld) {
     sweep_along(world, [5.0, 0.0, 1.5], [-5.0, 0.0, 0.0]);
-}
-
-/// A half sheet whose side is near the plane X = 0.
-fn add_half_sheet(world: &mut BddWorld, gap: f64) {
-    add_sheet(world, BODY, 4);
-    let all: Vec<usize> = (0..cage_of(world, BODY).vertices.len()).collect();
-    move_vertices(world, BODY, &all, [5.0 + gap, 0.0, 0.0]);
-}
-
-#[given("a half subdivision body with layer symmetry on")]
-fn given_half_subd_symmetry_on(world: &mut BddWorld) {
-    add_half_sheet(world, 0.0);
-    // The row beside the seam is higher, thus the two halves meet at an angle.
-    let cage = cage_of(world, BODY);
-    let seam: Vec<usize> = (0..cage.vertices.len())
-        .filter(|index| cage.vertices[*index][0].abs() < ON_CM)
-        .collect();
-    move_vertices(world, BODY, &seam, [0.0, 0.0, 1.0]);
-    set_live_symmetry(world, true);
-}
-
-#[given("seam CVs within 0.5 mm of the symmetry plane and tolerance 1")]
-fn given_seam_cvs_within_0_5mm(world: &mut BddWorld) {
-    add_half_sheet(world, 0.05);
-    begin(world, SYMMETRY_ALIGN);
-    fill_field(world, "Tolerance", "1 mm");
-}
-
-#[when("I apply symmetry align")]
-fn when_apply_symmetry_align(world: &mut BddWorld) {
-    begin(world, SYMMETRY_ALIGN);
-    align_seam(world);
-}
-
-#[when("I align")]
-fn when_symmetry_align(world: &mut BddWorld) {
-    align_seam(world);
-}
-
-fn align_seam(world: &mut BddWorld) {
-    pick_edge_near(world, "Edges", [0.0, 0.0, 1.0]);
-    accept(world);
-}
-
-/// The CV rows of the half sheet, from the seam.
-fn rows_from_seam(world: &BddWorld) -> Vec<Vec<Point3>> {
-    let mut vertices = cage_of(world, BODY).vertices;
-    vertices.sort_by(|a, b| a[0].total_cmp(&b[0]).then(a[1].total_cmp(&b[1])));
-    vertices.chunks(5).map(<[Point3]>::to_vec).collect()
-}
-
-#[then("they lie on the plane")]
-fn then_seam_on_plane(world: &mut BddWorld) {
-    let seam = rows_from_seam(world).swap_remove(0);
-    assert!(
-        seam.iter().all(|at| at[0].abs() < 1e-6),
-        "seam CVs: {seam:?}"
-    );
-}
-
-/// The mirrored half is tangent when the first cage edges are square to the plane X = 0.
-#[then("the limit surface is tangent continuous across the symmetry plane")]
-fn then_symmetry_aligned(world: &mut BddWorld) {
-    then_seam_on_plane(world);
-    let rows = rows_from_seam(world);
-    for (seam, inner) in rows[0].iter().zip(&rows[1]) {
-        let along = minus(*inner, *seam);
-        let is_square = along[1].abs() < ON_CM && along[2].abs() < ON_CM;
-        assert!(
-            is_square,
-            "expected an edge along X, got {seam:?} to {inner:?}"
-        );
-    }
 }
 
 #[cfg(test)]

@@ -37,6 +37,8 @@ pub struct CageFault {
     pub check: CageCheck,
     /// The name of the feature that has the cage.
     pub object: String,
+    /// The feature that has the cage; the first one when the fault is between two cages.
+    pub form: u64,
     /// The type of the part and its value, such as "Star Point with 5 edges".
     pub problem: String,
     /// The middle of the part in cm.
@@ -69,11 +71,15 @@ pub struct CageFaults {
     pub cages: usize,
 }
 
-/// A cage with the name of its feature.
-pub(super) type NamedCage = (String, SubdCage);
+/// A cage with its feature and the name of it.
+pub(super) struct NamedCage {
+    pub(super) form: u64,
+    pub(super) name: String,
+    pub(super) cage: SubdCage,
+}
 
-/// The place of a vertex, and the name of its cage.
-type PlacedCv<'a> = (Vec3, &'a str);
+/// The place of a vertex, and its cage.
+type PlacedCv<'a> = (Vec3, &'a NamedCage);
 
 /// The edges of a cage, each with the number of its faces.
 fn face_counts(cage: &SubdCage) -> BTreeMap<(usize, usize), usize> {
@@ -162,13 +168,14 @@ impl SubdivCheck<'_> {
         if check == CageCheck::OverlappingCvs {
             return self.overlapping(cages);
         }
-        let of_cage = |(name, cage): &NamedCage| {
+        let of_cage = |named: &NamedCage| {
             let parts = match check {
-                CageCheck::StarPoints => self.stars(cage),
-                CageCheck::ShortEdges => self.short_edges(cage),
-                _ => self.faces(check, cage),
+                CageCheck::StarPoints => self.stars(&named.cage),
+                CageCheck::ShortEdges => self.short_edges(&named.cage),
+                _ => self.faces(check, &named.cage),
             };
-            let fault = |(problem, corners)| CageFault::new(check, name, problem, corners);
+            let owner = (named.form, named.name.as_str());
+            let fault = |(problem, corners)| CageFault::new(check, owner, problem, corners);
             parts.into_iter().map(fault).collect::<Vec<_>>()
         };
         cages.iter().flat_map(of_cage).collect()
@@ -214,21 +221,22 @@ impl SubdivCheck<'_> {
 
     /// The pairs are in one cage or in two different ones.
     fn overlapping(&self, cages: &[NamedCage]) -> Vec<CageFault> {
-        let places = cages.iter().flat_map(|(name, cage)| {
-            let used: BTreeSet<usize> = cage.faces.iter().flatten().copied().collect();
+        let places = cages.iter().flat_map(|named| {
+            let used: BTreeSet<usize> = named.cage.faces.iter().flatten().copied().collect();
             used.into_iter()
-                .map(|vertex| (cage.vertices[vertex], name.as_str()))
+                .map(move |vertex| (named.cage.vertices[vertex], named))
         });
         let places: Vec<PlacedCv<'_>> = places.collect();
         let pairs = close_pairs(&places, CV_TOLERANCE.of(self.options)).into_iter();
         let told = pairs.map(|pair| {
             let [(a, first), (b, second)] = pair.map(|index| places[index]);
             let problem = format!("Overlapping CVs {}", self.length(vec3::dist(a, b)));
-            let object = match first == second {
-                true => first.to_owned(),
-                false => format!("{first}, {second}"),
+            let object = match first.form == second.form {
+                true => first.name.clone(),
+                false => format!("{}, {}", first.name, second.name),
             };
-            CageFault::new(CageCheck::OverlappingCvs, &object, problem, vec![a, b])
+            let owner = (first.form, object.as_str());
+            CageFault::new(CageCheck::OverlappingCvs, owner, problem, vec![a, b])
         });
         told.collect()
     }
@@ -239,9 +247,15 @@ impl SubdivCheck<'_> {
 }
 
 impl CageFault {
-    fn new(check: CageCheck, object: &str, problem: String, corners: Vec<Vec3>) -> Self {
+    fn new(
+        check: CageCheck,
+        (form, object): (u64, &str),
+        problem: String,
+        corners: Vec<Vec3>,
+    ) -> Self {
         Self {
             check,
+            form,
             object: object.to_owned(),
             problem,
             at: middle(&corners),
@@ -262,13 +276,22 @@ impl PartDocument {
     /// assert!(part.cage_faults(&[], &part.shown_forms()).faults.is_empty());
     /// ```
     pub fn cage_faults(&self, fields: &[(String, PanelValue)], forms: &[u64]) -> CageFaults {
+        let options = LocatorOptions::shown(fields, self.parameters().units());
+        self.checked_cages(&options, forms)
+    }
+
+    /// The window and a request make the same check.
+    pub(super) fn checked_cages(&self, options: &LocatorOptions, forms: &[u64]) -> CageFaults {
         let units = self.parameters().units();
-        let options = &LocatorOptions::shown(fields, units);
         let snapshot = self.to_eval_snapshot();
         let (mut cages, mut unread) = (Vec::new(), Vec::new());
         for form in forms {
             match cage_of_feature(&snapshot, FeatureId(*form)) {
-                Ok(cage) => cages.push(cage),
+                Ok((name, cage)) => cages.push(NamedCage {
+                    form: *form,
+                    name,
+                    cage,
+                }),
                 Err(cause) => unread.push(cause),
             }
         }

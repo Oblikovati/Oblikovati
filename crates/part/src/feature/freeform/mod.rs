@@ -11,7 +11,10 @@ pub use box_spec::{
     DEFAULT_BOX_FACES, DEFAULT_BOX_HEIGHT_CM, DEFAULT_BOX_LENGTH_CM, DEFAULT_BOX_WIDTH_CM,
     FreeformBoxDirection, FreeformBoxSpec, MAX_BOX_FACES, ResolvedFreeformBox,
 };
-pub use cylinder::{FreeformCylinderDirection, FreeformCylinderSpec, ResolvedFreeformCylinder};
+pub use cylinder::{
+    FreeformCylinderDirection, FreeformCylinderSpec, MAX_CYLINDER_FACES,
+    MIN_CYLINDER_DIAMETER_FACES, ResolvedFreeformCylinder,
+};
 pub use plane::{
     DEFAULT_PLANE_FACES, DEFAULT_PLANE_LENGTH_CM, DEFAULT_PLANE_WIDTH_CM, FreeformPlaneSpec,
     ResolvedFreeformPlane,
@@ -20,7 +23,7 @@ pub use quadball::{
     DEFAULT_QUADBALL_FACES, DEFAULT_QUADBALL_RADIUS_CM, FreeformQuadballSpec,
     ResolvedFreeformQuadball,
 };
-pub use sphere::{FreeformSphereSpec, ResolvedFreeformSphere};
+pub use sphere::{FreeformSphereSpec, MAX_SPHERE_SUBDIVISIONS, ResolvedFreeformSphere};
 #[cfg(test)]
 pub use thicken::DEFAULT_THICKEN_THICKNESS_CM;
 pub use thicken::{
@@ -36,7 +39,7 @@ use crate::sketch::SketchPlane;
 
 mod resolve;
 mod torus;
-pub use torus::{FreeformTorusSpec, ResolvedFreeformTorus};
+pub use torus::{FreeformTorusSpec, MAX_TORUS_FACES, MIN_TORUS_FACES, ResolvedFreeformTorus};
 
 /// Extensible Freeform primitive union inside a Form feature.
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]

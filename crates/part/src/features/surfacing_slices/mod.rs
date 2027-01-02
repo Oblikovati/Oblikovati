@@ -56,6 +56,7 @@ mod edits_network;
 #[cfg(test)]
 mod edits_network_tests;
 mod edits_stitch;
+mod face_ranges;
 pub(crate) mod fill_panel;
 pub(crate) mod fillet_panel;
 mod fillet_shape_panel;
@@ -96,6 +97,7 @@ mod stroke_curve;
 pub(crate) mod subdiv_revolve;
 pub(crate) mod subdiv_tools;
 pub(crate) mod surface_curve;
+pub(crate) mod surface_offset;
 pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;
 mod surface_source;
@@ -135,6 +137,7 @@ use crate::{
             PartSliceMeta, PartSliceSpec, SectionBlueprint,
         },
     },
+    surfacing::advanced_ops::OffsetRecipe,
 };
 use oblikovati_api::types::ButtonStyle;
 use oblikovati_parameters::ParameterSheet;
@@ -154,7 +157,7 @@ pub(crate) fn follow_edit(
         curve_surface::REVOLVE_COMMAND => curve_surface::follow_turn(field, values, parameters),
         place_tool::COMMAND => place_tool::follow_edit(values, parameters),
         surface_repair::EDIT_MESH_COMMAND => surface_repair::follow_edit(field, values),
-        _ => {}
+        _ => face_ranges::follow_edit(command, field, values, parameters),
     }
 }
 
@@ -387,7 +390,7 @@ const fn primary_surfacing_op_kind(op: &SurfacingOperation) -> Option<PartFeatur
         O::Flange { .. } | O::Rail { .. } => Some(PartFeatureKind::RuledSurface),
         O::Square { .. } => Some(PartFeatureKind::FillSurface),
         O::FreeformBlend { .. } => Some(PartFeatureKind::BridgeSurface),
-        O::SurfaceOffset { .. } => Some(PartFeatureKind::SurfaceOffset),
+        O::SurfaceOffset { recipe, .. } => Some(offset_kind(recipe)),
         O::Skin { .. } => Some(PartFeatureKind::Loft),
         O::Network { .. }
         | O::Revolve { .. }
@@ -398,6 +401,13 @@ const fn primary_surfacing_op_kind(op: &SurfacingOperation) -> Option<PartFeatur
         | O::PrimitiveTorus { .. }
         | O::PrimitiveCube { .. } => Some(PartFeatureKind::NetworkSurface),
         _ => None,
+    }
+}
+
+const fn offset_kind(recipe: &OffsetRecipe) -> PartFeatureKind {
+    match recipe.corners {
+        Some(_) => PartFeatureKind::VariableSurfaceOffset,
+        None => PartFeatureKind::SurfaceOffset,
     }
 }
 

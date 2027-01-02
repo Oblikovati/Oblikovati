@@ -5,7 +5,9 @@ use super::{
     Locator,
     LocatorAnchor::Edge,
     LocatorOptions,
-    comb_needles::{NeedlePiece, RADIUS, UNIT_NORMAL, comb_lines, needles_of, square_to},
+    comb_needles::{
+        NeedlePiece, RADIUS, UNIT_NORMAL, comb_lines, needle_ends, needles_of, square_to,
+    },
     comb_options::{INFLECTIONS, SHOW_RADIUS_LIMIT, SURFACE_RELATIVE, TORSION, is_on, shown_part},
     comb_stations::{CombPiece, Station, comb_pieces, inflections},
     deviation::{MAX, MIN},
@@ -110,6 +112,7 @@ fn with_comb(
     LocatorReading {
         values: extreme(options, &needles).into_iter().collect(),
         lines: comb_lines(options, &needles),
+        curve_needles: needle_ends(options, &needles),
         ..found
     }
 }

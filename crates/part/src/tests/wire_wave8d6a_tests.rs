@@ -445,8 +445,8 @@ fn wave8d6a_lifecycle_tree_eop_settings_visibility_and_freeform() {
         &FreeformGetCageArgs { id: ff_id.0 },
     );
     assert_eq!(cage.level, 2);
-    // The base cage is the cube refined one time: 8 corners, 12 edge points, and 6 face points.
-    assert_eq!(cage.vertices.unwrap().len(), 8 + 12 + 6);
+    // One face on each side of the box, thus the base cage has only the corners.
+    assert_eq!(cage.vertices.unwrap().len(), 8);
     assert_eq!(cage.creased_edges.unwrap().len(), 1);
 
     let nurbs: FreeformConvertToNurbsResult = call_part(

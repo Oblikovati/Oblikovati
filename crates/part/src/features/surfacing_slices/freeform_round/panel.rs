@@ -38,7 +38,7 @@ pub(super) const CYLINDER: &[SectionBlueprint] = &[open_section(
         length("radius", "Radius", "50 mm"),
         length("height", "Height", "50 mm"),
         choice("direction", "Direction", DIRECTIONS, "Symmetric"),
-        faces("around", "Faces Around", "4"),
+        faces("around", "Faces Around", "8"),
         faces("along", "Faces along Height", "2"),
         toggle("capped", "Cap Ends", true),
         toggle("symX", "X Symmetry", false),

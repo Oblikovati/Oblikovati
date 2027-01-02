@@ -12,6 +12,7 @@ use crate::{
 };
 pub(super) use curve_target::end_name;
 pub(crate) use panel::{is_shown, refusal};
+pub(super) use wire_add::symmetry_plane;
 pub(crate) use wire_add::{SYMMETRY_ALIGN_ARGS, add_symmetry_align};
 
 /// The arguments, which are also the panel fields.

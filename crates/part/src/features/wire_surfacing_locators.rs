@@ -69,7 +69,7 @@ fn handle_deviation_map(
     json: &str,
 ) -> Result<String, DomainError> {
     let args: DeviationMapArgs = decode_json(METHOD_INSPECT_DEVIATION_MAP, json)?;
-    let density = parse_sample_density(args.sample_density)?;
+    let density = checked_density(&args)?;
     let evaluated = eval.evaluate(doc)?;
     let bodies = collect_evaluated_bodies(&evaluated)?;
     let src = body_selection(&args.source_body_key, &args.source_face_keys, 0, "source");
@@ -82,6 +82,12 @@ fn handle_deviation_map(
     );
     let samples = compute_deviation_between(&bodies, &evaluated, &src, &tgt, density)?;
     encode_json(&summarize_deviation(samples))
+}
+
+/// The density of a request that has no option without an effect.
+fn checked_density(args: &DeviationMapArgs) -> Result<usize, DomainError> {
+    super::wire_options::refuse_map_colors(args)?;
+    parse_sample_density(args.sample_density)
 }
 
 fn collect_evaluated_bodies(evaluated: &EvaluatedPart) -> Result<Vec<&NamedSolid>, DomainError> {

@@ -106,7 +106,7 @@ fn placed_cage(primitive: &ResolvedFreeformPrimitive) -> Result<SubdCage, SubdEr
             (&s.plane, s.center_cm, cage)
         }
         P::Quadball(s) => {
-            let cage = subd_round_sphere_cage(s.radius_cm, (s.faces as usize).max(2))?;
+            let cage = subd_round_sphere_cage(s.radius_cm, s.faces as usize)?;
             (&s.plane, s.center_cm, cage)
         }
     };
@@ -118,12 +118,12 @@ fn cylinder_cage(s: &ResolvedFreeformCylinder) -> Result<SubdCage, SubdError> {
         FreeformCylinderDirection::OneSide => 0.0,
         FreeformCylinderDirection::Symmetric => -0.5 * s.height_cm,
     };
-    let faces = [s.diameter_faces.max(6) as usize, s.height_faces as usize];
+    let faces = [s.diameter_faces as usize, s.height_faces as usize];
     subd_cylinder_cage(s.radius_cm, [low, low + s.height_cm], faces, s.capped)
 }
 
 fn torus_cage(s: &ResolvedFreeformTorus) -> Result<SubdCage, SubdError> {
-    let faces = [s.radius_faces.max(6), s.ring_faces.max(4)].map(|count| count as usize);
+    let faces = [s.radius_faces, s.ring_faces].map(|count| count as usize);
     subd_round_torus_cage([s.radius_cm, s.ring_cm], faces)
 }
 
@@ -133,9 +133,9 @@ fn box_cage(s: &ResolvedFreeformBox) -> Result<SubdCage, SubdError> {
         FreeformBoxDirection::Symmetric => (-0.5 * s.height_cm, 0.5 * s.height_cm),
     };
     let counts = (
-        (s.length_faces as usize).max(2),
-        (s.width_faces as usize).max(2),
-        (s.height_faces as usize).max(2),
+        s.length_faces as usize,
+        s.width_faces as usize,
+        s.height_faces as usize,
     );
     box_subd_cage((s.length_cm, s.width_cm, z0, z1), counts)
 }
@@ -144,8 +144,8 @@ fn plane_cage(s: &ResolvedFreeformPlane) -> Result<SubdCage, SubdError> {
     plane_subd_cage(
         s.length_cm,
         s.width_cm,
-        (s.length_faces as usize).max(2),
-        (s.width_faces as usize).max(2),
+        s.length_faces as usize,
+        s.width_faces as usize,
     )
 }
 
