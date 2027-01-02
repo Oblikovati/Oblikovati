@@ -12,7 +12,7 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         surfacing_slices::curve_input::followed_curves,
         wire_helpers::axis_ref,
@@ -20,13 +20,10 @@ use crate::{
     },
     history::DocumentEditHistory,
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 pub(crate) const PROJECT_CURVE_ARGS: ArgTable = ArgTable {
-    text: &[SURFACE, VECTOR, POSITIVE, NEGATIVE],
-    boolean: &[LIMIT],
-    list: &[VIEW_DIRECTION],
-    object: &[CURVE],
     choice: &[
         (CREATE, &[OUTPUTS[0].1, OUTPUTS[1].1]),
         (
@@ -41,7 +38,7 @@ pub(crate) const PROJECT_CURVE_ARGS: ArgTable = ArgTable {
             ],
         ),
     ],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::ProjectCurve>)
 };
 
 /// Project a curve of the part on a surface or on a subdivision body of the part.
