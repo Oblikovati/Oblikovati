@@ -2,7 +2,7 @@
 //! Read the `features.add` arguments of Symmetric Fillet.
 use super::{
     super::source_args::SourceArgs,
-    CONTACT_CURVES, FLOWS, MODES, SECTIONS, SIDES, TRIMS,
+    FLOWS, MODES, SECTIONS, SIDES, TRIMS,
     contact_input::{ContactInput, contact_input},
     place,
 };

@@ -1,13 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Project a curve on the current shape of its target during the replay (#4405).
-use super::{PartFeatureEvaluation, PartFeatureFailure, surfacing_evaluation::is_one_form};
+use super::{
+    PartFeatureEvaluation, PartFeatureFailure, body_lineage::BodySlot,
+    surfacing_evaluation::is_one_form,
+};
 use crate::{
     feature::{
         FeatureId,
         surfacing_feature::{
-            CurveParents, CurveProjection, ResolvedSurfacingFeature, SurfacingFeatureDefinition,
-            SurfacingGeometryRef, SurfacingInputRefs, SurfacingOperation, current_body,
-            resolve_curve_ref_before,
+            CurveParents, CurveProjection, OutputRole, ResolvedSurfacingFeature,
+            SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingInputRefs,
+            SurfacingOperation, current_body, resolve_curve_ref_before,
         },
         work_axis::WorkAxisReferenceExt,
     },
@@ -16,6 +19,7 @@ use crate::{
     kernel::{
         EvaluationFailure, NamedSolid, PartKernelEvaluator,
         body_queries::hex_key,
+        curve_face_gap::largest_gap,
         curve_projection::{CurveOnFace, project_on_shape},
     },
 };
@@ -62,6 +66,30 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         })?;
         let found = project_on_shape(&curve, &target, rule)?;
         Ok(faces.operation(found, projection.on_surface))
+    }
+
+    /// The largest distance in cm between the projections of `feature` and the surface `target`
+    /// as it is now, also after a trim of that surface.
+    ///
+    /// # Example
+    /// `let gap = evaluation.projection_gap(place, curve_id, surface)?;`
+    pub(crate) fn projection_gap(
+        &self,
+        (history, document): Place<'_>,
+        feature: FeatureId,
+        target: &SurfacingGeometryRef,
+    ) -> Result<f64, String> {
+        let missing = || format!("{target:?}: expected a live surface below the curve");
+        let made_by = target.bound_feature_id().ok_or_else(missing)?;
+        let role = (made_by, OutputRole::of_reference(target));
+        let surface = self.live_slot((history, document), target, role);
+        let surface = &self.bodies[&surface.ok_or_else(missing)?];
+        let curves = self.bodies.get(&BodySlot::from(feature));
+        let curves = curves.ok_or_else(|| format!("{feature:?}: expected live curves"))?;
+        largest_gap(
+            curves.native_shape(history, document)?,
+            surface.native_shape(history, document)?,
+        )
     }
 
     /// The faces of the selected surface as they are now. A subdivision form is one target.

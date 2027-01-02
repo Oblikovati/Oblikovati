@@ -11,6 +11,7 @@ fn turn(segments: usize, degree: usize) -> RevolveTurn {
         degree,
         pitch: 0.0,
         barrel: false,
+        periodic: false,
     }
 }
 
@@ -84,5 +85,28 @@ fn a_wrong_turn_is_refused_with_its_value() {
     for (angle, options, reason) in cases {
         let error = turned_surface(&profile(), Z, angle, &options).unwrap_err();
         assert!(error.to_string().contains(reason), "{error}");
+    }
+}
+
+#[test]
+fn only_a_full_freeform_turn_without_a_pitch_is_periodic() {
+    let options = RevolveTurn {
+        periodic: true,
+        ..turn(4, 3)
+    };
+    let make = |angle, options| turned_surface(&profile(), Z, angle, &options);
+    let open = make(TAU, turn(4, 3)).unwrap();
+    assert_eq!(make(TAU, options).unwrap(), open);
+    let helix = RevolveTurn {
+        pitch: 0.5,
+        ..options
+    };
+    let glass = RevolveTurn {
+        barrel: true,
+        ..options
+    };
+    for (angle, options) in [(PI, options), (TAU, helix), (PI, glass)] {
+        let error = make(angle, options).unwrap_err().to_string();
+        assert!(error.contains("periodic turn of"), "{error}");
     }
 }

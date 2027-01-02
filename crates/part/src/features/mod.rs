@@ -221,7 +221,7 @@ mod slot_tests;
 #[cfg(test)]
 mod spatial_item_tests;
 #[cfg(test)]
-mod test_args_fixture;
+pub(crate) mod test_args_fixture;
 #[cfg(test)]
 mod test_modify_fixture;
 #[cfg(test)]

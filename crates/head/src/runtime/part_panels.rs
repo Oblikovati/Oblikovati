@@ -3,6 +3,7 @@
 //! and AccessKit semantics on [`DesktopRuntime`] (#4305).
 
 mod curve_options;
+mod geometry_tip;
 mod place_tool;
 
 pub(super) use curve_options::PointChooser;
@@ -40,19 +41,19 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let started = self
             .workspace
             .start_command_in_repl(kind.slice_command_id(), mode);
-        let spec = match started {
-            Ok(spec) => spec,
+        match started {
+            Ok(spec) => self.shell.open_part_property_panel(kind, spec),
             Err(cause) => {
                 self.status_message = format!("{} cannot start: {cause}", kind.title());
                 return;
             }
-        };
-        self.shell.open_part_property_panel(kind, spec);
+        }
         self.part_panel.activate(kind);
         self.start_with_presets();
         self.status_message = kind.viewport_prompt().to_owned();
+        self.frame.own_profile = None;
         if mode == ToolLaunchMode::Create {
-            self.use_selection_in_panel();
+            self.fill_new_panel();
         }
     }
 

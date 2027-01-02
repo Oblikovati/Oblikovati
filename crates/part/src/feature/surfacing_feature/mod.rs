@@ -35,8 +35,10 @@ mod eval_ops_prim;
 mod eval_primitives;
 mod eval_rail;
 mod keypoint_form;
+mod last_mesh_edit;
 pub(crate) use eval_rail::rail_side;
 mod eval_square;
+mod followed_axis;
 mod form_names;
 mod freeform_grid;
 mod freeform_promote;
@@ -98,7 +100,7 @@ pub use definition::{
 };
 pub use detach::DetachRecipe;
 pub(crate) use eval_helpers::to_edge_side;
-pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL, edited_mesh, reduced_mesh};
+pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL, edited_mesh, measured_edit};
 pub(crate) use form_names::{FORM_TAG, is_old_form_name, old_form_cause};
 pub(crate) use freeform_grid::{GridSpacing, grid_cage};
 pub use freeform_promote::freeform_to_subd_cage;
@@ -115,6 +117,7 @@ pub use kinds::{
     CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
     SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
 };
+pub(crate) use last_mesh_edit::MeasuredMesh;
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
 pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SubdEdgeCrease, SurfacingMeshKind};
 pub(crate) use network::join_profile;
@@ -131,15 +134,13 @@ pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
 pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
 pub use trim_tool::SurfaceTrimTool;
 
-use crate::feature::non_parametric_base::BrepBodyModel;
-use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
-use crate::surfacing::primary_surfaces::{
-    NurbsSurfacePatch, RevolveTurn, SkinOptions, SquareFill, rail::RailShape,
-};
+use crate::feature::{FeatureId, non_parametric_base::BrepBodyModel};
 use crate::surfacing::{
     ContinuityOrder, NurbsCurve3D,
     align_rebuild::AlignSurfaceOptions,
+    fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec},
     mesh::TriangleMesh,
+    primary_surfaces::{NurbsSurfacePatch, RevolveTurn, SkinOptions, SquareFill, rail::RailShape},
     symmetry::SurfaceBoundaryEdge,
     trim_extend::{ExtendMode, TrimKeepRegion},
 };
@@ -207,6 +208,9 @@ pub enum SurfacingOperation {
         axis_origin: [f64; 3],
         axis_dir: [f64; 3],
         angle_rad: f64,
+        /// The work axis that gives the two values above. The axes of the part do not move.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        axis_feature: Option<FeatureId>,
         /// A file from before has no options, and keeps its surface.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         turn: Option<RevolveTurn>,

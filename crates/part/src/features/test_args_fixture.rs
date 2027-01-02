@@ -18,15 +18,15 @@ use oblikovati_foundation::DocumentId;
 use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::{Value, json};
 
-pub(super) struct Fixture {
-    pub(super) doc: PartDocument,
-    pub(super) eval: PartEvaluationService,
+pub(crate) struct Fixture {
+    pub(crate) doc: PartDocument,
+    pub(crate) eval: PartEvaluationService,
 }
 
 pub(super) const AXIS: &str = "entity/9";
 
 /// One sketch with a square profile, and a construction line (entity 9) beside it.
-pub(super) fn fixture() -> Fixture {
+pub(crate) fn fixture() -> Fixture {
     let mut sketch = Sketch2D::default();
     let corners = [[1.0, 0.0], [2.0, 0.0], [2.0, 1.0], [1.0, 1.0]];
     for (id, corner) in (1..).zip(corners) {
@@ -238,7 +238,7 @@ impl Fixture {
     }
 
     /// Add a box from (1, 0, 0) to (2, 1, 2) cm.
-    pub(super) fn add_box(&mut self) {
+    pub(crate) fn add_box(&mut self) {
         self.add("extrude", json!({ "sketchIndex": 0, "distance": "20 mm" }));
     }
 
@@ -260,7 +260,7 @@ impl Fixture {
 }
 
 #[path = "topology_name_tests.rs"]
-mod topology_name_tests;
+pub(crate) mod topology_name_tests;
 
 #[path = "rename_replay_tests.rs"]
 mod rename_replay_tests;

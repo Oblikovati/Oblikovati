@@ -5,7 +5,6 @@ use super::{
     KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, cut,
     mesh_tools::{API_NAMES, BOUNDARIES, INTERSECT, MESH_TOOLS},
     reduce::{self, ReduceLimit},
-    region_fields::REGION,
     smooth, subset,
     wire_inputs::tool_inputs,
 };

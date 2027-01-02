@@ -34,7 +34,7 @@ pub(super) const SECTION: &[SectionBlueprint] = &[open_section(
     "attach",
     "Attach Options",
     &[
-        picks(CURVES, "Curves", SelectorKind::Edge, 0, Some(2)),
+        picks(CURVES, "Curves", SelectorKind::Curve, 0, Some(2)),
         picks(SURFACES, "Surfaces", SelectorKind::Face, 0, Some(2)),
         choice(TYPE, "Type", &[TYPES[0].0, TYPES[1].0], TYPES[0].0),
         quantity(POSITION, "Position", Dimension::Length, "0.1 mm"),
