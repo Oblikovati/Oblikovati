@@ -1,8 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The pivots of the live objects, and the places that Center Pivot gives to them (#4405).
 mod center;
+mod request;
+#[cfg(test)]
+mod request_tests;
 #[cfg(test)]
 mod tests;
+
+pub(crate) use request::set_object_transforms;
 
 /// The public form: the places of the rotate pivot, of the scale pivot and of the handle.
 type Places = [[f64; 3]; 3];
@@ -61,6 +66,26 @@ impl EvaluatedPart {
 }
 
 impl PartDocument {
+    /// Move pivots of the body number `body` to `place`, a place in the part in cm. `moves` tells
+    /// whether the rotate pivot, the scale pivot and the handle go there. The geometry stays.
+    ///
+    /// # Example
+    /// ```ignore
+    /// doc.move_object_pivots(&evaluated, [true, false, true], (0, [1.0, 1.0, 0.0]))?;
+    /// ```
+    pub fn move_object_pivots(
+        &mut self,
+        evaluated: &EvaluatedPart,
+        moves: [bool; 3],
+        (body, place): (usize, [f64; 3]),
+    ) -> Result<(), DomainError> {
+        let mut places = evaluated.object_pivots(self, body)?;
+        for (at, _) in places.iter_mut().zip(moves).filter(|(_, moves)| *moves) {
+            *at = place;
+        }
+        self.place_object_pivots(evaluated, body, places)
+    }
+
     /// Give the body number `body` its rotate pivot, its scale pivot and its handle, as places in
     /// the part in cm. The geometry stays.
     ///

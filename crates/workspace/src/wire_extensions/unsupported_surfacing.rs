@@ -4,11 +4,8 @@
 
 use oblikovati_api::wire::*;
 
-const NO_ROUTE: &str = "a route from a request to the tool that only the window has now";
+const NO_LIGHT_STEP: &str = "an undo step for the lights, which are no part of a document now";
 const NO_FUNCTION: &str = "a function of the modeler that does not exist yet";
-
-/// The tools that the user has in the window, and an add-in does not.
-const ONLY_IN_THE_WINDOW: &[&str] = &[METHOD_LIGHTING_DELETE_LIGHT, METHOD_OBJECT_TRANSFORMS_SET];
 
 const NOT_MADE: &[&str] = &[
     METHOD_BLEND_CURVE_POINT_AT,
@@ -24,8 +21,8 @@ const NOT_MADE: &[&str] = &[
 
 /// The part that `method` needs, or nothing when this table does not have the method.
 pub(super) fn missing_part(method: &str) -> Option<&'static str> {
-    if ONLY_IN_THE_WINDOW.contains(&method) {
-        return Some(NO_ROUTE);
+    if method == METHOD_LIGHTING_DELETE_LIGHT {
+        return Some(NO_LIGHT_STEP);
     }
     NOT_MADE.contains(&method).then_some(NO_FUNCTION)
 }

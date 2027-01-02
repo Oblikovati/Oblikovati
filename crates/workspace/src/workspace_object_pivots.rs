@@ -44,26 +44,27 @@ impl<F: DocumentFiles> Workspace<F> {
         Ok(evaluated.object_center(part, body, method)?)
     }
 
-    /// Move the pivots of bodies of the active Part as one undo step with the name `label`. The
-    /// geometry of the bodies stays.
+    /// Move pivots of bodies of the active Part as one undo step with the name `label`. `moves`
+    /// tells whether the rotate pivot, the scale pivot and the handle go to the place in cm of each
+    /// body. The geometry of the bodies stays.
     ///
     /// # Example
     /// ```
     /// use oblikovati_workspace::{MemoryDocumentFiles, Workspace};
     /// let mut ws = Workspace::new(MemoryDocumentFiles::default());
-    /// assert!(ws.place_object_pivots("Set Pivot", &[(0, [[0.0; 3]; 3])]).is_err());
+    /// assert!(ws.move_object_pivots("Set Pivot", [true; 3], &[(0, [0.0; 3])]).is_err());
     /// ```
-    pub fn place_object_pivots(
+    pub fn move_object_pivots(
         &mut self,
         label: &str,
-        bodies: &[(usize, Places)],
+        moves: [bool; 3],
+        bodies: &[(usize, [f64; 3])],
     ) -> Result<(), WorkspaceError> {
         let id = self.picked_part()?;
         let (evaluated, _) = self.part_with_result(id)?;
         let place = |part: &mut oblikovati_part::PartDocument| {
             let mut bodies = bodies.iter();
-            bodies
-                .try_for_each(|(body, places)| part.place_object_pivots(&evaluated, *body, *places))
+            bodies.try_for_each(|body| part.move_object_pivots(&evaluated, moves, *body))
         };
         self.edit_part(id, label, place).map(drop)
     }
