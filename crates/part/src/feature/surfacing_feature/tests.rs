@@ -1,6 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Unit tests for first-class `SurfacingOperation` recipes, validation, and browser labels.
 
+mod tests_ext;
+mod tests_mesh_square;
+mod tests_s1_s28;
+
 use super::*;
 use crate::feature::part::PartFeatureDefinition;
 use crate::surfacing::fillets_blends::{
@@ -153,6 +157,7 @@ fn recipe_round_trips_for_all_primary_operations() {
             base_surface: base_plane(),
             base_body: None,
             distance: 1.25,
+            recipe: Default::default(),
         },
         SurfacingOperation::FreeformBlend {
             spec: Box::new(FreeformBlendSpec {

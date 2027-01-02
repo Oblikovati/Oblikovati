@@ -24,6 +24,7 @@ pub mod cv_sculpt;
 mod cv_sculpt_symmetry;
 mod definition;
 mod detach;
+mod edge_crease;
 mod edited_surface;
 mod eval;
 mod eval_ext;
@@ -71,12 +72,6 @@ mod stored_plane;
 mod surface_curve;
 #[cfg(test)]
 mod tests;
-#[cfg(test)]
-mod tests_ext;
-#[cfg(test)]
-mod tests_mesh_square;
-#[cfg(test)]
-mod tests_s1_s28;
 mod trim_tool;
 
 pub(crate) use cage_combine::MirrorSource;
@@ -100,6 +95,7 @@ pub use definition::{
     ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingFeatureRecipe,
 };
 pub use detach::DetachRecipe;
+pub use edge_crease::SubdEdgeCrease;
 pub(crate) use eval_helpers::to_edge_side;
 pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL, edited_mesh, measured_edit};
 pub(crate) use form_names::{FORM_TAG, is_old_form_name, old_form_cause};
@@ -116,7 +112,7 @@ pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_r
 pub use keypoint_form::KeypointForm;
 pub use kinds::{
     CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
-    SquareBoundaryOptions, SubdEdgeCrease, SurfacingDeformKind, SurfacingEvalOptions,
+    SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
 };
 pub(crate) use last_mesh_edit::MeasuredMesh;
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
@@ -138,6 +134,7 @@ pub use trim_tool::SurfaceTrimTool;
 use crate::feature::{FeatureId, non_parametric_base::BrepBodyModel};
 use crate::surfacing::{
     ContinuityOrder, NurbsCurve3D,
+    advanced_ops::OffsetRecipe,
     align_rebuild::AlignSurfaceOptions,
     fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec},
     mesh::TriangleMesh,
@@ -317,6 +314,8 @@ pub enum SurfacingOperation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         base_body: Option<Box<BrepBodyModel>>,
         distance: f64,
+        #[serde(default, skip_serializing_if = "OffsetRecipe::is_plain")]
+        recipe: OffsetRecipe,
     },
     FreeformBlend {
         spec: Box<FreeformBlendSpec>,
