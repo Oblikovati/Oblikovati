@@ -299,6 +299,16 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
     (PartFeatureKind::EditSubdiv, subdiv_tools::KIND),
     (PartFeatureKind::MeshCurves, featureargs::KIND_MESH_CURVES),
     (PartFeatureKind::PlaceTool, featureargs::KIND_MOVE_BODY),
+    (
+        PartFeatureKind::FilletFlange,
+        featureargs::KIND_FILLET_FLANGE,
+    ),
+    (PartFeatureKind::TubeFlange, featureargs::KIND_TUBE_FLANGE),
+    (PartFeatureKind::PanelGap, featureargs::KIND_PANEL_GAP),
+    (
+        PartFeatureKind::VariableSurfaceOffset,
+        featureargs::KIND_SURFACE_OFFSET,
+    ),
 ];
 
 const _: () = {

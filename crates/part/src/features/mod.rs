@@ -5,6 +5,7 @@ mod add_registry;
 mod arg_edit;
 mod arg_schema;
 mod bend_part;
+mod body_keys;
 mod body_name;
 mod body_rows;
 mod broken_history;
@@ -44,6 +45,7 @@ mod loft;
 mod mark;
 mod mirror;
 mod move_body;
+mod new_datum;
 mod own_sizes;
 #[cfg(test)]
 mod own_sizes_tests;
@@ -61,6 +63,7 @@ mod repair_body;
 mod replace_face;
 mod revolve;
 mod rib;
+mod scene_lists;
 mod sculpt;
 mod selection;
 mod shell;
@@ -68,6 +71,7 @@ mod shown_fields;
 mod simplify;
 mod sized_datum;
 mod sketch_driven_pattern;
+mod slice_registration;
 mod slot;
 mod source_files;
 #[cfg(test)]
@@ -95,6 +99,7 @@ mod wire_index;
 mod wire_kinds;
 mod wire_lifecycle;
 mod wire_measure;
+mod wire_options;
 mod wire_perf;
 mod wire_plane_ref;
 mod wire_silhouette_links;
@@ -123,6 +128,7 @@ mod wire_surfacing_subd;
 mod wire_surfacing_trim;
 mod wire_threads_model;
 mod work_axis;
+mod work_feature_edit;
 mod work_plane;
 mod work_point;
 
@@ -211,6 +217,8 @@ mod part_kinds_tests;
 #[cfg(test)]
 mod pattern_options_tests;
 #[cfg(test)]
+mod picked_face_tests;
+#[cfg(test)]
 mod repeated_cut_tests;
 #[cfg(test)]
 mod revolve_direction_tests;
@@ -256,14 +264,14 @@ use crate::{
 };
 pub use kind::PartFeatureKind;
 use oblikovati_command_core::{
-    BindableOperation, BindingError, CommandBarGrammar, CommandCatalog, CommandDescriptor,
-    CommandError, CommandRepl, CommandSlice, FeatureSlice, InteractiveTool, KeyboardRouter,
-    PropertyPanelSpec, RecipeCodec, Surface, ToolLaunchMode, WireEndpoint,
+    BindableOperation, CommandBarGrammar, CommandDescriptor, CommandSlice, FeatureSlice,
+    InteractiveTool, PropertyPanelSpec, RecipeCodec, Surface, ToolLaunchMode, WireEndpoint,
 };
 use oblikovati_foundation::{DomainError, FeatureId, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
 use registry::evaluate_part_slice;
 pub(crate) use registry::spec_for;
+pub(crate) use work_plane::wire::list as listed_work_planes;
 
 use spec::{
     InitialPanelValues, build_bindings, build_descriptor, build_grammar, build_panel,
@@ -297,60 +305,6 @@ impl PartFeatureSlice {
     /// ```
     pub fn addable_kinds() -> Vec<oblikovati_api::wire::FeatureKindInfo> {
         add_registry::feature_kinds()
-    }
-
-    /// Register all 24 Part feature and Datum slices into one [`CommandCatalog`].
-    pub fn register_slices(catalog: &mut CommandCatalog) -> Result<(), CommandError> {
-        for &kind in PartFeatureKind::ALL {
-            catalog.register_slice(&Self::new(kind))?;
-        }
-        Ok(())
-    }
-
-    /// Register interactive tool factories for all Part slices on [`CommandRepl`] using default
-    /// units; prefer [`Self::register_tool_factories_with_parameters`] for live documents.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
-    /// let mut repl = CommandRepl::new(CommandCatalog::new());
-    /// oblikovati_part::PartFeatureSlice::register_tool_factories(&mut repl);
-    /// ```
-    pub fn register_tool_factories(repl: &mut CommandRepl) {
-        let units = UnitsOfMeasure::default();
-        Self::register_tool_factories_with_parameters(repl, move || {
-            ParameterSheet::new(units.clone())
-        });
-    }
-
-    /// Register interactive tool factories resolving live parameters from `parameters_provider`.
-    ///
-    /// # Example
-    /// ```
-    /// use oblikovati_command_core::{CommandCatalog, CommandRepl};
-    /// use oblikovati_foundation::UnitsOfMeasure;
-    /// use oblikovati_parameters::ParameterSheet;
-    /// let mut repl = CommandRepl::new(CommandCatalog::new());
-    /// oblikovati_part::PartFeatureSlice::register_tool_factories_with_parameters(&mut repl, || ParameterSheet::new(UnitsOfMeasure::default()));
-    /// ```
-    pub fn register_tool_factories_with_parameters<F>(
-        repl: &mut CommandRepl,
-        parameters_provider: F,
-    ) where
-        F: Fn() -> ParameterSheet + 'static,
-    {
-        let provider = std::rc::Rc::new(parameters_provider);
-        for &kind in PartFeatureKind::ALL {
-            tool::register_one_factory(repl, Self::new(kind), std::rc::Rc::clone(&provider));
-        }
-    }
-
-    /// Register all Part slice bindable keyboard operations into [`KeyboardRouter`].
-    pub fn register_bindings(router: &mut KeyboardRouter) -> Result<(), BindingError> {
-        for &kind in PartFeatureKind::ALL {
-            router.register_slice(&Self::new(kind))?;
-        }
-        Ok(())
     }
 
     /// Open a pre-populated Browser Edit [`InteractiveTool`] (`PropertyPanelSpec`) for `feature_id`.

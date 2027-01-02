@@ -6,6 +6,7 @@ use super::{
     Locator, LocatorAnchor, LocatorKind, LocatorOptions,
     angular::CHAIN_SELECT,
     comb_density::with_density,
+    continuity_verdict::joint_verdict,
     curve_chain::CurveChain,
     curve_continuity::{Joint, verdict},
     deviation::{COMB, comb_lines, limits_reading},
@@ -132,10 +133,10 @@ fn tell_chains(reading: &mut LocatorReading, options: &LocatorOptions, chains: &
         return;
     }
     let (joint, level) = (Joint::nearest([from, to]), CONNECTED.of(options));
-    let misses = joint.misses(options.limits());
-    let miss = misses[..=level].iter().flatten().next().cloned();
-    let text = format!("{CONNECT} G{level}: {}", verdict(miss.as_deref()));
-    let at = joint.0[0].at;
+    let found = joint_verdict(&joint, level, options.limits());
+    let text = format!("{CONNECT} G{level}: {}", verdict(found.miss.as_deref()));
+    let (at, miss) = (found.at, found.miss.clone());
+    reading.verdicts.push(found);
     reading.edges.push((at, text.clone(), miss.is_none()));
     reading.stations.push((at, miss));
     reading.notes.push(text);

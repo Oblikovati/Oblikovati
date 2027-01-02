@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Offset of a trimmed sheet, with its trims (#4405).
 
-use super::planar_offset::offset_surface;
+use super::offset_recipe::OffsetRecipe;
 use crate::{
     feature::non_parametric_base::{
         BrepBodyModel, BrepFaceModel, BrepLoopModel, BrepShellModel, BsplinePoint2,
@@ -156,18 +156,22 @@ fn keeps_side(
 }
 
 /// Offset a sheet from [`trimmed_face_sheet`] by `distance` cm along the normal of its surface.
-/// The offset has the degrees and the knots of the source, thus the trims stay valid on it.
+/// The offset has the domain of the source, thus the trims stay valid on it.
 ///
 /// # Example
-/// `let offset = offset_trimmed_sheet(&sheet, 0.1)?;`
-pub fn offset_trimmed_sheet(sheet: &BrepBodyModel, distance: f64) -> Result<BrepBodyModel, String> {
+/// `let offset = offset_trimmed_sheet(&sheet, 0.1, &OffsetRecipe::default())?;`
+pub fn offset_trimmed_sheet(
+    sheet: &BrepBodyModel,
+    distance: f64,
+    recipe: &OffsetRecipe,
+) -> Result<BrepBodyModel, String> {
     let [face] = sheet.faces.as_slice() else {
         let count = sheet.faces.len();
         return Err(format!(
             "trimmed sheet with {count} faces: expected one face"
         ));
     };
-    let mut offset = offset_surface(&surface_of(face)?, distance)?.to_brep_body_model();
+    let mut offset = (recipe.offset(&surface_of(face)?, distance)?).to_brep_body_model();
     copy_trims(face, &mut offset.faces[0]);
     Ok(offset)
 }

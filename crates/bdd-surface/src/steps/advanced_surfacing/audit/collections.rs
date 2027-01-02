@@ -167,13 +167,21 @@ pub(super) fn rgb(r: u8, g: u8, b: u8) -> Color {
 /// # Example
 /// `let [low, high] = body_box(world, "HoodPanel1");`
 pub(crate) fn body_box(world: &BddWorld, feature: &str) -> [[f64; 3]; 2] {
+    box_of(world, feature_body(world, feature).key)
+}
+
+/// Lowest and highest corner in cm of the box around the body with the key `body_key`.
+///
+/// # Example
+/// `let [low, high] = box_of(world, flange.key.clone());`
+pub(crate) fn box_of(world: &BddWorld, body_key: String) -> [[f64; 3]; 2] {
     let args = BodyRangeBoxArgs {
-        body_key: feature_body(world, feature).key,
+        body_key,
         ..Default::default()
     };
     let client = world.client().expect("wire client");
     let range = client.body().range_box(&args);
-    let range = range.unwrap_or_else(|e| panic!("body.rangeBox({feature:?}): {e}"));
+    let range = range.unwrap_or_else(|e| panic!("body.rangeBox({args:?}): {e}"));
     [range.min, range.max].map(|corner| {
         let corner = corner.unwrap_or_default();
         <[f64; 3]>::try_from(corner).unwrap_or_else(|c| panic!("{c:?}: expected 3 coordinates"))

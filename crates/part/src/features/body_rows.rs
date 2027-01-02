@@ -3,7 +3,7 @@
 use super::{
     PartFeatureSlice,
     body_name::default_name,
-    wire_ext::{body_key_and_topo, build_body_info_entry, encode_json},
+    wire_ext::{body_key_and_topo, build_body_info_entry, decode_json, encode_json},
     wire_helpers::wire_err,
 };
 use crate::{
@@ -15,7 +15,7 @@ use crate::{
         body_queries::{hex_key, hex_keys},
     },
 };
-use oblikovati_api::wire::{BodyInfo, BodyListResult, METHOD_BODY_LIST};
+use oblikovati_api::wire::{BodyInfo, BodyListArgs, BodyListResult, METHOD_BODY_LIST};
 use oblikovati_foundation::DomainError;
 
 impl PartFeatureSlice {
@@ -44,15 +44,31 @@ impl PartFeatureSlice {
 pub(super) fn handle_body_list(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
+    json: &str,
 ) -> Result<String, DomainError> {
+    let has_keys = asks_for_keys(json)?;
     let evaluated = eval.evaluate(doc)?;
     let mut rows = PartFeatureSlice::body_rows(doc, &evaluated)?;
+    if !has_keys {
+        return encode_json(&BodyListResult { bodies: Some(rows) });
+    }
     let slots = evaluated.evaluation().ordered_body_slots();
     for (row, (_, body)) in rows.iter_mut().zip(slots) {
         add_entity_keys(row, body, &evaluated)
             .map_err(|cause| wire_err(METHOD_BODY_LIST, cause))?;
     }
     encode_json(&BodyListResult { bodies: Some(rows) })
+}
+
+/// The request can be empty, because the first form of the method had no arguments.
+fn asks_for_keys(json: &str) -> Result<bool, DomainError> {
+    let json = if json.trim().is_empty() { "null" } else { json };
+    let args: Option<BodyListArgs> = decode_json(METHOD_BODY_LIST, json)?;
+    match args.unwrap_or_default().keys.as_str() {
+        "" | "all" => Ok(true),
+        "none" => Ok(false),
+        other => Err(wire_err(format!("keys {other:?}"), "\"all\" or \"none\"")),
+    }
 }
 
 fn body_row(

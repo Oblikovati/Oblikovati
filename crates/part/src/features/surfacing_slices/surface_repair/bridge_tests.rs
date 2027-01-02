@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Mesh Bridge through its panel and its request (#4405).
-use super::super::mesh_tools::tests::{add_mesh, newest_mesh};
+use super::super::mesh_tools::tests::{add_mesh, mesh_of, newest_mesh};
 use crate::{
     features::{
         PartFeatureKind as Kind,
@@ -103,16 +103,23 @@ fn a_request_has_the_numbers_of_the_vertices() {
     let mut part = fixture();
     let meshes = two_sheets();
     let keys = meshes.each_ref().map(|mesh| add_mesh(&mut part, mesh));
-    let surfaces = keys.map(|key| format!("#{}", &key["body:".len()..]));
+    let ids = keys.each_ref().map(|key| &key["body:".len()..]);
+    let surfaces = ids.map(|id| format!("#{id}"));
+    // An STL file has three vertices for each triangle, and the second mesh comes after the first.
+    let [low, high] = [[4.0, 10.0], [5.0, 12.0]].map(|[x, y]| [x, y, 0.0]);
+    let source = joined_meshes(&ids.map(|id| mesh_of(&mut part, id.parse().unwrap())));
+    let number = |at: [f64; 3]| source.vertices.iter().position(|it| *it == at).unwrap();
     let base = json!({
-        "operation": "bridge", "surfaces": surfaces, "firstRun": [30, 31], "secondRun": [36, 37],
+        "operation": "bridge", "surfaces": surfaces,
+        "firstRun": [number(low), number([6.0, 10.0, 0.0])],
+        "secondRun": [number(high), number([6.25, 12.0, 0.0])],
     });
     part.assert_refused("editMesh", &base, "spans", json!(21));
     part.assert_refused("editMesh", &base, "firstRun", Value::Null);
     part.assert_refused("editMesh", &base, "iterations", json!(2));
     let cause = {
         let mut args = base.clone();
-        args["secondRun"] = json!([36, 900]);
+        args["secondRun"] = json!([number(high), 900]);
         part.try_add("editMesh", args).unwrap_err()
     };
     assert!(cause.contains("mesh vertex 900"), "{cause}");

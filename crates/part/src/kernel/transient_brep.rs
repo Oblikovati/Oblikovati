@@ -27,10 +27,12 @@ mod definition_edges;
 mod definition_lumps;
 mod definition_surfaces;
 mod definition_validate;
+mod face_order;
 mod face_split;
 mod facet_groups;
 mod facet_sheet;
 mod identical;
+mod joined_wire;
 mod nurbs;
 #[cfg(test)]
 mod nurbs_tests;
@@ -45,8 +47,9 @@ mod stitch_split_tests;
 mod surfacing;
 mod wire_chains;
 
-pub(crate) use definition::build_model_definition_shape;
+pub(crate) use definition::{DefinitionShape, build_model_definition_shape};
 pub(crate) use definition_surfaces::canonical_frame;
+pub(crate) use face_order::FaceOrder;
 pub(crate) use face_split::{FaceSplitSpec, UvSplitCurve};
 pub(crate) use facet_sheet::try_build_facet_sheet;
 pub(crate) use nurbs::{build_nurbs_edge, certify_shape};

@@ -10,10 +10,7 @@ use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{
-        FeatureId, FeatureReadKey,
-        part::PartFeatureDefinition,
-        work_geometry::DatumLength,
-        work_point::{WorkPointConstruction, WorkPointDefinition},
+        FeatureId, FeatureReadKey, part::PartFeatureDefinition, work_point::WorkPointDefinition,
     },
 };
 use oblikovati_api::wire::METHOD_FEATURES_DELETE;
@@ -52,19 +49,17 @@ fn is_surface(definition: &PartFeatureDefinition) -> bool {
     matches!(definition, PartFeatureDefinition::Surfacing(_))
 }
 
-/// The work points that the surface or the curve `id` gives their place.
+/// The work points that the feature `id` gives their place. A surface or a curve frees each point;
+/// another feature frees only a point at fixed parameters of its geometry (#4430).
 fn attached_points(doc: &PartDocument, id: FeatureId) -> Vec<FeatureId> {
-    if !doc
-        .features()
-        .get(id)
-        .is_ok_and(|it| is_surface(it.definition()))
-    {
-        return Vec::new();
-    }
+    let parent = doc.features().get(id);
+    let frees_all = parent.is_ok_and(|it| is_surface(it.definition()));
     let key = FeatureReadKey::Feature(id);
     let points = doc.features().features().iter().filter(|it| {
-        matches!(it.definition(), PartFeatureDefinition::WorkPoint(_))
-            && it.reads().keys().contains(&key)
+        let PartFeatureDefinition::WorkPoint(point) = it.definition() else {
+            return false;
+        };
+        (frees_all || point.attachment().is_some()) && it.reads().keys().contains(&key)
     });
     points.map(|it| it.id()).collect()
 }
@@ -101,10 +96,8 @@ fn free_point(
     let Ok(place) = evaluated.datum_point(point) else {
         return Ok(());
     };
-    let fixed = WorkPointConstruction::Grounded(place.map(DatumLength::Constant));
-    let free = WorkPointDefinition::new(fixed);
+    let free = WorkPointDefinition::freed_at(place, lost);
     let free = free.map_err(|cause| wire_err(METHOD_FEATURES_DELETE, cause.to_string()))?;
-    let free = free.with_lost_reference(Some(lost.to_owned()));
     doc.replace_feature(point, PartFeatureDefinition::WorkPoint(Box::new(free)))
 }
 

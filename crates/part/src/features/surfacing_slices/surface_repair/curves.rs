@@ -78,7 +78,7 @@ pub(super) fn mesh_of_key(
         ..Default::default()
     };
     let surface = surface_reference_in((input.doc, input.part), &selector, "surfaces")?;
-    let sources = live_snapshot(input.doc, input.part, &[]);
+    let sources = live_snapshot(input.doc, input.part, [&surface]);
     let mesh = mesh_of_body(&sources, &surface, input.doc.first_rolled_back());
     mesh.map_err(|cause| input.refuse("surfaces", cause))
 }

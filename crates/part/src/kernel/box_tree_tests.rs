@@ -150,3 +150,19 @@ fn the_search_of_the_nearest_box_looks_at_few_boxes() {
     assert_eq!(found.map(|(gap, _)| gap), Some(54.0));
     assert!(count < 40, "{count} of {} boxes", boxes.len());
 }
+
+#[test]
+fn the_end_of_a_line_is_at_the_last_corner_of_the_boxes() {
+    let tree = BoxTree::new([cube([0.0; 3]), cube([10.0, 0.0, 0.0])]);
+    let all = ItemBox::around(&tree.items);
+    let along_x = tree.farthest_reach([[-5.0, 3.0, 0.0], [1.0, 0.0, 0.0]]);
+    assert_eq!(along_x, Ok(Some(all.high[0] + 5.0)));
+    let back = tree.farthest_reach([[-5.0, 3.0, 0.0], [-1.0, 0.0, 0.0]]);
+    assert_eq!(back, Ok(Some(-5.0 - all.low[0])));
+    assert_eq!(
+        BoxTree::new([]).farthest_reach([[0.0; 3], [1.0, 0.0, 0.0]]),
+        Ok(None)
+    );
+    let unknown = BoxTree::new([ItemBox::EVERYWHERE]);
+    assert!(unknown.farthest_reach([[0.0; 3], [1.0, 0.0, 0.0]]).is_err());
+}

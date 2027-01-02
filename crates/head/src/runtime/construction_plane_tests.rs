@@ -6,8 +6,8 @@ use crate::runtime::tests::{
     part_panel_picks_tests::{frame, runtime_over_box},
 };
 use oblikovati_api::wire::{
-    METHOD_DOCUMENTS_SET_UNITS, METHOD_FEATURES_DELETE, METHOD_TRANSACTION_UNDO,
-    METHOD_WORK_PLANES_CREATE,
+    METHOD_CONSTRUCTION_PLANE_GET, METHOD_CONSTRUCTION_PLANE_SET, METHOD_DOCUMENTS_SET_UNITS,
+    METHOD_FEATURES_DELETE, METHOD_TRANSACTION_UNDO, METHOD_WORK_PLANES_CREATE,
 };
 use oblikovati_command_core::PanelValue;
 use oblikovati_workspace::MemoryDocumentFiles;
@@ -101,4 +101,22 @@ fn typed_points_are_in_the_axes_of_the_plane_and_in_the_unit_of_the_document() {
         assert!((read - wanted).abs() < 1e-12, "{points:?}");
     }
     assert_eq!(points.len(), 3);
+}
+
+#[test]
+fn a_request_and_the_window_use_one_plane() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = runtime_over_box();
+    add_plane(&mut rt, 2.0);
+    let plane = rt.newest_plane().unwrap();
+    let set = json!({ "workPlaneRef": plane });
+    call_wire(&mut rt, METHOD_CONSTRUCTION_PLANE_SET, set.clone());
+    frame(&mut rt);
+    assert_eq!(origin(&rt), Some(2.0));
+    run(&mut rt, TOGGLE);
+    let read = call_wire(&mut rt, METHOD_CONSTRUCTION_PLANE_GET, json!({}));
+    assert_eq!(read["workPlaneRef"], "", "the window uses the world axes");
+    call_wire(&mut rt, METHOD_CONSTRUCTION_PLANE_SET, set);
+    frame(&mut rt);
+    assert_eq!(origin(&rt), Some(2.0));
 }

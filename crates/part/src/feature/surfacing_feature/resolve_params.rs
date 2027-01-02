@@ -5,7 +5,9 @@
 use super::{SurfacingOperation, mesh_sizes::apply_mesh_size};
 use crate::parameter::ParameterCollection;
 use crate::quantity::{Dimension, Quantity};
-use crate::surfacing::fillets_blends::{FilletSize, SurfaceFilletMode, SurfaceFilletSpec};
+use crate::surfacing::fillets_blends::{
+    FilletSize, SurfaceFilletMode, SurfaceFilletSpec, edge_roll::NewSize,
+};
 use crate::surfacing::primary_surfaces::{SkinCrownMode, SkinOptions};
 use std::collections::BTreeMap;
 
@@ -58,6 +60,15 @@ fn quantity_to_deg(qty: Quantity) -> f64 {
     }
 }
 
+/// The value in each unit; the size that it changes takes the one that it needs.
+fn new_size(qty: Quantity, scale: f64) -> NewSize {
+    NewSize {
+        cm: quantity_to_cm(qty, scale),
+        degrees: quantity_to_deg(qty),
+        number: qty.value,
+    }
+}
+
 /// `false` when the operation has no size with this name.
 pub(super) fn apply_single_parameter(
     op: &mut SurfacingOperation,
@@ -66,6 +77,9 @@ pub(super) fn apply_single_parameter(
     scale: f64,
 ) -> bool {
     let cm = quantity_to_cm(qty, scale);
+    if let SurfacingOperation::RolledEdge { spec } = op {
+        return spec.set_size(key, new_size(qty, scale));
+    }
     apply_primary_parameter(op, key, qty, cm)
         || apply_square_parameter(op, key, qty, cm)
         || apply_blend_or_modify_parameter(op, key, qty, cm)
@@ -238,7 +252,14 @@ fn apply_surface_modify_parameter(
 
 fn apply_offset_or_deform_parameter(op: &mut SurfacingOperation, key: &str, cm: f64) -> bool {
     match (op, key) {
-        (SurfacingOperation::SurfaceOffset { distance, .. }, "distance") => *distance = cm,
+        // With a distance for each corner, the one distance has no effect.
+        (
+            SurfacingOperation::SurfaceOffset {
+                distance, recipe, ..
+            },
+            "distance",
+        ) if recipe.corners.is_none() => *distance = cm,
+        (SurfacingOperation::SurfaceOffset { recipe, .. }, _) => return recipe.follow(key, cm),
         (SurfacingOperation::DeformSurface { magnitude, .. }, "magnitude") => *magnitude = cm,
         _ => return false,
     }

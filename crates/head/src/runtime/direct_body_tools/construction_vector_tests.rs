@@ -13,12 +13,12 @@ fn started() -> Runtime {
     rt
 }
 
-/// The origin and the direction of each axis that is not one of the part.
-fn vectors(rt: &mut Runtime) -> Vec<(Value, Value)> {
+/// The origin, the direction and the length in cm of each axis that is not one of the part.
+fn vectors(rt: &mut Runtime) -> Vec<[Value; 3]> {
     let listed = call_wire(rt, "workAxes.list", json!({}));
     let axes = listed["axes"].as_array().unwrap().iter();
     let own = axes.filter(|axis| axis["isOrigin"] == json!(false));
-    own.map(|axis| (axis["origin"].clone(), axis["direction"].clone()))
+    own.map(|axis| ["origin", "direction", "length"].map(|key| axis[key].clone()))
         .collect()
 }
 
@@ -30,7 +30,7 @@ fn two_typed_places_make_a_vector_and_the_tool_goes_on() {
     assert!(rt.status_message.contains("end vector position"));
     assert!(vectors(&mut rt).is_empty());
     assert_eq!(rt.submit_repl_line("r 0 0 50").error, "");
-    let wanted = (json!([1.0, 0.0, 0.0]), json!([0.0, 0.0, 1.0]));
+    let wanted = [json!([1.0, 0.0, 0.0]), json!([0.0, 0.0, 1.0]), json!(5.0)];
     assert_eq!(vectors(&mut rt), [wanted]);
     assert_eq!(rt.submit_repl_line("0 0 0").error, "", "the next start");
     assert!(rt.submit_repl_line("1 2").error.contains("x, y and z"));
@@ -55,7 +55,7 @@ fn a_vector_without_a_length_is_refused() {
     assert!(rt.edit_vector_panel(FIELDS[4], &one));
     rt.commit_vector_panel(false);
     assert!(!rt.vector_panel_is_open());
-    assert_eq!(vectors(&mut rt)[0].1, json!([0.0, 1.0, 0.0]));
+    assert_eq!(vectors(&mut rt)[0][1], json!([0.0, 1.0, 0.0]));
 }
 
 #[test]

@@ -1,11 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Offsets of a patch. The application has the offset with one distance only (#4304, review of
-//! #4453).
+//! Offsets of a patch (#4304, review of #4453).
 
 use crate::{
     steps::{
         advanced_surfacing::{
-            audit::collections::add_flat_patch,
+            audit::{collections::add_flat_patch, reopened_surfaces::edit_last_feature},
             domain_checks::create_keypoint_line,
             edit_panel::set_open_choice,
             geometry_probe::{
@@ -18,6 +17,7 @@ use crate::{
             tool_windows::fill_field,
         },
         expect,
+        part::panel_scroll::reveal,
     },
     world::BddWorld,
 };
@@ -38,6 +38,18 @@ fn add_offsettable_patch(world: &mut BddWorld, name: &str) {
     let row = |y: f64, z: f64| [[0.0, y, 0.0], [5.0, y, z], [10.0, y, 0.0]];
     let args = json!({ "uCurves": [row(0.0, 0.0), row(5.0, 0.5), row(10.0, 0.0)] });
     add_named_feature(world, "networkSurface", args, name);
+}
+
+/// The degree and the number of spans of each edge.
+fn edge_shapes(world: &BddWorld, name: &str) -> Vec<(u64, u64)> {
+    let edges = 0..edges_of(world, name).len();
+    let shape = |index| {
+        let degree = edge_degree(world, name, index);
+        (degree, edge_spans(world, name, index))
+    };
+    let mut shapes: Vec<(u64, u64)> = edges.map(shape).collect();
+    shapes.sort_unstable();
+    shapes
 }
 
 /// Open the offset panel with the patch in its selection and a distance of 2 mm.
@@ -62,30 +74,48 @@ fn when_offset_mode_original(world: &mut BddWorld) {
 #[then("the offset has the same degree and span count as the input")]
 fn then_offset_keeps_structure(world: &mut BddWorld) {
     let offset = made(world);
-    let shape = |world: &BddWorld, name: &str| {
-        let edges = 0..edges_of(world, name).len();
-        let mut shapes: Vec<(u64, u64)> = edges
-            .map(|index| {
-                (
-                    edge_degree(world, name, index),
-                    edge_spans(world, name, index),
-                )
-            })
-            .collect();
-        shapes.sort_unstable();
-        shapes
-    };
     assert_eq!(
-        shape(world, &offset),
-        shape(world, OFFSET_BASE),
+        edge_shapes(world, &offset),
+        edge_shapes(world, OFFSET_BASE),
         "degree and spans"
     );
 }
 
+#[given(
+    "Surface Offset is active with Offset Mode Explicit, degree 3 in U and V and 1 span in U and V"
+)]
+fn given_explicit_offset(world: &mut BddWorld) {
+    add_offsettable_patch(world, OFFSET_BASE);
+    begin(world, "Surface.Offset");
+    set_open_choice(world, "Offset Mode", "Explicit");
+    for (field, value) in [
+        ("Degree U", "3"),
+        ("Degree V", "3"),
+        ("Spans U", "1"),
+        ("Spans V", "1"),
+    ] {
+        fill_field(world, field, value);
+    }
+}
+
+#[when("I offset an untrimmed patch by 5 mm")]
+fn when_offset_untrimmed_patch(world: &mut BddWorld) {
+    pick_at(world, "Surface", [5.0, 5.0, 0.5]);
+    fill_field(world, "Distance", "5 mm");
+    accept(world);
+}
+
+#[then("the offset surface has degree 3 in both directions and one span in both directions")]
+fn then_offset_has_explicit_structure(world: &mut BddWorld) {
+    let offset = made(world);
+    assert_eq!(edge_shapes(world, &offset), [(3, 1); 4], "degree and spans");
+}
+
 #[given("Surface Offset is active with Offset Mode Automatic and Deviation Tolerance 0.01 mm")]
 fn given_surface_offset_auto(world: &mut BddWorld) {
-    // The fixture has the patch. The application has only the automatic mode and this tolerance.
     begin(world, "Surface.Offset");
+    set_open_choice(world, "Offset Mode", "Automatic");
+    fill_field(world, "Deviation Tolerance", "0.01 mm");
 }
 
 #[when("I select patch P1 and enter distance 2 mm")]
@@ -168,6 +198,23 @@ fn then_var_offset_corners_match(world: &mut BddWorld) {
 fn then_offset_at_centre(world: &mut BddWorld) {
     let read = offset_at(world, "BilinearP1", [0.5, 0.5]);
     assert!((read - 0.2).abs() <= NEAR_CM, "expected 0.2 cm, got {read}");
+}
+
+#[given("a variable surface offset of an untrimmed patch with corner distances 1, 2, 3 and 4 mm")]
+fn given_made_variable_offset(world: &mut BddWorld) {
+    preview_variable_offset(world, "P1");
+    enter_corner_distances(world, [1, 2, 3, 4]);
+}
+
+#[then("Edit Feature shows 1, 2, 3 and 4 mm at the same four corners")]
+fn then_panel_shows_corner_distances(world: &mut BddWorld) {
+    then_var_offset_corners_match(world);
+    edit_last_feature(world);
+    for corner in 1..=4 {
+        let field = format!("Corner {corner}");
+        reveal(world, &field);
+        expect::field_value(world, &field, &format!("{corner} mm"));
+    }
 }
 
 #[then("selecting a trimmed surface is refused")]

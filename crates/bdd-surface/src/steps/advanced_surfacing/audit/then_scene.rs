@@ -30,7 +30,6 @@ fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
     the offset curve has degree 3 and one span|\
     the offset curve is still linked to the same script and to the same sent curve|\
     the offset curve is unchanged|\
-    the offset surface has degree 3 in both directions and one span in both directions|\
     the output is the same offset curve|\
     the patch still has two trim stages|\
     the path array lists two groups of copies, one for each curve|\
@@ -41,22 +40,16 @@ fn then_audit_group_42(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the plane is drawn 3 along its X axis and 2 along its Y axis|\
-    the point is attached to the surface at u 0\\.25 and v 0\\.625|\
     the point of the largest deviation between the result and the input surfaces is marked with its value|\
     the point reports Directed and the tangent at that point is parallel to world X|\
-    the primary range is from 0\\.2 to 0\\.8|\
     the primary surface is trimmed along the boundary of the corner surface|\
-    the radius station of 4 mm at the middle is still present|\
-    the radius stations show 1\\.5 mm at the start, 3 mm at the middle and 1\\.5 mm at the end|\
-    the radius stations show 2 mm at the start, 4 mm at the middle and 2 mm at the end\
+    the radius stations show 1\\.5 mm at the start, 3 mm at the middle and 1\\.5 mm at the end\
     )$")]
 fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
     assert_audit_scene_state(world, &step.value);
 }
 
 #[then(regex = "^(?:\
-    the range is on with start 0\\.2 and end 0\\.9|\
     the rebuilt surface faces the same side as its unified neighbours|\
     the reference is displayed moved by \"100 0 0\"|\
     the reference is listed with the same source file|\
@@ -66,8 +59,6 @@ fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
     the reference reports the curve and surface tessellation tolerances it was displayed with|\
     the referenced geometry is not stored inside the document|\
     the region pin is shown at the same place on the patch with the same action|\
-    the result has a primary rolled edge, a primary flange, a secondary rolled edge and a secondary flange|\
-    the result has no closeout surface|\
     the result is a curve-on-surface on the same patch|\
     the retopo feature lists no projection target\
     )$")]
@@ -97,7 +88,6 @@ fn then_audit_group_45(world: &mut BddWorld, step: &Step) {
     the second curve-on-surface is still on the patch|\
     the second layer of the reference shows the local colour|\
     the second profile shows Scale X 2, Scale Y 0\\.5 and Rotation 15 degrees|\
-    the secondary range is from 0 to 1|\
     the section at the first profile is unchanged|\
     the section at the second profile is twice as wide, half as high and turned by 15 degrees|\
     the side surface of the cylinder is non-rational|\
@@ -141,8 +131,7 @@ fn then_audit_group_47(world: &mut BddWorld, step: &Step) {
     the three fillets and the base surface have the outlines they had before the corner blend|\
     the three fillets and the primary surface are listed as its inputs|\
     the three input surfaces are not trimmed|\
-    the three options have the same states as before the save|\
-    the three stations show the same positions and values as before the save\
+    the three options have the same states as before the save\
     )$")]
 fn then_audit_group_48(world: &mut BddWorld, step: &Step) {
     assert_audit_scene_state(world, &step.value);
@@ -156,8 +145,6 @@ fn then_audit_group_48(world: &mut BddWorld, step: &Step) {
     the two curves still share one point|\
     the two input surfaces are listed as its inputs|\
     the two new surfaces have object identifiers different from those of the original two|\
-    the vector reports the direction 0 0\\.6 0\\.8 and the length 5|\
-    the vector reports the direction 1 0 0 and the length 4|\
     the whole cage of the body is hidden and the limit surface is unchanged|\
     three blend surfaces and one base surface are listed as its inputs|\
     two trimmed surfaces exist\

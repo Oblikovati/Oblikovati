@@ -70,7 +70,7 @@ pub(in super::super) fn mesh_of(part: &mut Fixture, id: u64) -> TriangleMesh {
     let place = (&part.doc, &evaluated);
     let surface =
         crate::features::wire_surfacing_refs::surface_reference_in(place, &selector, "mesh");
-    let sources = crate::features::wire_surfacing_refs::live_snapshot(&part.doc, &evaluated, &[]);
+    let sources = crate::features::wire_surfacing_refs::live_snapshot(&part.doc, &evaluated, []);
     let surface = surface.unwrap();
     crate::feature::surfacing_feature::mesh_of_body(&sources, &surface, None).unwrap()
 }

@@ -42,8 +42,20 @@ pub(crate) fn try_dispatch_lifecycle(
         METHOD_FEATURES_PERF => super::wire_perf::handle_perf(doc, eval, json),
         METHOD_DOCUMENT_GET_END_OF_PART => encode_json(&eop_result(doc.features().end_of_part())),
         METHOD_DOCUMENT_SET_END_OF_PART => handle_set_eop(doc, eval, json),
+        _ => return try_dispatch_work_features(doc, eval, method, json),
+    })
+}
+
+fn try_dispatch_work_features(
+    doc: &mut PartDocument,
+    eval: &mut PartEvaluationService,
+    method: &str,
+    json: &str,
+) -> Option<Result<String, DomainError>> {
+    Some(match method {
         METHOD_WORK_FEATURES_DELETE => handle_work_feature_delete(doc, eval, json),
         METHOD_WORK_FEATURES_SET_VISIBLE => handle_work_feature_visible(doc, json),
+        METHOD_WORK_FEATURES_EDIT => super::work_feature_edit::handle(doc, eval, json),
         _ => return None,
     })
 }
@@ -318,7 +330,10 @@ fn handle_work_feature_visible(doc: &mut PartDocument, json: &str) -> Result<Str
     encode_json(&OKResult { ok: true })
 }
 
-fn resolve_user_datum_ref(doc: &PartDocument, raw: &str) -> Result<FeatureId, DomainError> {
+pub(super) fn resolve_user_datum_ref(
+    doc: &PartDocument,
+    raw: &str,
+) -> Result<FeatureId, DomainError> {
     let trimmed = raw.trim();
     if let Some((prefix, num)) = trimmed.split_once('/')
         && let Ok(raw_id) = num.parse::<u64>()
@@ -376,7 +391,7 @@ fn datum_kind_for_prefix(prefix: &str, full_ref: &str) -> Result<&'static str, D
     }
 }
 
-fn parse_origin_item(reference: &str) -> Option<OriginItem> {
+pub(super) fn parse_origin_item(reference: &str) -> Option<OriginItem> {
     match reference {
         WORK_REF_YZ_PLANE => Some(OriginItem::YzPlane),
         WORK_REF_XZ_PLANE => Some(OriginItem::XzPlane),

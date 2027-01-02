@@ -4,11 +4,15 @@
 use super::*;
 use crate::feature::part::PartFeatureDefinition;
 use crate::surfacing::fillets_blends::{
-    FilletTrimType, FlangeDirection, SurfaceEdgeSide, SurfaceFilletMode,
+    FilletTrimType, FlangeDirection, FlangeSpec, FreeformBlendSpec, SurfaceEdgeSide,
+    SurfaceFilletMode, SurfaceFilletSpec,
 };
-use crate::surfacing::primary_surfaces::primitive_plane;
+use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, primitive_plane};
 use crate::surfacing::subd::SubdCage;
-use crate::surfacing::trim_extend::trim_surface_with_uv_loop;
+use crate::surfacing::symmetry::SurfaceBoundaryEdge;
+use crate::surfacing::trim_extend::{ExtendMode, TrimKeepRegion, trim_surface_with_uv_loop};
+use crate::surfacing::{ContinuityOrder, NurbsCurve3D};
+use std::collections::BTreeMap;
 
 fn line_x(y: f64) -> NurbsCurve3D {
     NurbsCurve3D::line([0.0, y, 0.0], [4.0, y, 0.0])
@@ -153,6 +157,7 @@ fn recipe_round_trips_for_all_primary_operations() {
             base_surface: base_plane(),
             base_body: None,
             distance: 1.25,
+            recipe: Default::default(),
         },
         SurfacingOperation::FreeformBlend {
             spec: Box::new(FreeformBlendSpec {
@@ -327,6 +332,7 @@ fn recipe_rejects_unknown_fields_and_invalid_version() {
     let bad_version = SurfacingFeatureRecipe {
         tool: String::new(),
         keeps_source: false,
+        named_faces: false,
         detach: None,
         attach: None,
         version: 2,

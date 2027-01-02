@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Enrich planar-region certification declines with authored sketch entity IDs and positions.
 use super::bounding_curves::{BoundingCurves, bounding_curves};
+use super::distinct_curves::distinct_curves;
 use super::*;
 use crate::sketch::SketchEntityId;
 use martensite_tkbo::profile_extrusion::{
@@ -24,6 +25,7 @@ pub(crate) fn build_planar_regions_raw(
     profile: &SketchProfile,
     resolution: Resolution,
 ) -> PlanarRegionWorkResult {
+    let profile = &*distinct_curves(profile);
     let result = certify_planar_regions(profile, resolution);
     let open = |failure: &PlanarRegionWorkFailure| {
         matches!(failure.decline().cause, DeclineCause::OpenProfile { .. })
@@ -39,7 +41,8 @@ pub(crate) fn build_planar_regions_raw(
 }
 
 /// Certify the regions with the scoped-line or geometric-composite V6 proof route.
-fn certify_planar_regions(
+/// Example: `certify_planar_regions(&cell, resolution)`.
+pub(super) fn certify_planar_regions(
     profile: &SketchProfile,
     resolution: Resolution,
 ) -> PlanarRegionWorkResult {

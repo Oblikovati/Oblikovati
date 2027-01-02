@@ -161,6 +161,16 @@ pub(super) fn comb_lines(options: &LocatorOptions, pieces: &[NeedlePiece]) -> Ve
     lines
 }
 
+/// The place, the end, and the amount of each needle.
+pub(super) fn needle_ends(
+    options: &LocatorOptions,
+    pieces: &[NeedlePiece],
+) -> Vec<(Vec3, Vec3, f64)> {
+    let comb = Scale::of(options, pieces);
+    let all = pieces.iter().flatten().flatten();
+    all.map(|it| (it.at, it.end(comb), it.amount)).collect()
+}
+
 /// The line along the ends of the needles. A place without a needle divides it.
 fn outline(piece: &[Option<Needle>], comb: Scale) -> Vec<Vec<Vec3>> {
     let parts = piece.split(Option::is_none);

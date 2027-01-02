@@ -78,8 +78,10 @@ fn count(shape: &Shape, kind: ShapeEnum) -> usize {
 
 /// The sheet is valid, and it has the same topology and the same order as in the general way.
 fn assert_same_as_sewn(body: &BrepBodyModel) {
-    let direct = try_build_facet_sheet(body).unwrap().expect("a sheet");
-    let (sewn, _, _) = build_model_definition_shape(body).unwrap();
+    let (direct, order) = try_build_facet_sheet(body).unwrap().expect("a sheet");
+    let sewn = build_model_definition_shape(body).unwrap();
+    assert_eq!(order, sewn.face_order);
+    let sewn = sewn.shape;
     certify_shape(&direct, "facet sheet").unwrap();
     for kind in [
         ShapeEnum::Shell,
@@ -143,8 +145,8 @@ fn facet_values(shape: &Shape) -> Vec<Vec<Vec<i64>>> {
 fn the_facets_of_a_sheet_are_the_same_as_the_ones_of_a_new_mesh() {
     let (points, corners) = grid(4, 0.0);
     let body = body_of(points, corners);
-    let direct = try_build_facet_sheet(&body).unwrap().expect("a sheet");
-    let (sewn, _, _) = build_model_definition_shape(&body).unwrap();
+    let (direct, _) = try_build_facet_sheet(&body).unwrap().expect("a sheet");
+    let sewn = build_model_definition_shape(&body).unwrap().shape;
     assert_eq!(facets_of(&direct).facet_count, 32);
     assert!(
         facet_values(&direct) == facet_values(&sewn),

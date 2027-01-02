@@ -305,7 +305,7 @@ pub(super) fn cage_of(input: &PanelInput<'_>, id: u64) -> Result<SubdCage, Domai
         face_index: 0,
         reference_key: None,
     };
-    let sources = live_snapshot(input.doc, input.part, &[]);
+    let sources = live_snapshot(input.doc, input.part, []);
     let read = source_cage(&sources, &source, input.doc.first_rolled_back());
     let read = read.map_err(|cause| input.refuse(f::OPERATION, cause));
     read.map(|(cage, _)| cage)

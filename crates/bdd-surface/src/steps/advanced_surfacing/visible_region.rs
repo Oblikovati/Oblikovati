@@ -2,9 +2,12 @@
 //! Reads which part of a flat surface the application draws, from the facets of the live body, so
 //! that a step can see a hole, a trimmed side or a restored region (#4405).
 
-use super::geometry_probe::{Point3, feature_body};
+use super::{
+    assertions::live_bodies,
+    geometry_probe::{Point3, feature_body, feature_id},
+};
 use crate::world::BddWorld;
-use oblikovati_api::wire::CalculateFacetsArgs;
+use oblikovati_api::wire::{BodyInfo, CalculateFacetsArgs};
 
 /// A place in cm in the XY plane.
 pub(crate) type Place = [f64; 2];
@@ -17,14 +20,18 @@ pub(crate) type FaceTriangles = Vec<Vec<[Point3; 3]>>;
 /// # Example
 /// `let faces = drawn_triangles(world, "Trim1");`
 pub(crate) fn drawn_triangles(world: &BddWorld, name: &str) -> FaceTriangles {
+    triangles_of(world, &feature_body(world, name))
+}
+
+fn triangles_of(world: &BddWorld, body: &BodyInfo) -> FaceTriangles {
     let args = CalculateFacetsArgs {
-        body_index: feature_body(world, name).index,
+        body_index: body.index,
         tolerance: 0.001,
         ..Default::default()
     };
     let client = world.client().expect("wire client");
     let facets = client.body().calculate_facets(&args);
-    let facets = facets.unwrap_or_else(|e| panic!("body.calculateFacets({name:?}): {e}"));
+    let facets = facets.unwrap_or_else(|e| panic!("body.calculateFacets({args:?}): {e}"));
     split_faces(
         &facets.vertex_coordinates.unwrap_or_default(),
         &facets.vertex_indices.unwrap_or_default(),
@@ -57,13 +64,17 @@ fn holds(triangle: &[Point3; 3], at: Place) -> bool {
     turn(a, b, c) != 0.0 && (sides.iter().all(|s| *s >= 0.0) || sides.iter().all(|s| *s <= 0.0))
 }
 
-/// The surface that the feature `name` made is drawn at each place of `shown`, and at no place of
+/// The surfaces that the feature `name` made are drawn at each place of `shown`, and at no place of
 /// `hidden`.
 ///
 /// # Example
 /// `assert_drawn_at(world, "Trim1", &[[1.0, 1.0]], &[[5.0, 5.0]]);`
 pub(crate) fn assert_drawn_at(world: &BddWorld, name: &str, shown: &[Place], hidden: &[Place]) {
-    let faces = drawn_triangles(world, name);
+    let id = feature_id(world, name);
+    let bodies = live_bodies(world)
+        .into_iter()
+        .filter(|b| b.feature_id == id);
+    let faces: FaceTriangles = bodies.flat_map(|b| triangles_of(world, &b)).collect();
     let is_drawn = |at: &Place| faces.iter().flatten().any(|t| holds(t, *at));
     let absent: Vec<_> = shown.iter().filter(|at| !is_drawn(at)).collect();
     let extra: Vec<_> = hidden.iter().filter(|at| is_drawn(at)).collect();

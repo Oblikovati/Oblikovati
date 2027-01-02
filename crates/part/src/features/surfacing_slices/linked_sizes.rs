@@ -1,7 +1,9 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The sizes of a surface tool follow their model parameters (#4405).
 
-use super::surface_repair::mesh_size_field;
+use super::{
+    rolled_edge::size_field, surface_offset::corner_field, surface_repair::mesh_size_field,
+};
 use crate::{
     document::PartDocument,
     feature::{part::PartFeatureDefinition, surfacing_feature::SurfacingOperation},
@@ -99,7 +101,12 @@ fn panel_field<'a>(
     if size == "crownValue" && shown.contains_key("crownHeight") {
         return "crownHeight";
     }
-    mesh_size_field(operation, size).unwrap_or(size)
+    if let SurfacingOperation::RolledEdge { .. } = operation {
+        return size_field(size, shown).unwrap_or(size);
+    }
+    corner_field(size)
+        .or_else(|| mesh_size_field(operation, size))
+        .unwrap_or(size)
 }
 
 #[cfg(test)]

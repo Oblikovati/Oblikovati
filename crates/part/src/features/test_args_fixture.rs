@@ -155,7 +155,7 @@ impl Fixture {
     }
 
     /// Add a solid that no sketch made, from the arguments of `brep.createPrimitive`.
-    pub(super) fn add_primitive(&mut self, shape: &Value) {
+    pub(crate) fn add_primitive(&mut self, shape: &Value) {
         let (doc, eval) = (&mut self.doc, &mut self.eval);
         let request = shape.to_string();
         let reply =

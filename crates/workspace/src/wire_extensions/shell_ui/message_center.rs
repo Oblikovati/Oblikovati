@@ -102,7 +102,8 @@ impl MessageCenter {
         let id = self.next_section_id;
         self.next_section_id += 1;
         self.last_message = warnings.last().cloned().unwrap_or_default();
-        self.unread.extend(warnings.iter().cloned());
+        let unread = warnings.iter().map(|text| format!("{file}: {text}"));
+        self.unread.extend(unread);
         let entry = |text| MessageEntry {
             text,
             severity: SEVERITY_WARNING,

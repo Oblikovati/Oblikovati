@@ -6,17 +6,21 @@ use crate::{
     sketch::{Sketch2D, SketchEntityId, SketchPlane},
 };
 
+fn test_resolution() -> crate::kernel::PrismResolution {
+    crate::kernel::PrismResolution {
+        version: 1,
+        weld: 1e-9,
+        sew: 1e-4,
+        angular: 1e-9,
+        display_chordal: 0.002,
+        display_angular: 0.1,
+        maximum_tolerance: 1e-4,
+    }
+}
+
 fn test_policy() -> crate::kernel::PrismResolutionPolicy {
     crate::kernel::PrismResolutionPolicy::ModelRelative {
-        reference: crate::kernel::PrismResolution {
-            version: 1,
-            weld: 1e-9,
-            sew: 1e-4,
-            angular: 1e-9,
-            display_chordal: 0.002,
-            display_angular: 0.1,
-            maximum_tolerance: 1e-4,
-        },
+        reference: test_resolution(),
         reference_size: 1.,
         minimum_size: 1e-9,
     }
@@ -180,4 +184,40 @@ fn intersecting_regions_and_closed_loop_perimeters_pick_accurately() {
     )
     .unwrap();
     assert_eq!(prisms.len(), circle_regions.len());
+}
+
+/// A spline is a side of a loop as each other curve. The first proof version of the kernel needs
+/// seconds for some splines; the proof of an extrude does not.
+#[test]
+fn a_loop_with_splines_has_the_proof_of_an_extrude() {
+    use martensite_tkbo::profile_extrusion::PlanarProofVersion::GeometricCompositeV6;
+    let mut sketch = Sketch2D::default();
+    let points = [
+        [0.0, 0.0],
+        [1.0, 0.4],
+        [2.0, -0.2],
+        [3.0, 0.5],
+        [3.0, 2.0],
+        [0.0, 2.0],
+    ];
+    let ids: Vec<_> = (1..=6).map(SketchEntityId).collect();
+    for (id, at) in ids.iter().zip(points) {
+        sketch.add_point(*id, at).unwrap();
+    }
+    sketch
+        .add_interpolation_spline(7, ids[..4].to_vec(), false, "sweet")
+        .unwrap();
+    for (line, ends) in [(8, [3, 4]), (9, [4, 5]), (10, [5, 0])] {
+        let ends = ends.map(|end: usize| ids[end]);
+        sketch.add_line(SketchEntityId(line), ends).unwrap();
+    }
+    let spline = SketchEntityId(7);
+    let found = build_closed_loop_regions(&sketch, SketchPlane::xy(), spline, test_resolution());
+    let (curves, regions) = found.unwrap().unwrap();
+    assert_eq!((curves.len(), regions.regions().len()), (4, 1));
+    let version = regions.proof_version();
+    assert!(
+        matches!(version, GeometricCompositeV6 { .. }),
+        "{version:?}"
+    );
 }

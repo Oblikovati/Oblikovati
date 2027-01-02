@@ -188,10 +188,18 @@ pub struct SurfacingInputRefs {
 }
 
 impl SurfacingInputRefs {
+    /// The curves, the bodies, and the faces that the feature reads.
+    ///
+    /// # Example
+    /// `let count = refs.geometry().count();`
+    pub(crate) fn geometry(&self) -> impl Iterator<Item = &SurfacingGeometryRef> {
+        let lists = self.sketch_curve_refs.iter().chain(&self.body_refs);
+        lists.chain(&self.face_refs)
+    }
+
     /// True when the feature reads a curve, a body, or a face.
     pub(super) fn has_geometry(&self) -> bool {
-        let lists = [&self.sketch_curve_refs, &self.body_refs, &self.face_refs];
-        lists.iter().any(|list| !list.is_empty())
+        self.geometry().next().is_some()
     }
 
     /// Return `true` when no document geometry or parameter references are attached.

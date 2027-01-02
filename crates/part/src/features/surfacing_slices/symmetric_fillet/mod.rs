@@ -1,7 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Symmetric Fillet: a fillet between two surfaces that starts at a curve on the first one (#4405).
 //! It makes the operation of Surface Fillet; only the contact line gives its size.
-mod contact_input;
 mod panel;
 mod wire_add;
 
@@ -14,15 +13,10 @@ use crate::{
     },
     surfacing::fillets_blends::{SurfaceFilletMode, SurfaceFilletSpec},
 };
-pub(in crate::features::surfacing_slices) use contact_input::bounds_a_face;
-pub(in crate::features) use contact_input::refused_pick;
-pub(in crate::features::surfacing_slices) use contact_input::{curve_edges, free_curves};
 pub(crate) use panel::{disabled, is_shown};
 pub(crate) use wire_add::{SYMMETRIC_FILLET_ARGS, add_symmetric_fillet};
 
 pub(crate) const COMMAND: &str = "Surface.SymmetricFillet";
-/// The panel field and the argument of the contact line.
-pub(crate) const CONTACT_CURVES: &str = "contactCurves";
 
 /// Panel text and API name; the first value is the default of the API.
 const SECTIONS: [(&str, &str); 4] = [

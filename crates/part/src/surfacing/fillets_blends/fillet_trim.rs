@@ -94,7 +94,7 @@ fn fillet_with_contact_curves(
 }
 
 /// Add the edges of a body of one wire to `body`.
-fn append_free_wire(body: &mut BrepBodyModel, wire: BrepBodyModel) {
+pub(super) fn append_free_wire(body: &mut BrepBodyModel, wire: BrepBodyModel) {
     let (first_vertex, first_edge) = (body.vertices.len() as i32, body.edges.len() as i32);
     body.vertices.extend(wire.vertices);
     body.edges.extend(wire.edges.into_iter().map(|mut edge| {

@@ -260,6 +260,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             .shown_datums()
             .map_err(|cause| cause.to_string())?;
         overlay.add_datums(&datums, &self.front_work_features(), (palette, cross));
+        self.add_points_out_of_range(overlay, cross)?;
         self.add_hulls(overlay, palette, cross)
     }
 
@@ -462,7 +463,7 @@ impl WorkOverlay {
         }
     }
 
-    fn add_outline(&mut self, lines: &[[[f64; 3]; 2]], (color, cross): (&Rgba, f64)) {
+    pub(super) fn add_outline(&mut self, lines: &[[[f64; 3]; 2]], (color, cross): (&Rgba, f64)) {
         for line in lines {
             if line[0] != line[1] {
                 self.lines.push(solid(*line, color));

@@ -20,6 +20,10 @@ use crate::{
             object_scale::{AXIS_SCALE_SPEC, ROTATIONAL_SCALE_SPEC},
             place_tool, planarize, project_curve,
             reverse_uv::REVERSE_UV_SPEC,
+            rolled_edge::{
+                fillet_flange::FILLET_FLANGE_SPEC, panel_gap::PANEL_GAP_SPEC,
+                tube_flange::TUBE_FLANGE_SPEC,
+            },
             subdiv_revolve, subdiv_tools, surface_curve, surface_primitive, surface_repair,
             symmetric_fillet::SYMMETRIC_FILLET_SPEC,
             symmetry_align::SYMMETRY_ALIGN_SPEC,
@@ -312,6 +316,13 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (PartFeatureKind::EditSubdiv, &subdiv_tools::SPEC),
     (PartFeatureKind::MeshCurves, &mesh_curves::MESH_CURVES_SPEC),
     (PartFeatureKind::PlaceTool, &place_tool::SPEC),
+    (PartFeatureKind::FilletFlange, &FILLET_FLANGE_SPEC),
+    (PartFeatureKind::TubeFlange, &TUBE_FLANGE_SPEC),
+    (PartFeatureKind::PanelGap, &PANEL_GAP_SPEC),
+    (
+        PartFeatureKind::VariableSurfaceOffset,
+        &surfacing_slices::surface_offset::VARIABLE_OFFSET_SPEC,
+    ),
 ];
 
 const _: () = {

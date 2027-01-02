@@ -3,7 +3,10 @@
 //! share a side, thus the sheet needs no sewing, and the conditions that this module reads from the
 //! definition are the ones that the shape checker looks for. For 12,800 triangles the general way
 //! took 5.8 s, and a scan has many more (#4405).
-use super::facet_groups::{Group, groups_of};
+use super::{
+    face_order::FaceOrder,
+    facet_groups::{Group, groups_of},
+};
 use crate::{
     feature::non_parametric_base::{BrepBodyModel, BrepEdgeModel, BrepFaceModel, BrepLoopModel},
     kernel::stl_shape::{attach_facet_meshes, facet_shape},
@@ -45,8 +48,10 @@ struct FacetSheet {
 /// for a definition that needs the general way.
 ///
 /// # Example
-/// `if let Some(sheet) = try_build_facet_sheet(&body)? { return Ok(sheet); }`
-pub(crate) fn try_build_facet_sheet(def: &BrepBodyModel) -> Result<Option<Shape>, String> {
+/// `if let Some((sheet, order)) = try_build_facet_sheet(&body)? { return Ok(sheet); }`
+pub(crate) fn try_build_facet_sheet(
+    def: &BrepBodyModel,
+) -> Result<Option<(Shape, FaceOrder)>, String> {
     let sheet = FacetSheet::read(def).filter(FacetSheet::is_sound);
     let Some(sheet) = sheet else {
         return Ok(None);
@@ -58,9 +63,11 @@ pub(crate) fn try_build_facet_sheet(def: &BrepBodyModel) -> Result<Option<Shape>
     if faces.len() != sheet.corners.len() {
         return Ok(None);
     }
-    let shape = joined_shells(&groups_of(&sheet.sides, sheet.ends.len()), &faces).map_err(text)?;
+    let groups = groups_of(&sheet.sides, sheet.ends.len());
+    let shape = joined_shells(&groups, &faces).map_err(text)?;
     attach_facet_meshes(&shape)?;
-    Ok(Some(shape))
+    let members = groups.into_iter().flat_map(|group| group.members);
+    Ok(Some((shape, FaceOrder::of(members.collect()))))
 }
 
 fn text(cause: Failure) -> String {

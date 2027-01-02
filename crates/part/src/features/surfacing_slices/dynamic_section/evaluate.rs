@@ -146,8 +146,8 @@ impl EvaluatedPart {
             kind: NAME,
         };
         if let Some(plane) = plane_source(doc, self, source)? {
-            let snapshot = live_snapshot(doc, self, &[]);
-            let frame = section_plane(&snapshot, &plane, None);
+            let snapshot = live_snapshot(doc, self, [&plane]);
+            let frame = section_plane(&snapshot, &plane, doc.first_rolled_back());
             let frame = frame.map_err(|cause| wire_err(source.label("planeRef"), cause))?;
             (planes.origin, planes.normal) = frame;
         }
@@ -159,7 +159,7 @@ impl EvaluatedPart {
         doc: &PartDocument,
         surfaces: &[SurfacingEntityRef],
     ) -> Result<Vec<CutSource>, DomainError> {
-        let snapshot = live_snapshot(doc, self, &[]);
+        let snapshot = live_snapshot(doc, self, []);
         let surfaces = surfaces.iter().enumerate();
         surfaces
             .map(|(index, surface)| {

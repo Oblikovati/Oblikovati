@@ -12,7 +12,9 @@ use crate::feature::{
 };
 use crate::kernel::{
     BlendNamedTopology, EvaluationFailureKind,
-    transient_brep::{build_model_definition_shape, certify_shape, try_build_facet_sheet},
+    transient_brep::{
+        FaceOrder, build_model_definition_shape, certify_shape, try_build_facet_sheet,
+    },
 };
 use martensite_tkbrep::{
     brep::BRepBuilder,
@@ -97,16 +99,33 @@ fn classify_surfacing_output(
     ))
 }
 
+type SurfacingShape = (Shape, NonParametricBaseOutputType, bool);
+
 fn build_certified_surfacing_shape(
     body_model: &BrepBodyModel,
-) -> Result<(Shape, NonParametricBaseOutputType, bool), String> {
-    if let Some(sheet) = try_build_facet_sheet(body_model)? {
-        return Ok((sheet, NonParametricBaseOutputType::Surface, true));
+) -> Result<(SurfacingShape, FaceOrder), String> {
+    if let Some((sheet, order)) = try_build_facet_sheet(body_model)? {
+        return Ok(((sheet, NonParametricBaseOutputType::Surface, true), order));
     }
-    let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(body_model)?;
-    let (shape, output_type) = classify_surfacing_output(raw_shape, has_faces, body_model.solid)?;
+    let built = build_model_definition_shape(body_model)?;
+    let has_faces = built.has_faces;
+    let (shape, output_type) = classify_surfacing_output(built.shape, has_faces, body_model.solid)?;
     certify_shape(&shape, "surfacingFeature")?;
-    Ok((shape, output_type, has_faces))
+    Ok(((shape, output_type, has_faces), built.face_order))
+}
+
+impl NamedSolid {
+    /// Which face of its definition each face of this body is, or nothing for a body that the
+    /// kernel made in another way.
+    ///
+    /// # Example
+    /// `let order = body.face_order();`
+    pub(crate) fn face_order(&self) -> Option<&FaceOrder> {
+        match self {
+            Self::Prism(_) => None,
+            Self::Derived(body) => body.face_order(),
+        }
+    }
 }
 
 impl CertifiedNamedSolidEvaluator<'_> {
@@ -130,21 +149,23 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: &ResolvedSurfacingFeature,
     ) -> Result<BlendNamedTopology, String> {
         let body = input.build_body()?;
-        let (shape, kind, has_faces) = build_certified_surfacing_shape(&body)?;
-        let res = self.source_body_resolution(&shape)?;
-        let (h, d) = (self.history, self.document);
-        if let Some(numbers) = input.source_edge_numbers(&body) {
-            let edges = (shape, &numbers[..]);
-            return BlendNamedTopology::from_renumbered_surface(h, (d, feature), edges, res);
-        }
-        self.name_surfacing_shape(feature, input, (shape, kind, has_faces), res)
+        let (made, order) = build_certified_surfacing_shape(&body)?;
+        let res = self.source_body_resolution(&made.0)?;
+        let named = match input.source_edge_numbers(&body) {
+            Some(numbers) => {
+                let (place, edges) = ((self.document, feature), (made.0, &numbers[..]));
+                BlendNamedTopology::from_renumbered_surface(self.history, place, edges, res)?
+            }
+            None => self.name_surfacing_shape(feature, input, made, res)?,
+        };
+        Ok(named.with_face_order(order))
     }
 
     fn name_surfacing_shape(
         &self,
         feature: FeatureId,
         input: &ResolvedSurfacingFeature,
-        (shape, kind, has_faces): (Shape, NonParametricBaseOutputType, bool),
+        (shape, kind, has_faces): SurfacingShape,
         res: Option<PrismResolution>,
     ) -> Result<BlendNamedTopology, String> {
         let (h, d) = (self.history, self.document);

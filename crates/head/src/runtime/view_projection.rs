@@ -25,7 +25,21 @@ struct ViewTool {
 
 const MESH_CURVES: &str = "Surface.MeshCurves";
 
-const TOOLS: [ViewTool; 5] = [
+const TOOLS: [ViewTool; 7] = [
+    ViewTool {
+        command: "Surface.FilletFlange",
+        choice: "draftVector",
+        view: "View",
+        is_default: true,
+        is_at_accept: false,
+    },
+    ViewTool {
+        command: "Surface.TubeFlange",
+        choice: "draftVector",
+        view: "View",
+        is_default: true,
+        is_at_accept: false,
+    },
     ViewTool {
         command: "Surface.PlanarizeCurve",
         choice: "projection",

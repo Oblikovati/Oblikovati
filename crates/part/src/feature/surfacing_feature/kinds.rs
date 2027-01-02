@@ -2,7 +2,7 @@
 //! Typed operation kind enums for first-class `Curve3D`, `DeformSurface`, and `MeshSurface`
 //! surfacing features (#4250, #4258, #4259, #4261).
 
-use super::{MeshFeatureOptions, SurfacingGeometryRef};
+use super::{MeshFeatureOptions, SurfacingGeometryRef, rolled_edge::rolled_edge_labels};
 use crate::surfacing::{
     ContinuityOrder, NurbsCurve3D, primary_surfaces::NurbsSurfacePatch,
     symmetry::SurfaceBoundaryEdge,
@@ -265,6 +265,7 @@ impl super::SurfacingOperation {
         match self {
             Self::PlacedCopy { .. } => Some(("Copy", "Copy")),
             Self::ScaledObject { .. } => Some(("Scale", "Scale")),
+            Self::RolledEdge { spec } => Some(rolled_edge_labels(spec)),
             _ => None,
         }
     }
@@ -302,13 +303,4 @@ impl super::SurfacingOperation {
             .unwrap_or_else(|| self.secondary_labels())
             .1
     }
-}
-
-/// JSON-safe undirected edge crease entry for a first-class `SubdSurface` recipe.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SubdEdgeCrease {
-    pub v0: usize,
-    pub v1: usize,
-    pub sharpness: f64,
 }

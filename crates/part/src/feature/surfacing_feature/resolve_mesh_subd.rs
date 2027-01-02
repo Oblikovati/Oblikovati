@@ -226,7 +226,7 @@ fn upstream_surfacing<'a>(
     let root = locate_upstream_feature(snapshot, r, before)?.id();
     let features = feature_prefix_slice(snapshot, before);
     let start = features.iter().position(|feature| feature.id() == root)?;
-    let end = follow_surfacing_chain(features, start, r)?;
+    let end = follow_surfacing_chain(snapshot, features, start, r)?;
     Some((end.record.id(), end.definition))
 }
 

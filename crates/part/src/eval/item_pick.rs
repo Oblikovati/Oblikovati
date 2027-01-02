@@ -232,37 +232,27 @@ impl EvaluatedPart {
     }
 
     pub(super) fn edge_hit(&self, sight: &Sight<'_>) -> Result<Option<EdgeHit>, DomainError> {
-        let widest = self.widest_pick_radius(sight)?;
         let mut nearest = None;
         let bodies = self.evaluation().ordered_bodies();
         for body in bodies.filter(|body| self.is_shown(sight.part, body)) {
-            self.collect_body_edge_hits(body, sight, widest, &mut nearest)?;
+            self.collect_body_edge_hits(body, sight, &mut nearest)?;
         }
         Ok(nearest.map(|(_, item)| item))
-    }
-
-    pub(super) fn widest_pick_radius(&self, sight: &Sight<'_>) -> Result<f64, DomainError> {
-        let reaches = self
-            .vertices(sight.part)?
-            .into_iter()
-            .map(|at| sight.measure(at).0);
-        Ok(sight.radius(reaches.fold(0.0, f64::max)))
     }
 
     pub(super) fn collect_body_edge_hits(
         &self,
         body: &NamedSolid,
         sight: &Sight<'_>,
-        widest: f64,
         nearest: &mut Option<NearestEdge>,
     ) -> Result<(), DomainError> {
-        let hits = body.edge_hits_on_ray(self.scope(), self.document_guid(), sight.line, widest);
+        let (scope, document) = (self.scope(), self.document_guid());
+        let hits = body.edge_hits_in_cone(scope, document, sight.line, sight.aperture);
         for hit in hits.map_err(|cause| eval_err("pick_edge", cause))? {
             let place = [hit.distance, hit.reach];
             let best = nearest.as_ref().map(|(best, _)| *best);
             let closer = best.is_none_or(|best| sight.is_before(place, best));
-            let near = hit.distance <= sight.radius(hit.reach);
-            if near && closer && self.is_seen(sight, hit.point)? {
+            if closer && self.is_seen(sight, hit.point)? {
                 let edge = format!("edge:{}", hex_key(&hit.key));
                 *nearest = Some((place, (edge, hit.point)));
             }

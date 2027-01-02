@@ -96,13 +96,8 @@ pub(crate) fn add_untrim(
 
 /// The body and the place of the selected face, when the face has a trim.
 fn trimmed_face(surface: ResolvedSurfaceInput) -> Option<(BrepBodyModel, usize)> {
-    let place = match &surface.geom_ref {
-        Some(SurfacingGeometryRef::SurfaceBody { face_index, .. }) => *face_index,
-        _ => 0,
-    };
-    let body = surface.body?;
-    let is_trimmed = !body.faces.get(place)?.loops.is_empty();
-    is_trimmed.then_some((body, place))
+    let is_trimmed = surface.is_trimmed();
+    surface.body.filter(|_| is_trimmed).zip(Some(surface.face))
 }
 
 /// Make a mesh from a surface, or a changed mesh from a mesh.
@@ -222,7 +217,7 @@ pub(super) fn resolve_mesh_target(
     let selector = selected_body(key);
     let label = source.label(name);
     let surface = surface_reference(doc, eval, &selector, &label)?;
-    let sources = live_sources(doc, eval)?;
+    let sources = live_sources(doc, eval, [&surface])?;
     let mesh = mesh_of_body(&sources, &surface, doc.first_rolled_back())
         .map_err(|cause| wire_err(label, cause))?;
     Ok((surface, mesh))

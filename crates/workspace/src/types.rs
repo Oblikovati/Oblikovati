@@ -62,6 +62,8 @@ pub(crate) struct WorkspaceAuxState {
     /// A part with only the surfaces and curves of the last Copy or Cut.
     pub(crate) copied_objects: Option<oblikovati_part::PartDocument>,
     pub(crate) veiled: crate::workspace_simplify::VeiledComponents,
+    /// The parts that use their own axes and not their construction plane, in this session.
+    pub(crate) world_axes: std::collections::BTreeSet<DocumentId>,
     pub(crate) pickable: Option<crate::workspace_reference_layers::PickablePart>,
     pub(crate) sketch_pictures: crate::sketch_pictures::SketchPictureStore,
 }
