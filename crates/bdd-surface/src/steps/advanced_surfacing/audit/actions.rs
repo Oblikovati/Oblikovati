@@ -14,7 +14,7 @@ pub(super) fn open_audit_properties_panel(world: &mut BddWorld, step: &str) {
     } else if low.contains("rail") || low.contains("profile sweep") {
         "Surface.Rail"
     } else if low.contains("skin") || low.contains("blend") {
-        "Surface.Skin"
+        "Create.Loft"
     } else if low.contains("square") {
         "Surface.Square"
     } else if low.contains("revolve") {

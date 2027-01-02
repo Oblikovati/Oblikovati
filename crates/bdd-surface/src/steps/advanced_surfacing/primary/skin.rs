@@ -25,8 +25,8 @@ use crate::{
 use cucumber::{given, then, when};
 use oblikovati_bdd_core::HeldDrag;
 
-const SKIN: &str = "Surface.Skin";
-const SECTIONS: &str = "U Curves";
+const SKIN: &str = "Create.Loft";
+const SECTIONS: &str = "Sections";
 const CROWN: &str = "Crown Mode";
 const CROWNED: &str = "Proportional";
 /// The place on each section that a click selects, as in the fixture: Y and the height of the
@@ -262,7 +262,7 @@ pub(crate) fn add_crowned_skin(world: &mut BddWorld) -> String {
 /// # Example
 /// `assert_crowned_skin_open(world);`
 pub(crate) fn assert_crowned_skin_open(world: &mut BddWorld) {
-    expect::panel_open(world, &["Edit Network Surface"], true);
+    expect::panel_open(world, &["Edit Loft"], true);
     assert_picks(world, &[0, 1]);
     reveal(world, CROWN);
     expect::field_value(world, CROWN, CROWNED);
