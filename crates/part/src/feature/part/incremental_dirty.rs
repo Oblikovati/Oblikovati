@@ -159,6 +159,9 @@ pub(super) fn apply_feature_delta<Body, Failure, E>(
     target
         .body_lineage
         .carry_forward_delta(&prev_before.body_lineage, &prev_after.body_lineage);
+    target
+        .live_inputs
+        .carry_forward(&prev_after.live_inputs, id);
     copy_feature_metadata_delta(target, prev_after, id);
     Ok(())
 }

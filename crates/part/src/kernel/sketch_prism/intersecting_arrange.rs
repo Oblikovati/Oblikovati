@@ -1,18 +1,21 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Planar edge arrangement and bounded face extraction for intersecting sketch profiles.
 use super::*;
+use crate::{
+    feature::non_parametric_base::{BsplineCurveModel, BsplinePoint3},
+    kernel::transient_brep::build_nurbs_edge,
+};
 use martensite_tkbo::{
     bop_algo::BuilderFace,
     brep_algo_api::BRepAlgoAPIBuilderAlgo,
     profile_extrusion::{ArcSense, ProfileCurve, ProfileVertexId},
 };
 use martensite_tkbrep::{
-    topexp,
     topods::{Edge, Face, edge, face},
     toptools::IndexedMapOfShape,
 };
 use martensite_tkernel::ncollection::List;
-use martensite_tkg3d::top_abs::{Orientation, ShapeEnum, State};
+use martensite_tkg3d::top_abs::{Orientation, State};
 use martensite_tkgeombase::gprop::GProps;
 use martensite_tkmath::gp::{Axis2, Circle3, Direction3, Ellipse3, Plane3, Point3};
 use martensite_tktopalgo::{
@@ -30,27 +33,57 @@ pub(super) fn build_profile_edges(
     curves: &[ProfileCurve],
     vertices: &BTreeMap<ProfileVertexId, [f64; 2]>,
 ) -> Result<Vec<Edge>, EvaluationFailure> {
-    let mut edges = Vec::with_capacity(curves.len());
-    for curve in curves {
-        if let Some(edge) = edge_from_curve(curve, vertices)? {
-            edges.push(edge);
-        }
-    }
-    Ok(edges)
+    let edge = |curve| edge_from_curve(curve, vertices);
+    curves.iter().map(edge).collect()
 }
 
 fn edge_from_curve(
     curve: &ProfileCurve,
     vertices: &BTreeMap<ProfileVertexId, [f64; 2]>,
-) -> Result<Option<Edge>, EvaluationFailure> {
-    let edge = match curve {
-        ProfileCurve::Line { start, end, .. } => line_edge(vertices, *start, *end)?,
-        ProfileCurve::Circle { center, radius, .. } => circle_edge(*center, *radius)?,
-        ProfileCurve::Arc { .. } => arc_edge(curve, vertices)?,
-        ProfileCurve::Ellipse { .. } => ellipse_edge(curve)?,
-        _ => return Ok(None),
+) -> Result<Edge, EvaluationFailure> {
+    match curve {
+        ProfileCurve::Line { start, end, .. } => line_edge(vertices, *start, *end),
+        ProfileCurve::Circle { center, radius, .. } => circle_edge(*center, *radius),
+        ProfileCurve::Arc { .. } => arc_edge(curve, vertices),
+        ProfileCurve::Ellipse { .. } => ellipse_edge(curve),
+        ProfileCurve::Spline { .. } => spline_edge(curve),
+        ProfileCurve::EllipticArc { id, .. } => Err(no_edge(
+            id.0,
+            "a line, circle, arc, ellipse or spline".into(),
+        )),
+    }
+}
+
+fn no_edge(curve: u64, expected: String) -> EvaluationFailure {
+    let msg = format!("sketch curve {curve} in an intersecting profile: expected {expected}");
+    Phase::Profile.refused(Kind::Unsupported, Entity::SketchEntity(curve), msg)
+}
+
+fn spline_edge(curve: &ProfileCurve) -> Result<Edge, EvaluationFailure> {
+    let id = curve.id().0;
+    let model = spline_model(curve).ok_or_else(|| no_edge(id, "a spline".into()))?;
+    build_nurbs_edge(&model).map_err(|cause| no_edge(id, cause))
+}
+
+fn spline_model(curve: &ProfileCurve) -> Option<BsplineCurveModel> {
+    let ProfileCurve::Spline {
+        degree,
+        poles,
+        weights,
+        knots,
+        ..
+    } = curve
+    else {
+        return None;
     };
-    Ok(Some(edge))
+    let flat = |&[x, y]: &[f64; 2]| BsplinePoint3 { x, y, z: 0.0 };
+    Some(BsplineCurveModel {
+        degree: i32::try_from(*degree).ok()?,
+        poles: poles.iter().map(flat).collect(),
+        weights: weights.clone(),
+        knots: knots.clone(),
+        periodic: false,
+    })
 }
 
 fn line_edge(
@@ -142,14 +175,6 @@ pub(super) fn fuse_edges(sources: &[Edge]) -> Result<BRepAlgoAPIBuilderAlgo, Eva
     fuse.build()
         .map_err(|cause| edge_err("fuse intersecting curves", cause))?;
     Ok(fuse)
-}
-
-pub(super) fn split_edges(sources: &[Edge]) -> Result<IndexedMapOfShape, EvaluationFailure> {
-    let fuse = fuse_edges(sources)?;
-    let mut split = IndexedMapOfShape::default();
-    topexp::map_shapes_of_type(fuse.shape(), ShapeEnum::Edge, &mut split)
-        .map_err(|cause| edge_err("map split edges", cause))?;
-    Ok(split)
 }
 
 pub(super) fn build_bounded_faces(

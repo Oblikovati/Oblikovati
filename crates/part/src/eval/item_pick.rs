@@ -7,7 +7,6 @@
 use super::{
     default_part_policy,
     evaluated::{EvaluatedPart, eval_err},
-    seen_edges::front_edge,
     surface_pick::VisibleSpan,
     text_item::text_item,
 };
@@ -40,7 +39,7 @@ pub(super) struct Sight<'a> {
     pub(super) part: &'a PartDocument,
     pub(super) line: [[f64; 3]; 2],
     pub(super) spans: &'a [VisibleSpan],
-    aperture: [f64; 2],
+    pub(super) aperture: [f64; 2],
     snapshot: OnceCell<PartEvalSnapshot>,
 }
 
@@ -216,21 +215,13 @@ impl EvaluatedPart {
     }
 
     pub(super) fn edge_hit(&self, sight: &Sight<'_>) -> Result<Option<EdgeHit>, DomainError> {
-        let widest = self.widest_pick_radius(sight)?;
-        let mut seen = Vec::new();
+        let mut near = Vec::new();
         let bodies = self.evaluation().ordered_bodies().enumerate();
         for (index, body) in bodies.filter(|(_, body)| self.is_shown(sight.part, body)) {
-            self.add_seen_edges((index, body), sight, widest, &mut seen)?;
+            near.extend(self.edges_near(index, body, sight)?);
         }
-        Ok(front_edge(sight, seen).map(|edge| edge.hit))
-    }
-
-    pub(super) fn widest_pick_radius(&self, sight: &Sight<'_>) -> Result<f64, DomainError> {
-        let reaches = self
-            .vertices(sight.part)?
-            .into_iter()
-            .map(|at| sight.measure(at).0);
-        Ok(sight.radius(reaches.fold(0.0, f64::max)))
+        let front = self.front_edge(sight, &near)?;
+        Ok(front.map(|edge| (format!("edge:{}", hex_key(&edge.hit.key)), edge.hit.point)))
     }
 
     /// True when no surface is in front of `point`. The line goes through the point itself,

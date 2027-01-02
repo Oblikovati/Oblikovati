@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! The named faces that a view line can meet. A body with a million faces has an exact intersection
-//! only for the few faces near the line (#4482).
+//! The named faces and edges that a view line can meet. A body with a million faces has an exact
+//! intersection only for the few faces and edges near the line (#4482).
 use super::{
     snapshot::{PICK_TOLERANCE, sight_line},
     surface_pick::{NamedSurfaceHit, face_hit},
@@ -11,8 +11,14 @@ use crate::kernel::{
     box_tree::{BoxProbe, BoxTree, ItemBox},
     overlap::bounds,
 };
+use std::sync::OnceLock;
 
-/// The boxes of the faces of a body, and the place of each face in the names of the body.
+/// The kinds of a face and of an edge in a reference key.
+const FACE_KIND: u32 = 1;
+const EDGE_KIND: u32 = 2;
+
+/// The boxes of the faces or of the edges of a body, and the place of each one in the names of the
+/// body.
 #[derive(Debug)]
 pub(in crate::kernel::prism::named) struct SightIndex {
     tree: BoxTree,
@@ -55,6 +61,47 @@ impl SightIndex {
         })?;
         Ok((best, tests))
     }
+
+    /// See [`NamedSolid::visit_edges_near`].
+    fn visit_near<'a>(
+        &self,
+        probe: Option<BoxProbe>,
+        keys: &[Vec<u8>],
+        shape: impl Fn(&Vec<u8>) -> Result<&'a Shape, String>,
+        mut look: impl FnMut(&[u8], &Shape, [[f64; 3]; 2]) -> Result<(), String>,
+    ) -> Result<usize, String> {
+        let mut tests = 0;
+        let Some(probe) = probe else {
+            return Ok(tests);
+        };
+        self.tree.visit(&probe, |item| {
+            let key = &keys[self.places[item]];
+            tests += 1;
+            look(key, shape(key)?, segment_of(&probe))?;
+            Ok(f64::INFINITY)
+        })?;
+        Ok(tests)
+    }
+
+    /// The part of a ray that passes the boxes, or nothing when there is no box.
+    fn cone(
+        &self,
+        line: [[f64; 3]; 2],
+        radius: impl Fn(f64) -> f64,
+    ) -> Result<Option<BoxProbe>, String> {
+        let reach = self.tree.farthest_reach(line)?;
+        Ok(reach.map(|reach| {
+            let margin = radius(reach);
+            let span = [0.0, reach.max(0.0) + margin];
+            BoxProbe { line, span, margin }
+        }))
+    }
+}
+
+fn segment_of(probe: &BoxProbe) -> [[f64; 3]; 2] {
+    let [point, direction] = probe.line;
+    let at = |reach: f64| std::array::from_fn(|i| point[i] + direction[i] * reach);
+    probe.span.map(at)
 }
 
 impl BlendNamedTopology {
@@ -68,29 +115,61 @@ impl BlendNamedTopology {
     ) -> Result<(Option<NamedSurfaceHit>, usize), String> {
         let keys = self.bindings.shared_keys(history, document)?;
         let face = |key: &Vec<u8>| self.native_face(history, document, key);
-        if self.sight_index.get().is_none() {
-            let _ = self.sight_index.set(indexed_faces(&keys, face)?);
-        }
-        let index = self.sight_index.get();
-        let index = index.ok_or("view line: expected the boxes of the faces")?;
+        let index = kept_index(&self.sight_index, || indexed(&keys, FACE_KIND, face))?;
         index.nearest_hit(line, span, |place| {
             Ok((keys[place].as_slice(), face(&keys[place])?))
         })
     }
 }
 
-/// The boxes of the keys that name a face; the other keys name edges and corners.
-fn indexed_faces<'a>(
+impl NamedSolid {
+    /// Give `look` each edge whose box is near `ray`, with its key and the part of the ray that
+    /// passes the body. `radius` is the distance that is still near, at a distance from the eye; it
+    /// must not become smaller. The answer is the number of the edges.
+    pub(super) fn visit_edges_near(
+        &self,
+        (history, document): (&DocumentEditHistory, DocumentGuid),
+        ray: [[f64; 3]; 2],
+        radius: impl Fn(f64) -> f64,
+        look: impl FnMut(&[u8], &Shape, [[f64; 3]; 2]) -> Result<(), String>,
+    ) -> Result<usize, String> {
+        let edge = |key: &Vec<u8>| self.native_edge(history, document, key);
+        if let Self::Derived(body) = self {
+            let keys = body.bindings.shared_keys(history, document)?;
+            let index = kept_index(&body.edge_index, || indexed(&keys, EDGE_KIND, edge))?;
+            return index.visit_near(index.cone(ray, radius)?, &keys, edge, look);
+        }
+        let keys = self.subentity_reference_keys(history, document)?;
+        let index = indexed(&keys, EDGE_KIND, edge)?;
+        index.visit_near(index.cone(ray, radius)?, &keys, edge, look)
+    }
+}
+
+/// The index of a body, made at the first pick.
+fn kept_index(
+    kept: &OnceLock<SightIndex>,
+    make: impl FnOnce() -> Result<SightIndex, String>,
+) -> Result<&SightIndex, String> {
+    if kept.get().is_none() {
+        let _ = kept.set(make()?);
+    }
+    let index = kept.get();
+    index.ok_or_else(|| "view line: expected the boxes of the body".into())
+}
+
+/// The boxes of the keys that name an entity of `kind`.
+fn indexed<'a>(
     keys: &'a [Vec<u8>],
-    face: impl Fn(&Vec<u8>) -> Result<&'a Shape, String>,
+    kind: u32,
+    shape: impl Fn(&Vec<u8>) -> Result<&'a Shape, String>,
 ) -> Result<SightIndex, String> {
-    let mut faces = Vec::new();
+    let mut items = Vec::new();
     for (place, key) in keys.iter().enumerate() {
-        if ReferenceEnvelope::decode(key).map_err(text)?.kind == 1 {
-            faces.push((place, face(key)?));
+        if ReferenceEnvelope::decode(key).map_err(text)?.kind == kind {
+            items.push((place, shape(key)?));
         }
     }
-    Ok(SightIndex::new(faces.into_iter()))
+    Ok(SightIndex::new(items.into_iter()))
 }
 
 fn text(cause: impl std::fmt::Display) -> String {
@@ -105,9 +184,9 @@ fn probe_of(point: [f64; 3], line: &martensite_tkmath::gp::Line3, span: [f64; 2]
     }
 }
 
-/// A face without a known box gets an exact intersection each time, and it is never lost.
-fn item_box(face: &Shape) -> ItemBox {
-    let found = bounds(face).ok().filter(|found| !found.is_void());
+/// A shape without a known box gets an exact intersection each time, and it is never lost.
+fn item_box(shape: &Shape) -> ItemBox {
+    let found = bounds(shape).ok().filter(|found| !found.is_void());
     found.map_or(ItemBox::EVERYWHERE, |found| {
         let limits = found.limits();
         ItemBox {

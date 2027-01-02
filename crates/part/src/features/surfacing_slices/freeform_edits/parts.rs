@@ -184,8 +184,8 @@ pub(super) fn add_edited_cage(
 ) -> AddedFeature {
     let selector = selected_body(source.required("body")?);
     let body = surface_reference(doc, eval, &selector, &source.label("body"))?;
-    let sources = live_sources(doc, eval)?;
     let refs = single_body_refs(Some(body));
+    let sources = live_sources(doc, eval, refs.geometry())?;
     let made = edit.operation(&sources, &refs, doc.first_rolled_back());
     let made = made.map_err(|cause| wire_err(source.kind, cause))?;
     let recipe = Some(CurveEditRecipe::CageEdit { edit });

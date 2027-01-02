@@ -4,11 +4,13 @@
 
 use super::{
     definition_lumps::{compound, promote_solid_or_keep},
+    face_order::NumberedSurface,
     nurbs::build_bspline_surface,
 };
 use crate::feature::non_parametric_base::{BrepBodyModel, BrepLumpModel};
 use martensite_tkbrep::{topexp::Explorer, topods::Shape};
-use martensite_tkg3d::top_abs::ShapeEnum;
+use martensite_tkernel::standard::Handle;
+use martensite_tkg3d::{geom::GeomSurface, top_abs::ShapeEnum};
 use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIFastSewing;
 
 const FAST_SEW_TOL: f64 = 1e-5;
@@ -18,16 +20,16 @@ const FAST_SEW_TOL: f64 = 1e-5;
 /// Returns `Ok(None)` when the body is ineligible or fast sewing reports non-zero status, so the
 /// caller falls back to general `BRepBuilderAPISewing`.
 ///
-/// Example: `if let Some((shape, keys)) = try_build_bspline_patch_shell(&definition)? { .. }`
+/// Example: `if let Some((shape, surfaces)) = try_build_bspline_patch_shell(&definition)? { .. }`
 pub(crate) fn try_build_bspline_patch_shell(
     def: &BrepBodyModel,
-) -> Result<Option<(Shape, Vec<String>)>, String> {
+) -> Result<Option<(Shape, Vec<NumberedSurface>)>, String> {
     if !is_eligible(def) {
         return Ok(None);
     }
-    let (mut pieces, mut keys) = (Vec::new(), Vec::with_capacity(def.faces.len()));
+    let (mut pieces, mut surfaces) = (Vec::new(), Vec::with_capacity(def.faces.len()));
     for lump in &def.lumps {
-        let Some(shell) = sew_patches(def, &lump.shells[0].faces, &mut keys)? else {
+        let Some(shell) = sew_patches(def, &lump.shells[0].faces, &mut surfaces)? else {
             return Ok(None);
         };
         pieces.push(shell);
@@ -35,7 +37,7 @@ pub(crate) fn try_build_bspline_patch_shell(
     if def.solid {
         pieces = pieces.into_iter().map(promote_solid_or_keep).collect();
     }
-    Ok(Some((one_shape(pieces)?, keys)))
+    Ok(Some((one_shape(pieces)?, surfaces)))
 }
 
 fn one_shape(mut pieces: Vec<Shape>) -> Result<Shape, String> {
@@ -48,15 +50,15 @@ fn one_shape(mut pieces: Vec<Shape>) -> Result<Shape, String> {
 fn sew_patches(
     def: &BrepBodyModel,
     faces: &[i32],
-    keys: &mut Vec<String>,
+    surfaces: &mut Vec<NumberedSurface>,
 ) -> Result<Option<Shape>, String> {
     let mut fast = BRepBuilderAPIFastSewing::new(FAST_SEW_TOL);
     for &number in faces {
         let face = number as usize;
-        let Some(key) = add_one_patch(&mut fast, &def.faces[face], face)? else {
+        let Some(surface) = add_one_patch(&mut fast, &def.faces[face], face)? else {
             return Ok(None);
         };
-        keys.push(key);
+        surfaces.push((face, surface));
     }
     fast.perform();
     let result = fast.get_result();
@@ -70,7 +72,7 @@ fn add_one_patch(
     fast: &mut BRepBuilderAPIFastSewing,
     face_def: &crate::feature::non_parametric_base::BrepFaceModel,
     fi: usize,
-) -> Result<Option<String>, String> {
+) -> Result<Option<Handle<dyn GeomSurface>>, String> {
     let Some(bspline) = face_def.surface.bspline.as_ref() else {
         return Ok(None);
     };
@@ -78,15 +80,7 @@ fn add_one_patch(
     let added = fast
         .add_surface(&surface)
         .map_err(|c| format!("fast sewing add_surface[{fi}]: {c}"))?;
-    Ok(added.then(|| patch_face_key(fi, face_def.associative_id)))
-}
-
-fn patch_face_key(fi: usize, associative_id: i32) -> String {
-    if associative_id != 0 {
-        format!("face:{associative_id}")
-    } else {
-        format!("face:{fi}")
-    }
+    Ok(added.then_some(surface))
 }
 
 fn unwrap_single_shell(shape: &Shape) -> Result<Option<Shape>, String> {

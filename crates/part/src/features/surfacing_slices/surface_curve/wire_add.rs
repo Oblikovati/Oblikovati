@@ -53,7 +53,7 @@ fn drawn_curve(
     source: SourceArgs<'_>,
     (request, surface): (&CurveOnSurface, &SurfacingGeometryRef),
 ) -> Result<SurfacingOperation, DomainError> {
-    let sources = live_sources(doc, eval)?;
+    let sources = live_sources(doc, eval, [surface])?;
     let found = surface_and_trim(&sources, surface, doc.first_rolled_back());
     let (patch, _) = found.map_err(|cause| refuse("surface", cause))?;
     let shape = curve_shape(source, request, &patch)?;

@@ -43,7 +43,7 @@ impl ObjectSource {
     ) -> Result<Self, DomainError> {
         let reference = surface_reference_in((doc, part), selector, label)?;
         refuse_solid(part, reference.bound_feature_id(), label)?;
-        let snapshot = live_snapshot(doc, part, std::slice::from_ref(&reference));
+        let snapshot = live_snapshot(doc, part, [&reference]);
         let body = object_body(&snapshot, &reference, doc.first_rolled_back());
         Ok(Self {
             body: body.map_err(|cause| wire_err(label, cause))?,

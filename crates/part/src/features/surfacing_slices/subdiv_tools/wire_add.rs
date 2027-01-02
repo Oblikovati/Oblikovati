@@ -89,7 +89,7 @@ pub(crate) fn add(
     let applied = tool_of((doc, args))?;
     let keeps = request.keep_original || makes_own_body(&applied.tool);
     let refs = references((doc, eval), (source, &request), &applied.tool)?;
-    let sources = live_sources(doc, eval)?;
+    let sources = live_sources(doc, eval, refs.geometry())?;
     let edit = CageEdit::Tool { applied };
     let made = edit.operation(&sources, &refs, doc.first_rolled_back());
     let made = made.map_err(|cause| wire_err(KIND, cause))?;

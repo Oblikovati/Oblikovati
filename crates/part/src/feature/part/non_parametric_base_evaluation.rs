@@ -12,10 +12,6 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
     ) -> Result<(), PartFeatureFailure<crate::kernel::EvaluationFailure>> {
         let resolved = definition.resolve();
         let result = backend.evaluate_non_parametric_base(feature, resolved)?;
-        self.body_lineage
-            .register(feature)
-            .map_err(PartFeatureFailure::BodyReference)?;
-        self.bodies.insert(feature.into(), result);
-        Ok(())
+        self.register_single_body(feature, result)
     }
 }

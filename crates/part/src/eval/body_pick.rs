@@ -4,7 +4,6 @@
 use super::{
     evaluated::{EvaluatedPart, eval_err},
     item_pick::Sight,
-    seen_edges::front_edge,
 };
 use crate::kernel::NamedSolid;
 use oblikovati_foundation::DomainError;
@@ -31,14 +30,14 @@ impl EvaluatedPart {
 
     /// The position of the nearest visible curve, and the place on it at the cursor.
     fn curve_body_at(&self, sight: &Sight<'_>) -> Result<Option<(usize, [f64; 3])>, DomainError> {
-        let widest = self.widest_pick_radius(sight)?;
-        let mut seen = Vec::new();
+        let mut near = Vec::new();
         for (index, body) in self.evaluation().ordered_bodies().enumerate() {
             if self.is_shown(sight.part, body) && self.is_curve(body)? {
-                self.add_seen_edges((index, body), sight, widest, &mut seen)?;
+                near.extend(self.edges_near(index, body, sight)?);
             }
         }
-        Ok(front_edge(sight, seen).map(|edge| (edge.body, edge.hit.1)))
+        let front = self.front_edge(sight, &near)?;
+        Ok(front.map(|edge| (edge.body, edge.hit.point)))
     }
 
     fn is_curve(&self, body: &NamedSolid) -> Result<bool, DomainError> {

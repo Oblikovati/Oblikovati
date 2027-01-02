@@ -12,6 +12,7 @@ use crate::{
         surfacing_feature::{
             LiveInputs, OutputRole, ResolvedSurfacingFeature, SurfacingFeatureDefinition,
             SurfacingGeometryRef, SurfacingOperation, current_body, edge_identity, edge_nurbs,
+            face_identity, face_nurbs,
         },
     },
     history::{DocumentEditHistory, DocumentSnapshot},
@@ -54,15 +55,27 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
     ) -> Result<(), SurfacingFailure> {
         let (snapshot, feature, definition) = edit;
         let sources = self.with_live_inputs(snapshot, backend, feature, definition);
+        if let Err(cause) = definition.require_named_faces(&sources, feature) {
+            return self.fail_without_source(backend, edit, cause);
+        }
         match definition.resolve_full_with_snapshot(sources.as_ref(), Some(feature)) {
-            Ok(resolved) if resolved.sides.is_empty() => {
-                self.evaluate_one_body(backend, edit, resolved)
-            }
-            Ok(resolved) => self.evaluate_several_bodies(backend, edit, resolved),
+            Ok(resolved) => self.evaluate_bodies(backend, edit, resolved),
             Err(cause) if definition.needs_current_sources() => {
                 self.fail_without_source(backend, edit, cause)
             }
             Err(_) => self.evaluate_one_body(backend, edit, definition.resolve()),
+        }
+    }
+
+    fn evaluate_bodies(
+        &mut self,
+        backend: &mut PartKernelEvaluator<'_>,
+        edit: SurfacingEdit<'_>,
+        resolved: ResolvedSurfacingFeature,
+    ) -> Result<(), SurfacingFailure> {
+        match resolved.sides.is_empty() {
+            true => self.evaluate_one_body(backend, edit, resolved),
+            false => self.evaluate_several_bodies(backend, edit, resolved),
         }
     }
 
@@ -178,8 +191,8 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         }
     }
 
-    /// The inputs that an evaluation read, with the curves that `reader` follows on the current
-    /// bodies.
+    /// The inputs that an evaluation read, with the edges and the faces that `reader` selects on the
+    /// current bodies.
     ///
     /// # Example
     /// ```ignore
@@ -192,14 +205,61 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         references: impl IntoIterator<Item = &'a SurfacingGeometryRef>,
     ) -> LiveInputs {
         let mut inputs = self.live_inputs.clone();
-        for (feature, key) in references.into_iter().filter_map(edge_identity) {
-            let slots = self.body_lineage.candidates(feature);
-            let mut bodies = slots.filter_map(|slot| self.bodies.get(&slot));
-            if let Some(curve) = bodies.find_map(|body| edge_nurbs(body, place, &key)) {
-                inputs.set_edge(reader, (feature, key), curve);
-            }
+        for reference in references {
+            self.read_edge(&mut inputs, place, reader, reference);
+            self.read_face(&mut inputs, place, reader, reference);
         }
         inputs
+    }
+
+    fn read_edge(
+        &self,
+        inputs: &mut LiveInputs,
+        place: (&DocumentEditHistory, DocumentGuid),
+        reader: Option<FeatureId>,
+        reference: &SurfacingGeometryRef,
+    ) {
+        let Some((feature, key)) = edge_identity(reference) else {
+            return;
+        };
+        if let Some(curve) = self.find_in(feature, |body| edge_nurbs(body, place, &key)) {
+            inputs.set_edge(reader, (feature, key), curve);
+        }
+    }
+
+    fn read_face(
+        &self,
+        inputs: &mut LiveInputs,
+        place: (&DocumentEditHistory, DocumentGuid),
+        reader: Option<FeatureId>,
+        reference: &SurfacingGeometryRef,
+    ) {
+        let Some((feature, key)) = face_identity(reference) else {
+            return;
+        };
+        if let Some(face) = self.find_in(feature, |body| face_nurbs(body, place, &key)) {
+            inputs.set_face(reader, (feature, key), face);
+        }
+    }
+
+    /// The first result of `read` on the live bodies of `feature`.
+    fn find_in<Found>(
+        &self,
+        feature: FeatureId,
+        read: impl FnMut(&NamedSolid) -> Option<Found>,
+    ) -> Option<Found> {
+        let slots = self.body_lineage.candidates(feature);
+        slots
+            .filter_map(|slot| self.bodies.get(&slot))
+            .find_map(read)
+    }
+
+    /// The name of a face has its number in the body, and a reader of the definition needs the
+    /// number in the definition (#4405).
+    pub(super) fn keep_face_order(&mut self, feature: FeatureId, body: &NamedSolid) {
+        if let Some(order) = body.face_order() {
+            self.live_inputs.set_face_order(feature, order.clone());
+        }
     }
 
     pub(super) fn with_live_inputs<'a>(
@@ -210,7 +270,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         definition: &SurfacingFeatureDefinition,
     ) -> Cow<'a, DocumentSnapshot> {
         let place = (backend.history, backend.document);
-        self.live_inputs = self.live_inputs_for(place, Some(feature), definition.edge_references());
+        self.live_inputs = self.live_inputs_for(place, Some(feature), definition.references());
         if let Some(axis) = definition.followed_axis() {
             self.live_inputs.set_axis(axis, self.datums.axis(axis).ok());
         }

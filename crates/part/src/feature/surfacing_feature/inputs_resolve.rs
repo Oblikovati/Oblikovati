@@ -84,8 +84,8 @@ pub fn resolve_surface_body_ref<S: crate::eval_source::PartEvalSource + ?Sized>(
 struct SurfaceBodyTarget<'a> {
     name: &'a str,
     feature_id: Option<FeatureId>,
-    face_index: usize,
-    reference_key: Option<&'a str>,
+    /// The number of the face, and its key.
+    face: (usize, Option<&'a str>),
 }
 
 /// Resolve a `SurfacingGeometryRef` strictly before `before_feature` (used during deterministic replay),
@@ -100,12 +100,11 @@ pub(crate) fn resolve_surface_body_ref_before(
     let idx = find_feature_index(slice, t.name, t.feature_id)
         .ok_or_else(|| format!("referenced surface feature {:?} not found", t.name))?;
     let init = &slice[idx];
-    if let Some(end) = follow_surfacing_chain(slice, idx, r) {
-        (t.face_index, t.reference_key) = end.face(t.face_index, t.reference_key);
+    if let Some(end) = follow_surfacing_chain(snapshot, slice, idx, r) {
+        t.face = end.face(t.face.0, t.face.1);
         return resolve_surfacing_chain_face(snapshot, &end, init.id(), &t);
     }
-    let id = Some(init.id());
-    promote_feature_face_by_ref(snapshot, init, t.face_index, t.reference_key, id)
+    promote_feature_face_by_ref(snapshot, init, t.face, before_feature)
 }
 
 fn unpack_surface_body_ref(r: &SurfacingGeometryRef) -> Result<SurfaceBodyTarget<'_>, String> {
@@ -118,8 +117,7 @@ fn unpack_surface_body_ref(r: &SurfacingGeometryRef) -> Result<SurfaceBodyTarget
         } => Ok(SurfaceBodyTarget {
             name: feature.as_str(),
             feature_id: *feature_id,
-            face_index: *face_index,
-            reference_key: reference_key.as_deref(),
+            face: (*face_index, reference_key.as_deref()),
         }),
         other => Err(format!("expected surfaceBody reference, got {other:?}")),
     }
@@ -137,10 +135,12 @@ fn resolve_surfacing_chain_face(
         && let Ok(patch) = resolved.build_patch()
     {
         let tag = end.role.map(OutputRole::tag);
-        validate_single_patch_ref_key((name, tag), target.reference_key, owners)?;
+        validate_single_patch_ref_key((name, tag), target.face.1, owners)?;
         return Ok((with_unit_domain(patch, end.definition)?, None));
     }
-    extract_body_face_patch(name, resolved.build_body()?, target, owners)
+    let (live, body) = (&snapshot.live_inputs, resolved.build_body()?);
+    let index = resolve_body_face_index(live, &body, (name, owners), target.face)?;
+    extract_body_face_patch(name, body, index)
 }
 
 fn surface_inputs(
@@ -205,11 +205,9 @@ fn with_unit_domain(
 fn extract_body_face_patch(
     name: &str,
     body: BrepBodyModel,
-    t: &SurfaceBodyTarget<'_>,
-    owners: (FeatureId, FeatureId),
+    index: usize,
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
-    let i = resolve_body_face_index(&body, name, t.face_index, t.reference_key, owners)?;
-    let bs = body_face_bspline(&body, name, i)?;
+    let bs = body_face_bspline(&body, name, index)?;
     let patch = NurbsSurfacePatch::from_bspline_surface_model(bs).map_err(|e| e.to_string())?;
     let has_trims = body.faces.iter().any(|f| !f.loops.is_empty());
     Ok((patch, has_trims.then_some(body)))
@@ -456,7 +454,7 @@ fn resolve_curve3d_feature(
 ) -> Option<Result<NurbsCurve3D, String>> {
     let slice = feature_prefix_slice(snapshot, before_feature);
     let start = find_feature_index(slice, edge.body_feature_name()?, edge.bound_feature_id())?;
-    let end = follow_surfacing_chain(slice, start, edge)?;
+    let end = follow_surfacing_chain(snapshot, slice, start, edge)?;
     match body_operation(snapshot, &end).map(|operation| operation.single_curve()) {
         Ok(Some(curve)) => Some(curve),
         Ok(None) => None,

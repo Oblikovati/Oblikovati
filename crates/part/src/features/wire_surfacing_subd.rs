@@ -305,7 +305,7 @@ fn bake_feature_body_model(
         .clone();
     match &def {
         PartFeatureDefinition::Surfacing(s) => {
-            bake_surfacing_model(&live_sources(doc, eval)?, fid, s)
+            bake_surfacing_model(&live_sources(doc, eval, s.references())?, fid, s)
         }
         PartFeatureDefinition::Freeform(ff) => bake_freeform_model(doc, ff),
         PartFeatureDefinition::NonParametricBase(npb) => Ok(npb.body_definition().clone()),

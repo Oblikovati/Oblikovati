@@ -14,6 +14,7 @@ use crate::{
     kernel::{
         NamedSolid,
         body_queries::{decode_hex_key, hex_key},
+        transient_brep::FaceOrder,
     },
     surfacing::advanced_ops::is_trimmed,
 };
@@ -38,7 +39,8 @@ impl SurfacingGeometryRef {
         if faces.len() < 2 {
             return Ok(Vec::new());
         }
-        let selected = self.selected_face(&faces, document, made_by)?;
+        let order = solid.face_order().cloned().unwrap_or_default();
+        let selected = self.selected_face((&faces, &order), document, made_by)?;
         let parts = parts_of_surface(solid, (history, document), &faces, selected)?;
         match parts.len() == faces.len() {
             true => Ok(Vec::new()),
@@ -48,7 +50,7 @@ impl SurfacingGeometryRef {
 
     fn selected_face<'k>(
         &self,
-        faces: &'k [Vec<u8>],
+        (faces, order): (&'k [Vec<u8>], &FaceOrder),
         document: DocumentGuid,
         made_by: FeatureId,
     ) -> Result<&'k Vec<u8>, String> {
@@ -57,7 +59,7 @@ impl SurfacingGeometryRef {
             selection.ok_or_else(|| format!("{self:?}: expected a surface of a body"))?;
         let wanted: Vec<_> = match key.and_then(face_key) {
             Some(key) => vec![key],
-            None => base_face_keys(document, made_by, index).collect(),
+            None => named_face_keys(order.place_of(index), document, made_by),
         };
         let mut found = faces.iter().filter(|face| wanted.contains(face));
         found.next().ok_or_else(|| {
@@ -65,6 +67,16 @@ impl SurfacingGeometryRef {
             format!("{self:?}: expected one of the {count} faces that the body has now")
         })
     }
+}
+
+/// The keys that the face at this place of a body from a definition can have.
+fn named_face_keys(
+    place: Option<usize>,
+    document: DocumentGuid,
+    made_by: FeatureId,
+) -> Vec<Vec<u8>> {
+    let keys = place.map(|place| base_face_keys(document, made_by, place));
+    keys.into_iter().flatten().collect()
 }
 
 /// The bytes of a key that names a face; a key of a body gives nothing.

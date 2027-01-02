@@ -57,7 +57,7 @@ pub(crate) fn add_surface_offset(
     let selected = selected_surfaces(doc, eval, args, 1, KIND_SURFACE_OFFSET)?.remove(0);
     let source = selected.geom_ref;
     let source = source.ok_or_else(|| refuse("a referenced surface"))?;
-    let (sources, before) = (live_sources(doc, eval)?, doc.first_rolled_back());
+    let (sources, before) = (live_sources(doc, eval, [&source])?, doc.first_rolled_back());
     let made = offset_operation(&sources, &source, before, (distance, recipe));
     let refs = single_body_refs(Some(source));
     finalize_with_refs(doc, KIND_SURFACE_OFFSET, made.map_err(refuse)?, refs)
