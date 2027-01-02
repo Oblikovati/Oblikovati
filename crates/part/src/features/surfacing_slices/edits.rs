@@ -18,7 +18,7 @@ use crate::{
     vec3::{add, norm, scale, sub},
 };
 
-use super::edits_network::edit_network_curves;
+use super::{edits_network::edit_network_curves, surface_offset::edit_surface_offset};
 
 pub(super) fn rebuild_surfacing(
     base: &SurfacingFeatureDefinition,
@@ -452,7 +452,7 @@ pub(super) fn offset_edit(
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
     if !req.args.is_empty() {
-        return edit_with_args(doc, eval, req, &[]);
+        return edit_surface_offset(doc, eval, req);
     }
     let val = first_scalar_f64(req)?;
     let PartFeatureDefinition::Surfacing(s) = current else {

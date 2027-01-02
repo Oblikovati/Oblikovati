@@ -5,7 +5,7 @@
 
 use super::{
     SurfacingSliceConfig,
-    between_panels::{BRIDGE_SECTIONS, OFFSET_SECTIONS, hydrate_bridge, hydrate_offset},
+    between_panels::{BRIDGE_SECTIONS, hydrate_bridge},
     boundary_panel::{BOUNDARY_SECTIONS, boundary_request},
     edits::{
         boundary_patch_edit, boundary_patch_scalars, bridge_edit, bridge_scalars, fill_edit,
@@ -15,7 +15,7 @@ use super::{
     fill_panel::{FILL_SECTIONS, fill_request, hydrate_fill},
     primary_panels::{FIT_SECTIONS, NETWORK_SECTIONS, RULED_SECTIONS, RULING_OPTS, hydrate_fit},
     primary_values::{hydrate_boundary, hydrate_network, hydrate_ruled},
-    surfacing_slice_spec,
+    surface_offset, surfacing_slice_spec,
 };
 use crate::features::spec::prelude::*;
 
@@ -153,7 +153,7 @@ pub(crate) const BRIDGE_SURFACE_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
 });
 
 pub(crate) const SURFACE_OFFSET_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingSliceConfig {
-    command_id: "Surface.Offset",
+    command_id: surface_offset::COMMAND,
     label: "Surface Offset",
     tab: "Surface",
     category: "Modify",
@@ -165,11 +165,11 @@ pub(crate) const SURFACE_OFFSET_SPEC: PartSliceSpec = surfacing_slice_spec(Surfa
     options: &[],
     button_style: SMALL_ICON_BUTTON,
     min_picks: 1,
-    sections: OFFSET_SECTIONS,
+    sections: surface_offset::SECTIONS,
     primary_quantity_id: Some("distance"),
     require_positive_primary: false,
-    hydrate_edit: hydrate_offset,
+    hydrate_edit: surface_offset::hydrate,
     scalars: offset_scalars,
     apply_edit: offset_edit,
-    panel_request: super::between_panels::offset_request,
+    panel_request: surface_offset::request,
 });

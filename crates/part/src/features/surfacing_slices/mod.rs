@@ -96,6 +96,7 @@ mod stroke_curve;
 pub(crate) mod subdiv_revolve;
 pub(crate) mod subdiv_tools;
 pub(crate) mod surface_curve;
+pub(crate) mod surface_offset;
 pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;
 mod surface_source;

@@ -239,6 +239,7 @@ fn apply_surface_modify_parameter(
 fn apply_offset_or_deform_parameter(op: &mut SurfacingOperation, key: &str, cm: f64) -> bool {
     match (op, key) {
         (SurfacingOperation::SurfaceOffset { distance, .. }, "distance") => *distance = cm,
+        (SurfacingOperation::SurfaceOffset { recipe, .. }, _) => return recipe.follow(key, cm),
         (SurfacingOperation::DeformSurface { magnitude, .. }, "magnitude") => *magnitude = cm,
         _ => return false,
     }

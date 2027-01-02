@@ -14,7 +14,10 @@ use crate::{
         work_geometry::WorkGeometryDefinition,
     },
     history::DocumentSnapshot,
-    surfacing::{advanced_ops::trimmed_face_sheet, primary_surfaces::NurbsSurfacePatch},
+    surfacing::{
+        advanced_ops::{OffsetRecipe, trimmed_face_sheet},
+        primary_surfaces::NurbsSurfacePatch,
+    },
 };
 
 /// Read the source of an offset again, thus the offset follows an edit of the surface or its trim.
@@ -43,18 +46,19 @@ pub(super) fn refresh_offset_source(
 /// An offset of the surface or the trimmed face `source` by `distance` cm.
 ///
 /// # Example
-/// `let operation = offset_operation(&snapshot, &reference, None, 0.1)?;`
+/// `let operation = offset_operation(&snapshot, &reference, None, (0.1, recipe))?;`
 pub(crate) fn offset_operation(
     snapshot: &DocumentSnapshot,
     source: &SurfacingGeometryRef,
     before: Option<FeatureId>,
-    distance: f64,
+    (distance, recipe): (f64, OffsetRecipe),
 ) -> Result<SurfacingOperation, String> {
     let (base_surface, base_body) = surface_and_trim(snapshot, source, before)?;
     Ok(SurfacingOperation::SurfaceOffset {
         base_surface,
         base_body,
         distance,
+        recipe,
     })
 }
 

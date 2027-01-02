@@ -22,6 +22,7 @@ pub mod cv_sculpt;
 mod cv_sculpt_symmetry;
 mod definition;
 mod detach;
+mod edge_crease;
 mod edited_surface;
 mod eval;
 mod eval_ext;
@@ -95,6 +96,7 @@ pub use definition::{
     ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingFeatureRecipe,
 };
 pub use detach::DetachRecipe;
+pub use edge_crease::SubdEdgeCrease;
 pub(crate) use eval_helpers::to_edge_side;
 pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL, edited_mesh, measured_edit};
 pub(crate) use form_names::{FORM_TAG, is_old_form_name, old_form_cause};
@@ -131,6 +133,7 @@ pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
 pub use trim_tool::SurfaceTrimTool;
 
 use crate::feature::{FeatureId, non_parametric_base::BrepBodyModel};
+use crate::surfacing::advanced_ops::OffsetRecipe;
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
 use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, RevolveTurn, SkinOptions, SquareFill, rail::RailShape,
@@ -149,15 +152,6 @@ use kinds::{
     default_edge_influence, default_fair_iterations, default_lock_boundary, default_planarity_tol,
     default_subd_levels, default_true, is_default_edge_influence, is_true, is_zero_f64, is_zero_u8,
 };
-
-/// JSON-safe undirected edge crease entry for a first-class `SubdSurface` recipe.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SubdEdgeCrease {
-    pub v0: usize,
-    pub v1: usize,
-    pub sharpness: f64,
-}
 
 /// First-class Class-A surfacing operation stored in a `SurfacingFeatureDefinition`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -323,6 +317,8 @@ pub enum SurfacingOperation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         base_body: Option<Box<BrepBodyModel>>,
         distance: f64,
+        #[serde(default, skip_serializing_if = "OffsetRecipe::is_plain")]
+        recipe: OffsetRecipe,
     },
     FreeformBlend {
         spec: Box<FreeformBlendSpec>,

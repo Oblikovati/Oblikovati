@@ -8,7 +8,7 @@ use super::super::{
     trim_extend::trim_surface_to_regions,
 };
 use super::{
-    offset_fit::fit_over,
+    offset_recipe::OffsetRecipe,
     planar_loops::{Polygon, nested_regions},
 };
 use crate::feature::non_parametric_base::BrepBodyModel;
@@ -154,6 +154,34 @@ fn build_bounded_plane_and_uv(
     Ok((patch, uv.collect()))
 }
 
+/// The exact offset of a surface, which a NURBS surface can only approach.
+pub(super) struct OffsetRule<'a> {
+    source: &'a NurbsSurfacePatch,
+    distance: f64,
+}
+
+impl<'a> OffsetRule<'a> {
+    pub(super) fn constant(source: &'a NurbsSurfacePatch, distance: f64) -> Result<Self, String> {
+        match distance.is_finite() {
+            true => Ok(Self { source, distance }),
+            false => Err(format!(
+                "offset distance {distance}: expected a finite length"
+            )),
+        }
+    }
+
+    /// The place of the offset over the parameters U and V.
+    pub(super) fn point(&self, u: f64, v: f64) -> Result<[f64; 3], String> {
+        self.moved(self.source.eval(u, v), u, v)
+    }
+
+    /// Move `at` as the offset moves the place of the source at U and V.
+    pub(super) fn moved(&self, at: [f64; 3], u: f64, v: f64) -> Result<[f64; 3], String> {
+        let normal = safe_surface_normal(self.source, u, v)?;
+        Ok(vec3::add(at, vec3::scale(normal, self.distance)))
+    }
+}
+
 /// Offset a NURBS surface along its unit normal by a constant signed `distance` (`cm`).
 ///
 /// The offset is `S(u, v) + distance * n(u, v)` within 0.01 mm. It keeps the degrees and the knots
@@ -164,42 +192,7 @@ pub fn offset_surface(
     patch: &NurbsSurfacePatch,
     distance: f64,
 ) -> Result<NurbsSurfacePatch, String> {
-    if !distance.is_finite() {
-        return Err("offset_surface distance must be finite".into());
-    }
-    variable_offset_surface(patch, [[distance, distance], [distance, distance]])
-}
-
-/// Offset a NURBS surface along its unit normal with bilinearly varying `corner_distances`:
-/// `corner_distances[0][0]` at `(u_min, v_min)`, `[0][1]` at `(u_min, v_max)`,
-/// `[1][0]` at `(u_max, v_min)`, and `[1][1]` at `(u_max, v_max)`.
-///
-/// The accuracy and the knots are as for [`offset_surface`].
-///
-/// Example: `let var = variable_offset_surface(&patch, [[0.5, 1.0], [1.5, 2.0]])?;`
-pub fn variable_offset_surface(
-    patch: &NurbsSurfacePatch,
-    corner_distances: [[f64; 2]; 2],
-) -> Result<NurbsSurfacePatch, String> {
-    if corner_distances.iter().flatten().any(|d| !d.is_finite()) {
-        return Err("variable_offset_surface corner distances must be finite".into());
-    }
-    let ((u_min, u_max), (v_min, v_max)) = (patch.u_domain(), patch.v_domain());
-    let (u_span, v_span) = ((u_max - u_min).max(GEOM_EPS), (v_max - v_min).max(GEOM_EPS));
-    fit_over(patch, &|u, v| {
-        let s = ((u - u_min) / u_span).clamp(0.0, 1.0);
-        let t = ((v - v_min) / v_span).clamp(0.0, 1.0);
-        let away = bilinear_offset(s, t, corner_distances);
-        let normal = safe_surface_normal(patch, u, v)?;
-        Ok(vec3::add(patch.eval(u, v), vec3::scale(normal, away)))
-    })
-}
-
-fn bilinear_offset(s: f64, t: f64, d: [[f64; 2]; 2]) -> f64 {
-    (1.0 - s) * (1.0 - t) * d[0][0]
-        + (1.0 - s) * t * d[0][1]
-        + s * (1.0 - t) * d[1][0]
-        + s * t * d[1][1]
+    OffsetRecipe::default().offset(patch, distance)
 }
 
 fn sample_closed_boundary(boundary: &NurbsCurve3D) -> Result<Vec<[f64; 3]>, String> {

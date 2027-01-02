@@ -65,15 +65,12 @@ pub(crate) const BRIDGE_SURFACE: ArgTable = ArgTable {
 };
 
 pub(crate) const SURFACE_OFFSET: ArgTable = ArgTable {
+    choice: &[(
+        "offsetMode",
+        &["automatic", "cvOffset", "explicit", "original"],
+    )],
     limited: &[
-        ("flips", &["false"]),
-        ("offsetMode", &["automatic"]),
-        ("deviationTolerance", &[]),
-        ("minSpanLength", &[]),
-        ("structure", &["false", "0"]),
         ("cornerDistances", &[]),
-        ("shrinkToTrim", &["true"]),
-        ("edgeAccuracy", &["false"]),
         ("bothSides", &["false"]),
         ("createWall", &["false"]),
         ("keepContinuity", &["none"]),

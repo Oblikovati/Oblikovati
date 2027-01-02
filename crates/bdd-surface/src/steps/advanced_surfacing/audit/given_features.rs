@@ -45,7 +45,6 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
     Panel Gap is active with Create flange on for both sides and Closeout Flanges off|\
     Proportionality Method is Distance|\
     Scale target to full axis length is off|\
-    Surface Offset is active with Offset Mode Explicit, degree 3 in U and V and 1 span in U and V|\
     Surface U axis is X and Surface V axis is Y|\
     Surface U axis is X and Surface V axis is Z|\
     Symmetry Plane Align is applied to that end|\

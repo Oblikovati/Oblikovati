@@ -153,6 +153,7 @@ fn recipe_round_trips_for_all_primary_operations() {
             base_surface: base_plane(),
             base_body: None,
             distance: 1.25,
+            recipe: Default::default(),
         },
         SurfacingOperation::FreeformBlend {
             spec: Box::new(FreeformBlendSpec {
