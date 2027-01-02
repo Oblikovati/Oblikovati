@@ -4,10 +4,11 @@
 use super::{
     super::{
         curve_input::{CurveInputs, shown_curve},
-        panel_parts::{choice, number, operation, quantity, shown_choice},
+        panel_parts::{choice, number, operation, quantity, shown_choice, toggle},
     },
     KIND_REVOLVE,
     panel::one_curve,
+    revolve_axis,
     wire_add::finish,
 };
 use crate::{
@@ -17,7 +18,6 @@ use crate::{
         arg_schema::{ArgTable, contract::fields_of},
         field::one_pick,
         panel_input::{PanelInput, PanelRequest},
-        panel_values::axis_values,
         quantity_check::extract_quantity_value,
         spec::{open_section, prelude::*},
     },
@@ -30,7 +30,7 @@ use std::f64::consts::{FRAC_PI_2, TAU};
 
 pub(crate) const REVOLVE_COMMAND: &str = "Surface.Revolve";
 
-const FREEFORM: &str = "Freeform, Non-Periodic";
+const FREEFORM: &str = "Freeform";
 const BARREL: &str = "Side Glass - Barrel";
 /// Panel text and API name of each surface type.
 const TYPES: &[(&str, &str)] = &[(FREEFORM, "freeform"), (BARREL, "barrel")];
@@ -58,12 +58,12 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
         quantity(SEGMENTS.0, "Segments", Dimension::Unitless, "4"),
         quantity("degree", "Degree", Dimension::Unitless, "3"),
         quantity("pitch", "Pitch", Dimension::Length, "0 mm"),
+        toggle("periodic", "Periodic", false),
     ],
 )];
 
 pub(crate) const REVOLVE_ARGS: ArgTable = ArgTable {
     choice: &[("surfaceType", &["freeform", "barrel"])],
-    limited: &[("axisRef", &[]), ("periodic", &["false"])],
     ..ArgTable::of(fields_of::<featureargs::SurfaceRevolve>)
 };
 
@@ -72,8 +72,9 @@ const FREEFORM_ONLY: [&str; 3] = ["segments", "degree", "pitch"];
 
 /// A side glass is one arc between two angles, thus it has no segments and no pitch.
 pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
-    let is_freeform_size = [SWEEP.0, PER_SEGMENT.0, SEGMENTS.0, "degree", "pitch"].contains(&field);
-    !is_freeform_size || !is_barrel(values)
+    let is_of_freeform = [SWEEP.0, PER_SEGMENT.0, SEGMENTS.0].contains(&field)
+        || ["degree", "pitch", "periodic"].contains(&field);
+    !is_of_freeform || !is_barrel(values)
 }
 
 fn is_barrel(values: &InitialPanelValues) -> bool {
@@ -139,40 +140,39 @@ fn degrees(value: &PanelValue, sheet: &ParameterSheet) -> Option<f64> {
 }
 
 pub(super) fn request(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
-    let axis = input.axis("axis")?;
     let surface_type = input.choice_as("surfaceType", TYPES)?;
     let mut args = json!({
         "profile": one_curve(input, "profile")?,
-        "axisOrigin": axis.origin,
-        "axisDirection": axis.direction,
         "surfaceType": surface_type,
         "startAngle": input.expression("startAngle")?,
         "angle": input.expression("angle")?,
     });
-    input.not_applicable(&[END.0, PER_SEGMENT.0, SEGMENTS.0, "degree", "pitch"]);
+    revolve_axis::add_axis(input, &mut args)?;
+    input.not_applicable(&[END.0, PER_SEGMENT.0, SEGMENTS.0]);
+    input.not_applicable(&["degree", "pitch", "periodic"]);
     if surface_type == TYPES[0].1 {
         args["segments"] = json!(input.count("segments")?);
         args["degree"] = json!(input.count("degree")?);
         args["pitch"] = json!(input.expression("pitch")?);
+        args["periodic"] = json!(input.toggle("periodic")?);
     }
     Ok(PanelRequest::feature(KIND_REVOLVE, args))
 }
 
 pub(super) fn show(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
-    let Some(SurfacingOperation::Revolve {
-        axis_origin,
-        axis_dir,
-        angle_rad,
-        turn,
-        ..
-    }) = operation(def)
+    let Some(made) = operation(def) else {
+        return InitialPanelValues::new();
+    };
+    let SurfacingOperation::Revolve {
+        angle_rad, turn, ..
+    } = made
     else {
         return InitialPanelValues::new();
     };
     let mut shown = shown_turn(turn.unwrap_or(plain_turn(*angle_rad)), *angle_rad);
     shown.extend(panel_map([
         ("profile", shown_curve(def, 0)),
-        ("axis", axis_values(*axis_origin, *axis_dir)),
+        ("axis", revolve_axis::shown_axis(made)),
     ]));
     shown
 }
@@ -185,6 +185,7 @@ fn plain_turn(angle: f64) -> RevolveTurn {
         degree: 2,
         pitch: 0.0,
         barrel: false,
+        periodic: false,
     }
 }
 
@@ -201,6 +202,7 @@ fn shown_turn(turn: RevolveTurn, angle: f64) -> InitialPanelValues {
         (SEGMENTS.0, number(segments)),
         ("degree", number(turn.degree as f64)),
         ("pitch", expr_val(10.0 * turn.pitch, "mm")),
+        ("periodic", PanelValue::Toggle(turn.periodic)),
     ])
 }
 
@@ -211,14 +213,15 @@ pub(crate) fn add_revolve(
     args: &Value,
 ) -> AddedFeature {
     let mut curves = CurveInputs::new(doc, eval, args, KIND_REVOLVE);
-    let source = curves.source();
     let angle = angle_arg(&curves, "angle", TAU.to_degrees())?;
+    let axis = revolve_axis::read_axis(&mut curves)?;
     let operation = SurfacingOperation::Revolve {
         turn: read_turn(&curves, angle)?,
         profile: curves.curve("profile")?,
-        axis_origin: source.vector("axisOrigin")?.unwrap_or_default(),
-        axis_dir: source.vector("axisDirection")?.unwrap_or([0.0, 0.0, 1.0]),
+        axis_origin: axis.origin,
+        axis_dir: axis.direction,
         angle_rad: angle,
+        axis_feature: axis.feature,
     };
     finish(curves, operation)
 }
@@ -234,7 +237,9 @@ fn angle_arg(curves: &CurveInputs<'_>, key: &str, default: f64) -> Result<f64, D
 fn read_turn(curves: &CurveInputs<'_>, angle: f64) -> Result<Option<RevolveTurn>, DomainError> {
     let source = curves.source();
     let is_absent = |key: &&str| source.args.get(*key).is_none_or(Value::is_null);
-    if ["surfaceType", "startAngle"].iter().all(is_absent) && FREEFORM_ONLY.iter().all(is_absent) {
+    let periodic = source.switch("periodic", false)?;
+    let mut options = ["surfaceType", "startAngle"].iter().chain(&FREEFORM_ONLY);
+    if !periodic && options.all(|key| is_absent(&key)) {
         return Ok(None);
     }
     let barrel = source.choice_or_first("surfaceType", TYPES)? == TYPES[1].1;
@@ -248,6 +253,7 @@ fn read_turn(curves: &CurveInputs<'_>, angle: f64) -> Result<Option<RevolveTurn>
         degree: source.count("degree", plain.degree)?,
         pitch: source.length_or(curves.doc, "pitch", 0.0)?,
         barrel,
+        periodic,
     };
     Ok((turn != plain).then_some(turn))
 }

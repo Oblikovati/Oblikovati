@@ -6,5 +6,6 @@ mod rail;
 mod rail_options;
 mod rail_square;
 mod revolve;
+mod revolve_axis;
 pub(super) mod skin;
 mod square_options;
