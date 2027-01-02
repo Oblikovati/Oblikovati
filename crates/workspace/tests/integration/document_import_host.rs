@@ -10,10 +10,17 @@ use oblikovati_api::wire::*;
 use oblikovati_storage::{MemoryDocumentFiles, NativeDocumentFiles};
 use oblikovati_workspace::{Workspace, WorkspaceHost};
 use serde_json::json;
-use std::path::PathBuf;
+use std::{
+    path::PathBuf,
+    sync::atomic::{AtomicUsize, Ordering},
+};
 
+/// A new path at each call, because the tests run at the same time and delete their files.
 pub(crate) fn scratch_file(name: &str) -> PathBuf {
-    std::env::temp_dir().join(format!("oblikovati_import_{}_{name}", std::process::id()))
+    static CALLS: AtomicUsize = AtomicUsize::new(0);
+    let call = CALLS.fetch_add(1, Ordering::Relaxed);
+    let process = std::process::id();
+    std::env::temp_dir().join(format!("oblikovati_import_{process}_{call}_{name}"))
 }
 
 /// Write a 2 x 2 x 2 cm block to `path`.
