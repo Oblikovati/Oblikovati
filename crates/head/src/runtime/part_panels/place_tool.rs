@@ -26,12 +26,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if ![FROM, TO].contains(&field) || !self.places_an_object() {
             return Ok(items);
         }
-        let place = |item: String| {
-            let outline = self.outline_of(&item)?;
-            let [[x, y, z], _] = *outline.first().ok_or(format!("{item}: expected a point"))?;
-            Ok(format!("{x},{y},{z}"))
-        };
-        items.into_iter().map(place).collect()
+        let places = items.iter().map(|item| self.places_of_item(item));
+        let places: Vec<_> = places.collect::<Result<_, String>>()?;
+        let text = |[x, y, z]: [f64; 3]| format!("{x},{y},{z}");
+        Ok(places.into_iter().flatten().map(text).collect())
+    }
+
+    /// A work plane gives its origin and a point on each of its two axes, which are the three points
+    /// of a placement. Another item gives its own place.
+    fn places_of_item(&mut self, item: &str) -> Result<Vec<[f64; 3]>, String> {
+        if item.contains("plane/") {
+            let axes = self.workspace.item_axes(item);
+            let [origin, x, y] = axes.map_err(|cause| cause.to_string())?;
+            let along = |axis: [f64; 3]| std::array::from_fn(|at| origin[at] + axis[at]);
+            return Ok(vec![origin, along(x), along(y)]);
+        }
+        let outline = self.outline_of(item)?;
+        let [place, _] = *outline.first().ok_or(format!("{item}: expected a point"))?;
+        Ok(vec![place])
     }
 
     /// Next and Reset change the points that the clicks give, thus the field of these points becomes
@@ -55,7 +67,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// Move the object when each From point has its To point. A refused place stays open.
-    pub(super) fn finish_placement(&mut self, field: &str) {
+    pub(in crate::runtime) fn finish_placement(&mut self, field: &str) {
         if field != TO || !self.places_an_object() {
             return;
         }

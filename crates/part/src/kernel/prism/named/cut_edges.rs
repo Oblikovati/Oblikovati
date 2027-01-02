@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Exact plane-solid sectioning for 2D Sketch Project Cut Edges.
-use super::NamedSolid;
+use super::{NamedSolid, chord_corners::chord_corners};
 use crate::kernel::body_queries::{collect_unique_shapes, sample_edge_polyline};
 use crate::{history::DocumentEditHistory, identity::DocumentGuid, sketch::SketchPlane};
 use martensite_tkbo::brep_algo_api::BRepAlgoAPISection;
@@ -33,6 +33,8 @@ pub enum CutEdgeCurve2D {
 /// Twice the distance in which two ends are one sketch point.
 const MIN_SEGMENT_LEN: f64 = 2e-6;
 const DEDUP_TOL: f64 = 1e-5;
+/// The lines in the sketch are at most this far from a curved section.
+const SECTION_CHORD_CM: f64 = 1e-3; // tol:chord
 
 impl NamedSolid {
     /// Intersect this named solid with `plane` and return exact 2D cut-edge curves on `plane`.
@@ -173,29 +175,16 @@ fn push_polyline_curves(
     plane: SketchPlane,
     out: &mut Vec<CutEdgeCurve2D>,
 ) -> Result<(), String> {
-    let points = sample_edge_polyline(edge_shape, 1e-3)?.into_iter();
+    let points = sample_edge_polyline(edge_shape, SECTION_CHORD_CM)?.into_iter();
     let points = points.map(|at| plane.to_sketch(at).map_err(|cause| cause.to_string()));
     let points: Vec<[f64; 2]> = points.collect::<Result<_, _>>()?;
-    let corners = match straight_ends(&points) {
-        Some(ends) => ends.to_vec(),
-        None => points,
-    };
+    // The kernel gives a point for each step of its intersection, which is much more than the
+    // tolerance needs. 10000 lines made the sketch slow (#4405).
+    let corners = chord_corners(&points, SECTION_CHORD_CM);
     let pairs = corners.windows(2).map(|pair| (pair[0], pair[1]));
     let long = pairs.filter(|(start, end)| dist2(*start, *end) >= MIN_SEGMENT_LEN);
     out.extend(long.map(|(start, end)| CutEdgeCurve2D::Line { start, end }));
     Ok(())
-}
-
-/// The ends of a spline section that is straight. It is one line, and not a row of short lines.
-fn straight_ends(points: &[[f64; 2]]) -> Option<[[f64; 2]; 2]> {
-    let (&start, &end) = (points.first()?, points.last()?);
-    let length = dist2(start, end);
-    let [along, up] = [end[0] - start[0], end[1] - start[1]];
-    let is_on_line = |at: &[f64; 2]| {
-        let twice_area = along * (at[1] - start[1]) - up * (at[0] - start[0]);
-        twice_area.abs() < DEDUP_TOL * length
-    };
-    (length >= MIN_SEGMENT_LEN && points.iter().all(is_on_line)).then_some([start, end])
 }
 
 fn dedup_and_sort(curves: Vec<CutEdgeCurve2D>) -> Vec<CutEdgeCurve2D> {

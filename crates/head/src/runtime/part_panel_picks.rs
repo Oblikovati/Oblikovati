@@ -6,6 +6,8 @@
 
 mod end_face;
 mod item_sort;
+mod kind_names;
+pub(super) use kind_names::kind_name;
 
 use super::{DesktopRuntime, part_panels::point_hits_any_widget, viewport_pick::ViewLine};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind};
@@ -158,12 +160,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let field = self
             .selector_for_click()
             .ok_or("the open panel has no selection field")?;
-        if field.kind == SelectorKind::Profile && self.try_start_sketch_for_profile_plane(row)? {
+        let takes_profile = [SelectorKind::Profile, SelectorKind::Section].contains(&field.kind);
+        if takes_profile && self.try_start_sketch_for_profile_plane(row)? {
             return Ok(());
         }
         let item = self.workspace.row_item(field.kind, row);
         let item = item.map_err(|cause| cause.to_string())?;
         self.status_message = self.toggle_item(&field, item);
+        self.finish_placement(&field.id);
         Ok(())
     }
 
@@ -418,8 +422,8 @@ fn toggle_item_group(
     if all_present {
         return "removed";
     }
-    // A full selector takes the new item in place of its newest one.
-    items.truncate(most.unwrap_or(usize::MAX).saturating_sub(1));
+    // A full selector takes the new items in place of its newest ones.
+    items.truncate(most.unwrap_or(usize::MAX).saturating_sub(group.len()));
     items.extend(group);
     "selected"
 }
@@ -461,22 +465,6 @@ fn selector_field_from_control(control: &PanelControlSpec) -> Option<SelectorFie
             count: *selected_count,
         }),
         _ => None,
-    }
-}
-
-pub(super) const fn kind_name(kind: SelectorKind) -> &'static str {
-    match kind {
-        SelectorKind::Face => "face",
-        SelectorKind::Edge => "edge",
-        SelectorKind::Vertex => "point",
-        SelectorKind::Body => "body",
-        SelectorKind::Profile => "closed profile",
-        SelectorKind::SketchEntity => "sketch curve",
-        SelectorKind::Axis => "work axis or sketch line",
-        SelectorKind::WorkPlane => "work plane or planar face",
-        SelectorKind::AnyEntity => "curve, edge, or face",
-        SelectorKind::Boundary => "face, work plane, or point",
-        SelectorKind::Occurrence => "occurrence of the pattern",
     }
 }
 

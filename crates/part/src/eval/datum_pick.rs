@@ -34,6 +34,15 @@ impl EvaluatedPart {
         self.plane_or(sight, face)
     }
 
+    /// A point, or the visible work plane that no face covers. A face is not a place, because the
+    /// object that the user moves is often below the cursor (#4405).
+    pub(super) fn place_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
+        match self.point_item(sight)? {
+            Some(point) => Ok(Some(point)),
+            None => self.plane_or(sight, None),
+        }
+    }
+
     /// The border of a plane wins over `face`, and `face` wins over the inner area of a plane that
     /// covers it.
     fn plane_or(

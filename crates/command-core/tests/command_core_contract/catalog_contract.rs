@@ -26,7 +26,14 @@ fn command_catalog_serves_search_list_create_set_state_execute_and_slices() {
         seeded_count >= 150,
         "expected >= 150 CommandVocabulary entries, got {seeded_count}"
     );
-    assert!(catalog.get("Surface.Skin").is_some());
+    let id = |name: &str| catalog.get(name).map(|command| command.id.as_str());
+    assert_eq!(id("Create.Loft"), Some("Create.Loft"));
+    // An add-in or a saved setting can have the name from before Loft and Skin became one command.
+    assert_eq!(id("Surface.Skin"), Some("Create.Loft"));
+    let old = ExecuteCommandArgs {
+        id: "Surface.Skin".into(),
+    };
+    assert!(catalog.execute(&old).is_ok());
     assert!(catalog.resolve_id_or_alias("SURFSKIN").is_some());
     assert!(!MarkingMenus::default().all().is_empty());
 

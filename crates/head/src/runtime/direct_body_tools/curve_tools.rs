@@ -3,6 +3,7 @@
 //! selection the user clicks the curves, and Enter starts the work. The others work on one curve.
 
 mod add_points;
+mod piece_names;
 mod reverse;
 mod sections;
 
@@ -201,22 +202,49 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if count == 0 {
             return Ok(none.into());
         }
-        self.in_one_step(work.name(), |rt| {
-            let mut curves = edges.iter().zip(&divisions);
-            curves.try_for_each(|(edge, places)| rt.divide_curve(edge, places))
-        })?;
+        self.in_one_step(work.name(), |rt| rt.make_divisions(picked, &divisions))?;
         Ok(counted(count, "division"))
     }
 
-    /// Each division leaves a first piece, which is the source of the next division.
-    fn divide_curve(&mut self, edge: &str, places: &[f64]) -> Result<(), String> {
+    /// Divide the curves at the places of `divisions`, one list for each edge of each curve.
+    fn make_divisions(
+        &mut self,
+        picked: &[BodyInfo],
+        divisions: &[Vec<f64>],
+    ) -> Result<(), String> {
+        let mut divisions = divisions.iter();
+        let mut made = Vec::new();
+        for curve in picked {
+            let cuts = edges_of(curve).iter().zip(&mut divisions);
+            made.push((curve.name.clone(), self.divide_edges(cuts)?));
+        }
+        self.name_pieces(&made)
+    }
+
+    /// Divide the edges of one curve, and give the features that did it.
+    fn divide_edges<'a>(
+        &mut self,
+        cuts: impl Iterator<Item = (&'a String, &'a Vec<f64>)>,
+    ) -> Result<Vec<u64>, String> {
+        let mut made = Vec::new();
+        for (edge, places) in cuts {
+            made.extend(self.divide_curve(edge, places)?);
+        }
+        Ok(made)
+    }
+
+    /// Each division leaves a first piece, which is the source of the next division. The features
+    /// are in the order of the divisions.
+    fn divide_curve(&mut self, edge: &str, places: &[f64]) -> Result<Vec<u64>, String> {
         let mut curve = json!({ "referenceKey": edge });
+        let mut features = Vec::new();
         for at in places {
             let args = json!({ "curve": curve, "at": at });
             let made = self.add_curve_feature(KIND_DETACH, &args)?;
             curve = json!({ "featureId": made });
+            features.push(made);
         }
-        Ok(())
+        Ok(features)
     }
 
     /// Add a feature, and give its number.
