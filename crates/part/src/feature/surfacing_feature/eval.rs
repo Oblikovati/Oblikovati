@@ -244,8 +244,9 @@ impl SurfacingOperation {
             Self::SurfaceOffset {
                 base_body: Some(sheet),
                 distance,
+                recipe,
                 ..
-            } => Some(offset_trimmed_sheet(sheet, *distance)),
+            } if !recipe.full_surface => Some(offset_trimmed_sheet(sheet, *distance, recipe)),
             Self::PlacedCopy { body, placement } => Some(placement.place(body)),
             Self::RolledEdge { spec } => Some(build_rolled_edge(spec)),
             _ => self.try_scaled_body(),

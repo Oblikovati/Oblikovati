@@ -304,6 +304,10 @@ const ALL_WIRE_KINDS: [(PartFeatureKind, &str); PartFeatureKind::ALL.len()] = [
     ),
     (PartFeatureKind::TubeFlange, featureargs::KIND_TUBE_FLANGE),
     (PartFeatureKind::PanelGap, featureargs::KIND_PANEL_GAP),
+    (
+        PartFeatureKind::VariableSurfaceOffset,
+        featureargs::KIND_SURFACE_OFFSET,
+    ),
 ];
 
 const _: () = {

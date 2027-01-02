@@ -6,6 +6,7 @@ use super::{
     LocatorAnchor::OnEdge,
     LocatorKind, LocatorOptions,
     continuity::{MM_PER_CM, PERSISTENCE, limit_rows},
+    continuity_verdict::joint_verdict,
     deviation_samples::joint_sample,
     list_field::DISPLAY,
     measurement::{LocatorReading, LocatorValue, ValueUnit, angle_between, wrong_items},
@@ -189,6 +190,7 @@ fn reading(options: &LocatorOptions, joint: &Joint) -> LocatorReading {
         notes: (0..=level).map(verdict).collect(),
         stations: vec![(at, misses[..=level].iter().flatten().next().cloned())],
         samples: vec![joint_sample(joint, level)],
+        verdicts: vec![joint_verdict(joint, level, options.limits())],
         ..LocatorReading::default()
     }
 }

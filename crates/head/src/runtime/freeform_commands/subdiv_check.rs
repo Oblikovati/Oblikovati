@@ -7,7 +7,6 @@ use oblikovati_command_core::{PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::DocumentId;
 use oblikovati_gui::{GuiCommandState, PropertyPanelEvent};
 use oblikovati_workspace::DocumentFiles;
-use std::collections::BTreeSet;
 
 const COMMAND: &str = "Surface.SubdivCheckModel";
 const RESET: &str = "reset";
@@ -156,24 +155,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     /// The features whose subdivision bodies the view shows, or the selected ones of them.
     fn checked_forms(&mut self, fields: &[(String, PanelValue)]) -> Result<Vec<u64>, String> {
+        let no_part = "expected an open part";
+        let id = self.workspace.active_document_id().ok_or(no_part)?;
         let front = self.workspace.active_document().and_then(|it| it.as_part());
-        let part = front.ok_or("expected an open part")?.document();
-        let (mut forms, is_picked) = (part.shown_forms(), part.checks_picked_forms(fields));
-        if forms.is_empty() {
-            return Ok(forms);
-        }
-        let mut shown: BTreeSet<u64> = self
-            .shown_bodies()?
-            .iter()
-            .map(|it| it.feature_id)
-            .collect();
-        if is_picked {
-            let picked = self.picked_bodies()?;
-            let picked: BTreeSet<u64> = picked.iter().map(|it| it.feature_id).collect();
-            shown.retain(|form| picked.contains(form));
-        }
-        forms.retain(|form| shown.contains(form));
-        Ok(forms)
+        let is_picked = front.is_some_and(|it| it.document().checks_picked_forms(fields));
+        let picked = match is_picked {
+            true => Some(self.picked_form_ids()?),
+            false => None,
+        };
+        let evaluated = self.workspace.evaluate_part(id);
+        let evaluated = evaluated.map_err(|cause| cause.to_string())?;
+        let front = self.workspace.active_document().and_then(|it| it.as_part());
+        let part = front.ok_or(no_part)?.document();
+        Ok(evaluated.checked_cage_forms(part, picked.as_deref()))
+    }
+
+    fn picked_form_ids(&mut self) -> Result<Vec<u64>, String> {
+        let bodies = self.picked_bodies()?;
+        Ok(bodies.iter().map(|it| it.feature_id).collect())
     }
 
     pub(in crate::runtime) fn apply_subdiv_check(&self, commands: &mut GuiCommandState) {

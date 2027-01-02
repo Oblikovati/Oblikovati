@@ -72,6 +72,7 @@ mod view_cut_curves;
 mod view_edges_tests;
 mod wrapped_cylinder;
 
+pub(crate) use entity_places::EntityPlace;
 pub use evaluated::{AssemblyBodySummary, EvaluatedPart, EvaluationStats};
 pub(crate) use face_wire::to_wire_edge_geometry;
 

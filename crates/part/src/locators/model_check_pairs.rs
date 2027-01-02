@@ -93,6 +93,14 @@ fn wrong_normal((check, name): (Check, &str), limit: &str, at: Vec3) -> Found {
     }
 }
 
+/// One surface of a body has `count` regions.
+fn regions_defect(item: &Compared<'_>, count: usize) -> Result<ModelDefect, String> {
+    let texts = [count.to_string(), "1".into()];
+    let middle = item.object.middle()?;
+    let found = Found::new(Check::TrimRegions, "Trim Regions", texts, middle);
+    Ok(item.object.defect(found.measured([count as f64, 1.0], "")))
+}
+
 impl ModelCheck<'_> {
     pub(super) fn pair_defects(
         &self,
@@ -151,8 +159,7 @@ impl ModelCheck<'_> {
             };
             let others = all[index + 1..].iter().filter(is_part).count();
             if others > 0 && !all[..index].iter().any(|it| is_part(&it)) {
-                let texts = [(others + 1).to_string(), "1".into()];
-                found.push(item.defect((Check::TrimRegions, "Trim Regions"), texts)?);
+                found.push(regions_defect(item, others + 1)?);
             }
         }
         Ok(found)
@@ -204,8 +211,8 @@ impl ModelCheck<'_> {
     fn wide_gap(&self, (gap, at): (f64, Vec3)) -> Option<Found> {
         let limit = self.limits[0];
         (gap > limit).then(|| {
-            let texts = [gap, limit].map(|it| self.length(it));
-            Found::new(Check::Boundary, "Boundary Gap", texts, at).worse_by(gap / limit)
+            let wide = self.sized((Check::Boundary, "Boundary Gap"), [gap, limit], at);
+            wide.worse_by(gap / limit)
         })
     }
 

@@ -100,6 +100,7 @@ fn handle_delete(doc: &mut PartDocument, json: &str) -> Result<String, DomainErr
     doc.mutate_collections(|items| {
         items.remove(idx);
     });
+    doc.change_layer_tree(|folders| folders.take_out(&args.id));
     encode_json(&CollectionsDeleteResult {
         id: args.id,
         deleted: true,
@@ -177,6 +178,10 @@ fn handle_set_properties(doc: &mut PartDocument, json: &str) -> Result<String, D
         &args.id,
         METHOD_COLLECTIONS_SET_PROPERTIES,
     )?;
+    if let (true, Some(color)) = (args.clear_color, &args.color) {
+        let subject = format!("clearColor true with color {color:?}");
+        return Err(wire_err(subject, "only one of the two"));
+    }
     let collection = doc.mutate_collections(|items| {
         apply_collection_props(&mut items[idx], &args);
         items[idx].clone()
@@ -190,6 +195,9 @@ fn apply_collection_props(item: &mut BodyCollectionInfo, args: &CollectionsSetPr
     }
     if let Some(color) = args.color.clone() {
         item.color = Some(color);
+    }
+    if args.clear_color {
+        item.color = None;
     }
     if let Some(locked) = args.reference_lock.as_deref() {
         item.reference_lock = *locked;

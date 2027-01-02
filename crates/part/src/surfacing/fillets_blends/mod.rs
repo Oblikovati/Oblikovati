@@ -30,6 +30,7 @@ mod surface_fillet_tests;
 
 pub use contact_build::{ContactResult, contact_result};
 pub use edge_eval::{SurfaceEdgeSide, extract_edge_curve};
+pub use edge_roll::RolledEdgeSpec;
 pub use fillet_crown::{CrownMode, FilletCrown};
 pub use fillet_spans::FilletSpans;
 pub use flange::{FlangeDirection, FlangeSpec, build_flange};

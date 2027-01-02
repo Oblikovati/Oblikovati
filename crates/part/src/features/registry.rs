@@ -318,6 +318,10 @@ const ALL_SPECS: [(PartFeatureKind, &PartSliceSpec); PartFeatureKind::ALL.len()]
     (PartFeatureKind::FilletFlange, &FILLET_FLANGE_SPEC),
     (PartFeatureKind::TubeFlange, &TUBE_FLANGE_SPEC),
     (PartFeatureKind::PanelGap, &PANEL_GAP_SPEC),
+    (
+        PartFeatureKind::VariableSurfaceOffset,
+        &surfacing_slices::surface_offset::VARIABLE_OFFSET_SPEC,
+    ),
 ];
 
 const _: () = {

@@ -302,6 +302,18 @@ const TOOLS: [LocatorTool; 24] = [
 const VIEW_POINT: (LocatorSlot, &str) = (LocatorSlot::Place, "Select the view point");
 
 impl LocatorKind {
+    /// The word of a kind in a file and in a request, such as "curveDeviation".
+    pub(super) fn word(self) -> String {
+        let word = serde_json::to_value(self).ok();
+        let word = word.as_ref().and_then(|word| word.as_str());
+        word.unwrap_or_default().to_owned()
+    }
+
+    /// Each kind, in the sequence of the tools.
+    pub(super) fn all() -> impl Iterator<Item = Self> {
+        TOOLS.iter().map(|tool| tool.kind)
+    }
+
     pub(crate) fn tool(self) -> &'static LocatorTool {
         let found = TOOLS.iter().find(|tool| tool.kind == self);
         found.expect("each kind has a row in the table of the tools")

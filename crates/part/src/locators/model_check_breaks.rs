@@ -29,6 +29,17 @@ pub(super) struct Found {
     pub(super) at: Vec3,
     /// How many times worse than its limit the value is. The worst one is in the table of the objects.
     pub(super) badness: f64,
+    /// The value and the limit as numbers; `None` for a problem that is not a size.
+    pub(super) measured: Option<Measured>,
+}
+
+/// A value and its limit as numbers, which a request gets beside the texts.
+#[derive(Clone, Copy, Debug, PartialEq)]
+pub(super) struct Measured {
+    pub(super) value: f64,
+    pub(super) limit: f64,
+    /// "cm", "deg", or empty for a number.
+    pub(super) unit: &'static str,
 }
 
 impl Found {
@@ -41,7 +52,13 @@ impl Found {
             limit,
             at,
             badness: 1.0,
+            measured: None,
         }
+    }
+
+    pub(super) fn measured(self, [value, limit]: [f64; 2], unit: &'static str) -> Self {
+        let measured = Some(Measured { value, limit, unit });
+        Self { measured, ..self }
     }
 
     pub(super) fn worse_by(self, badness: f64) -> Self {
@@ -131,6 +148,15 @@ fn broken(level: usize, texts: [String; 2], at: Vec3) -> Found {
     }
 }
 
+/// A request has angles in degrees.
+fn with_numbers(found: Found, level: usize, sizes: [f64; 2]) -> Found {
+    match level {
+        0 => found.measured(sizes, "cm"),
+        1 => found.measured(sizes.map(f64::to_degrees), "deg"),
+        _ => found.measured(sizes, ""),
+    }
+}
+
 /// The largest break of each type that is above its limit.
 pub(super) fn largest_breaks(
     breaks: &[KnotBreak],
@@ -147,7 +173,7 @@ pub(super) fn largest_breaks(
         let (value, at) = sizes.max_by(|a, b| a.0.total_cmp(&b.0))?;
         let texts = [value, limits[level]].map(|it| text(level, it));
         let found = || broken(level, texts, at).worse_by(value / limits[level]);
-        (value > limits[level]).then(found)
+        (value > limits[level]).then(|| with_numbers(found(), level, [value, limits[level]]))
     });
     found.collect()
 }

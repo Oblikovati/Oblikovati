@@ -132,8 +132,7 @@ fn given_audit_group_24(_world: &mut BddWorld, step: &Step) {
     a transformer rig with one target surface|\
     a transformer rig with one target surface and a free curve|\
     a twist rig with a handle of 0 degrees at the start of the axis and a handle of 90 degrees at the end|\
-    a twist rig with one target surface and an axis curve along it|\
-    a variable surface offset of an untrimmed patch with corner distances 1, 2, 3 and 4 mm\
+    a twist rig with one target surface and an axis curve along it\
     )$")]
 fn given_audit_group_25(_world: &mut BddWorld, step: &Step) {
     start_not_made(&step.value);

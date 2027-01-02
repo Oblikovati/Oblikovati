@@ -6,33 +6,30 @@ mod editor;
 
 pub(super) use editor::PROTECTED;
 
-use super::{DesktopRuntime, body_flags::BodyAttribute};
-use oblikovati_api::types::{SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT, VariantValue};
+use super::DesktopRuntime;
+use oblikovati_api::{
+    types::{SKETCH_ENVIRONMENT, SKETCH3_D_ENVIRONMENT},
+    wire::ConstructionPlaneState,
+};
 use oblikovati_command_core::SelectorKind;
 use oblikovati_foundation::{Dimension, DocumentId, Quantity};
 use oblikovati_viewport::ViewportPlaneFrame;
 use oblikovati_workspace::DocumentFiles;
-use std::collections::BTreeSet;
 
 const SET: &str = "Surface.SetConstructionPlane";
 const TOGGLE: &str = "Surface.ToggleConstructionPlane";
-const ATTRIBUTE: BodyAttribute = ["oblikovati.view", "constructionPlane"];
-/// The attribute belongs to the document and not to a body.
-const DOCUMENT: &str = "";
 const PROMPT: &str = "Set Construction Plane: select a plane.";
 const NO_PLANE: &str = "No construction plane is defined.";
 const WORLD: &str = "CPlane: World";
 
-/// A reference such as `plane/4`, and the axes that it has now.
-type ActivePlane = (String, ViewportPlaneFrame);
+/// The saved plane, and its frame for the view.
+type ActivePlane = (ConstructionPlaneState, ViewportPlaneFrame);
 
 #[derive(Debug, Default)]
 pub(super) struct ConstructionPlane {
     /// The state of the document that `plane` belongs to.
     read_from: Option<(DocumentId, u64)>,
     plane: Option<ActivePlane>,
-    /// The documents in which the user went back to the world axes.
-    in_world: BTreeSet<DocumentId>,
     awaits_pick: bool,
     editor: Option<editor::PlaneEditor>,
 }
@@ -60,7 +57,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let document = self.workspace.active_document_id()?;
         let state = &self.frame.construction_plane;
         let is_read = state.read_from.is_some_and(|(read, _)| read == document);
-        let is_active = is_read && !state.in_world.contains(&document);
+        let is_active = is_read && !self.workspace.uses_world_axes(document);
         let (_, plane) = state.plane.as_ref().filter(|_| is_active)?;
         Some(*plane)
     }
@@ -69,7 +66,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     pub(super) fn working_plane_reference(&self) -> Option<String> {
         self.working_plane()?;
         let plane = self.frame.construction_plane.plane.as_ref();
-        plane.map(|(reference, _)| reference.clone())
+        plane.map(|(plane, _)| plane.work_plane_ref.clone())
     }
 
     /// Read the plane again after a change of the document.
@@ -113,12 +110,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if !self.is_active_part() {
             return None;
         }
-        let saved = self.body_attributes(ATTRIBUTE).ok()?.remove(DOCUMENT)?;
-        let VariantValue::String(reference) = saved else {
-            return None;
-        };
-        let plane = self.plane_axes(&reference).ok()?;
-        Some((reference, plane))
+        let plane = self.workspace.saved_construction_plane().ok()??;
+        let frame = ViewportPlaneFrame::new(plane.origin, plane.x_axis, plane.y_axis);
+        Some((plane, frame.ok()?))
     }
 
     pub(super) fn plane_axes(&mut self, reference: &str) -> Result<ViewportPlaneFrame, String> {
@@ -153,10 +147,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn activate_plane(&mut self, reference: &str) -> Result<(), String> {
-        let text = VariantValue::String(reference.into());
-        self.in_one_step("Set Construction Plane", |rt| {
-            rt.write_body_attribute(ATTRIBUTE, DOCUMENT, Some(text))
-        })?;
+        let step = "Set Construction Plane";
+        let used = self.workspace.activate_construction_plane(step, reference);
+        used.map_err(|cause| cause.to_string())?;
+        self.sync_display_from_workspace()?;
         self.frame.construction_plane.awaits_pick = false;
         self.use_world_axes(false);
         Ok(())
@@ -188,12 +182,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let Some(document) = self.workspace.active_document_id() else {
             return;
         };
-        let in_world = &mut self.frame.construction_plane.in_world;
-        if is_world {
-            in_world.insert(document);
-        } else {
-            in_world.remove(&document);
-        }
+        self.workspace.set_world_axes(document, is_world);
         self.refresh_construction_plane();
         self.status_message = match is_world {
             true => WORLD.into(),
@@ -201,19 +190,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
     }
 
-    fn active_plane_name(&self) -> String {
+    fn active_plane_name(&self) -> &str {
         let plane = self.frame.construction_plane.plane.as_ref();
-        let reference = plane.map_or("", |(reference, _)| reference.as_str());
-        let part = self.workspace.active_document().and_then(|it| it.as_part());
-        let id = reference
-            .strip_prefix("plane/")
-            .and_then(|id| id.parse().ok());
-        let name = part.zip(id).and_then(|(part, id): (_, u64)| {
-            let mut features = part.document().features().features().iter();
-            let plane = features.find(|feature| feature.id().0 == id);
-            plane.map(|plane| plane.name().to_owned())
-        });
-        name.unwrap_or_else(|| reference.to_owned())
+        plane.map_or("", |(plane, _)| &plane.name)
     }
 
     /// Give a click to the command that waits for a plane.

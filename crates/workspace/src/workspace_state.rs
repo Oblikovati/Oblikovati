@@ -413,6 +413,7 @@ impl WorkspaceState {
 
     fn forget_closed_document_state(&mut self, id: DocumentId) {
         self.dependencies.remove_document(id);
+        self.aux.world_axes.remove(&id);
         self.forget_in_place(id);
         self.session_scalars.forget_document(id);
         self.shell.stores.document_display_settings.remove(&id);
