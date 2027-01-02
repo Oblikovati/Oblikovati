@@ -10,10 +10,15 @@ use crate::runtime::{
         selection_sets::{option_of, radio},
     },
 };
+use oblikovati_api::wire::SelectionSet;
 use oblikovati_workspace::DocumentFiles;
 
 const CHOOSER: &str = "Select.ChooseSet";
 const SET: &str = "Set";
+
+fn has_any(set: &SelectionSet, keys: &[String]) -> bool {
+    set.members.iter().flatten().any(|key| keys.contains(key))
+}
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The hit of Pick Selection Set with the other members of its sets; the hit of another tool
@@ -23,9 +28,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(hit);
         }
         let keys = self.keys_of(&hit)?;
-        let sets = self.selection_sets()?;
-        let names: Vec<&str> = sets.with_any(&keys).map(|set| set.name.as_str()).collect();
-        self.members_of(&names)
+        let mut sets = self.selection_sets();
+        sets.retain(|set| has_any(set, &keys));
+        self.members_of(&sets)
     }
 
     fn keys_of(&mut self, hit: &[String]) -> Result<Vec<String>, String> {
@@ -35,12 +40,13 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The items of the sets, without the hidden members and the members on a locked layer.
-    fn members_of(&mut self, names: &[&str]) -> Result<Vec<String>, String> {
-        let sets = self.selection_sets()?;
-        let sets: Vec<_> = names.iter().filter_map(|name| sets.get(name)).collect();
+    fn members_of(&mut self, sets: &[SelectionSet]) -> Result<Vec<String>, String> {
         let mut bodies = self.bodies_of(BodyKind::Set)?;
         self.leave_out_locked_layers(&mut bodies);
-        bodies.retain(|body| sets.iter().any(|set| set.members.contains(&body.key)));
+        bodies.retain(|body| {
+            let own = std::slice::from_ref(&body.key);
+            sets.iter().any(|set| has_any(set, own))
+        });
         Ok(bodies.iter().map(body_item).collect())
     }
 
@@ -55,16 +61,22 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return Ok(false);
         }
         let keys = self.keys_of(hit)?;
-        let sets = self.selection_sets()?;
-        let names: Vec<String> = sets.with_any(&keys).map(|set| set.name.clone()).collect();
-        let [first, _, ..] = &names[..] else {
+        let sets = self.selection_sets().into_iter();
+        let own = sets.filter(|set| has_any(set, &keys));
+        let names: Vec<String> = own.map(|set| set.name).collect();
+        if names.len() < 2 {
             return Ok(false);
-        };
-        let choice = radio(SET, names.clone(), first);
+        }
         self.frame.pick_tools.set_change = Some(change);
+        self.open_set_chooser(names);
+        Ok(true)
+    }
+
+    fn open_set_chooser(&mut self, names: Vec<String>) {
+        let first = names.first().cloned().unwrap_or_default();
+        let choice = radio(SET, names, &first);
         let panel = options_panel([CHOOSER, "Choose Selection Set"], vec![choice]);
         self.shell.open_property_panel(panel);
-        Ok(true)
     }
 
     /// Pick the set that the user chose. `false` when another panel is open.
@@ -75,7 +87,9 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         };
         self.shell.close_property_panel();
         let change = self.frame.pick_tools.set_change.take();
-        match self.members_of(&[&option_of(&panel, SET)]) {
+        let mut sets = self.selection_sets();
+        sets.retain(|set| set.name == option_of(&panel, SET));
+        match self.members_of(&sets) {
             Ok(items) => self.change_picks(items, change.unwrap_or(PickChange::Toggle)),
             Err(cause) => self.status_message = cause,
         }

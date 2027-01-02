@@ -3,7 +3,8 @@
 //! A layer can be in more than one category. The API has no category, thus the document keeps the
 //! categories as one attribute of its own: undo, save and reopen include them.
 
-use super::{BodyAttribute, DesktopRuntime, NAME, WireRequest, options_panel, text_field, text_of};
+use super::{DesktopRuntime, NAME, WireRequest, options_panel, text_field, text_of};
+use crate::runtime::body_flags::BodyAttribute;
 use oblikovati_api::{
     types::VariantValue,
     wire::{BodyCollectionInfo, CollectionsSetPropertiesArgs, METHOD_COLLECTIONS_SET_PROPERTIES},

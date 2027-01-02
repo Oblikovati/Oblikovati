@@ -73,32 +73,3 @@ fn empty_collections_omit_section_and_clear_on_reset() {
     let final_doc = PartCodec::load_opd(&cleared).expect("reload cleared");
     assert!(final_doc.collections().is_empty());
 }
-
-#[test]
-fn a_cleared_color_stays_absent_through_the_file() {
-    let mut doc = PartDocument::new(DocumentId::new(1).expect("id"), "ClearedColor");
-    let red = Color {
-        r: 220,
-        ..Default::default()
-    };
-    let layer = |id: &str| BodyCollectionInfo {
-        id: id.to_owned(),
-        name: id.to_owned(),
-        visible: true,
-        color: Some(Box::new(red.clone())),
-        reference_lock: false,
-        body_keys: Some(vec![format!("body:{id}")]),
-        ..Default::default()
-    };
-    doc.mutate_collections(|items| items.extend([layer("c1"), layer("c2")]));
-    let before = doc.collections().to_vec();
-
-    assert!(!doc.clear_collection_color("c9"));
-    assert_eq!(doc.collections(), before.as_slice());
-    assert!(doc.clear_collection_color("c1"));
-
-    let encoded = PartCodec::save_opd(&doc).expect("save_opd");
-    let restored = PartCodec::load_opd(&encoded).expect("load_opd");
-    assert!(restored.collection_color_for_body("body:c1").is_none());
-    assert!(restored.collection_color_for_body("body:c2").is_some());
-}

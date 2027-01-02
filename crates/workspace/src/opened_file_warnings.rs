@@ -11,13 +11,13 @@ fn file_name(document: &OpenDocument) -> String {
 }
 
 impl WorkspaceState {
-    /// Put a warning in the message center for each form of the file that got a new shape.
+    /// Put a warning in the message center for each note about the opened file.
     pub(crate) fn warn_about_opened(&mut self, document: &OpenDocument) {
         let Some(part) = document.as_part() else {
             return;
         };
-        let forms = part.document().replaced_forms().iter();
-        let warnings = forms.map(|form| form.message()).collect();
+        let notes = part.document().opened_file_notes().iter();
+        let warnings = notes.map(|note| note.message()).collect();
         let panels = &mut self.wire_extensions.panels;
         panels.warn_about_file(file_name(document), warnings);
     }
@@ -25,7 +25,7 @@ impl WorkspaceState {
 
 impl<F: DocumentFiles> Workspace<F> {
     /// The warnings about the opened files that the window did not show yet; it shows them one
-    /// time. The message center keeps them for the Error Log.
+    /// time, and each one starts with the name of its file. The Error Log has them below this name.
     ///
     /// # Example
     /// ```

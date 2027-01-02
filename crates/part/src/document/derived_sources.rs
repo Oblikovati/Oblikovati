@@ -46,7 +46,7 @@ impl PartDocument {
             sources: Arc::clone(&source.derived_sources),
         };
         let path = path.into();
-        self.note_replaced_forms_of(&path, source);
+        self.keep_notes_of(&path, source);
         Arc::make_mut(&mut self.derived_sources).insert(path, loaded);
         self.bump_generation();
     }

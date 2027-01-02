@@ -14,7 +14,7 @@ use crate::features::{
     spec::{open_section, prelude::*},
 };
 use oblikovati_api::wire::featureargs::KIND_ZERO_TRANSFORMS;
-pub(crate) use report::{transforms_report, try_dispatch_object_transforms};
+pub(crate) use report::{transforms_of, transforms_report, try_dispatch_object_transforms};
 use serde_json::{Value, json};
 pub(crate) use wire_add::{ZERO_TRANSFORMS_ARGS, add_zero_transforms};
 

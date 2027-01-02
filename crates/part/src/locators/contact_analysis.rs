@@ -6,7 +6,7 @@
 //! are not correct.
 
 use super::{
-    Locator, LocatorOptions, angle_between,
+    Locator, LocatorAnchor, LocatorOptions, angle_between,
     measurement::LocatorReading,
     number_field::{ANGLE_LIMIT, CONTACT_RADIUS, NumberField, SPHERE_RADIUS, TRIANGLE_ANGLE},
     paint::{Color, GREEN, GREY, LocatorPaint, PaintLegend, RED},
@@ -46,7 +46,7 @@ const HOLLOW_PART: f64 = 0.25;
 const STATIONS: u32 = 8;
 
 #[derive(Clone, Copy, Debug, PartialEq)]
-enum Contact {
+pub(super) enum Contact {
     Correct,
     TooSharp,
     /// The sphere cannot touch the place.
@@ -54,10 +54,12 @@ enum Contact {
 }
 
 #[derive(Clone)]
-struct ContactPlace {
-    at: Vec3,
-    normal: Vec3,
-    contact: Contact,
+pub(super) struct ContactPlace {
+    pub(super) at: Vec3,
+    pub(super) normal: Vec3,
+    /// The largest curvature (1/cm) toward the sphere.
+    pub(super) hollow: f64,
+    pub(super) contact: Contact,
 }
 
 impl GridPlace for ContactPlace {
@@ -73,7 +75,7 @@ struct SharpEdge {
     strip: f64,
 }
 
-struct ContactCheck<'a> {
+pub(super) struct ContactCheck<'a> {
     set: &'a SurfaceSet,
     sharp: Vec<SharpEdge>,
     sphere: f64,
@@ -93,6 +95,7 @@ impl ContactCheck<'_> {
         Ok(ContactPlace {
             at: found.at,
             normal: found.normal,
+            hollow: found.hollow,
             contact,
         })
     }
@@ -108,7 +111,7 @@ impl ContactCheck<'_> {
     }
 
     /// Another place is inside the sphere that touches this one.
-    fn is_blocked(&self, at: Vec3, normal: Vec3) -> Result<bool, String> {
+    pub(super) fn is_blocked(&self, at: Vec3, normal: Vec3) -> Result<bool, String> {
         let center = add(at, scale(normal, self.sphere));
         Ok(self.set.distance(center)? < self.sphere - PICK_HIT_TOL_CM)
     }
@@ -196,19 +199,30 @@ fn color_of(place: &ContactPlace) -> Option<Color> {
 
 impl EvaluatedPart {
     pub(super) fn contact_reading(&self, locator: &Locator) -> Result<LocatorReading, String> {
-        let options = &locator.options;
         let set = self.surface_set(&locator.anchors)?;
+        let check = self.contact_check(&set, &locator.anchors, &locator.options)?;
+        Ok(reading_of(
+            &check.grids(TRIANGLE_ANGLE.of(&locator.options))?,
+        ))
+    }
+
+    /// The check of the `anchors`, whose surfaces are in `set`.
+    pub(super) fn contact_check<'a>(
+        &self,
+        set: &'a SurfaceSet,
+        anchors: &[LocatorAnchor],
+        options: &LocatorOptions,
+    ) -> Result<ContactCheck<'a>, String> {
         if !set.meshes.is_empty() {
             return Err("The triangles of a mesh have no radius: expected a surface".into());
         }
         let smallest = CONTACT_RADIUS.of(options);
-        let check = ContactCheck {
-            sharp: sharp_edges(self.edges_between_faces(&locator.anchors)?, smallest)?,
-            set: &set,
+        Ok(ContactCheck {
+            sharp: sharp_edges(self.edges_between_faces(anchors)?, smallest)?,
+            set,
             sphere: SPHERE_RADIUS.of(options),
             smallest,
-        };
-        Ok(reading_of(&check.grids(TRIANGLE_ANGLE.of(options))?))
+        })
     }
 }
 
@@ -228,7 +242,7 @@ fn reading_of(grids: &[SurfaceGrid<ContactPlace>]) -> LocatorReading {
 
 impl ContactCheck<'_> {
     /// A side divides where the normal turns more than `angle`, and where the result changes.
-    fn grids(&self, angle: f64) -> Result<Vec<SurfaceGrid<ContactPlace>>, String> {
+    pub(super) fn grids(&self, angle: f64) -> Result<Vec<SurfaceGrid<ContactPlace>>, String> {
         let limit = largest_side(self.set.triangles()) / PARTS;
         let grid = |face: &SurfaceFace| {
             let place = |at: &Vec3| self.place(face, *at);

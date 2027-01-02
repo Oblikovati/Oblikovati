@@ -46,6 +46,16 @@ impl EvaluatedPart {
         Ok(OnEdge(key, part))
     }
 
+    /// The place that [`Self::along_curve`] read: a part of the length becomes a part of the range.
+    pub(super) fn in_edge_range(&self, anchor: &LocatorAnchor) -> Result<LocatorAnchor, String> {
+        let OnEdge(key, part) = anchor else {
+            return Ok(anchor.clone());
+        };
+        let edge = self.locator_edge(key)?;
+        let to_marker = part * length_to(&edge, 1.0)?;
+        Ok(OnEdge(key.clone(), part_at_length(&edge, to_marker)?))
+    }
+
     pub(super) fn arc_length_reading(&self, locator: &Locator) -> Result<LocatorReading, String> {
         let [OnEdge(key, marker)] = locator.anchors.as_slice() else {
             return Err(wrong_items(locator.kind, &locator.anchors));
