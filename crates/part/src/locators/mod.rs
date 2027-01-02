@@ -127,7 +127,10 @@ pub use pick::ShownLocator;
 use serde::{Deserialize, Serialize};
 use std::collections::BTreeMap;
 pub(crate) use tools::{LocatorSlot, LocatorTool, tool_of_command};
-pub(crate) use wire::try_dispatch_model_tools;
+pub(crate) use wire::{
+    bodies::{body_of_key, keyed_bodies},
+    try_dispatch_model_tools,
+};
 
 /// The tool that made a locator.
 #[derive(Clone, Copy, Debug, PartialEq, Eq, Serialize, Deserialize)]

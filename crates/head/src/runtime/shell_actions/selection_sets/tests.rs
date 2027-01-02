@@ -43,9 +43,9 @@ fn create(rt: &mut Runtime, name: &str, members: &str, places: &[usize]) {
 }
 
 fn sizes(rt: &mut Runtime) -> Vec<(String, usize)> {
-    let sets = rt.selection_sets().unwrap();
+    let sets = rt.selection_sets();
     sets.iter()
-        .map(|set| (set.name.clone(), set.members.len()))
+        .map(|set| (set.name.clone(), set.members.as_ref().map_or(0, Vec::len)))
         .collect()
 }
 

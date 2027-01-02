@@ -1,24 +1,24 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Create Selection Set and the Selection Sets lister (#4405).
 //!
-//! The contract has no selection set, thus the sets are one attribute of the document. Undo, save and
-//! open include them.
-
-mod store;
+//! The part has the sets: undo, save and open include them.
 
 use crate::runtime::{
     DesktopRuntime,
-    body_flags::BodyAttribute,
     object_looks::{options_panel, text_of},
+    shell_actions::WireRequest,
 };
-use oblikovati_api::types::VariantValue;
+use oblikovati_api::wire::{
+    METHOD_SELECTION_SETS_CREATE, METHOD_SELECTION_SETS_DELETE, METHOD_SELECTION_SETS_DUPLICATE,
+    METHOD_SELECTION_SETS_SET_EXCLUSIVE, METHOD_SELECTION_SETS_SET_MEMBERS, SelectionSet,
+    SelectionSetNameArgs, SelectionSetResult, SelectionSetsCreateArgs,
+    SelectionSetsSetExclusiveArgs, SelectionSetsSetMembersArgs,
+};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{Diagnostic, Severity};
 use oblikovati_workspace::DocumentFiles;
-use store::SelectionSet;
-pub(in crate::runtime) use store::SelectionSets;
+use serde::Serialize;
 
-const SETS: BodyAttribute = ["oblikovati.selection", "sets"];
 const CREATE: &str = "Select.CreateSet";
 const LISTER: &str = "Select.SelectionSets";
 /// The labels of the fields, which are also their names.
@@ -86,6 +86,10 @@ pub(in crate::runtime) fn option_of(panel: &PropertyPanelSpec, field: &str) -> S
     found.unwrap_or_default()
 }
 
+fn named(set: &str) -> SelectionSetNameArgs {
+    SelectionSetNameArgs { name: set.into() }
+}
+
 fn create_panel(name: String) -> PropertyPanelSpec {
     let name = PanelControlSpec::TextInput {
         id: NAME.into(),
@@ -101,7 +105,11 @@ fn create_panel(name: String) -> PropertyPanelSpec {
     options_panel([CREATE, "Create Selection Set"], vec![name, members])
 }
 
-fn lister_panel(lister: &SetLister, sets: &SelectionSets, is_visible: bool) -> PropertyPanelSpec {
+fn set_named<'a>(sets: &'a [SelectionSet], name: &str) -> Option<&'a SelectionSet> {
+    sets.iter().find(|set| set.name == name)
+}
+
+fn lister_panel(lister: &SetLister, sets: &[SelectionSet], is_visible: bool) -> PropertyPanelSpec {
     let update = if lister.picks_at_once { AUTO } else { MANUAL };
     let mut controls = vec![radio(UPDATE, [AUTO, MANUAL].map(Into::into).into(), update)];
     let names: Vec<String> = sets.iter().map(|set| set.name.clone()).collect();
@@ -112,7 +120,7 @@ fn lister_panel(lister: &SetLister, sets: &SelectionSets, is_visible: bool) -> P
         },
         false => radio(SET, names, &lister.chosen),
     });
-    let chosen = sets.get(&lister.chosen);
+    let chosen = set_named(sets, &lister.chosen);
     if let Some(set) = chosen {
         controls.push(toggle(EXCLUSIVE, set.exclusive));
         controls.push(toggle(VISIBLE, is_visible));
@@ -126,7 +134,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// `false` when `command` is another command.
     pub(super) fn try_selection_set_command(&mut self, command: &str) -> Result<bool, String> {
         let panel = match command {
-            CREATE => create_panel(self.selection_sets()?.free_name()),
+            CREATE => create_panel(self.free_set_name()),
             LISTER => self.set_lister_panel()?,
             _ => return Ok(false),
         };
@@ -146,33 +154,49 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.set_panel_command() == Some(LISTER)
     }
 
-    pub(in crate::runtime) fn selection_sets(&mut self) -> Result<SelectionSets, String> {
-        // The document itself is the target without a name.
-        match self.body_attributes(SETS)?.remove("") {
-            Some(VariantValue::String(text)) => SelectionSets::parse(&text),
-            _ => Ok(SelectionSets::default()),
-        }
+    /// The sets of the active document. A document that is no part has none.
+    pub(in crate::runtime) fn selection_sets(&self) -> Vec<SelectionSet> {
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        part.map_or_else(Vec::new, |part| part.document().selection_sets())
     }
 
-    fn change_sets<T>(
+    fn free_set_name(&self) -> String {
+        let part = self.workspace.active_document().and_then(|it| it.as_part());
+        part.map_or_else(String::new, |it| it.document().free_selection_set_name())
+    }
+
+    /// Send the same request as an add-in, as the undo step `step`.
+    fn send_set_request(
         &mut self,
         step: &str,
-        change: impl FnOnce(&mut SelectionSets) -> Result<T, String>,
-    ) -> Result<T, String> {
-        let old = self.selection_sets()?;
-        let mut new = old.clone();
-        let made = change(&mut new)?;
-        if new != old {
-            let text = new.text()?.map(VariantValue::String);
-            self.in_one_step(step, |rt| rt.write_body_attribute(SETS, "", text))?;
-        }
-        Ok(made)
+        (method, args): (&'static str, &impl Serialize),
+    ) -> Result<Vec<u8>, String> {
+        let request = WireRequest::new(method, args)?;
+        let mut reply = Vec::new();
+        self.in_one_step(step, |rt| {
+            reply = rt.request_reply(&request)?;
+            Ok(())
+        })?;
+        Ok(reply)
+    }
+
+    /// The name of the set that the request made.
+    fn made_set(
+        &mut self,
+        step: &str,
+        request: (&'static str, &impl Serialize),
+    ) -> Result<String, String> {
+        let reply = self.send_set_request(step, request)?;
+        let reply: SelectionSetResult = serde_json::from_slice(&reply)
+            .map_err(|cause| format!("{} reply: expected its API result: {cause}", request.0))?;
+        Ok(reply.set.name)
     }
 
     fn set_lister_panel(&mut self) -> Result<PropertyPanelSpec, String> {
-        let sets = self.selection_sets()?;
-        let members = sets.get(&self.frame.set_lister.chosen);
-        let members = members.map_or(&[][..], |set| &set.members);
+        let sets = self.selection_sets();
+        let chosen = set_named(&sets, &self.frame.set_lister.chosen);
+        let members = chosen.and_then(|set| set.members.clone());
+        let members = members.unwrap_or_default();
         let mut bodies = self.listed_bodies()?.into_iter();
         let is_visible = !bodies.any(|body| members.contains(&body.key) && !body.visible);
         Ok(lister_panel(&self.frame.set_lister, &sets, is_visible))
@@ -197,17 +221,15 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn create_selection_set(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
-        let name = match text_of(panel, NAME)? {
-            "" => self.selection_sets()?.free_name(),
-            name => name.into(),
-        };
-        let set = SelectionSet {
-            name: name.clone(),
+        let members = self.picked_members()?;
+        let count = members.len();
+        let args = SelectionSetsCreateArgs {
+            name: text_of(panel, NAME)?.into(),
             exclusive: option_of(panel, MEMBERS) == EXCLUSIVE,
-            members: self.picked_members()?,
+            members: Some(members),
         };
-        let count = set.members.len();
-        self.change_sets("Create Selection Set", |sets| sets.add(set))?;
+        let request = (METHOD_SELECTION_SETS_CREATE, &args);
+        let name = self.made_set("Create Selection Set", request)?;
         self.status_message = format!("{name}: {count} members");
         self.frame.set_lister.chosen = name;
         Ok(())
@@ -248,10 +270,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 Ok(())
             }
             (SET, PanelValue::Choice(name)) => self.choose_set(name),
-            (EXCLUSIVE, PanelValue::Toggle(on)) => self.change_sets("Exclusive Set", |sets| {
-                sets.set_exclusive(&chosen, *on);
-                Ok(())
-            }),
+            (EXCLUSIVE, PanelValue::Toggle(on)) => self.make_exclusive(chosen, *on),
             (VISIBLE, PanelValue::Toggle(on)) => self.show_members(&chosen, *on),
             (ADD, _) => self.try_selection_set_command(CREATE).map(drop),
             (button, _) => self.run_set_button(button, &chosen),
@@ -261,26 +280,33 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn run_set_button(&mut self, button: &str, chosen: &str) -> Result<(), String> {
         match button {
             DUPLICATE => {
-                let copy = self.change_sets(DUPLICATE, |sets| Ok(sets.duplicate(chosen)))?;
-                self.frame.set_lister.chosen = copy.unwrap_or_default();
+                let request = (METHOD_SELECTION_SETS_DUPLICATE, &named(chosen));
+                self.frame.set_lister.chosen = self.made_set(DUPLICATE, request)?;
                 Ok(())
             }
-            DELETE => self.change_sets(DELETE, |sets| {
-                sets.delete(chosen);
-                Ok(())
-            }),
+            DELETE => {
+                let request = (METHOD_SELECTION_SETS_DELETE, &named(chosen));
+                self.send_set_request(DELETE, request).map(drop)
+            }
             ASSIGN => self.assign_picks(chosen),
             PICK => self.pick_set(chosen),
             _ => Err(format!("Selection Sets: unknown field {button:?}")),
         }
     }
 
+    fn make_exclusive(&mut self, name: String, exclusive: bool) -> Result<(), String> {
+        let args = SelectionSetsSetExclusiveArgs { name, exclusive };
+        let request = (METHOD_SELECTION_SETS_SET_EXCLUSIVE, &args);
+        self.send_set_request("Exclusive Set", request).map(drop)
+    }
+
     fn assign_picks(&mut self, set: &str) -> Result<(), String> {
-        let keys = self.picked_members()?;
-        self.change_sets(ASSIGN, |sets| {
-            sets.assign(set, keys);
-            Ok(())
-        })
+        let args = SelectionSetsSetMembersArgs {
+            name: set.into(),
+            members: Some(self.picked_members()?),
+        };
+        let request = (METHOD_SELECTION_SETS_SET_MEMBERS, &args);
+        self.send_set_request(ASSIGN, request).map(drop)
     }
 
     fn choose_set(&mut self, name: &str) -> Result<(), String> {
@@ -292,15 +318,16 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn pick_set(&mut self, name: &str) -> Result<(), String> {
-        let sets = self.selection_sets()?;
-        let members = sets.get(name).map_or(&[][..], |set| &set.members);
-        self.pick_bodies_where(|body| members.contains(&body.key))
+        let items = self.workspace.selection_set_items(name);
+        self.show_picked(items.map_err(|cause| cause.to_string())?);
+        Ok(())
     }
 
     /// The bodies have the state, and not the set.
     fn show_members(&mut self, name: &str, visible: bool) -> Result<(), String> {
-        let sets = self.selection_sets()?;
-        let members = sets.get(name).map_or(&[][..], |set| &set.members);
+        let sets = self.selection_sets();
+        let members = set_named(&sets, name).and_then(|set| set.members.clone());
+        let members = members.unwrap_or_default();
         let mut bodies = self.listed_bodies()?;
         bodies.retain(|body| members.contains(&body.key) && body.visible != visible);
         self.in_one_step("Visibility of a Set", |rt| {

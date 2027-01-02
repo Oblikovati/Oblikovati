@@ -2,16 +2,19 @@
 //! Encapsulated `PartDocument` aggregate root composing `DocumentBase` with zero `pub` fields.
 
 mod accessors;
+mod construction_plane;
 mod curvature_combs;
 mod derived_sources;
 mod feature_delete;
 mod feature_mutations;
 mod invariants;
+mod layer_folders;
 mod model_state_properties;
 mod model_states;
 mod mutations;
 pub(crate) mod object_pivots;
 mod sample;
+mod selection_sets;
 mod sketch_chain;
 mod sketch_delete;
 mod sketch_dimensions;
@@ -23,6 +26,8 @@ mod surfacing_state;
 mod ucs_inputs;
 
 pub(crate) use derived_sources::{DerivedSource, DerivedSources};
+pub(crate) use layer_folders::LayerFolders;
+pub(crate) use selection_sets::{SelectionSet, SelectionSets};
 
 use crate::{
     design_view::PartDesignViews,
@@ -92,6 +97,10 @@ pub(crate) struct PartExtras {
     pub(crate) curvature_comb_look: oblikovati_command_core::CurvatureCombLook,
     pub(crate) collections: Vec<oblikovati_api::wire::BodyCollectionInfo>,
     pub(crate) next_collection_id: u64,
+    pub(crate) layer_folders: LayerFolders,
+    pub(crate) selection_sets: SelectionSets,
+    /// The plane of the typed coordinates; `None` for the axes of the part.
+    pub(crate) construction_plane: Option<String>,
     /// The measurements that stay with the model.
     pub(crate) locators: Vec<crate::locators::Locator>,
     /// The curves that do not show their blend points.

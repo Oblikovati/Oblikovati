@@ -10,14 +10,14 @@ use crate::{
 use oblikovati_foundation::DomainError;
 
 /// A body of the part with its key and the feature that made it.
-pub(super) struct KeyedBody<'a> {
-    pub(super) key: String,
-    pub(super) feature: FeatureId,
-    pub(super) solid: &'a NamedSolid,
+pub(crate) struct KeyedBody<'a> {
+    pub(crate) key: String,
+    pub(crate) feature: FeatureId,
+    pub(crate) solid: &'a NamedSolid,
 }
 
 /// Each body of the part, in the sequence of the list of bodies.
-pub(super) fn keyed_bodies(evaluated: &EvaluatedPart) -> Result<Vec<KeyedBody<'_>>, DomainError> {
+pub(crate) fn keyed_bodies(evaluated: &EvaluatedPart) -> Result<Vec<KeyedBody<'_>>, DomainError> {
     let bodies = evaluated.evaluation().ordered_body_slots();
     let keyed = bodies.map(|((feature, _), solid)| {
         let key = solid.body_reference_key(evaluated.scope(), evaluated.document_guid());
@@ -31,7 +31,7 @@ pub(super) fn keyed_bodies(evaluated: &EvaluatedPart) -> Result<Vec<KeyedBody<'_
 }
 
 /// The body with the key `wanted`, which the `field` of the request has.
-pub(super) fn body_of_key<'a, 'b>(
+pub(crate) fn body_of_key<'a, 'b>(
     bodies: &'b [KeyedBody<'a>],
     field: &str,
     wanted: &str,

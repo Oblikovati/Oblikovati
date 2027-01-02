@@ -3,7 +3,7 @@
 //!
 //! A request becomes the options of the panel, and then the same function as in the window runs.
 
-mod bodies;
+pub(crate) mod bodies;
 mod cage_check;
 mod contact;
 mod contact_targets;

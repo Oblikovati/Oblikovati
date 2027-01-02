@@ -17,7 +17,9 @@ use crate::{
         part::PartFeatureDefinition,
         stitch::{StitchDefinition, StitchRecipe},
     },
-    features::{body_name, wire_cut_edges, wire_helpers::wire_err},
+    features::{
+        body_name, scene_lists::try_dispatch_scene_lists, wire_cut_edges, wire_helpers::wire_err,
+    },
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
@@ -83,6 +85,7 @@ fn try_dispatch_extended_groups(
     try_dispatch_surfacing_family(doc, eval, method, json)
         .or_else(|| crate::locators::try_dispatch_model_tools(doc, eval, method, json))
         .or_else(|| try_dispatch_object_transforms(doc, eval, method, json))
+        .or_else(|| try_dispatch_scene_lists(doc, eval, method, json))
         .or_else(|| {
             crate::features::wire_body_queries::try_dispatch_body_queries(doc, eval, method, json)
         })

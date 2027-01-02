@@ -27,12 +27,12 @@ impl Model {
         model
     }
 
-    pub(super) fn call(&mut self, method: &str, request: &Value) {
+    pub(crate) fn call(&mut self, method: &str, request: &Value) {
         self.ask(method, request).unwrap();
     }
 
     /// The reply to a request, or the text of its refusal.
-    pub(super) fn ask(&mut self, method: &str, request: &Value) -> Result<Value, String> {
+    pub(crate) fn ask(&mut self, method: &str, request: &Value) -> Result<Value, String> {
         let request = request.to_string();
         let reply =
             PartFeatureSlice::dispatch_wire(&mut self.doc, &mut self.eval, method, &request);
@@ -40,7 +40,7 @@ impl Model {
         Ok(serde_json::from_str(&reply).unwrap())
     }
 
-    pub(super) fn body_key(&mut self, index: usize) -> String {
+    pub(crate) fn body_key(&mut self, index: usize) -> String {
         let evaluated = self.eval.evaluate(&mut self.doc).unwrap();
         crate::kernel::body_queries::hex_key(&evaluated.live_body_keys().unwrap()[index])
     }

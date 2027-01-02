@@ -45,6 +45,7 @@ mod point_clouds;
 mod reference_layer_selection;
 mod requested_part;
 mod result_selection;
+mod scene_requests;
 mod shell_documents;
 mod shell_prefs;
 mod shell_ui;
@@ -276,6 +277,7 @@ fn insert_modeling_methods(methods: &mut BTreeSet<String>) {
     );
     insert_all(methods, sketch3d::METHODS);
     insert_all(methods, part_body::METHODS);
+    insert_all(methods, scene_requests::METHODS);
     insert_all(methods, assembly_drawing::PLACEMENT_METHODS);
     insert_all(methods, in_place::METHODS);
     insert_all(methods, &ASSEMBLY_COMMAND_METHODS);
@@ -326,6 +328,7 @@ pub(crate) fn try_dispatch_modeling_state(
         .or_else(|| sketch_extra::try_dispatch(ws, method, request))
         .or_else(|| sketch3d::try_dispatch(ws, method, request))
         .or_else(|| part_body::try_dispatch(ws, method, request))
+        .or_else(|| scene_requests::try_dispatch(ws, method, request))
         .or_else(|| assembly_drawing::try_dispatch(ws, method, request))
 }
 

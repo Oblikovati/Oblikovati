@@ -61,6 +61,7 @@ mod repair_body;
 mod replace_face;
 mod revolve;
 mod rib;
+mod scene_lists;
 mod sculpt;
 mod selection;
 mod shell;
@@ -264,6 +265,7 @@ use oblikovati_foundation::{DomainError, FeatureId, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
 use registry::evaluate_part_slice;
 pub(crate) use registry::spec_for;
+pub(crate) use work_plane::wire::list as listed_work_planes;
 
 use spec::{
     InitialPanelValues, build_bindings, build_descriptor, build_grammar, build_panel,

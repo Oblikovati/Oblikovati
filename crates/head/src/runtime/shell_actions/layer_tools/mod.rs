@@ -11,11 +11,8 @@ mod names;
 use super::{WireRequest, scene_delete};
 use crate::runtime::{
     DesktopRuntime,
-    body_flags::BodyAttribute,
     object_looks::{options_panel, text_of},
 };
-use folders::{LayerFolders, LayerRow};
-use oblikovati_api::types::VariantValue;
 use oblikovati_command_core::{PanelControlSpec, PropertyPanelSpec};
 use oblikovati_foundation::{Diagnostic, DocumentId, Severity};
 use oblikovati_gui::{DELETE_LAYERS_TITLE, GuiBrowserChoice, GuiLayerChoice, notice_command};
@@ -27,8 +24,6 @@ const RANGE: &str = "Layers.Range";
 const NAME: &str = "Name";
 const FROM: &str = "From";
 const TO: &str = "To";
-/// The attribute of the document that has the folders.
-const FOLDERS: BodyAttribute = ["oblikovati.layers", "folders"];
 const NO_LAYER: &str = "Select a layer or a folder in the Model Browser";
 
 /// A row that a command changes.
@@ -136,47 +131,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    pub(in crate::runtime) fn layer_folders(&mut self) -> Result<LayerFolders, String> {
-        // The document itself is the target without a name.
-        match self.body_attributes(FOLDERS)?.remove("") {
-            Some(VariantValue::String(text)) => LayerFolders::parse(&text),
-            _ => Ok(LayerFolders::default()),
-        }
-    }
-
-    /// Without a change the document stays as it is.
-    fn write_layer_folders(
-        &mut self,
-        old: &LayerFolders,
-        new: &LayerFolders,
-    ) -> Result<(), String> {
-        if old == new {
-            return Ok(());
-        }
-        let text = new.text()?.map(VariantValue::String);
-        self.write_body_attribute(FOLDERS, "", text)
-    }
-
-    fn change_layer_folders(
-        &mut self,
-        step: &str,
-        change: impl FnOnce(&mut LayerFolders),
-    ) -> Result<(), String> {
-        let old = self.layer_folders()?;
-        let mut new = old.clone();
-        change(&mut new);
-        self.in_one_step(step, |rt| rt.write_layer_folders(&old, &new))
-    }
-
     /// The identities of the selected rows that the active document has.
     pub(in crate::runtime) fn chosen_layer_rows(&mut self) -> Result<Vec<String>, String> {
         let (document, chosen) = self.frame.layer_bar.chosen.clone();
         if chosen.is_empty() || document != self.workspace.active_document_id() {
             return Ok(Vec::new());
         }
-        let (folders, layers) = (self.layer_folders()?, self.listed_layers()?);
-        let is_live =
-            |id: &String| folders.get(id).is_some() || layers.iter().any(|it| it.id == *id);
+        let rows = self.layer_browser_rows();
+        let is_live = |id: &String| rows.iter().any(|(_, row)| row == id);
         Ok(chosen.into_iter().filter(is_live).collect())
     }
 
@@ -190,10 +152,10 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     fn open_new_folder(&mut self) -> Result<(), String> {
-        let folders = self.layer_folders()?;
+        let folders = self.layer_folders();
         let mut names = (1..).map(|number: u64| format!("Folder{number}"));
         let name = names
-            .find(|name| !folders.has_name(name))
+            .find(|name| folders.iter().all(|it| it.name != *name))
             .unwrap_or_default();
         self.open_layer_panel(options_panel(
             [NEW_FOLDER, "New Layer Folder"],
@@ -205,16 +167,12 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     /// The selected rows go into the new folder, in the sequence of their selection.
     fn create_layer_folder(&mut self, panel: &PropertyPanelSpec) -> Result<(), String> {
         let name = text_of(panel, NAME)?;
-        if name.is_empty() || self.layer_folders()?.has_name(name) {
-            return Err(format!("Layer folder name {name:?}: expected a new name"));
-        }
         let chosen = self.chosen_layer_rows()?;
-        let mut created = String::new();
-        self.change_layer_folders("New Layer Folder", |folders| {
-            created = folders.create(name, &chosen);
-        })?;
+        let count = chosen.len();
+        let request = folders::creation(name, chosen)?;
+        let created = self.folder_in_one_step("New Layer Folder", &request)?;
         self.select_layer_rows(vec![created]);
-        self.status_message = format!("{name}: {} layers", chosen.len());
+        self.status_message = format!("{name}: {count} layers");
         Ok(())
     }
 
@@ -284,15 +242,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
                 self.select_layer_rows(chosen_after(chosen, id, *toggle));
                 Ok(())
             }
-            GuiLayerChoice::TakeSelected(folder) => {
-                self.change_layer_folders("Move Layers", |it| it.put_in(folder, &chosen))
-            }
-            GuiLayerChoice::TakeOut(id) => {
-                self.change_layer_folders("Move Layers", |it| it.take_out(id))
-            }
-            GuiLayerChoice::DeleteFolder(id) => {
-                self.change_layer_folders("Delete Layer Folder", |it| it.dissolve(id))
-            }
+            GuiLayerChoice::TakeSelected(folder) => self.move_layer_rows(chosen, folder),
+            GuiLayerChoice::TakeOut(id) => self.move_layer_rows(vec![id.clone()], ""),
+            GuiLayerChoice::DeleteFolder(id) => self.in_one_step("Delete Layer Folder", |rt| {
+                rt.dissolve_layer_folders(std::slice::from_ref(id))
+            }),
         }
     }
 }
