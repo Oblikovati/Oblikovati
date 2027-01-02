@@ -35,10 +35,15 @@ impl PartDocument {
         view: [f64; 3],
     ) -> Result<u64, DomainError> {
         let locator = self.draft_locator(command, anchors, options, view)?;
+        Ok(self.keep_locator(locator))
+    }
+
+    /// Add a locator that is complete, and return its ID.
+    pub(super) fn keep_locator(&mut self, locator: Locator) -> u64 {
         let id = locator.id;
         self.extras.locators.push(locator);
         self.bump_generation();
-        Ok(id)
+        id
     }
 
     /// Whether the user wants a locator of the tool `command` in the document. The other ones go when
@@ -123,7 +128,7 @@ impl PartDocument {
         ids.max().unwrap_or(0) + 1
     }
 
-    fn free_locator_name(&self, tool: &str) -> String {
+    pub(super) fn free_locator_name(&self, tool: &str) -> String {
         let locators = &self.extras.locators;
         let is_free = |name: &String| locators.iter().all(|locator| locator.name != *name);
         let mut names = (1..).map(|number| format!("{}{number}", tool.replace(' ', "")));
@@ -233,14 +238,24 @@ fn read_request(
 ) -> Result<(&'static LocatorTool, Vec<LocatorAnchor>), DomainError> {
     let tool = tool_of_command(command)
         .ok_or_else(|| refused(format!("command {command:?}"), "a tool that measures"))?;
-    let wanted = tool.wanted_slots(options).len();
-    let is_enough = anchors.len() == wanted || (wanted > 0 && tool.takes_more(options));
-    if !is_enough || anchors.len() < wanted {
-        let subject = format!("{command} with {} selected items", anchors.len());
-        return Err(refused(subject, &wanted.to_string()));
-    }
+    check_item_count(tool, options, anchors.len())?;
     let anchors = anchors.iter().map(|anchor| anchor.parse());
     Ok((tool, anchors.collect::<Result<_, _>>()?))
+}
+
+/// Refuse fewer items than the `tool` needs, and more than it takes.
+pub(super) fn check_item_count(
+    tool: &LocatorTool,
+    options: &LocatorOptions,
+    count: usize,
+) -> Result<(), DomainError> {
+    let wanted = tool.wanted_slots(options).len();
+    let is_enough = count == wanted || (wanted > 0 && tool.takes_more(options));
+    if !is_enough || count < wanted {
+        let subject = format!("{} with {count} selected items", tool.command);
+        return Err(refused(subject, &wanted.to_string()));
+    }
+    Ok(())
 }
 
 pub(super) fn refused(subject: String, expected: &str) -> DomainError {

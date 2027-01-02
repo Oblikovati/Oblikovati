@@ -5,6 +5,7 @@ mod add_registry;
 mod arg_edit;
 mod arg_schema;
 mod bend_part;
+mod body_keys;
 mod body_name;
 mod body_rows;
 mod broken_history;
@@ -61,6 +62,7 @@ mod repair_body;
 mod replace_face;
 mod revolve;
 mod rib;
+mod scene_lists;
 mod sculpt;
 mod selection;
 mod shell;
@@ -95,6 +97,7 @@ mod wire_index;
 mod wire_kinds;
 mod wire_lifecycle;
 mod wire_measure;
+mod wire_options;
 mod wire_perf;
 mod wire_plane_ref;
 mod wire_silhouette_links;
@@ -266,6 +269,7 @@ use oblikovati_foundation::{DomainError, FeatureId, UnitsOfMeasure};
 use oblikovati_parameters::ParameterSheet;
 use registry::evaluate_part_slice;
 pub(crate) use registry::spec_for;
+pub(crate) use work_plane::wire::list as listed_work_planes;
 
 use spec::{
     InitialPanelValues, build_bindings, build_descriptor, build_grammar, build_panel,

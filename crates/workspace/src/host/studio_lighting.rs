@@ -108,7 +108,7 @@ pub(super) fn try_dispatch(
         METHOD_LIGHTING_LIST_STYLES => list_styles(state),
         METHOD_LIGHTING_ADD_LIGHT => add_light(state, request),
         METHOD_LIGHTING_SET_LIGHT => set_light(state, request),
-        METHOD_LIGHTING_LIST_LIGHTS => list_lights(state),
+        METHOD_LIGHTING_LIST_LIGHTS => list_lights(state, request),
         _ => return try_dispatch_environment(state, method, request),
     })
 }
@@ -127,10 +127,28 @@ fn try_dispatch_environment(
     })
 }
 
-fn list_lights(state: &StudioLightingState) -> Result<Vec<u8>, Error> {
+fn list_lights(state: &StudioLightingState, request: &[u8]) -> Result<Vec<u8>, Error> {
+    let args: ListLightsArgs = decode_wire_arguments(METHOD_LIGHTING_LIST_LIGHTS, request)?;
+    refuse_document(METHOD_LIGHTING_LIST_LIGHTS, args.document)?;
+    let from_style = state.style_lights().len();
+    let lights = state.lights.iter().enumerate();
+    let lights = lights.map(|(place, light)| LightInfo {
+        from_style: place < from_style,
+        ..light.clone()
+    });
     encode_wire_reply(&LightListResult {
-        lights: Some(state.lights.clone()),
+        lights: Some(lights.collect()),
     })
+}
+
+/// The lights belong to the session and are the same for each document.
+fn refuse_document(method: &str, document: u64) -> Result<(), Error> {
+    match document {
+        0 => Ok(()),
+        id => Err(Error(format!(
+            "{method}: document {id}: expected no document, because all documents have the same lights"
+        ))),
+    }
 }
 
 /// A style replaces the light rig and the view shadows, because it is one complete look.
@@ -161,6 +179,7 @@ fn list_styles(state: &StudioLightingState) -> Result<Vec<u8>, Error> {
 
 fn add_light(state: &mut StudioLightingState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: AddLightArgs = decode_wire_arguments(METHOD_LIGHTING_ADD_LIGHT, request)?;
+    refuse_document(METHOD_LIGHTING_ADD_LIGHT, args.document)?;
     require_light_kind(METHOD_LIGHTING_ADD_LIGHT, args.definition_type)?;
     let index = state.lights.len() as i64;
     let mut light = directional_light(index, [0.0, 0.0, 1.0], [1.0; 3], 1.0);
@@ -174,6 +193,7 @@ fn add_light(state: &mut StudioLightingState, request: &[u8]) -> Result<Vec<u8>,
 
 fn set_light(state: &mut StudioLightingState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SetLightArgs = decode_wire_arguments(METHOD_LIGHTING_SET_LIGHT, request)?;
+    refuse_document(METHOD_LIGHTING_SET_LIGHT, args.document)?;
     let slot = light_slot_mut(state, args.index)?;
     let light = normalize_light(args.index, args.light)?;
     *slot = light.clone();
@@ -194,6 +214,8 @@ fn light_slot_mut(state: &mut StudioLightingState, index: i64) -> Result<&mut Li
 
 fn normalize_light(index: i64, mut light: LightInfo) -> Result<LightInfo, Error> {
     light.index = index;
+    // The place in the list tells this, and not the caller.
+    light.from_style = false;
     if light.light_type.0 == 0 {
         light.light_type = MODEL_SPACE_LIGHT;
     }
@@ -201,8 +223,20 @@ fn normalize_light(index: i64, mut light: LightInfo) -> Result<LightInfo, Error>
         light.light_definition_type = DIRECTIONAL_LIGHT;
     }
     require_light_kind(METHOD_LIGHTING_SET_LIGHT, light.light_definition_type)?;
+    check_light_name(&light.name)?;
     check_light(&light)?;
     Ok(light)
+}
+
+fn check_light_name(name: &str) -> Result<(), Error> {
+    match name {
+        "" => Ok(()),
+        _ => refused_light(
+            "name",
+            format!("{name:?}"),
+            "no name, because a light has none yet",
+        ),
+    }
 }
 
 /// Refuse what the view cannot show, before the light changes.

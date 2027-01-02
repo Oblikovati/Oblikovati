@@ -2,8 +2,9 @@
 //! Part feature, datum, B-Rep, work-surface, and body wire routing for [`crate::WorkspaceHost`].
 
 use super::{
-    decode_wire_arguments, encode_wire_reply, mass_properties,
-    reference_layer_selection::deselect_reference_bodies, sketch3d::hex_key,
+    decode_wire_arguments, encode_wire_reply, mass_properties, model_check::check_model,
+    reference_layer_selection::deselect_reference_bodies, requested_part::requested_part_id,
+    sketch3d::hex_key,
 };
 use crate::{session::OpenDocument, workspace_state::WorkspaceState};
 use oblikovati_api::{Error, wire::*};
@@ -62,6 +63,8 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_WORK_FEATURES_DELETE,
     METHOD_WORK_FEATURES_SET_VISIBLE,
     METHOD_BODY_LIST,
+    METHOD_BODY_KEYS,
+    METHOD_BODY_OWNERS,
     METHOD_BODY_DELETE,
     METHOD_BODY_RENAME,
     METHOD_BODY_SET_VISIBLE,
@@ -88,7 +91,16 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_BODY_MINIMUM_DISTANCE,
     METHOD_FACE_CALCULATE_FACETS,
     METHOD_FACE_CALCULATE_STROKES,
+    METHOD_ANALYSIS_CHECK_MODEL,
+    METHOD_ANALYSIS_CONTACT,
     METHOD_ANALYSIS_CONTINUITY,
+    METHOD_FREEFORM_CHECK_CAGES,
+    METHOD_LOCATORS_ADD,
+    METHOD_LOCATORS_DELETE,
+    METHOD_LOCATORS_EDIT,
+    METHOD_LOCATORS_LIST,
+    METHOD_SURFACES_GET_PATCH_PRECISION,
+    METHOD_SURFACES_SET_PATCH_PRECISION,
     METHOD_ANALYSIS_MASS_PROPERTIES,
     METHOD_ANALYSIS_MEASURE,
     METHOD_ANALYSIS_MODEL_HEALTH,
@@ -125,12 +137,24 @@ pub(super) const METHODS: &[&str] = &[
     METHOD_WORK_SURFACES_SET_VISIBLE,
     METHOD_DYNAMIC_SECTION_GET,
     METHOD_OBJECT_TRANSFORMS_GET,
+    METHOD_OBJECT_TRANSFORMS_SET,
     METHOD_DYNAMIC_SECTION_SET,
     METHOD_DYNAMIC_SECTION_CLEAR,
     METHOD_SYMMETRY_GET,
     METHOD_SYMMETRY_SET,
     METHOD_SYMMETRY_REALIZE,
     METHOD_COLLECTIONS_LIST,
+    METHOD_COLLECTION_FOLDERS_LIST,
+    METHOD_SELECTION_SETS_LIST,
+    METHOD_COLLECTION_FOLDERS_CREATE,
+    METHOD_COLLECTION_FOLDERS_DELETE,
+    METHOD_COLLECTION_FOLDERS_MOVE,
+    METHOD_COLLECTION_FOLDERS_SET_PROPERTIES,
+    METHOD_SELECTION_SETS_CREATE,
+    METHOD_SELECTION_SETS_DELETE,
+    METHOD_SELECTION_SETS_DUPLICATE,
+    METHOD_SELECTION_SETS_SET_EXCLUSIVE,
+    METHOD_SELECTION_SETS_SET_MEMBERS,
     METHOD_COLLECTIONS_CREATE,
     METHOD_COLLECTIONS_RENAME,
     METHOD_COLLECTIONS_DELETE,
@@ -160,6 +184,7 @@ pub(super) fn try_dispatch(
             Some(mass_properties::analysis_mass_properties(ws, request))
         }
         METHOD_BODY_FACE_GEOMETRY => Some(body_face_geometry(ws, request)),
+        METHOD_ANALYSIS_CHECK_MODEL => Some(check_model(ws, request)),
         _ if METHODS.contains(&method) => Some(dispatch_part_slice(ws, method, request)),
         _ => None,
     }
@@ -219,7 +244,7 @@ pub(super) fn dispatch_prepared(
     request: &[u8],
     prepare: impl FnOnce(&mut oblikovati_part::PartDocument),
 ) -> Result<Vec<u8>, Error> {
-    let id = active_part_id(ws)?;
+    let id = requested_part_id(ws, request)?;
     let json = request_str(request)?;
     let mut candidate = part_for(ws, id, method)?;
     prepare(&mut candidate);
@@ -316,6 +341,7 @@ fn commit_part_candidate(
 }
 
 const MUTATING_PART_METHODS: &[&str] = &[
+    METHOD_OBJECT_TRANSFORMS_SET,
     METHOD_DOCUMENT_SET_END_OF_PART,
     METHOD_MODEL_STATES_CREATE,
     METHOD_MODEL_STATES_RENAME,
@@ -358,6 +384,19 @@ const MUTATING_PART_METHODS: &[&str] = &[
     METHOD_SYMMETRY_SET,
     METHOD_SYMMETRY_REALIZE,
     METHOD_INSPECT_SET_DIAGNOSTIC_SHADING,
+    METHOD_SURFACES_SET_PATCH_PRECISION,
+    METHOD_LOCATORS_ADD,
+    METHOD_LOCATORS_DELETE,
+    METHOD_LOCATORS_EDIT,
+    METHOD_COLLECTION_FOLDERS_CREATE,
+    METHOD_COLLECTION_FOLDERS_DELETE,
+    METHOD_COLLECTION_FOLDERS_MOVE,
+    METHOD_COLLECTION_FOLDERS_SET_PROPERTIES,
+    METHOD_SELECTION_SETS_CREATE,
+    METHOD_SELECTION_SETS_DELETE,
+    METHOD_SELECTION_SETS_DUPLICATE,
+    METHOD_SELECTION_SETS_SET_EXCLUSIVE,
+    METHOD_SELECTION_SETS_SET_MEMBERS,
     METHOD_COLLECTIONS_CREATE,
     METHOD_COLLECTIONS_RENAME,
     METHOD_COLLECTIONS_DELETE,

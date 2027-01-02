@@ -5,6 +5,7 @@ use super::{
     Locator,
     LocatorAnchor::{self, OnEdge},
     LocatorKind,
+    continuity_verdict::ContinuityVerdict,
     deviation_samples::DeviationSample,
     paint::LocatorPaint,
 };
@@ -88,6 +89,10 @@ pub(crate) struct LocatorReading {
     pub(crate) paint: LocatorPaint,
     /// The measured places of a deviation or of a continuity, for the table.
     pub(crate) samples: Vec<DeviationSample>,
+    /// The continuity of each edge or joint that the locator checks.
+    pub(crate) verdicts: Vec<ContinuityVerdict>,
+    /// The two ends and the amount of each needle on a curve.
+    pub(crate) curve_needles: Vec<(Vec3, Vec3, f64)>,
 }
 
 /// The geometry of an anchor in the part as it is now.

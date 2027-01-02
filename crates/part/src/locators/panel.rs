@@ -28,14 +28,14 @@ use crate::document::PartDocument;
 use oblikovati_command_core::{PanelControlSpec, PanelSection, PanelValue, PropertyPanelSpec};
 use oblikovati_foundation::{Dimension, DomainError, UnitsOfMeasure};
 
-const MODE: &str = "mode";
-const PREFIX: &str = "prefix";
+pub(super) const MODE: &str = "mode";
+pub(super) const PREFIX: &str = "prefix";
 const RESET: &str = "reset";
-const TEXT: &str = "text";
+pub(super) const TEXT: &str = "text";
 pub(super) const START: &str = "start";
 pub(super) const END: &str = "end";
 const TRUE: &str = "True";
-const PROJECTED: &str = "Projected";
+pub(super) const PROJECTED: &str = "Projected";
 
 /// The switches that a locator keeps by their name.
 const SWITCHES: [&str; 20] = [
