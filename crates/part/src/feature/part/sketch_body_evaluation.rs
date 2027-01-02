@@ -223,6 +223,7 @@ impl PartFeatureEvaluation<crate::kernel::NamedSolid, crate::kernel::EvaluationF
         self.body_lineage
             .register(feature_id)
             .map_err(PartFeatureFailure::BodyReference)?;
+        self.keep_face_order(feature_id, &body);
         self.bodies.insert(feature_id.into(), body);
         Ok(())
     }

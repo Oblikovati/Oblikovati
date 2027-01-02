@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Name derived-part result topology from exact face, edge, and vertex incidence.
 use super::{result_names::require_unique, section_body::incident_names, *};
-use crate::identity::SemanticReferenceName;
+use crate::{identity::SemanticReferenceName, kernel::transient_brep::FaceOrder};
 
 macro_rules! tagged_shell_ctors {
     (@preserving $($name:ident => $tag:literal),+ $(,)?) => {
@@ -71,6 +71,20 @@ pub(super) struct DerivedNamingSpec<'a> {
 impl BlendNamedTopology {
     pub(in crate::kernel::prism::named::blend) fn raw_shape(&self) -> &Shape {
         &self.shape
+    }
+
+    /// Record which face of its definition each face of this body is. The faces of the names have
+    /// the order of the shape.
+    ///
+    /// # Example
+    /// `let body = body.with_face_order(built.face_order);`
+    pub(crate) fn with_face_order(mut self, order: FaceOrder) -> Self {
+        std::sync::Arc::make_mut(&mut self.data).face_order = Some(order);
+        self
+    }
+
+    pub(crate) fn face_order(&self) -> Option<&FaceOrder> {
+        self.data.face_order.as_ref()
     }
 
     pub(crate) fn with_prior_splits(mut self, splits: SplitTopologyNames) -> Self {

@@ -5,7 +5,7 @@ mod panel;
 mod vector_lines;
 mod wire_add;
 
-use super::{SurfacingSliceConfig, surfacing_slice_spec};
+use super::{SurfacingSliceConfig, surfacing_slice_spec, view_vector::VIEW_DIRECTION};
 use crate::features::{arg_edit::edit_with_args, spec::prelude::*};
 pub(crate) use panel::{disabled, is_shown, refusal};
 pub(crate) use vector_lines::vector_lines;
@@ -34,7 +34,6 @@ const CURVE: &str = "curve";
 const SURFACE: &str = "surface";
 const CREATE: &str = "create";
 const VECTOR_OPTIONS: &str = "vectorOptions";
-const VIEW_DIRECTION: &str = "viewDirection";
 const VECTOR: &str = "vector";
 const LIMIT: &str = "limitProjection";
 const POSITIVE: &str = "positiveDistance";

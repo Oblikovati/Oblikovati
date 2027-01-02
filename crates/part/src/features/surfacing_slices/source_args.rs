@@ -187,7 +187,7 @@ pub(super) fn finalize_from_sources(
 ) -> AddedFeature {
     let src = finalize_surfacing_def(doc, kind, op, refs.clone(), recipe.clone(), opts.clone())?;
     let evaluated = eval.evaluate(doc)?;
-    let sources = live_snapshot(doc, &evaluated, &refs.sketch_curve_refs);
+    let sources = live_snapshot(doc, &evaluated, refs.geometry());
     let made = resolve_surfacing_source(doc, &sources, kind, src)?;
     finalize_surfacing_def(doc, kind, made, refs, recipe, opts)
 }

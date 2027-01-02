@@ -79,7 +79,7 @@ fn resolve_patch(
     if trimmed.is_empty() {
         return Err(wire_err("surface body", "name must not be empty"));
     }
-    let snap = live_sources(doc, eval)?;
+    let snap = live_sources(doc, eval, [])?;
     let direct = SurfacingGeometryRef::surface_body(trimmed, face_index);
     if let Ok(patch) = resolve_surface_ref(&snap, &direct) {
         return Ok(patch);

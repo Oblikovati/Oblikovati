@@ -12,7 +12,7 @@ use crate::{
         part::PartFeatureDefinition,
         surfacing_feature::{
             MeshFeatureOptions, SurfacingFeatureDefinition, SurfacingGeometryRef,
-            SurfacingOperation, resolve_surface_body_ref,
+            SurfacingOperation, inputs::resolve_surface_body_ref,
         },
     },
     features::{

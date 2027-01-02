@@ -30,7 +30,6 @@ impl EvaluatedPart {
 
     /// The position of the nearest visible curve, and the place on it at the cursor.
     fn curve_body_at(&self, sight: &Sight<'_>) -> Result<Option<(usize, [f64; 3])>, DomainError> {
-        let widest = self.widest_pick_radius(sight)?;
         let mut nearest: Option<(f64, EdgeHit)> = None;
         let mut found = None;
         for (index, body) in self.evaluation().ordered_bodies().enumerate() {
@@ -38,7 +37,7 @@ impl EvaluatedPart {
                 continue;
             }
             let before = nearest.as_ref().map(|(distance, _)| *distance);
-            self.collect_body_edge_hits(body, sight, widest, &mut nearest)?;
+            self.collect_body_edge_hits(body, sight, &mut nearest)?;
             if nearest.as_ref().map(|(distance, _)| *distance) != before {
                 found = Some(index);
             }

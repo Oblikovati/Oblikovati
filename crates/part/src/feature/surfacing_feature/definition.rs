@@ -5,7 +5,7 @@
 use super::{
     CurveEditRecipe, DetachRecipe, MeshFeatureOptions, OutputRole, SideOutput,
     SquareBoundaryOptions, SurfacingEvalOptions, SurfacingInputRefs, SurfacingOperation,
-    checked_body::CheckedBody,
+    checked_body::CheckedBody, face_identity,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -36,6 +36,9 @@ pub struct SurfacingFeatureRecipe {
     /// The feature joins its two sources into one body.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attach: Option<crate::surfacing::align_rebuild::AttachRecipe>,
+    /// The feature uses the faces that its keys name. Earlier versions could use another face.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub named_faces: bool,
 }
 
 /// Validated owned definition of a first-class `Surfacing` feature in part history.
@@ -197,10 +200,12 @@ impl SurfacingFeatureDefinition {
     ) -> Result<Self, String> {
         let checked = CheckedBody::build(&operation, &eval_options)?;
         let recipe = Self::build_recipe(operation, input_refs, eval_options);
-        Ok(Self {
+        let made = Self {
             recipe: Arc::new(recipe),
             checked,
-        })
+        };
+        let has_face = made.references().any(|it| face_identity(it).is_some());
+        Ok(made.with_change(|recipe| recipe.named_faces = has_face))
     }
 
     /// The same definition with a change of its recipe.
@@ -225,6 +230,7 @@ impl SurfacingFeatureDefinition {
             keeps_source: false,
             detach: None,
             attach: None,
+            named_faces: false,
         }
     }
 

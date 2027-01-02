@@ -16,7 +16,7 @@ use crate::{
         surfacing_feature::{
             SquareBoundaryConstraint, SquareBoundaryOptions, SurfacingEvalOptions,
             SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingInputRefs,
-            SurfacingOperation, resolve_surface_body_ref,
+            SurfacingOperation, inputs::resolve_surface_body_ref,
         },
     },
     features::{

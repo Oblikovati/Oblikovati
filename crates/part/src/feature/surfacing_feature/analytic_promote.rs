@@ -16,6 +16,7 @@ use super::inputs_face_key::{
     resolve_body_face_index, resolve_prism_face_index, resolve_tagged_face_index,
 };
 use super::inputs_resolve::resolve_surface_body_ref_before;
+use super::live_inputs::is_face_key;
 use super::sketch_curves::extract_sketch2d_entity_curve;
 use crate::feature::{
     AuthoredFeature, FeatureId,
@@ -29,7 +30,7 @@ use crate::feature::{
 use crate::history::DocumentSnapshot;
 use crate::surfacing::{
     NurbsCurve3D,
-    advanced_ops::{offset_surface, set_planar},
+    advanced_ops::{is_trimmed, offset_surface, set_planar},
     primary_surfaces::{NurbsSurfacePatch, skin_surface, square_coons_patch},
 };
 
@@ -44,37 +45,64 @@ pub(crate) fn promote_feature_face(
     face_index: usize,
     before_feature: Option<FeatureId>,
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
-    promote_feature_face_by_ref(snapshot, record, face_index, None, before_feature)
+    promote_feature_face_by_ref(snapshot, record, (face_index, None), before_feature)
 }
 
 /// Promote a face of any non-`Surfacing` surface/solid Part feature into an exact NURBS patch,
-/// resolving persistent `reference_key` before legacy `face_index`.
+/// resolving persistent `reference_key` before legacy `face_index`. `reader` is the feature that reads
+/// the face.
 pub(crate) fn promote_feature_face_by_ref(
     snap: &DocumentSnapshot,
     rec: &AuthoredFeature<WorkGeometryDefinition>,
-    face_index: usize,
-    ref_key: Option<&str>,
-    before: Option<FeatureId>,
+    face: (usize, Option<&str>),
+    reader: Option<FeatureId>,
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
     use WorkGeometryDefinition as Def;
     let (id, n) = (rec.id(), rec.name());
     match rec.definition() {
-        Def::NonParametricBase(d) => {
-            promote_npb_by_ref(d.body_definition(), (face_index, ref_key), (id, n))
-        }
-        Def::SketchPrism(d) => promote_prism_by_ref(snap, d, (face_index, ref_key), (id, n)),
-        Def::Freeform(d) => promote_freeform_face(snap, d, (face_index, ref_key), (id, n)),
-        Def::RuledSurface(_) => promote_ruled_surface_face(snap, (face_index, ref_key), (id, n)),
-        _ => promote_other_analytic_face(snap, rec, face_index, before),
+        Def::NonParametricBase(d) => promote_npb_by_ref(snap, d.body_definition(), face, (id, n)),
+        Def::SketchPrism(d) => promote_prism_by_ref(snap, d, face, (id, n)),
+        Def::Freeform(d) => promote_freeform_face(snap, d, face, (id, n)),
+        Def::RuledSurface(_) => promote_ruled_surface_face(snap, face, (id, n)),
+        _ => match face.1.filter(|key| is_face_key(key)) {
+            Some(key) => promote_evaluated_face(snap, rec, key, reader),
+            None => promote_other_analytic_face(snap, rec, face.0, Some(id)),
+        },
     }
 }
 
+/// The face with `key` of a body that the kernel made. Only the evaluated body knows which face has
+/// the key: the number of a face is not the number of a profile curve (#4405).
+fn promote_evaluated_face(
+    snap: &DocumentSnapshot,
+    rec: &AuthoredFeature<WorkGeometryDefinition>,
+    key: &str,
+    reader: Option<FeatureId>,
+) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
+    let name = rec.name();
+    let face = snap.live_inputs.face(reader, rec.id(), key);
+    let face = face.ok_or_else(|| {
+        format!(
+            "referenced feature {name:?}: face key {key:?}: expected a face of the computed body"
+        )
+    })?;
+    let (surface, body) = promote_brep_body_face(face, 0, name)?;
+    let has_trim = is_trimmed(&face.faces[0])?;
+    Ok((surface, body.filter(|_| has_trim)))
+}
+
 fn promote_npb_by_ref(
+    snap: &DocumentSnapshot,
     body: &BrepBodyModel,
     (face_index, ref_key): (usize, Option<&str>),
     (id, name): (FeatureId, &str),
 ) -> Result<(NurbsSurfacePatch, Option<BrepBodyModel>), String> {
-    let idx = resolve_body_face_index(body, name, face_index, ref_key, (id, id))?;
+    let idx = resolve_body_face_index(
+        &snap.live_inputs,
+        body,
+        (name, (id, id)),
+        (face_index, ref_key),
+    )?;
     promote_brep_body_face(body, idx, name)
 }
 

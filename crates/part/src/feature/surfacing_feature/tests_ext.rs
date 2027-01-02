@@ -4,7 +4,9 @@
 
 use super::*;
 use crate::feature::part::PartFeatureDefinition;
+use crate::surfacing::NurbsCurve3D;
 use crate::surfacing::mesh::TriangleMesh;
+use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
 
 fn cubic_plane(x_offset: f64) -> NurbsSurfacePatch {
     let mut grid = vec![vec![[0.0; 3]; 4]; 4];

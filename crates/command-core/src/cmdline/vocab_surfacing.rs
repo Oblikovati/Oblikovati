@@ -18,6 +18,9 @@ pub(super) const UNIFIED_SURFACING_COMMANDS: &[CommandSpec] = &[
     // Surface — Blend & Fillet / Modify
     CommandSpec::new("Surface.Fillet", "SURFFILLET", &["SURFROUND"], CommandCategory::Surface, CommandContext::Part, "Create a Class-A round or G2/G3 fillet between surfaces.", "SURFFILLET (s1) (s2) 5"),
     CommandSpec::new("Surface.SymmetricFillet", "SYMMETRICFILLET", &[], CommandCategory::Surface, CommandContext::Part, "Create a fillet from a curve on one surface to a second surface.", "SYMMETRICFILLET (curve on surface) (surface)"),
+    CommandSpec::new("Surface.FilletFlange", "FILLETFLANGE", &["FFL"], CommandCategory::Surface, CommandContext::Part, "Roll the edge of a surface against a wall, with a fillet and a flange.", "FILLETFLANGE (edges of a surface)"),
+    CommandSpec::new("Surface.TubeFlange", "TUBEFLANGE", &["TFL"], CommandCategory::Surface, CommandContext::Part, "Create a round tube with a flange along curves on a surface.", "TUBEFLANGE (curves on a surface)"),
+    CommandSpec::new("Surface.PanelGap", "PANELGAP", &["PGAP"], CommandCategory::Surface, CommandContext::Part, "Create a gap with a rolled edge on each side.", "PANELGAP (curves on a surface) (edges of a second surface)"),
     CommandSpec::new("Surface.Untrim", "SURFUNTRIM", &["UNTRIM"], CommandCategory::Surface, CommandContext::Part, "Restore trimmed regions of a surface.", "SURFUNTRIM (surface)"),
     CommandSpec::new("Surface.Align", "SURFALIGN", &["ALIGNSURF"], CommandCategory::Surface, CommandContext::Part, "Align surface boundary to G0/G1/G2/G3 continuity.", "SURFALIGN (s1) (s2)"),
     CommandSpec::new("Surface.Rebuild", "SURFREBUILD", &["REBUILDSURF"], CommandCategory::Surface, CommandContext::Part, "Rebuild a surface with target degree and span counts.", "SURFREBUILD (surface)"),

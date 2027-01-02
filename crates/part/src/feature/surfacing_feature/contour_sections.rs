@@ -155,7 +155,7 @@ impl SectionedSurface {
             None => {
                 let (patch, trimmed) = surface_and_trim(snapshot, source, before)?;
                 let body = trimmed.map_or_else(|| patch.to_brep_body_model(), |sheet| *sheet);
-                let (shape, ..) = build_model_definition_shape(&body)?;
+                let shape = build_model_definition_shape(&body)?.shape;
                 SectionSource::Surface(patch, shape)
             }
         };

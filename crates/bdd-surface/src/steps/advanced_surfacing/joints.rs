@@ -5,10 +5,11 @@
 use super::{
     assertions::live_bodies,
     geometry_probe::{
-        Point3, SAME_POINT_CM, distance, dot, edge_samples, feature_body, minus, nearest_on_face,
+        Point3, SAME_POINT_CM, body_edges, distance, dot, feature_body, minus, nearest_on_face,
     },
 };
 use crate::world::BddWorld;
+use oblikovati_api::wire::BodyInfo;
 
 /// Largest angle in radians between two surfaces that are tangent (0.1 degrees).
 const TANGENT_RAD: f64 = 1.7e-3;
@@ -99,22 +100,29 @@ fn passage(world: &BddWorld, sheet: &Sheet, at: Point3, along: Point3) -> Option
     })
 }
 
-/// The middle of each edge of the feature `name`, and the direction of the edge there.
-fn edge_middles(world: &BddWorld, name: &str) -> Vec<(Point3, Point3)> {
-    let count = feature_body(world, name).edge_keys.map_or(0, |k| k.len());
-    let middle = |index| {
-        let samples = edge_samples(world, name, index, 101);
-        (samples[50], unit(minus(samples[51], samples[49])))
-    };
-    (0..count).map(middle).collect()
+/// The middle of each edge of `body`, and the direction of the edge there.
+fn edge_middles(world: &BddWorld, body: BodyInfo) -> Vec<(Point3, Point3)> {
+    let edges = body_edges(world, body, 101).into_iter();
+    let middle = |samples: Vec<Point3>| (samples[50], unit(minus(samples[51], samples[49])));
+    edges.map(middle).collect()
 }
 
 /// The two faces that meet at the middle of each edge of `name` where another face starts.
 fn joints(world: &BddWorld, name: &str, inside: bool) -> Vec<[Passage; 2]> {
-    let (own, others): (Vec<_>, Vec<_>) =
-        sheets(world).into_iter().partition(|s| s.feature == name);
+    let body = feature_body(world, name);
+    joints_of(world, body, |sheet| sheet.feature == name, inside)
+}
+
+/// As `joints`, for the edges of `body`. The faces that `is_own` accepts are not another face.
+fn joints_of(
+    world: &BddWorld,
+    body: BodyInfo,
+    is_own: impl Fn(&Sheet) -> bool,
+    inside: bool,
+) -> Vec<[Passage; 2]> {
+    let (own, others): (Vec<_>, Vec<_>) = sheets(world).into_iter().partition(is_own);
     let mut found = Vec::new();
-    for (at, along) in edge_middles(world, name) {
+    for (at, along) in edge_middles(world, body) {
         let through = |list: &[Sheet]| -> Vec<Passage> {
             let passages = list.iter().map(|sheet| passage(world, sheet, at, along));
             passages.flatten().collect()
@@ -155,6 +163,17 @@ fn assert_joints(joints: &[[Passage; 2]], count: usize, fits: impl Fn(&[Passage;
 /// `assert_tangent_to_others(world, "Fill1", 5);`
 pub(crate) fn assert_tangent_to_others(world: &BddWorld, name: &str, count: usize) {
     assert_joints(&joints(world, name, false), count, is_tangent);
+}
+
+/// The one surface `body` is tangent to other surfaces at `count` of its edges. The other surfaces
+/// of the same feature count also.
+///
+/// # Example
+/// `assert_body_tangent(world, &fillet, 2);`
+pub(crate) fn assert_body_tangent(world: &BddWorld, body: &BodyInfo, count: usize) {
+    let is_own = |sheet: &Sheet| sheet.body == body.key;
+    let joints = joints_of(world, body.clone(), is_own, false);
+    assert_joints(&joints, count, is_tangent);
 }
 
 /// The feature `name` has the tangent plane and the curvature of other features at `count` of

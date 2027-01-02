@@ -112,8 +112,9 @@ pub(crate) fn refused_pick(
     let keys = PanelInput::new(doc, &part, &VARIABLE_OFFSET_SPEC, &values).surfaces("surfaces");
     let key = keys.ok()?.into_iter().next()?;
     let source = resolve_canonical_surface(doc, eval, 0, &key, "", KIND_SURFACE_OFFSET).ok()?;
-    let sources = live_sources(doc, eval).ok()?;
-    let read = surface_and_trim(&sources, &source.geom_ref?, doc.first_rolled_back());
+    let source = source.geom_ref?;
+    let sources = live_sources(doc, eval, [&source]).ok()?;
+    let read = surface_and_trim(&sources, &source, doc.first_rolled_back());
     let is_trimmed = read.ok()?.1.is_some();
     is_trimmed.then(|| TRIMMED_SOURCE.to_owned())
 }

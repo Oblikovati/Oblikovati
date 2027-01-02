@@ -51,9 +51,6 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a pair of curves is added as a predefined modifier|\
-    a panel gap built with Gap Position Centre line, Gap distance 4 mm, Primary Section Type G2 Curvature and Closeout Flanges on|\
-    a panel gap built with Gap Position Primary Side, Gap distance 5 mm, Center radius 5 mm, Form factor 0\\.5, Sweep angle 90 degrees, Length 10 mm and Trim Type Automatic|\
-    a panel gap built with the primary range from 0\\.2 to 0\\.8 and the secondary range from 0 to 1|\
     a patch trimmed along one curve-on-surface that also carries a second curve-on-surface no trim uses|\
     a patch trimmed in two stages with one region pin in each stage|\
     a patch with a closed curve-on-surface, trimmed by a region pin placed inside the curve|\
@@ -134,7 +131,6 @@ fn given_audit_group_24(_world: &mut BddWorld, step: &Step) {
     a template surface near a scan mesh|\
     a transformer rig with one target surface|\
     a transformer rig with one target surface and a free curve|\
-    a tube flange preview with Variable Radius and a radius station of 4 mm at the middle of the curve|\
     a twist rig with a handle of 0 degrees at the start of the axis and a handle of 90 degrees at the end|\
     a twist rig with one target surface and an axis curve along it\
     )$")]
