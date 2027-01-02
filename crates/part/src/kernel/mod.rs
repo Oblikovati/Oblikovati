@@ -62,8 +62,8 @@ pub use loft::check_loft_guide_closure;
 pub use mass_wire::MassRollup;
 
 pub use overlap::SolidOverlap;
+pub use prism::named::ReferenceShape;
 pub(crate) use prism::named::solid::simplify_evaluation::shape_bounding_box;
-pub use prism::named::{CutEdgeCurve2D, ReferenceShape};
 #[cfg(test)]
 pub use prism::{
     AnalyticEdgeAxisKind, NamedPrismSnapshot, PrismFaceRole, PrismHistorySource, PrismProbeReport,

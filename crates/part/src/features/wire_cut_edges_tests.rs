@@ -4,11 +4,12 @@ use crate::{
     document::PartDocument,
     eval::PartEvaluationService,
     features::test_args_fixture::Fixture,
+    kernel::body_queries::hex_key,
     sketch::{Sketch2D, SketchPlane},
 };
 use oblikovati_api::wire::{METHOD_FEATURES_DELETE, METHOD_SKETCH_PROJECT_CUT_EDGES};
 use oblikovati_foundation::DocumentId;
-use oblikovati_sketch::PlacedSketch;
+use oblikovati_sketch::{PlacedSketch, SketchKernelService};
 use serde_json::json;
 use std::collections::BTreeSet;
 
@@ -21,7 +22,10 @@ fn empty_part() -> Fixture {
 
 /// Project the section on the XY plane into a new sketch, which is the only one.
 fn project(part: &mut Fixture) {
-    let plane = SketchPlane::xy();
+    project_on(part, SketchPlane::xy());
+}
+
+fn project_on(part: &mut Fixture, plane: SketchPlane) {
     let added = part.doc.add_sketch("Section", plane, Sketch2D::default());
     added.unwrap();
     let args = json!({ "sketchIndex": 0 });
@@ -159,4 +163,67 @@ fn a_section_that_a_pattern_holds_is_a_failed_sketch_until_the_model_agrees() {
         .unwrap();
     assert!(super::sync_cut_edge_projections(&mut part.doc, &mut part.eval).unwrap());
     assert_eq!(part.doc.failed_sketch_solve(placed.id()), None);
+}
+
+/// A box of a subdivision cage with one moved corner and one crease, as a body of spline faces.
+fn shaped_nurbs_body() -> Fixture {
+    let mut part = empty_part();
+    let size = json!({ "sizeX": "10 cm", "sizeY": "10 cm", "sizeZ": "10 cm" });
+    let id = part.add("freeformBox", size)["id"].as_u64().unwrap();
+    let moved = json!({ "id": id, "vertices": [0], "translation": [-1.0, 0.0, 0.0] });
+    let creased = json!({ "id": id, "edges": [[0, 1]], "sharpness": 1.0 });
+    let converted = json!({ "id": id, "replace": true, "name": "Nurbs" });
+    for (method, args) in [
+        ("freeform.moveVertices", moved),
+        ("freeform.creaseEdges", creased),
+        ("freeform.convertToNurbs", converted),
+    ] {
+        part.request(method, &args).unwrap();
+    }
+    part
+}
+
+/// The largest distance (cm) from the curves of the section on `plane` to the body.
+fn section_gap(part: &mut Fixture, plane: SketchPlane) -> f64 {
+    let geometry = section(part).geometry().clone();
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let (history, document) = (evaluated.scope(), evaluated.document_guid());
+    let (_, body) = evaluated.evaluation().ordered_body_slots().next().unwrap();
+    let curves = SketchKernelService::sample_curves(&geometry, 1e-3).unwrap();
+    let places = curves.into_iter().flatten();
+    let places: Vec<_> = places.map(|at| plane.to_model(at).unwrap()).collect();
+    let mut gaps = vec![f64::INFINITY; places.len()];
+    for key in body.face_reference_keys(history, document).unwrap() {
+        let key = hex_key(&key);
+        let inputs = places.concat();
+        let hit = body.body_face_evaluate(history, document, &key, "closestPoint", &inputs);
+        let near = hit.unwrap().points.unwrap();
+        for ((gap, at), near) in gaps.iter_mut().zip(&places).zip(near.chunks(3)) {
+            *gap = gap.min(crate::vec3::dist(*at, [near[0], near[1], near[2]]));
+        }
+    }
+    gaps.into_iter().fold(0.0, f64::max)
+}
+
+/// The section had about ten thousand short lines, and the command did not come to an end.
+#[test]
+fn a_section_of_a_free_surface_has_one_smooth_curve_for_each_face() {
+    let mut part = shaped_nurbs_body();
+    let [at, up] = [[0.0, 0.0, 2.5], [0.0, 0.0, 1.0]];
+    let plane = SketchPlane::from_origin_normal(at, up, Default::default()).unwrap();
+    project_on(&mut part, plane);
+    let placed = section(&part);
+    let splines = placed.geometry().splines();
+    assert_eq!(
+        (placed.cut_edge_projection_count(), splines.len()),
+        (16, 16)
+    );
+    let most = splines.iter().map(|spline| spline.points().len()).max();
+    assert!(most <= Some(16), "points of a spline: {most:?}");
+    let gap = section_gap(&mut part, plane);
+    assert!(gap < 1e-2, "{gap} cm from the body");
+    let changed = super::sync_cut_edge_projections(&mut part.doc, &mut part.eval);
+    assert!(!changed.unwrap(), "the section did not change");
+    let args = json!({ "sketchIndex": 0, "distance": "10 mm", "operation": "newSolid" });
+    part.add("extrude", args);
 }
