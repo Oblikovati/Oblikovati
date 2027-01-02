@@ -12,8 +12,8 @@ use crate::{
                 nearest_on_edge,
             },
             shared::{
-                add_named_feature, assert_live_ui_text, click_ui_widget, create_cv_curve,
-                start_named_tool, submit_line, submit_line_raw,
+                add_named_feature, assert_live_ui_text, create_cv_curve, start_named_tool,
+                submit_line_raw,
             },
             tool_picks::{assert_nothing_made, keep_features},
         },
@@ -36,8 +36,6 @@ const ARC: [Point3; 3] = [[0.0; 3], [4.0, 2.0, 0.0], [8.0, 0.0, 0.0]];
 const CLICK_CM: f64 = 0.1;
 
 #[then("the curve becomes closed with connected end points")]
-#[then("each curve is split or trimmed where it crosses the plane")]
-#[then("each curve is split into four pieces at 0.25, 0.5 and 0.75")]
 fn then_curve_edit_a_valid(_world: &mut BddWorld) {
     crate::steps::expect::not_implemented("the curve becomes closed with connected end points");
 }
@@ -86,8 +84,6 @@ fn then_prompt_matches(world: &mut BddWorld, expected: String) {
 
 #[given("an open curve whose end points are apart")]
 #[given("a 2-CV degree-1 line")]
-#[given("several curves crossing a construction plane")]
-#[given("three curves and Sectioning Mode Segment with Parameter Count 3")]
 fn given_curve_for_edit_a(world: &mut BddWorld) {
     create_cv_curve(
         world,
@@ -170,14 +166,4 @@ fn when_add_two_points_beyond_end(world: &mut BddWorld) {
 #[then("the prompt reports that closed curves cannot be extended")]
 fn then_closed_cannot_extend(world: &mut BddWorld) {
     assert_live_ui_text(world, "closed");
-}
-
-#[when("I section them at the plane")]
-fn when_section_at_plane(world: &mut BddWorld) {
-    submit_line(world, "SECTIONCURVES");
-}
-
-#[when("I click Go and pick the curves")]
-fn when_click_go_pick_curves(world: &mut BddWorld) {
-    click_ui_widget(world, "Go");
 }
