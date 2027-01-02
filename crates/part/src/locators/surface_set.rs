@@ -174,18 +174,21 @@ impl EvaluatedPart {
         meshes.into_iter().map(face).collect()
     }
 
-    /// The edges of the `anchors` between two of their faces.
+    /// The edges of the `anchors` between two of their faces. Two faces of one body that are two
+    /// anchors have the edge between them too.
     pub(super) fn edges_between_faces(
         &self,
         anchors: &[LocatorAnchor],
     ) -> Result<Vec<(Shape, [Shape; 2])>, String> {
-        let mut shared = Vec::new();
+        let mut faces = Vec::new();
         for anchor in anchors {
-            if let LocatorAnchor::Body(key) = anchor {
-                shared.extend(edges_of_two_faces(&self.locator_body(key)?)?);
+            match anchor {
+                LocatorAnchor::Body(key) => faces.extend(faces_of(&self.locator_body(key)?)?),
+                LocatorAnchor::Face(key) => faces.push(self.locator_face(key)?),
+                _ => {}
             }
         }
-        Ok(shared)
+        edges_of_two_faces(faces)
     }
 }
 
@@ -195,8 +198,11 @@ pub(super) fn box_limits(shape: &Shape) -> Result<[Vec3; 2], String> {
     Ok([[x0, y0, z0], [x1, y1, z1]])
 }
 
-fn edges_of_two_faces(body: &Shape) -> Result<Vec<(Shape, [Shape; 2])>, String> {
-    let faces = collect_unique_shapes(body, ShapeEnum::Face, ShapeEnum::Shape)?;
+fn faces_of(body: &Shape) -> Result<Vec<Shape>, String> {
+    collect_unique_shapes(body, ShapeEnum::Face, ShapeEnum::Shape)
+}
+
+fn edges_of_two_faces(faces: Vec<Shape>) -> Result<Vec<(Shape, [Shape; 2])>, String> {
     let mut uses: Vec<(Shape, Vec<Shape>)> = Vec::new();
     for face in faces {
         for edge in collect_unique_shapes(&face, ShapeEnum::Edge, ShapeEnum::Shape)? {

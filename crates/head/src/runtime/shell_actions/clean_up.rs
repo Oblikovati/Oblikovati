@@ -260,7 +260,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
         if choice.takes(Category::EmptyLayers) {
             unused.layers = scene_delete::empty_layers(layers, &bodies);
-            unused.folders = self.unused_layer_folders(&unused.layers)?;
+            unused.folders = self.unused_layer_folders(&unused.layers);
         }
         Ok(unused)
     }

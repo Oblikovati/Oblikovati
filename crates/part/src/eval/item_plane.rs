@@ -5,10 +5,15 @@ use super::evaluated::{EvaluatedPart, eval_err};
 use crate::{
     document::PartDocument,
     feature::ucs_member::UcsMember,
-    features::panel_input::{SelectedItem, selected_item},
+    features::{
+        listed_work_planes,
+        panel_input::{SelectedItem, selected_item},
+        wire_helpers::wire_err,
+    },
     kernel::NamedSolid,
     sketch::SketchPlane,
 };
+use oblikovati_api::wire::ConstructionPlaneState;
 use oblikovati_foundation::{DatumFeatureId, DomainError};
 
 impl EvaluatedPart {
@@ -36,6 +41,40 @@ impl EvaluatedPart {
             SelectedItem::Face(key) => self.face_axes(item, &key),
             _ => Err(no_plane(item)),
         }
+    }
+
+    /// The name and the axes of the work plane `reference`, such as `plane/4` or
+    /// `origin/plane/xy`. A face and a sketch are refused, because they are no work planes.
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// let plane = evaluated.work_plane_state(&part, "origin/plane/xy").unwrap();
+    /// assert_eq!(plane.x_axis, [1.0, 0.0, 0.0]);
+    /// assert!(evaluated.work_plane_state(&part, "sketch:1").is_err());
+    /// ```
+    pub fn work_plane_state(
+        &self,
+        part: &PartDocument,
+        reference: &str,
+    ) -> Result<ConstructionPlaneState, DomainError> {
+        let expected = "a work plane, such as \"plane/4\"";
+        let refused = || wire_err(format!("work plane {reference:?}"), expected);
+        let plane = self.datum_frame(reference)?.ok_or_else(refused)?;
+        let [origin, x_axis, y_axis] = axes_of(plane);
+        let planes = listed_work_planes(part, self)?.planes.unwrap_or_default();
+        let listed = planes.into_iter().find(|it| it.ref_ == reference);
+        Ok(ConstructionPlaneState {
+            work_plane_ref: reference.to_owned(),
+            // The list has no planes of the coordinate systems.
+            name: listed.map_or_else(|| reference.to_owned(), |it| it.name),
+            origin,
+            x_axis,
+            y_axis,
+        })
     }
 
     fn datum_frame(&self, item: &str) -> Result<Option<SketchPlane>, DomainError> {

@@ -56,8 +56,8 @@ impl ModelCheck<'_> {
         let borders = edge_lengths(face)?.into_iter();
         let collapsed = borders.filter(|(length, _)| *length <= COLLAPSED);
         found.extend(collapsed.map(|(length, at)| {
-            let texts = [length, COLLAPSED].map(|it| self.length(it));
-            Found::new(Check::Degenerate, "Degenerate Edge", texts, at)
+            let name = (Check::Degenerate, "Degenerate Edge");
+            self.sized(name, [length, COLLAPSED], at)
         }));
         let empty = spans.iter().filter(|it| is_empty(it));
         found.extend(empty.map(|it| empty_span(it.at)));
@@ -71,8 +71,8 @@ impl ModelCheck<'_> {
         let tiny = shortest.filter(|(length, _)| *length < least);
         let tiny = tiny.filter(|_| Check::TinySpans.is_on(self.options));
         tiny.map(|(length, at)| {
-            let texts = [length, least].map(|it| self.length(it));
-            Found::new(Check::TinySpans, "Tiny Span", texts, at).worse_by(least / length)
+            let tiny = self.sized((Check::TinySpans, "Tiny Span"), [length, least], at);
+            tiny.worse_by(least / length)
         })
     }
 
@@ -80,8 +80,8 @@ impl ModelCheck<'_> {
     pub(super) fn small_radius(&self, (curvature, at): (f64, Vec3)) -> Option<Found> {
         let least = LEAST_RADIUS.of(self.options);
         (curvature * least > 1.0).then(|| {
-            let texts = [1.0 / curvature, least].map(|it| self.length(it));
-            let found = Found::new(Check::SmallRadius, "Small Radius", texts, at);
+            let sizes = [1.0 / curvature, least];
+            let found = self.sized((Check::SmallRadius, "Small Radius"), sizes, at);
             found.worse_by(curvature * least)
         })
     }
@@ -103,8 +103,8 @@ impl ModelCheck<'_> {
             .filter_map(|(name, gap)| Some((name, gap?)));
         let wide = gaps.filter(|(_, (gap, _))| *gap > limit);
         let defect = |(name, (gap, at)): (&str, (f64, Vec3))| {
-            let texts = [gap, limit].map(|it| self.length(it));
-            Found::new(Check::TrimBoundary, name, texts, at).worse_by(gap / limit)
+            let wide = self.sized((Check::TrimBoundary, name), [gap, limit], at);
+            wide.worse_by(gap / limit)
         };
         wide.map(defect).collect()
     }

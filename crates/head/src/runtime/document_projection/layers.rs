@@ -1,8 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The layers of a part and their folders in the Model Browser (#4260, #4429, #4405).
 
-use crate::runtime::{DesktopRuntime, shell_actions::layer_tools::folders::LayerRow};
-use oblikovati_api::wire::BodyCollectionInfo;
+use crate::runtime::{DesktopRuntime, shell_actions::layer_tools::folders::folder_rgb};
+use oblikovati_api::wire::{BodyCollectionInfo, CollectionFolder};
 use oblikovati_gui::{GuiBrowserLayer, GuiModelBrowser};
 use oblikovati_workspace::DocumentFiles;
 use std::collections::BTreeSet;
@@ -19,22 +19,29 @@ fn live_bodies(browser: &GuiModelBrowser) -> BTreeSet<String> {
     bodies.map(|body| body.key.to_ascii_lowercase()).collect()
 }
 
-fn row_of(row: LayerRow<'_>, live: &BTreeSet<String>, chosen: &[String]) -> GuiBrowserLayer {
-    let row = match row {
-        LayerRow::Layer(depth, layer) => layer_row(depth, layer, live),
-        LayerRow::Folder(depth, folder) => GuiBrowserLayer {
-            id: folder.id.clone(),
-            name: folder.name.clone(),
-            visible: true,
-            member_count: folder.members.len(),
-            is_folder: true,
-            depth,
-            color: folder.color,
-            ..Default::default()
-        },
-    };
-    let is_selected = chosen.contains(&row.id);
-    GuiBrowserLayer { is_selected, ..row }
+fn row_of(
+    (depth, id): (usize, &str),
+    (folders, layers): (&[CollectionFolder], &[BodyCollectionInfo]),
+    live: &BTreeSet<String>,
+) -> Option<GuiBrowserLayer> {
+    if let Some(folder) = folders.iter().find(|it| it.id == id) {
+        return Some(folder_row(depth, folder));
+    }
+    let layer = layers.iter().find(|it| it.id == id)?;
+    Some(layer_row(depth, layer, live))
+}
+
+fn folder_row(depth: usize, folder: &CollectionFolder) -> GuiBrowserLayer {
+    GuiBrowserLayer {
+        id: folder.id.clone(),
+        name: folder.name.clone(),
+        visible: true,
+        member_count: folder.members.as_deref().unwrap_or_default().len(),
+        is_folder: true,
+        depth,
+        color: folder_rgb(folder.color.as_deref()),
+        ..Default::default()
+    }
 }
 
 fn layer_row(
@@ -51,7 +58,7 @@ fn layer_row(
         is_locked: collection.reference_lock,
         member_count: bodies.count(),
         depth,
-        color: collection.color.as_ref().map(|it| [it.r, it.g, it.b]),
+        color: folder_rgb(collection.color.as_deref()),
         ..Default::default()
     }
 }
@@ -78,16 +85,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.frame.layer_bar.is_hidden {
             return Ok(Vec::new());
         }
-        let (folders, chosen) = (self.layer_folders()?, self.chosen_layer_rows()?);
+        let (folders, chosen) = (self.layer_folders(), self.chosen_layer_rows()?);
         let part = self.workspace.active_document().and_then(|it| it.as_part());
         let layers = part.map_or(&[][..], |part| part.document().collections());
         let live = live_bodies(browser);
-        let rows = folders.rows(layers).into_iter();
-        let rows = rows.map(|row| row_of(row, &live, &chosen)).collect();
-        Ok(match self.frame.layer_bar.hides_unused {
+        let row_of = |(depth, id): (usize, String)| {
+            let mut row = row_of((depth, &id), (&folders, layers), &live)?;
+            row.is_selected = chosen.contains(&id);
+            Some(row)
+        };
+        let rows = self.layer_browser_rows().into_iter().filter_map(row_of);
+        Ok(self.without_hidden_rows(rows.collect()))
+    }
+
+    fn without_hidden_rows(&self, rows: Vec<GuiBrowserLayer>) -> Vec<GuiBrowserLayer> {
+        match self.frame.layer_bar.hides_unused {
             true => without_unused(rows),
             false => rows,
-        })
+        }
     }
 
     /// Show a change of the selected rows, which does not change the document.

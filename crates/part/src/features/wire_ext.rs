@@ -17,7 +17,9 @@ use crate::{
         part::PartFeatureDefinition,
         stitch::{StitchDefinition, StitchRecipe},
     },
-    features::{body_name, wire_cut_edges, wire_helpers::wire_err},
+    features::{
+        body_name, scene_lists::try_dispatch_scene_lists, wire_cut_edges, wire_helpers::wire_err,
+    },
     kernel::{NamedSolid, body_queries::hex_key},
 };
 use oblikovati_api::wire::{
@@ -48,7 +50,7 @@ pub(crate) fn dispatch_extended(
         return reply;
     }
     match method {
-        METHOD_BODY_LIST => super::body_rows::handle_body_list(doc, eval),
+        METHOD_BODY_LIST => super::body_rows::handle_body_list(doc, eval, json),
         METHOD_WORK_SURFACES_LIST => handle_work_surfaces_list(doc, eval),
         METHOD_MODEL_REFERENCE_KEYS => handle_reference_keys(doc, eval),
         METHOD_SKETCH_PROJECT_CUT_EDGES => wire_cut_edges::project_cut_edges(doc, eval, json),
@@ -81,7 +83,10 @@ fn try_dispatch_extended_groups(
     json: &str,
 ) -> Option<Result<String, DomainError>> {
     try_dispatch_surfacing_family(doc, eval, method, json)
+        .or_else(|| crate::locators::try_dispatch_model_tools(doc, eval, method, json))
         .or_else(|| try_dispatch_object_transforms(doc, eval, method, json))
+        .or_else(|| try_dispatch_scene_lists(doc, eval, method, json))
+        .or_else(|| super::body_keys::try_dispatch_body_keys(doc, eval, method, json))
         .or_else(|| {
             crate::features::wire_body_queries::try_dispatch_body_queries(doc, eval, method, json)
         })

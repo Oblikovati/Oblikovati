@@ -65,7 +65,7 @@ impl DocumentPackageCodec for PartDocument {
         require_part_kind(package)?;
         if let Some(present) = present_forms(package)? {
             let mut part = decode_present(&present.package)?;
-            part.extras.replaced_forms = present.replaced;
+            part.extras.opened_file_notes.extend(present.notes);
             return Ok(part);
         }
         decode_present(package)
@@ -207,6 +207,7 @@ fn encode_extras(
         .with_locators(&extras.locators)?
         .with_hidden_blend_points(&doc.saved_hidden_blend_points())?
         .with_object_pivots(&doc.saved_object_pivots())?
+        .with_scene_lists(extras)?
         .with_dynamic_section(extras.dynamic_section.as_ref())?;
     let raw = with_dimension_names(part_pkg.raw, doc)?;
     SketchCodec::with_sketch_settings(&raw, doc.extras.sketch_settings.as_ref())
@@ -265,13 +266,20 @@ fn build_restored_fields(
     let mut extras =
         build_restored_extras(part_pkg, core.assets, design_views, meta, preserved_package)?;
     extras.dimension_names = core.dimension_names;
+    let base = adopt_old_attributes(core.base, &mut extras);
     Ok(RestoredPartFields {
-        base: core.base,
+        base,
         parameters: core.parameters,
         sketches: core.sketches,
         features: core.features,
         extras,
     })
+}
+
+fn adopt_old_attributes(mut base: DocumentBase, extras: &mut PartExtras) -> DocumentBase {
+    let attributes = &mut base.metadata_mut().attributes;
+    sections::scene_lists::adopt_scene_attributes(attributes, extras);
+    base
 }
 
 fn build_restored_extras(
@@ -317,7 +325,7 @@ fn apply_surfacing_sections(
     extras.hidden_blend_points = pkg.restore_hidden_blend_points()?;
     extras.object_pivots = pkg.restore_object_pivots()?;
     extras.dynamic_section = pkg.restore_dynamic_section()?;
-    Ok(())
+    pkg.restore_scene_lists(extras)
 }
 
 fn apply_meta_sections(
