@@ -239,13 +239,14 @@ fn when_transform_with_rotate_scale(world: &mut BddWorld) {
     accept(world);
 }
 
-/// Click the middle of the profile and of each rail.
+/// Click each curve at a place where no other curve is over it. An end of the profile can be over
+/// the middle of a rail.
 fn pick_profile_and_rails(world: &mut BddWorld) {
     let fields = ["Curve", "First Rail", "Second Rail"];
     for (field, name) in fields.into_iter().zip([PROFILE, RAILS[0], RAILS[1]]) {
-        let middle = edge_samples(world, name, 0, 9)[4];
+        let place = edge_samples(world, name, 0, 9)[6];
         show_field(world, field);
-        pick_edge_near(world, field, middle);
+        pick_edge_near(world, field, place);
     }
 }
 
