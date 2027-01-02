@@ -128,7 +128,7 @@ fn verify_loaded_workflow(
 /// A package number of its own let the fixture build only where the old package was in the cache.
 /// The build after an upgrade of the packages failed in CI (#4378).
 fn assert_workspace_packages(library: &Path) {
-    let fixture = library.ancestors().nth(3).unwrap().join("Cargo.lock");
+    let fixture = library.with_file_name("Cargo.lock");
     let workspace = Path::new(env!("CARGO_MANIFEST_DIR")).join("../../Cargo.lock");
     let [fixture, workspace] = [fixture, workspace].map(|lock| locked_serde_json(&lock));
     assert_eq!(fixture, workspace);

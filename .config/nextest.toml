@@ -2,6 +2,12 @@
 
 experimental = ["wrapper-scripts"]
 
+# A test that opens a real window is in the integration binary of its crate, in a module with the
+# name native_window_tests, or in the module x11. The other tests of these crates run in parallel,
+# and they get no display: a window test in a wrong module fails at once (#4405).
+[scripts.wrapper.no-display]
+command = { command-line = "tools/nextest-no-display.sh", relative-to = "workspace-root" }
+
 [scripts.wrapper.xvfb-slot]
 command = { command-line = "tools/nextest-display-slot.sh", relative-to = "workspace-root" }
 
@@ -22,7 +28,12 @@ slow-timeout = { period = "60s", terminate-after = 4 }
 fail-fast = false
 
 [[profile.default.overrides]]
-# oblikovati-gui tests use headless ImGui without X11/Vulkan and run in isolated processes under nextest.
+platform = 'cfg(target_os = "linux")'
+filter = "package(oblikovati-bdd) | package(/^oblikovati-(viewport|head)$/) & (kind(test) | test(/(^|::)(native_window_tests|x11)::/))"
+test-group = "display"
+
+[[profile.default.overrides]]
+platform = 'cfg(not(target_os = "linux"))'
 filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd(-core)?)$/)"
 test-group = "display"
 
@@ -36,6 +47,11 @@ slow-timeout = { period = "60s", terminate-after = 20 }
 filter = "test(/perf|performance|budget/)"
 threads-required = "num-cpus"
 
+[[profile.default.scripts]]
+platform = 'cfg(target_os = "linux")'
+filter = "package(oblikovati-bdd-core) | package(/^oblikovati-(viewport|head)$/) - (kind(test) | test(/(^|::)(native_window_tests|x11)::/))"
+run-wrapper = "no-display"
+
 [profile.parallel-display]
 status-level = "pass"
 final-status-level = "slow"
@@ -44,7 +60,7 @@ fail-fast = false
 
 [[profile.parallel-display.overrides]]
 platform = 'cfg(target_os = "linux")'
-filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd(-core)?)$/)"
+filter = "package(oblikovati-bdd) | package(/^oblikovati-(viewport|head)$/) & (kind(test) | test(/(^|::)(native_window_tests|x11)::/))"
 test-group = "display-parallel"
 
 [[profile.parallel-display.overrides]]
@@ -62,8 +78,13 @@ threads-required = "num-cpus"
 
 [[profile.parallel-display.scripts]]
 platform = 'cfg(target_os = "linux")'
-filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd(-core)?)$/)"
+filter = "package(oblikovati-bdd) | package(/^oblikovati-(viewport|head)$/) & (kind(test) | test(/(^|::)(native_window_tests|x11)::/))"
 run-wrapper = "xvfb-slot"
+
+[[profile.parallel-display.scripts]]
+platform = 'cfg(target_os = "linux")'
+filter = "package(oblikovati-bdd-core) | package(/^oblikovati-(viewport|head)$/) - (kind(test) | test(/(^|::)(native_window_tests|x11)::/))"
+run-wrapper = "no-display"
 
 [profile.parallel-display-local]
 status-level = "pass"
@@ -73,7 +94,7 @@ fail-fast = false
 
 [[profile.parallel-display-local.overrides]]
 platform = 'cfg(target_os = "linux")'
-filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd(-core)?)$/)"
+filter = "package(oblikovati-bdd) | package(/^oblikovati-(viewport|head)$/) & (kind(test) | test(/(^|::)(native_window_tests|x11)::/))"
 test-group = "display-parallel-local"
 
 [[profile.parallel-display-local.overrides]]
@@ -91,5 +112,10 @@ threads-required = "num-cpus"
 
 [[profile.parallel-display-local.scripts]]
 platform = 'cfg(target_os = "linux")'
-filter = "package(/^(oblikovati-viewport|oblikovati-head|oblikovati-bdd(-core)?)$/)"
+filter = "package(oblikovati-bdd) | package(/^oblikovati-(viewport|head)$/) & (kind(test) | test(/(^|::)(native_window_tests|x11)::/))"
 run-wrapper = "xvfb-slot"
+
+[[profile.parallel-display-local.scripts]]
+platform = 'cfg(target_os = "linux")'
+filter = "package(oblikovati-bdd-core) | package(/^oblikovati-(viewport|head)$/) - (kind(test) | test(/(^|::)(native_window_tests|x11)::/))"
+run-wrapper = "no-display"
