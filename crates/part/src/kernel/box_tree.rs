@@ -24,6 +24,9 @@ pub(crate) struct BoxProbe {
 /// An item with its number.
 type BoxItem = (usize, ItemBox);
 
+/// The distance to an item, and its number.
+type NearItem = (f64, usize);
+
 #[derive(Debug)]
 struct Node {
     bounds: ItemBox,
@@ -120,11 +123,7 @@ impl BoxTree {
     ///
     /// # Example
     /// `let (gap, triangle) = tree.nearest(at, |item| distance_to(item, at))?;`
-    pub(crate) fn nearest(
-        &self,
-        at: Vec3,
-        mut gap: impl FnMut(usize) -> f64,
-    ) -> Option<(f64, usize)> {
+    pub(crate) fn nearest(&self, at: Vec3, mut gap: impl FnMut(usize) -> f64) -> Option<NearItem> {
         let mut nearest = (f64::INFINITY, usize::MAX);
         let mut open = vec![(self.nodes.first()?.bounds.gap(at), 0)];
         while let Some((low, place)) = open.pop() {
@@ -134,8 +133,8 @@ impl BoxTree {
                     open.extend(self.far_and_near([place + 1, second], at));
                 }
                 Content::Items { first, end } => {
-                    let gaps = self.items[first..end].iter().map(|it| (gap(it.0), it.0));
-                    nearest = gaps.fold(nearest, nearer);
+                    let items = self.items[first..end].iter();
+                    nearest = items.map(|it| (gap(it.0), it.0)).fold(nearest, nearer);
                 }
             }
         }
@@ -143,7 +142,7 @@ impl BoxTree {
     }
 
     /// Two nodes with their distances from `at`, the nearer one at the end, which is visited first.
-    fn far_and_near(&self, places: [usize; 2], at: Vec3) -> [(f64, usize); 2] {
+    fn far_and_near(&self, places: [usize; 2], at: Vec3) -> [NearItem; 2] {
         let [one, other] = places.map(|place| (self.nodes[place].bounds.gap(at), place));
         if one.0 <= other.0 {
             [other, one]
@@ -261,7 +260,7 @@ impl BoxTree {
     }
 }
 
-fn nearer(one: (f64, usize), other: (f64, usize)) -> (f64, usize) {
+fn nearer(one: NearItem, other: NearItem) -> NearItem {
     if other < one { other } else { one }
 }
 

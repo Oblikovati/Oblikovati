@@ -134,6 +134,7 @@ fn the_nearest_box_and_the_boxes_in_a_box_are_those_of_a_test_of_each_box() {
         assert_eq!(tree.touching(&wide), all.collect::<Vec<_>>());
     }
     assert_eq!(BoxTree::new([]).nearest([0.0; 3], |_| 0.0), None);
+    assert_eq!(tree.nearest([0.0; 3], |_| f64::NAN), None);
     assert!(BoxTree::new([]).touching(&cube([0.0; 3])).is_empty());
 }
 
