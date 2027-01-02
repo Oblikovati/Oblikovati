@@ -111,6 +111,7 @@ impl WorkPlaneDefinitionRecipe {
     fn version_pair_datum(&self) -> Option<(u32, u32)> {
         Some(match self {
             Self::WorkPoint(_) => (56, 66),
+            Self::WorkPlaneExtended(plane) if plane.definition.is_placed() => (92, 103),
             Self::WorkPlaneExtended(_) => (58, 68),
             Self::Ucs(_) => (59, 69),
             Self::WorkAxis(axis) if axis.has_end() => (92, 103),

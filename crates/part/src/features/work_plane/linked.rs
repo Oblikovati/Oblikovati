@@ -8,7 +8,7 @@ use crate::{
         part::PartFeatureDefinition,
         work_geometry::DatumAngle,
         work_plane::{
-            WorkPlaneEdgeReference as Line, WorkPlaneExtendedDefinition as Plane,
+            PlaneSource, WorkPlaneEdgeReference as Line, WorkPlaneExtendedDefinition as Plane,
             WorkPlaneReference,
         },
     },
@@ -27,8 +27,9 @@ use oblikovati_api::{
     types::{
         SMALL_ICON_BUTTON, WORK_PLANE_LINE_AND_POINT, WORK_PLANE_LINE_AND_TANGENT,
         WORK_PLANE_LINE_PLANE_ANGLE, WORK_PLANE_NORMAL_TO_CURVE, WORK_PLANE_PLANE_AND_POINT,
-        WORK_PLANE_PLANE_AND_TANGENT, WORK_PLANE_POINT_AND_TANGENT, WORK_PLANE_THREE_POINTS,
-        WORK_PLANE_TORUS_MID_PLANE, WORK_PLANE_TWO_LINES, WORK_PLANE_TWO_PLANES,
+        WORK_PLANE_PLANE_AND_TANGENT, WORK_PLANE_POINT_AND_TANGENT, WORK_PLANE_SLICE,
+        WORK_PLANE_THREE_POINTS, WORK_PLANE_TORUS_MID_PLANE, WORK_PLANE_TWO_LINES,
+        WORK_PLANE_TWO_PLANES, WORK_PLANE_VIEW,
     },
     wire::{EditFeatureArgs, METHOD_WORK_PLANES_CREATE},
 };
@@ -268,6 +269,13 @@ pub(super) fn described(definition: &PartFeatureDefinition) -> (String, Selector
     let PartFeatureDefinition::WorkPlaneExtended(plane) = definition else {
         return (String::new(), Vec::new());
     };
+    if let Plane::Placed(placed) = plane.as_ref() {
+        let kind = match placed.source() {
+            PlaneSource::View => WORK_PLANE_VIEW,
+            PlaneSource::Slice => WORK_PLANE_SLICE,
+        };
+        return (kind.0.into_owned(), Vec::new());
+    }
     let flat = described_flat(plane).or_else(|| described_at_point(plane));
     flat.unwrap_or_else(|| described_round(plane))
 }

@@ -215,6 +215,20 @@ impl WorkPlaneExtendedDefinition {
                 eval_angle_around_edge(base, edge, *angle, params, r)
             }
             Self::TwoCoplanarEdges { first, second } => eval_coplanar_edges(first, second, r),
+            _ => self.evaluate_frame(r),
+        }
+    }
+
+    /// The planes that have a whole frame already.
+    fn evaluate_frame(
+        &self,
+        r: &impl WorkPlaneExtendedResolver,
+    ) -> Result<SketchPlane, WorkPlaneError> {
+        match self {
+            Self::Placed(placed) => placed.plane(),
+            Self::OfUcs { ucs, plane } => {
+                (r.ucs(*ucs)?.plane(*plane)).map_err(WorkPlaneError::BodyReference)
+            }
             _ => self.evaluate_topology_plane(r),
         }
     }
@@ -224,9 +238,6 @@ impl WorkPlaneExtendedDefinition {
         r: &impl WorkPlaneExtendedResolver,
     ) -> Result<SketchPlane, WorkPlaneError> {
         match self {
-            Self::OfUcs { ucs, plane } => {
-                (r.ucs(*ucs)?.plane(*plane)).map_err(WorkPlaneError::BodyReference)
-            }
             Self::MidplaneOfTorus { surface } => r.torus_midplane(surface),
             Self::NormalToEdgeAtPoint { edge, point } => {
                 r.edge_normal_plane(edge, point.resolve(r)?)

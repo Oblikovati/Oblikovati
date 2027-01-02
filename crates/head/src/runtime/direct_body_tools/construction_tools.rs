@@ -16,7 +16,9 @@ use crate::runtime::{
 use frames::{COLLINEAR, Frame, Place};
 use names::Naming;
 use oblikovati_api::{
-    types::{WORK_PLANE_FIXED, WORK_POINT_POSITION},
+    types::{
+        WORK_PLANE_FIXED, WORK_PLANE_SLICE, WORK_PLANE_VIEW, WORK_POINT_POSITION, WorkPlaneKind,
+    },
     wire::{
         CreateWorkPlaneArgs, CreateWorkPointArgs, METHOD_WORK_PLANES_CREATE,
         METHOD_WORK_POINTS_CREATE,
@@ -78,6 +80,15 @@ impl Creation {
             Self::ThreePoints => "3 Pt",
             Self::Geometry => "Geom",
             Self::World => "World",
+        }
+    }
+
+    /// The kind that the plane keeps in the file.
+    const fn kind(self) -> WorkPlaneKind {
+        match self {
+            Self::View => WORK_PLANE_VIEW,
+            Self::Slice => WORK_PLANE_SLICE,
+            Self::ThreePoints | Self::Geometry | Self::World => WORK_PLANE_FIXED,
         }
     }
 
@@ -213,9 +224,9 @@ pub(super) fn one_section(
     panel
 }
 
-fn plane_request([origin, x, y]: Frame) -> Result<WireRequest, String> {
+fn plane_request(creation: Creation, [origin, x, y]: Frame) -> Result<WireRequest, String> {
     let args = CreateWorkPlaneArgs {
-        kind: WORK_PLANE_FIXED.0.into(),
+        kind: creation.kind().0.into(),
         origin: Some(origin.to_vec()),
         x_axis: Some(x.to_vec()),
         y_axis: Some(y.to_vec()),
@@ -306,7 +317,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn make_world_plane(&mut self) -> Result<(), String> {
         let frame = [[0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0]];
-        self.place_construction(&plane_request(frame)?)?;
+        self.place_construction(&plane_request(Creation::World, frame)?)?;
         self.frame.construction_tool.has_world = true;
         Ok(())
     }
@@ -339,7 +350,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             _ if !tool.makes_plane => point_request(place).map(Some),
             Creation::View => {
                 let [right, up] = self.view_directions()?;
-                plane_request([place, right, up]).map(Some)
+                plane_request(Creation::View, [place, right, up]).map(Some)
             }
             Creation::Slice => self.take_slice_end(place),
             Creation::ThreePoints => self.take_corner(place),
@@ -377,7 +388,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             [origin, on_x, ..] => {
                 let frame = frames::of_three_points([*origin, *on_x, place]);
-                return plane_request(frame.ok_or(COLLINEAR)?).map(Some);
+                return plane_request(Creation::ThreePoints, frame.ok_or(COLLINEAR)?).map(Some);
             }
         }
         Ok(None)

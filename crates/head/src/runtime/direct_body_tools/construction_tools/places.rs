@@ -79,7 +79,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             }
             Creation::Geometry if tool.makes_plane => {
                 let frame = self.frame_of_item(pixel)?;
-                return self.place_construction(&plane_request(frame)?);
+                return self.place_construction(&plane_request(creation, frame)?);
             }
             Creation::View if tool.makes_plane => match self.place_on_object(pixel)? {
                 Some(place) => place,
@@ -115,7 +115,8 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             false => Vec3::sub(line[0], camera.eye),
         };
         let frame = frames::of_slice(line, right, view);
-        plane_request(frame.ok_or("the line goes along the view, turn the view")?)
+        let frame = frame.ok_or("the line goes along the view, turn the view")?;
+        plane_request(Creation::Slice, frame)
     }
 
     /// The place on an object, else the place in the active plane.

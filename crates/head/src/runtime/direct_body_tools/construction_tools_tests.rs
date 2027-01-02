@@ -77,6 +77,7 @@ fn a_click_makes_a_plane_parallel_to_the_view_with_its_name() {
     press(&mut rt, [1.5, 0.5, 0.0]);
     assert_near(axes(&mut rt), [[1.5, 0.5, 0.0], X, Y], 0.02);
     assert_eq!(labels(&mut rt), ["cplane#1"]);
+    assert_eq!(planes(&mut rt)[0]["kind"], json!("view"));
     call_wire(&mut rt, "transaction.undo", json!({}));
     assert!(labels(&mut rt).is_empty());
     assert!(planes(&mut rt).is_empty(), "one step");
@@ -107,6 +108,7 @@ fn a_drag_makes_a_slice_along_the_view() {
     rt.release_evaluation(end);
     let expected = [[0.5, 0.2, 0.0], Y, [0.0, 0.0, -1.0]];
     assert_near(axes(&mut rt), expected, 0.02);
+    assert_eq!(planes(&mut rt)[0]["kind"], json!("slice"));
     rt.release_evaluation(end);
     assert_eq!(planes(&mut rt).len(), 1, "no button is down");
 }

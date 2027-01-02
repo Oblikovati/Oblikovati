@@ -131,7 +131,7 @@ fn linked_plane_kind(plane: &WorkPlaneExtendedDefinition) -> Option<PartFeatureK
         P::MidplaneTwoPlanes { .. } | P::MidplaneOfTorus { .. } => {
             Some(PartFeatureKind::WorkPlaneMidplane)
         }
-        P::OfUcs { .. } => None,
+        P::OfUcs { .. } | P::Placed(_) => None,
         P::ThreePoints { .. } => Some(PartFeatureKind::WorkPlaneThroughThreePoints),
         P::ParallelThroughPoint { .. } => Some(PartFeatureKind::WorkPlaneParallelThroughPoint),
         P::LineAndPoint { .. } => Some(PartFeatureKind::WorkPlaneLineThroughPoint),
