@@ -8,6 +8,8 @@ use crate::features::{
 use oblikovati_api::wire::{FreeformGetCageResult, METHOD_FREEFORM_GET_CAGE};
 use serde_json::json;
 
+mod target_tests;
+
 /// A part with a sheet of 4 x 4 faces with a side of 10 cm, and the number of its feature.
 fn with_sheet() -> (Fixture, u64) {
     let mut part = fixture();

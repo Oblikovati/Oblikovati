@@ -45,15 +45,22 @@ impl SubdCage {
             && uses.iter().enumerate().all(is_regular)
     }
 
+    /// All edges in the order of their numbers: that of their first use in the faces.
+    ///
+    /// Example: `let first = cage.numbered_edges()[0];`
+    pub(crate) fn numbered_edges(&self) -> Vec<[usize; 2]> {
+        let mut known = BTreeSet::new();
+        let edges = self.faces.iter().flat_map(|face| face_edges(face));
+        let edges = edges.filter(|[a, b]| known.insert(canonical_edge(*a, *b)));
+        edges.collect()
+    }
+
     /// The ends of the edges with these numbers. The number of an edge is the place of its first
     /// use in the order of the faces.
     ///
     /// Example: `assert_eq!(cage.edges_numbered(&[0])?.len(), 1);`
     pub(crate) fn edges_numbered(&self, numbers: &[usize]) -> Result<Vec<[usize; 2]>, SubdError> {
-        let mut known = BTreeSet::new();
-        let edges = self.faces.iter().flat_map(|face| face_edges(face));
-        let edges = edges.filter(|[a, b]| known.insert(canonical_edge(*a, *b)));
-        let edges: Vec<_> = edges.collect();
+        let edges = self.numbered_edges();
         let ends = numbers.iter().map(|number| {
             let missing = || format!("edge {number}, expected less than {}", edges.len());
             let found = edges.get(*number).copied();
