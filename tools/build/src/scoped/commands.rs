@@ -90,7 +90,11 @@ fn run_crate_test(
     Ok(())
 }
 
-fn build_test_args(pkg: &ResolvedCrate, options: &ScopedOptions, use_nextest: bool) -> Vec<String> {
+pub(super) fn build_test_args(
+    pkg: &ResolvedCrate,
+    options: &ScopedOptions,
+    use_nextest: bool,
+) -> Vec<String> {
     let mut args = if use_nextest {
         vec!["nextest".into(), "run".into()]
     } else {
@@ -126,12 +130,8 @@ fn append_test_threading_and_filter(
     nextest: bool,
 ) {
     if nextest {
-        let threads = if pkg.requires_display {
-            "1"
-        } else {
-            "num-cpus"
-        };
-        args.extend(["--test-threads".into(), threads.into()]);
+        // The test groups in .config/nextest.toml limit the tests that open a window (#4405).
+        args.extend(["--test-threads".into(), "num-cpus".into()]);
     }
     args.extend(opts.filter.iter().cloned());
     if !nextest && pkg.requires_display {

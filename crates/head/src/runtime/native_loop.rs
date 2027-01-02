@@ -490,7 +490,7 @@ fn should_continue(
 }
 
 #[cfg(test)]
-mod idle_frame_tests;
+mod native_window_tests;
 
 fn build_version_string() -> String {
     oblikovati_cli::BuildIdentity::parse(oblikovati_cli::BUILD_MANIFEST)
