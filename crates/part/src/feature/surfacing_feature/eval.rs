@@ -161,7 +161,10 @@ impl SurfacingOperation {
             return res;
         }
         self.build_patch_with_options(opts)
-            .map(|patch| patch.to_brep_body_model())
+            .map(|patch| match self.is_periodic() {
+                true => patch.to_periodic_body_model(),
+                false => patch.to_brep_body_model(),
+            })
             .map_err(|cause| cause.to_string())
     }
 
@@ -203,6 +206,11 @@ impl SurfacingOperation {
         }
     }
 
+    /// A turn without a start and an end.
+    fn is_periodic(&self) -> bool {
+        matches!(self, Self::Revolve { turn: Some(turn), .. } if turn.periodic)
+    }
+
     fn eval_special_body(
         &self,
         mesh_options: Option<MeshFeatureOptions>,
@@ -235,8 +243,9 @@ impl SurfacingOperation {
             Self::SurfaceOffset {
                 base_body: Some(sheet),
                 distance,
+                recipe,
                 ..
-            } => Some(offset_trimmed_sheet(sheet, *distance)),
+            } if !recipe.full_surface => Some(offset_trimmed_sheet(sheet, *distance, recipe)),
             Self::PlacedCopy { body, placement } => Some(placement.place(body)),
             _ => self.try_scaled_body(),
         }

@@ -219,6 +219,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) view_mirror: super::view_mirror::ViewMirrorState,
     pub(super) blend_points: super::blend_points::BlendPointTool,
     pub(super) blend_drags: super::blend_drags::BlendDrags,
+    /// The edge that the user drags in Crease Edges.
+    pub(super) crease_drag: Option<super::freeform_commands::crease_drag::CreaseDrag>,
     pub(super) keypoint_drags: super::keypoint_drags::KeypointDrags,
     pub(super) continuity_badges: super::continuity_badges::ContinuityBadges,
     pub(super) locators: super::locators::Locators,

@@ -1,9 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Crease, cut and extraction of a subdivision body. The application has the crease only, and its
-//! panel has no weight (#4304, review of #4453).
+//! Crease, cut and extraction of a subdivision body (#4304, review of #4453).
 
 use super::{
-    cages::{BODY, add_cube_cage, add_sheet, cage_of, crease_near, made_cages},
+    cages::{BODY, add_cube_cage, add_sheet, cage_of, crease_near, made_cage, made_cages},
     meshes::{fold_near, nearest_corner, triangles_of},
 };
 use crate::{
@@ -13,7 +12,7 @@ use crate::{
             notes::{recall, remember},
         },
         geometry_probe::Point3,
-        tool_picks::{accept, begin, pick_at, pick_edge_near},
+        tool_picks::{accept, begin, edge_near, pick_at, pick_edge_near},
         tool_windows::fill_field,
     },
     world::BddWorld,
@@ -85,6 +84,7 @@ fn given_subd_cube_smooth(world: &mut BddWorld) {
 #[when("I crease one cage edge")]
 fn when_crease_one_edge(world: &mut BddWorld) {
     pick_crease_edge(world, CREASE, "Edges");
+    fill_field(world, "Initial Sharpness", "10");
     accept(world);
 }
 
@@ -107,11 +107,17 @@ fn given_edge_creased_at_10(world: &mut BddWorld) {
     crease_near(world, BODY, TOWARD_EDGE, 1.0);
 }
 
+/// The middle of the drawn edge that `pick_crease_edge` picks.
+fn place_on_edge(world: &BddWorld) -> Point3 {
+    let cage = cage_of(world, BODY);
+    let middle = cage.middle(cage.edge_near(TOWARD_EDGE));
+    edge_near(world, middle)[4]
+}
+
 #[when("I drag left 50 px")]
 fn when_drag_left_50_px(world: &mut BddWorld) {
     pick_crease_edge(world, CREASE, "Edges");
-    let cage = cage_of(world, BODY);
-    let start = pixel_of(world, cage.middle(cage.edge_near(TOWARD_EDGE)));
+    let start = pixel_of(world, place_on_edge(world));
     let mut end = start;
     end[0] -= 50;
     let dragged = world.drag_between(start, end, 8);
@@ -174,7 +180,7 @@ fn when_cut_face_midpoint_to_midpoint(world: &mut BddWorld) {
 
 #[then("the face is split into two faces along the cut")]
 fn then_face_split_into_two(world: &mut BddWorld) {
-    let cage = cage_of(world, BODY);
+    let cage = made_cage(world);
     assert_eq!(cage.faces.len(), 2, "faces of the cage");
     assert_eq!(cage.middle(cage.edge_near([0.0; 3])), [0.0; 3], "the cut");
 }
@@ -188,7 +194,7 @@ fn given_cut_point_within_snap(world: &mut BddWorld) {
 
 #[then("the cut passes through that vertex")]
 fn then_cut_passes_through_vertex(world: &mut BddWorld) {
-    let cage = cage_of(world, BODY);
+    let cage = made_cage(world);
     assert_eq!(
         (cage.vertices.len(), cage.faces.len()),
         (5, 2),

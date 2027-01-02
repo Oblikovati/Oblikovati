@@ -30,7 +30,6 @@ fn then_audit_group_41(world: &mut BddWorld, step: &Step) {
     the offset curve has degree 3 and one span|\
     the offset curve is still linked to the same script and to the same sent curve|\
     the offset curve is unchanged|\
-    the offset surface has degree 3 in both directions and one span in both directions|\
     the output is the same offset curve|\
     the patch still has two trim stages|\
     the path array lists two groups of copies, one for each curve|\
@@ -78,7 +77,6 @@ fn then_audit_group_44(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the revolve rebuilds about the new direction|\
     the rig has a handle of 0 degrees at the start of the axis and a handle of 90 degrees at the end|\
     the rig has the same constraint curve and the same clamp point|\
     the rig has the same target, the same free modifier and the same pair of curves|\

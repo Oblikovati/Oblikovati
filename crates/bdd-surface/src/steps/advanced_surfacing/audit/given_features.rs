@@ -45,7 +45,6 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
     Panel Gap is active with Create flange on for both sides and Closeout Flanges off|\
     Proportionality Method is Distance|\
     Scale target to full axis length is off|\
-    Surface Offset is active with Offset Mode Explicit, degree 3 in U and V and 1 span in U and V|\
     Surface U axis is X and Surface V axis is Y|\
     Surface U axis is X and Surface V axis is Z|\
     Symmetry Plane Align is applied to that end|\
@@ -75,7 +74,6 @@ fn given_audit_group_2(world: &mut BddWorld, step: &Step) {
     a blend curve with a blend point attached to a curve and set to interpolation Geometry|\
     a blend curve with a blend point attached to a curve and set to interpolation Location|\
     a blend point set to Directed along world X|\
-    a border row of 4 cage CVs aligned to a NURBS patch with Projection direction Closest, with history|\
     a canvas plane with Opacity 0\\.5|\
     a closed curve that crosses the XZ plane at two places with symmetric modelling enabled on it|\
     a closed loop of four free curves|\
@@ -153,8 +151,6 @@ fn given_audit_group_6(_world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a committed revolve about the local Y axis of its profile curve|\
-    a committed revolve whose axis is a picked vector object|\
-    a committed revolve with Sweep Angle 360, Pitch 0 and Periodic on|\
     a committed surface array with Primary Rotation on and a rotation per step of 0, 0 and 15 degrees|\
     a committed surface array with Primary Specify Number, Number 6, Start 0\\.1, End 0\\.9, Scale 1\\.2, Offset 2 mm and Stagger on|\
     a committed surface array with Primary Specify Spacing and Spacing 25 mm|\

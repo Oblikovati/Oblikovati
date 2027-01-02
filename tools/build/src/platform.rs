@@ -117,6 +117,19 @@ pub(crate) fn ci_matrix_for(filter: ReleasePlatform) -> Vec<CiMatrixEntry> {
     entries
 }
 
+/// The target that a pull request does not test. About 500 tests fail there in each job (#4481), and
+/// its jobs use the places of the others for hours. The nightly build and `rust` still test it.
+const NOT_IN_PULL_REQUESTS: &str = "aarch64-pc-windows-msvc";
+
+/// The native jobs for the GitHub event with the name `event`.
+pub(crate) fn ci_matrix_for_event(filter: ReleasePlatform, event: &str) -> Vec<CiMatrixEntry> {
+    let mut entries = ci_matrix_for(filter);
+    if event == "pull_request" {
+        entries.retain(|entry| entry.target != NOT_IN_PULL_REQUESTS);
+    }
+    entries
+}
+
 pub(crate) fn verify_upgrade_matrix_for(filter: ReleasePlatform) -> Vec<VerifyUpgradeMatrixEntry> {
     const ALL_VERIFY: [VerifyUpgradeMatrixEntry; 3] = [
         VerifyUpgradeMatrixEntry {

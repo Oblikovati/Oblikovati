@@ -3,6 +3,8 @@
 //!
 //! The view draws the smooth surface, not its cage. Thus a click selects the part of a cage that is
 //! nearest to the place on the surface. The panel then takes it as `model.select` gives it.
+mod cut_points;
+
 use super::{next_unfilled_selector, preview::ALIGN_FORM, selector_kinds};
 use crate::runtime::{
     DesktopRuntime, freeform_commands::shown_choice, part_panel_picks::SelectorField,
@@ -17,6 +19,8 @@ const BORDER_PIXELS: f64 = 8.0;
 
 /// The panel of the subdivision tools.
 const EDIT_SUBDIV: &str = "Surface.EditSubdiv";
+/// Its field that takes places on edges.
+const CUT_POINTS: &str = "cutPoints";
 
 /// Where a click is: on the surface in cm, or beside it in pixels of the window.
 enum Place {
@@ -74,6 +78,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         pixel: [i32; 2],
     ) -> Result<Option<String>, String> {
         match self.cage_kind(field) {
+            Some(_) if field.id == CUT_POINTS => self.cut_point_at(pixel),
             Some(kind) => self.cage_part_at(kind, pixel),
             None => self.item_at(field.kind, pixel),
         }
@@ -83,7 +88,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     fn cage_kind(&self, field: &SelectorField) -> Option<SelectorKind> {
         let spec = self.shell.property_panel().active_spec()?;
         match spec.command_id.as_str() {
-            EDIT_SUBDIV => Some(field.kind),
+            // The surface to align to is not a part of a form, and a form has no curve or plane.
+            EDIT_SUBDIV => {
+                let is_part = is_cage_kind(field.kind) && field.id != "surface";
+                is_part.then_some(field.kind)
+            }
             ALIGN_FORM if field.id == "geometry" => {
                 let is_vertex = shown_choice(spec, "mode") == Some("Vertex");
                 is_vertex.then_some(SelectorKind::Vertex)
@@ -93,7 +102,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 
     /// The part of a form that is nearest to a click.
-    fn cage_part_at(
+    pub(in crate::runtime) fn cage_part_at(
         &mut self,
         kind: SelectorKind,
         pixel: [i32; 2],
@@ -178,13 +187,19 @@ fn polygon_distance(at: [f64; 3], corners: &[[f64; 3]]) -> f64 {
 }
 
 fn segment_distance(at: [f64; 3], [start, end]: [[f64; 3]; 2]) -> f64 {
+    let share = segment_share(at, [start, end]);
+    let along = Vec3::sub(end, start);
+    Vec3::dist(at, Vec3::add(start, Vec3::scale(along, share)))
+}
+
+/// The part of the segment before its point that is nearest to `at`.
+fn segment_share(at: [f64; 3], [start, end]: [[f64; 3]; 2]) -> f64 {
     let along = Vec3::sub(end, start);
     let length = Vec3::norm_sq(along);
-    if length == 0.0 {
-        return Vec3::dist(at, start);
+    match length == 0.0 {
+        true => 0.0,
+        false => (Vec3::dot(Vec3::sub(at, start), along) / length).clamp(0.0, 1.0),
     }
-    let share = (Vec3::dot(Vec3::sub(at, start), along) / length).clamp(0.0, 1.0);
-    Vec3::dist(at, Vec3::add(start, Vec3::scale(along, share)))
 }
 
 fn triangle_distance(at: [f64; 3], corners: [[f64; 3]; 3]) -> f64 {

@@ -14,16 +14,14 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
     },
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 pub(crate) const CURVE_FILLET_ARGS: ArgTable = ArgTable {
-    number: &["formFactor"],
-    text: &["radius"],
-    object: &["curve", "second"],
     choice: &[
         ("section", &[SECTIONS[0].1, SECTIONS[1].1]),
         (
@@ -32,7 +30,17 @@ pub(crate) const CURVE_FILLET_ARGS: ArgTable = ArgTable {
         ),
         ("trim", &[TRIMS[0].1, TRIMS[1].1]),
     ],
-    ..NO_ARGS
+    limited: &[
+        ("constructionType", &["radius"]),
+        ("chordMode", &[]),
+        ("chordalWidth", &[]),
+        ("specify", &["centerRadius"]),
+        ("tangentOffset", &[]),
+        ("explicitControl", &["false"]),
+        ("degree", &["0"]),
+        ("spans", &["0"]),
+    ],
+    ..ArgTable::of(fields_of::<featureargs::CurveFillet>)
 };
 
 /// Make a round between two curves of the part.

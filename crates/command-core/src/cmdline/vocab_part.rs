@@ -44,6 +44,7 @@ pub(super) const PART_AND_SURFACE_COMMANDS: &[CommandSpec] = &[
     CommandSpec::new("Surface.Trim", "SURFTRIM", &[], CommandCategory::Surface, CommandContext::Part, "Trim a surface with a cutting object.", "SURFTRIM (surface) (curve)"),
     CommandSpec::new("Surface.Extend", "SURFEXTEND", &[], CommandCategory::Surface, CommandContext::Part, "Extend a surface edge.", "SURFEXTEND (edge) 5"),
     CommandSpec::new("Surface.Offset", "SURFOFFSET", &[], CommandCategory::Surface, CommandContext::Part, "Offset a surface by a distance.", "SURFOFFSET (surface) 2"),
+    CommandSpec::new("Surface.VariableOffset", "VARSURFOFFSET", &[], CommandCategory::Surface, CommandContext::Part, "Offset an untrimmed surface by a distance for each corner.", "VARSURFOFFSET (surface)"),
     CommandSpec::new("Surface.Ruled", "RULESURF", &["RULED"], CommandCategory::Surface, CommandContext::Part, "Create a ruled surface between two curves.", "RULESURF (curve1) (curve2)"),
     CommandSpec::new("Surface.Stitch", "SURFSTITCH", &["STITCH"], CommandCategory::Surface, CommandContext::Part, "Stitch surfaces into a quilt or solid.", "SURFSTITCH (surfaces)"),
     CommandSpec::new("Surface.Sculpt", "SCULPT", &[], CommandCategory::Surface, CommandContext::Part, "Sculpt a solid from bounding surfaces.", "SCULPT (surfaces)"),

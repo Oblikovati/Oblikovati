@@ -9,7 +9,6 @@ use super::eval_primitives::body_only_err;
 use super::eval_rail::eval_rail_op;
 use super::eval_square::{SquarePatchInput, elevate_curve_min_degree, eval_square_with_options};
 use super::{MeshFeatureOptions, SquareBoundaryOptions, SurfacingEvalOptions, SurfacingOperation};
-use crate::surfacing::advanced_ops::offset_surface;
 use crate::surfacing::align_rebuild::{
     align_sides, fair_surface_with_options, rebuild_surface_with_options,
 };
@@ -58,20 +57,18 @@ pub(super) fn eval_primary(
 pub(super) fn eval_dressup(
     op: &SurfacingOperation,
 ) -> Result<NurbsSurfacePatch, PrimarySurfaceError> {
-    match op {
+    let made = match op {
         SurfacingOperation::SurfaceOffset {
             base_surface,
-            base_body: None,
+            base_body,
             distance,
-        } => offset_surface(base_surface, *distance).map_err(PrimarySurfaceError::InvalidInput),
-        SurfacingOperation::FreeformBlend { spec } => {
-            build_freeform_blend(spec).map_err(PrimarySurfaceError::InvalidInput)
-        }
-        SurfacingOperation::Flange { spec } => {
-            build_flange(spec).map_err(PrimarySurfaceError::InvalidInput)
-        }
-        _ => unexpected_variant_err("dressup"),
-    }
+            recipe,
+        } if base_body.is_none() || recipe.full_surface => recipe.offset(base_surface, *distance),
+        SurfacingOperation::FreeformBlend { spec } => build_freeform_blend(spec),
+        SurfacingOperation::Flange { spec } => build_flange(spec),
+        _ => return unexpected_variant_err("dressup"),
+    };
+    made.map_err(PrimarySurfaceError::InvalidInput)
 }
 
 pub(super) fn eval_fillet(
@@ -354,6 +351,7 @@ fn eval_revolve_op(op: &SurfacingOperation) -> Result<NurbsSurfacePatch, Primary
         axis_dir,
         angle_rad,
         turn,
+        ..
     } = op
     else {
         return unexpected_variant_err("revolve");

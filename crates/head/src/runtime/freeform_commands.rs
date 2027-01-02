@@ -5,6 +5,7 @@ mod body_check;
 mod bridge_mirror;
 mod cage_edits;
 mod crease;
+pub(super) mod crease_drag;
 mod flatten;
 mod match_edge;
 pub(super) mod subdiv_check;
@@ -181,7 +182,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     ) -> Result<String, String> {
         match spec.command_id.as_str() {
             command if cage_edits::changes_cage(command) => self.commit_cage_edit(spec),
-            "Freeform.Crease" => self.commit_freeform_crease(1.0),
+            "Freeform.Crease" => self.commit_freeform_crease(spec),
             "Freeform.Uncrease" => self.commit_freeform_uncrease(),
             "Freeform.ModifyCrease" => self.commit_freeform_modify_crease(spec),
             "Freeform.ConvertToNurbs" => self.commit_freeform_convert_to_nurbs(),
@@ -486,4 +487,4 @@ fn reset_add_distance_panel(spec: &mut PropertyPanelSpec, dist_mm: f64) {
 
 #[cfg(test)]
 #[path = "freeform_commands_tests.rs"]
-mod tests;
+pub(super) mod tests;

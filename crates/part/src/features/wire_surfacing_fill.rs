@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Wire handlers for canonical F04 fill, fit, bridge, and offset surfacing kinds
-//! (`fillSurface`, `fitSurface`, `bridgeSurface`, `surfaceOffset`) deserializing canonical
+//! Wire handlers for canonical F04 fill, fit, and bridge surfacing kinds
+//! (`fillSurface`, `fitSurface`, `bridgeSurface`) deserializing canonical
 //! `oblikovati_api::wire::featureargs::*` DTOs (#4251, #4258, #4261).
 
 use crate::{
@@ -11,18 +11,16 @@ use crate::{
         part::PartFeatureDefinition,
         surfacing_feature::{
             MeshFeatureOptions, SquareBoundaryOptions, SurfacingEvalOptions, SurfacingGeometryRef,
-            SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation, offset_operation,
-            patch_to_triangle_mesh,
+            SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation, patch_to_triangle_mesh,
         },
     },
     features::{
         wire_helpers::wire_err,
         wire_surfacing_boundary_patch::{BoundaryLoopEdge, close_loop_edges, loop_edges_to_square},
         wire_surfacing_refs::{
-            AdjacentSurface, ResolvedSurfaceInput, collect_refs, eval_length_expr,
-            finalize_with_eval_options, finalize_with_mesh_options, finalize_with_refs,
-            live_sources, locate_named_body_feature, parse_continuity_str,
-            resolve_canonical_surface, single_body_refs,
+            AdjacentSurface, ResolvedSurfaceInput, collect_refs, finalize_with_eval_options,
+            finalize_with_mesh_options, finalize_with_refs, locate_named_body_feature,
+            parse_continuity_str, resolve_canonical_surface, single_body_refs,
         },
         wire_surfacing_selected::selected_surfaces,
     },
@@ -37,7 +35,7 @@ use crate::{
 };
 use oblikovati_api::wire::featureargs::{
     BridgeSurface, FillSurface, FitSurface, KIND_BRIDGE_SURFACE, KIND_FILL_SURFACE,
-    KIND_FIT_SURFACE, KIND_SURFACE_OFFSET, SurfaceOffset,
+    KIND_FIT_SURFACE,
 };
 use oblikovati_foundation::DomainError;
 use serde_json::Value;
@@ -419,26 +417,3 @@ fn default_bridge_spec(
         flip_edge_b: false,
     }
 }
-
-/// Parse `features.add` for canonical `surfaceOffset` using `featureargs::SurfaceOffset`.
-pub(crate) fn wire_add_surface_offset(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    p: &Value,
-) -> Result<(String, PartFeatureDefinition), DomainError> {
-    let args: SurfaceOffset =
-        serde_json::from_value(p.clone()).map_err(|e| wire_err(KIND_SURFACE_OFFSET, e))?;
-    let distance = eval_length_expr(doc, &args.distance, "surfaceOffset.distance")?;
-    let source = selected_surfaces(doc, eval, p, 1, KIND_SURFACE_OFFSET)?
-        .remove(0)
-        .geom_ref;
-    let source = source.ok_or_else(|| wire_err(KIND_SURFACE_OFFSET, "a referenced surface"))?;
-    let (snap, before) = (live_sources(doc, eval, [&source])?, doc.first_rolled_back());
-    let op = offset_operation(&snap, &source, before, distance);
-    let op = op.map_err(|e| wire_err(KIND_SURFACE_OFFSET, e))?;
-    finalize_with_refs(doc, KIND_SURFACE_OFFSET, op, single_body_refs(Some(source)))
-}
-
-#[cfg(test)]
-#[path = "surface_offset_tests.rs"]
-mod offset_tests;

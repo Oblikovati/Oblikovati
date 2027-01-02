@@ -202,6 +202,7 @@ fn surfacing_inputs_resolve_chains_parameters_and_end_to_end_evaluation() {
             base_surface: sample_patch(5.0),
             base_body: None,
             distance: 0.5,
+            recipe: Default::default(),
         },
         SurfacingInputRefs {
             body_refs: vec![SurfacingGeometryRef::surface_body("BasePlane", 0)],

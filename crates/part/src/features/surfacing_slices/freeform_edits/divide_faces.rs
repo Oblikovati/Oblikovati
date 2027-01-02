@@ -10,13 +10,14 @@ use crate::{
     feature::surfacing_feature::CageEdit,
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         field::{choice, picks, quantity},
         panel_input::{PanelInput, PanelRequest},
         spec::{open_section, prelude::*},
     },
     surfacing::subd::FaceDivision,
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::{Value, json};
 
 pub(crate) const KIND: &str = "freeformSubdivide";
@@ -28,13 +29,7 @@ const EXACT: &str = "exact";
 
 const DEFAULT_PARTS: usize = 2;
 
-pub(crate) const ARGS: ArgTable = ArgTable {
-    text: &["body"],
-    integer: &[WIDTH, LENGTH],
-    boolean: &[EXACT],
-    list: &[FACES],
-    ..NO_ARGS
-};
+pub(crate) const ARGS: ArgTable = ArgTable::of(fields_of::<featureargs::FreeformSubdivide>);
 
 const SECTIONS: &[SectionBlueprint] = &[open_section(
     "freeform_subdivide",

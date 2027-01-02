@@ -8,14 +8,14 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::{finalize_with_refs, live_sources, surface_reference},
     },
     surfacing::{primary_surfaces::NurbsSurfacePatch, trim_extend::foot_on_patch},
     tolerances::DEFAULT_DISPLAY_CHORDAL_TOL_CM,
 };
-use oblikovati_api::wire::featureargs::{CurveOnSurface, KIND_CURVE_ON_SURFACE};
+use oblikovati_api::wire::featureargs::{self, CurveOnSurface, KIND_CURVE_ON_SURFACE};
 use serde_json::Value;
 
 const DEFAULT_DEGREE: usize = 3;
@@ -25,14 +25,8 @@ const USAGES: [(&str, &str); 2] = [("Geometry", "geometry"), ("Visual", "visual"
 
 type WirePoints = Option<Vec<Option<Vec<f64>>>>;
 
-pub(crate) const SURFACE_CURVE_ARGS: ArgTable = ArgTable {
-    integer: &["degree"],
-    text: &["mode", "usage"],
-    boolean: &["closed"],
-    list: &["uvPoints", "points"],
-    object: &["surface"],
-    ..NO_ARGS
-};
+pub(crate) const SURFACE_CURVE_ARGS: ArgTable =
+    ArgTable::of(fields_of::<featureargs::CurveOnSurface>);
 
 /// Draw a curve on a surface of the part.
 pub(crate) fn add_surface_curve(

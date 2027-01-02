@@ -9,6 +9,7 @@ mod attach;
 mod cage_combine;
 mod cage_edit;
 mod cage_revolve;
+mod cage_targets;
 mod cage_thicken;
 mod cage_tool;
 mod checked_body;
@@ -22,6 +23,7 @@ pub mod cv_sculpt;
 mod cv_sculpt_symmetry;
 mod definition;
 mod detach;
+mod edge_crease;
 mod edited_surface;
 mod eval;
 mod eval_ext;
@@ -37,6 +39,7 @@ mod last_mesh_edit;
 pub(crate) use eval_rail::rail_side;
 mod eval_square;
 mod face_names;
+mod followed_axis;
 mod form_names;
 mod freeform_grid;
 mod freeform_promote;
@@ -51,6 +54,7 @@ mod mesh_sizes;
 mod network;
 mod object_copy;
 mod parameter_links;
+mod picked_cages;
 mod primitive_cages;
 mod replacement_chain;
 mod resolve;
@@ -79,10 +83,10 @@ pub(crate) use cage_combine::MirrorSource;
 pub use cage_combine::{CageBridge, CageMirror};
 pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
+pub(crate) use cage_targets::CageTargets;
 pub use cage_thicken::CageThicken;
-pub(crate) use cage_thicken::to_operation as cage_operation;
-pub(crate) use cage_thicken::{cage_of_feature, source_cage};
-pub use cage_tool::{CagePick, CageTool, CageToolUse};
+pub(crate) use cage_thicken::{cage_of_feature, source_cage, to_operation as cage_operation};
+pub use cage_tool::{BridgeForm, BridgeProfile, CageCutPoint, CagePick, CageTool, CageToolUse};
 pub use contour_sections::{SectionCurve, SectionPlanes};
 pub(crate) use contour_sections::{section_plane, sectioned_surfaces};
 pub use curve_edit_recipe::CurveEditRecipe;
@@ -95,13 +99,12 @@ pub use definition::{
     ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingFeatureRecipe,
 };
 pub use detach::DetachRecipe;
+pub use edge_crease::SubdEdgeCrease;
 pub(crate) use eval_helpers::to_edge_side;
 pub(crate) use eval_mesh_edit::{FLAT_PATCH, OFFSET_SHELL, edited_mesh, measured_edit};
 pub(crate) use form_names::{FORM_TAG, is_old_form_name, old_form_cause};
 pub(crate) use freeform_grid::{GridSpacing, grid_cage};
 pub use freeform_promote::freeform_to_subd_cage;
-#[cfg(test)]
-pub use inputs::resolve_surface_body_ref;
 pub use inputs::{
     SurfacingGeometryRef, SurfacingInputRefs, resolve_curve_ref, resolve_surface_ref,
     resolve_work_plane_ref,
@@ -132,7 +135,8 @@ pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
 pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};
 pub use trim_tool::SurfaceTrimTool;
 
-use crate::feature::non_parametric_base::BrepBodyModel;
+use crate::feature::{FeatureId, non_parametric_base::BrepBodyModel};
+use crate::surfacing::advanced_ops::OffsetRecipe;
 use crate::surfacing::fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec};
 use crate::surfacing::primary_surfaces::{
     NurbsSurfacePatch, RevolveTurn, SkinOptions, SquareFill, rail::RailShape,
@@ -151,15 +155,6 @@ use kinds::{
     default_edge_influence, default_fair_iterations, default_lock_boundary, default_planarity_tol,
     default_subd_levels, default_true, is_default_edge_influence, is_true, is_zero_f64, is_zero_u8,
 };
-
-/// JSON-safe undirected edge crease entry for a first-class `SubdSurface` recipe.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SubdEdgeCrease {
-    pub v0: usize,
-    pub v1: usize,
-    pub sharpness: f64,
-}
 
 /// First-class Class-A surfacing operation stored in a `SurfacingFeatureDefinition`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -217,6 +212,9 @@ pub enum SurfacingOperation {
         axis_origin: [f64; 3],
         axis_dir: [f64; 3],
         angle_rad: f64,
+        /// The work axis that gives the two values above. The axes of the part do not move.
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        axis_feature: Option<FeatureId>,
         /// A file from before has no options, and keeps its surface.
         #[serde(default, skip_serializing_if = "Option::is_none")]
         turn: Option<RevolveTurn>,
@@ -322,6 +320,8 @@ pub enum SurfacingOperation {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         base_body: Option<Box<BrepBodyModel>>,
         distance: f64,
+        #[serde(default, skip_serializing_if = "OffsetRecipe::is_plain")]
+        recipe: OffsetRecipe,
     },
     FreeformBlend {
         spec: Box<FreeformBlendSpec>,

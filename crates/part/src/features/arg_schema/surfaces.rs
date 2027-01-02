@@ -1,154 +1,108 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The arguments of the surface and freeform features, as the contract and this host read them (#4215, #4308).
-use super::{ArgTable, NO_ARGS};
+use super::{ArgTable, contract::fields_of};
+use oblikovati_api::wire::featureargs;
 
 pub(crate) const STITCH: ArgTable = ArgTable {
-    text: &["tolerance"],
-    boolean: &["maintainAsSurface"],
-    list: &["targetBodyKeys", "surfaces"],
-    ..NO_ARGS
+    // Requests of the previous host use this name for the bodies.
+    list: &["surfaces"],
+    limited: &[
+        ("useDocumentTolerance", &["false"]),
+        ("detachPeriodic", &["false"]),
+        ("detachSingleCurveEdges", &["false"]),
+        ("keepOriginals", &["false"]),
+    ],
+    ..ArgTable::of(fields_of::<featureargs::Stitch>)
 };
 
 pub(crate) const BOUNDARY_PATCH: ArgTable = ArgTable {
-    integer: &["sketchIndex", "profileIndex"],
-    number: &["tangentWeight"],
-    text: &["condition", "crown"],
-    list: &["edgeLoopRefs", "guideRailRefs", "boundaryContinuities"],
-    ..NO_ARGS
+    limited: &[("requirePlanar", &["false"])],
+    ..ArgTable::of(fields_of::<featureargs::BoundaryPatch>)
 };
 
 pub(crate) const RULED_SURFACE: ArgTable = ArgTable {
-    integer: &["sketchIndex", "profileIndex"],
-    text: &[
-        "type",
-        "distance",
-        "draftAngle",
-        "flangeMode",
-        "filletRadius",
-    ],
-    boolean: &["flip", "automaticEdgeChain"],
-    list: &["edgeRefs", "direction", "pullDirection"],
-    object: &["curve"],
-    ..NO_ARGS
+    limited: &[("draft", &["false", "default", "off"])],
+    ..ArgTable::of(fields_of::<featureargs::RuledSurface>)
 };
 
-pub(crate) const NETWORK_SURFACE: ArgTable = ArgTable {
-    integer: &["degreeU", "rebuildSpans"],
-    text: &["topology", "crownMode", "crownValue", "crownShape"],
-    boolean: &["crownFlip", "explicitControl", "bezier"],
-    list: &["uCurves", "vCurves", "uCurveRefs", "vCurveRefs"],
-    ..NO_ARGS
-};
+pub(crate) const NETWORK_SURFACE: ArgTable = ArgTable::of(fields_of::<featureargs::NetworkSurface>);
 
-pub(crate) const FILL_SURFACE: ArgTable = ArgTable {
-    integer: &["sides"],
-    text: &["continuity"],
-    list: &["surfaceKeys", "boundaryContinuities"],
-    ..NO_ARGS
-};
+pub(crate) const FILL_SURFACE: ArgTable = ArgTable::of(fields_of::<featureargs::FillSurface>);
 
 pub(crate) const FIT_SURFACE: ArgTable = ArgTable {
-    integer: &["degree", "nu", "nv"],
-    text: &["cloud"],
-    ..NO_ARGS
+    limited: &[
+        ("mode", &["cloud"]),
+        ("templates", &[]),
+        ("seedPoint", &[]),
+        ("seedNormal", &[]),
+        ("seedUDirection", &[]),
+        ("scan", &[]),
+        ("facets", &[]),
+        ("boundaryCurves", &[]),
+        ("direction", &["surfaceNormal"]),
+        ("directionVector", &[]),
+        ("proximityLimit", &["0", "0 mm"]),
+        ("matchBoundary", &["false"]),
+        ("smooth", &["false"]),
+        ("smoothFactor", &[]),
+        ("degreeU", &["0"]),
+        ("degreeV", &["0"]),
+        ("spansU", &["0"]),
+        ("spansV", &["0"]),
+        ("minimumDegree", &["0"]),
+        ("keepOriginals", &["true"]),
+    ],
+    ..ArgTable::of(fields_of::<featureargs::FitSurface>)
 };
 
 pub(crate) const BRIDGE_SURFACE: ArgTable = ArgTable {
-    text: &["continuityA", "continuityB"],
-    list: &["surfaceKeys"],
-    ..NO_ARGS
+    limited: &[
+        ("explicitControl", &["false"]),
+        ("explicitDegree", &["0"]),
+        ("explicitSpans", &["0"]),
+    ],
+    ..ArgTable::of(fields_of::<featureargs::BridgeSurface>)
 };
 
 pub(crate) const SURFACE_OFFSET: ArgTable = ArgTable {
-    text: &["distance"],
-    list: &["surfaceKeys"],
-    ..NO_ARGS
+    choice: &[(
+        "offsetMode",
+        &["automatic", "cvOffset", "explicit", "original"],
+    )],
+    limited: &[
+        ("bothSides", &["false"]),
+        ("createWall", &["false"]),
+        ("keepContinuity", &["none"]),
+    ],
+    ..ArgTable::of(fields_of::<featureargs::SurfaceOffset>)
 };
 
 pub(crate) const SURFACE_FILLET: ArgTable = ArgTable {
-    text: &[
-        "radius",
-        "chordalWidth",
-        "sectionMode",
-        "continuity",
-        "formFactor",
-        "trimType",
-        "constructionType",
-        "contactWidth",
-        "chordMode",
-        "curvatureSide",
-        "crownMode",
-        "crownValue",
-        "minimumRadius",
-        "spanRule",
-    ],
-    integer: &["maxSpans"],
-    number: &["rangeStart", "rangeEnd"],
-    boolean: &["flipNormalA", "flipNormalB"],
-    list: &["setA", "setB", "radiusStations"],
-    object: &["flowControl"],
     limited: &[
         ("flowControl", &["free"]),
         ("rangeStart", &["0"]),
         ("rangeEnd", &["1"]),
         ("minimumRadius", &[]),
+        ("biasFactor", &[]),
+        ("specify", &["centerRadius"]),
+        ("tangentOffset", &[]),
     ],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::SurfaceFillet>)
 };
 
 pub(crate) const TRIM: ArgTable = ArgTable {
-    integer: &["toolBodyIndex", "toolSketchIndex", "toolLineIndex"],
-    text: &["targetBodyKey", "targetFaceKey", "toolRef"],
-    boolean: &["keepPositive", "extend"],
-    list: &["origin", "normal", "projectionDirection"],
     choice: &[("trimMode", &["keepInside", "keepOutside", "divide"])],
-    ..NO_ARGS
+    limited: &[
+        ("regionPins", &[]),
+        ("stages", &[]),
+        ("limitProjection", &["0", "0 mm"]),
+    ],
+    ..ArgTable::of(fields_of::<featureargs::Trim>)
 };
 
-pub(crate) const EXTEND: ArgTable = ArgTable {
-    text: &[
-        "edgeRef",
-        "distance",
-        "percent",
-        "extentType",
-        "targetRef",
-        "extensionType",
-        "extendMode",
-    ],
-    boolean: &["merge"],
-    list: &["edgeRefs"],
-    ..NO_ARGS
-};
+pub(crate) const EXTEND: ArgTable = ArgTable::of(fields_of::<featureargs::Extend>);
 
 pub(crate) const ALIGN_SURFACE: ArgTable = ArgTable {
-    integer: &[
-        "masterFeatureId",
-        "slaveFeatureId",
-        "blendRows",
-        "explicitDegree",
-        "explicitSpans",
-    ],
-    number: &["partialStart", "partialEnd"],
-    boolean: &["lockPositionRow", "lockTangentRow"],
-    list: &["alignmentVector"],
-    text: &[
-        "modify",
-        "alignmentType",
-        "positionInfluence",
-        "partialMode",
-        "interiorAllowed",
-        "startSkew",
-        "endSkew",
-        "tangentScaleStart",
-        "tangentScaleEnd",
-        "masterFaceKey",
-        "masterEdgeKey",
-        "slaveFaceKey",
-        "slaveEdgeKey",
-        "continuity",
-        "tangentScale",
-        "curvatureScale",
-    ],
     choice: &[
         ("modifyMode", &["edge", "project"]),
         ("intersection", &["fixed", "free"]),
@@ -160,109 +114,83 @@ pub(crate) const ALIGN_SURFACE: ArgTable = ArgTable {
         ("interiorAllowed", &["both"]),
         ("startSkew", &["0"]),
         ("endSkew", &["0"]),
+        ("vectorOption", &["typed"]),
+        ("slaveCurve", &[]),
+        ("slaveCurveEnd", &["start"]),
     ],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::AlignSurface>)
 };
 
-pub(crate) const REBUILD_SURFACE: ArgTable = ArgTable {
-    integer: &["targetFeatureId", "degreeU", "degreeV", "spansU", "spansV"],
-    text: &["targetFaceKey", "maxDeviation"],
-    boolean: &["nonRational"],
-    ..NO_ARGS
-};
+pub(crate) const REBUILD_SURFACE: ArgTable = ArgTable::of(fields_of::<featureargs::RebuildSurface>);
 
-pub(crate) const FAIR_SURFACE: ArgTable = ArgTable {
-    integer: &["targetFeatureId", "iterations"],
-    number: &["strength"],
-    text: &[
-        "targetFaceKey",
-        "continuity",
-        "smoothingFactor",
-        "edgeInfluence",
-    ],
-    boolean: &["lockBoundary", "smoothU", "smoothV"],
-    ..NO_ARGS
-};
+pub(crate) const FAIR_SURFACE: ArgTable = ArgTable::of(fields_of::<featureargs::FairSurface>);
 
 pub(crate) const CV_CURVE: ArgTable = ArgTable {
-    integer: &["degree"],
-    boolean: &["progressiveDegree"],
-    list: &["points", "weights", "knots"],
-    object: &["startSnap", "endSnap"],
     choice: &[("parametrization", &["chord", "uniform", "centripetal"])],
-    ..NO_ARGS
+    limited: &[
+        ("pivotPosition", &["origin"]),
+        ("startSnap.constraint", &[]),
+        ("endSnap.constraint", &[]),
+    ],
+    ..ArgTable::of(fields_of::<featureargs::CvCurve>)
 };
 
 pub(crate) const EDIT_POINT_CURVE: ArgTable = ArgTable {
-    integer: &["degree"],
-    boolean: &["progressiveDegree"],
-    list: &["points", "weights", "knots"],
-    object: &["startSnap", "endSnap"],
     choice: &[("parametrization", &["chord", "uniform", "centripetal"])],
-    ..NO_ARGS
+    limited: &[
+        ("pointOptions", &[]),
+        ("pivotPosition", &["origin"]),
+        ("startSnap.constraint", &[]),
+        ("endSnap.constraint", &[]),
+    ],
+    ..ArgTable::of(fields_of::<featureargs::EditPointCurve>)
 };
 
 pub(crate) const BLEND_CURVE: ArgTable = ArgTable {
-    number: &["tA", "tB"],
-    text: &[
-        "continuityA",
-        "continuityB",
-        "atA",
-        "atB",
-        "scaleA",
-        "scaleB",
+    limited: &[
+        ("points", &[]),
+        ("pointA", &[]),
+        ("pointB", &[]),
+        ("constraintA", &[]),
+        ("constraintB", &[]),
+        ("showPoints", &["true"]),
+        ("degree", &["0"]),
+        ("reduceContinuity", &["false"]),
+        ("knotSpacing", &["chord"]),
+        ("shapeType", &["relaxed"]),
+        ("planar", &["false"]),
+        ("planeRef", &[]),
+        ("masterFeatureIds", &[]),
+        ("rebuild", &["false"]),
+        ("alignmentA", &["curveFlow"]),
+        ("alignmentB", &["curveFlow"]),
+        ("closestPoint", &["false"]),
+        ("blendControl", &["shape"]),
+        ("formFactor", &[]),
+        ("lockShape", &["true"]),
     ],
-    boolean: &["flipA", "flipB"],
-    object: &["curveA", "curveB"],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::BlendCurve>)
 };
 
 pub(crate) const CV_SCULPT: ArgTable = ArgTable {
-    integer: &["targetFeatureId"],
-    text: &["targetFaceKey", "symmetryWorkPlaneRef"],
-    list: &["deltas"],
-    object: &["falloff"],
     choice: &[("frame", &["uvn", "world"])],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::CvSculpt>)
 };
 
 pub(crate) const DEFORM: ArgTable = ArgTable {
-    integer: &["targetFeatureId"],
-    text: &["targetBodyKey", "magnitude", "rangeMin", "rangeMax"],
-    list: &["axis", "axisOrigin", "latticeCounts"],
     choice: &[("mode", &["bend", "lattice", "twist", "taper", "stretch"])],
-    ..NO_ARGS
+    limited: &[("rig", &[])],
+    ..ArgTable::of(fields_of::<featureargs::Deform>)
 };
 
-pub(crate) const FREEFORM_BOX: ArgTable = ArgTable {
-    integer: &["level"],
-    text: &["sizeX", "sizeY", "sizeZ", "plane"],
-    boolean: &["symLength", "symWidth", "symHeight"],
-    ..NO_ARGS
-};
+pub(crate) const FREEFORM_BOX: ArgTable = ArgTable::of(fields_of::<featureargs::FreeformBox>);
 
-pub(crate) const FREEFORM_PLANE: ArgTable = ArgTable {
-    integer: &["level"],
-    text: &["sizeX", "sizeY", "plane"],
-    boolean: &["symLength", "symWidth"],
-    ..NO_ARGS
-};
+pub(crate) const FREEFORM_PLANE: ArgTable = ArgTable::of(fields_of::<featureargs::FreeformPlane>);
 
-pub(crate) const FREEFORM_QUAD_BALL: ArgTable = ArgTable {
-    integer: &["level"],
-    text: &["radius", "plane"],
-    boolean: &["symX", "symY", "symZ"],
-    ..NO_ARGS
-};
+pub(crate) const FREEFORM_QUAD_BALL: ArgTable =
+    ArgTable::of(fields_of::<featureargs::FreeformQuadBall>);
 
-pub(crate) const CONVERT_TO_BASE_FEATURE: ArgTable = ArgTable {
-    integer: &["bodyIndex"],
-    text: &["bodyKey"],
-    ..NO_ARGS
-};
+pub(crate) const CONVERT_TO_BASE_FEATURE: ArgTable =
+    ArgTable::of(fields_of::<featureargs::ConvertToBaseFeature>);
 
-pub(crate) const MESH: ArgTable = ArgTable {
-    text: &["path"],
-    boolean: &["solid"],
-    ..NO_ARGS
-};
+pub(crate) const MESH: ArgTable = ArgTable::of(fields_of::<featureargs::Mesh>);

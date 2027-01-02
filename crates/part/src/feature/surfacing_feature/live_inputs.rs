@@ -15,6 +15,7 @@ use crate::{
             BrepBodyModel, BrepFaceModel, BrepLoopModel, BsplineCurve2dModel, BsplineCurveModel,
         },
         part::PartFeatureDefinition,
+        work_axis::WorkAxisLine,
     },
     history::DocumentEditHistory,
     identity::{DocumentGuid, ReferenceEnvelope},
@@ -46,6 +47,7 @@ pub(crate) struct LiveInputs {
     faces: Arc<BTreeMap<(Reader, FeatureId, String), Arc<BrepBodyModel>>>,
     /// The definition face of each face, for a body from a definition.
     orders: Arc<BTreeMap<FeatureId, FaceOrder>>,
+    axes: Arc<BTreeMap<FeatureId, WorkAxisLine>>,
 }
 
 impl LiveInputs {
@@ -85,6 +87,21 @@ impl LiveInputs {
             && self.sheets.is_empty()
             && self.faces.is_empty()
             && self.orders.is_empty()
+            && self.axes.is_empty()
+    }
+
+    /// The line of a work axis that a surface follows.
+    pub(crate) fn axis(&self, feature: FeatureId) -> Option<WorkAxisLine> {
+        self.axes.get(&feature).copied()
+    }
+
+    /// Record the line of a work axis. An axis that failed has no line.
+    pub(crate) fn set_axis(&mut self, feature: FeatureId, line: Option<WorkAxisLine>) {
+        let axes = Arc::make_mut(&mut self.axes);
+        match line {
+            Some(line) => drop(axes.insert(feature, line)),
+            None => drop(axes.remove(&feature)),
+        }
     }
 
     pub(crate) fn set_edge(
@@ -156,8 +173,9 @@ fn use_unit_parameters(face: &mut BrepFaceModel) {
     let Some(surface) = face.surface.bspline.as_mut() else {
         return;
     };
-    let along = unit_scale(&mut surface.knots_u, surface.degree_u);
-    let across = unit_scale(&mut surface.knots_v, surface.degree_v);
+    let margins = surface.outer_knots();
+    let along = unit_scale(&mut surface.knots_u, margins[0]);
+    let across = unit_scale(&mut surface.knots_v, margins[1]);
     // Untrim gives an earlier boundary back, thus the earlier boundaries change with the face.
     let earlier = face.trim_stages.iter_mut().map(|stage| &mut stage.loops);
     let loops = std::iter::once(&mut face.loops).chain(earlier).flatten();
@@ -174,9 +192,9 @@ fn boundary_curves(trim: &mut BrepLoopModel) -> impl Iterator<Item = &mut Bsplin
     trim.uses.iter_mut().filter_map(|side| side.pcurve.as_mut())
 }
 
-/// Move the valid domain of `knots` to [0, 1], and give the old start and length.
-fn unit_scale(knots: &mut [f64], degree: i32) -> (f64, f64) {
-    let first = usize::try_from(degree).unwrap_or(0);
+/// Move the valid domain of `knots` to [0, 1], and give the old start and length. `first` knots are
+/// before the domain, and as many are after it.
+fn unit_scale(knots: &mut [f64], first: usize) -> (f64, f64) {
     let last = knots.len().checked_sub(first + 1);
     let ends = last.and_then(|last| Some((*knots.get(first)?, *knots.get(last)?)));
     let Some((start, end)) = ends.filter(|(start, end)| end > start) else {
