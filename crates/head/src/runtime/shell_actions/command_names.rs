@@ -270,6 +270,12 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Project Normal",
     ),
     (
+        "Surface.MeshBridge",
+        "Surface.EditMesh",
+        "operation",
+        "Bridge",
+    ),
+    (
         "Surface.MeshMerge",
         "Surface.EditMesh",
         "operation",

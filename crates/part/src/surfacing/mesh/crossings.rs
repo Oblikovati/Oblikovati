@@ -83,7 +83,7 @@ fn cut(triangle: [Vec3; 3], by: [Vec3; 3]) -> Option<[Vec3; 2]> {
 /// One place for each pair of triangles that cross each other and have no common vertex.
 ///
 /// Example: `assert!(crossing_places(&sheet).is_empty());`
-pub(super) fn crossing_places(mesh: &TriangleMesh) -> Vec<Vec3> {
+pub(crate) fn crossing_places(mesh: &TriangleMesh) -> Vec<Vec3> {
     let is_apart = |[a, b]: &[usize; 2]| {
         let other = mesh.triangles[*b];
         a < b && !mesh.triangles[*a].iter().any(|at| other.contains(at))

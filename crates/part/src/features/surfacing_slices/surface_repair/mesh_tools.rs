@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The operations of the Edit Mesh panel in one table: the title, the prompt, the number of meshes,
 //! and the fields of each of them (#4405).
-use super::{cut, reduce, region_fields, repair, smooth, subset};
+use super::{bridge, cut, reduce, region_fields, repair, smooth, subset};
 use crate::{
     feature::surfacing_feature::{SurfacingMeshKind, SurfacingOperation},
     features::spec::{InitialPanelValues, prelude::*},
@@ -51,7 +51,7 @@ pub(super) const INTERSECT: &str = "intersect";
 const CURVE_TOOLS: usize = 2;
 
 /// The last two make curves, and `features.add` has the kind `cvCurve` for them.
-const TOOLS: [MeshTool; 16] = [
+const TOOLS: [MeshTool; 17] = [
     tool(
         ["Convert", "convert"],
         ["Edit Mesh", "Select a mesh or a surface, and an operation"],
@@ -159,6 +159,13 @@ const TOOLS: [MeshTool; 16] = [
         "Delete",
     ),
     tool(
+        ["Bridge", bridge::BRIDGE],
+        ["Mesh Bridge", "Pick the two sides of a gap in a mesh."],
+        ("Meshes", 0, None),
+        bridge::FIELDS,
+        "",
+    ),
+    tool(
         ["Intersect", INTERSECT],
         ["Mesh Intersect", "Select meshes or surfaces to intersect"],
         ("Meshes", 2, Some(2)),
@@ -218,7 +225,9 @@ pub(super) fn chosen_tool(values: &InitialPanelValues) -> &'static MeshTool {
 pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
     let tool = chosen_tool(values);
     match field {
-        "surfaces" | "operation" => true,
+        // The two picked sides of a bridge give its meshes.
+        "surfaces" => tool.name != bridge::BRIDGE,
+        "operation" => true,
         PanelControlSpec::ACCEPT => !tool.button.is_empty(),
         _ => tool.fields.contains(&field) && has_effect(tool, field, values),
     }
@@ -229,6 +238,7 @@ fn has_effect(tool: &MeshTool, field: &str, values: &InitialPanelValues) -> bool
     match tool.name {
         "reduce" => reduce::is_shown(field, values),
         "smooth" => smooth::is_shown(field, values),
+        bridge::BRIDGE => bridge::is_shown(field, values),
         subset::SUBSET | subset::DELETE_REGION => region_fields::is_shown(field, values),
         _ => true,
     }
@@ -254,9 +264,11 @@ pub(crate) fn fit_panel(
     }
     let controls = panel.sections.iter_mut().flat_map(|it| &mut it.controls);
     controls.for_each(|control| fit_control(control, tool));
-    if tool.name == "repair" && !repair::is_repaired(values) {
-        panel.actions.can_ok = false;
-    }
+    panel.actions.can_ok &= match tool.name {
+        "repair" => repair::is_repaired(values),
+        bridge::BRIDGE => bridge::is_ready(values),
+        _ => true,
+    };
 }
 
 /// The rows of results, in which nobody can type.
@@ -268,6 +280,7 @@ pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
         "reduce" => reduce::disabled(values),
         "smooth" => smooth::RESULTS,
         subset::SUBSET => subset::RESULTS,
+        bridge::BRIDGE => bridge::RESULTS,
         _ => &[],
     }
 }

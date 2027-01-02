@@ -16,7 +16,7 @@ use crate::{
             tool_picks::{
                 accept, assert_nothing_made, begin, made, new_features, pick_at, pick_edge_near,
             },
-            tool_windows::fill_field,
+            tool_windows::{fill_field, set_checked},
         },
         expect,
     },
@@ -256,13 +256,13 @@ fn given_mesh_long_narrow_gap(world: &mut BddWorld) {
 
 #[when("I add two bridges across the gap")]
 fn when_add_two_bridges(world: &mut BddWorld) {
-    begin(world, BRIDGE);
     for x in [3.5, 6.5] {
-        pick_edge_near(world, "Edges", [x, 5.0, 0.0]);
-        pick_edge_near(world, "Edges", [x, 6.0, 0.0]);
-        click_ui_widget(world, "Apply");
+        begin(world, BRIDGE);
+        set_checked(world, "Extend to corners", false);
+        pick_edge_near(world, "First Border", [x, 5.0, 0.0]);
+        pick_edge_near(world, "Second Border", [x, 6.0, 0.0]);
+        accept(world);
     }
-    accept(world);
 }
 
 /// The outer border and three holes.
@@ -290,7 +290,7 @@ fn given_mismatched_boundary_runs(world: &mut BddWorld) {
 pub(crate) fn bridge_runs(world: &mut BddWorld) {
     begin(world, BRIDGE);
     pick_edge_near(world, "First Border", [5.0, 4.0, 0.0]);
-    pick_edge_near(world, "Second Border", [5.0, 6.0, 0.0]);
+    pick_edge_near(world, "Second Border", [5.6, 6.0, 0.0]);
     accept(world);
 }
 

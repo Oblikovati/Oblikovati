@@ -62,7 +62,14 @@ fn picked_meshes(input: &mut PanelInput<'_>) -> Result<Vec<TriangleMesh>, Domain
         .collect()
 }
 
-fn mesh_of_pick(
+fn mesh_of_pick(input: &PanelInput<'_>, key: String) -> Result<TriangleMesh, DomainError> {
+    let mesh = mesh_of_key(input, key)?;
+    weld_duplicate_vertices(&mesh, GEOMETRIC_COINCIDENCE_TOL)
+        .map_err(|cause| input.refuse("surfaces", cause))
+}
+
+/// The mesh with its own vertices, as the operations of the API read it.
+pub(super) fn mesh_of_key(
     input: &PanelInput<'_>,
     reference_key: String,
 ) -> Result<TriangleMesh, DomainError> {
@@ -73,7 +80,5 @@ fn mesh_of_pick(
     let surface = surface_reference_in((input.doc, input.part), &selector, "surfaces")?;
     let sources = live_snapshot(input.doc, input.part, &[]);
     let mesh = mesh_of_body(&sources, &surface, input.doc.first_rolled_back());
-    let mesh = mesh.map_err(|cause| input.refuse("surfaces", cause))?;
-    weld_duplicate_vertices(&mesh, GEOMETRIC_COINCIDENCE_TOL)
-        .map_err(|cause| input.refuse("surfaces", cause))
+    mesh.map_err(|cause| input.refuse("surfaces", cause))
 }

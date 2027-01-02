@@ -169,9 +169,9 @@ fn each_operation_has_its_title_its_prompt_and_only_its_fields() {
             _ => &[PanelControlSpec::ACCEPT],
         };
         let values = tool.commit_values();
-        let fields = operation.fields.iter().copied();
-        let fields: Vec<&str> = fields.filter(|it| is_shown(it, &values)).collect();
-        let expected = [&["surfaces", "operation"], &fields[..], button].concat();
+        let fields = ["surfaces", "operation"].iter().chain(operation.fields);
+        let fields = fields.copied().filter(|it| is_shown(it, &values));
+        let expected: Vec<&str> = fields.chain(button.iter().copied()).collect();
         assert_eq!(
             shown.len(),
             expected.len(),

@@ -209,6 +209,7 @@ fn mesh_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Mesh Weld Vertices", "Surface.MeshWeldVertices"),
         entry("Mesh Stitch", "Surface.MeshStitch"),
         entry("Mesh Merge", "Surface.MeshMerge"),
+        entry("Mesh Bridge", "Surface.MeshBridge"),
         entry("Mesh Boundaries", "Surface.MeshBoundaries"),
         entry("Reverse Mesh Orientation", "Surface.MeshReverse"),
         entry("Mesh Repair", "Surface.MeshRepair"),

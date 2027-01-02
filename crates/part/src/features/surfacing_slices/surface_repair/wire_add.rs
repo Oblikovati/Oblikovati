@@ -2,7 +2,7 @@
 //! Read the `features.add` arguments of Untrim Surface and Edit Mesh.
 use super::{
     super::source_args::{SourceArgs, finalize_from_sources, selected_body},
-    KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, cut,
+    KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, bridge, cut,
     mesh_tools::{API_NAMES, BOUNDARIES, INTERSECT, MESH_TOOLS},
     panel::BORDERS,
     reduce::{self, ReduceLimit},
@@ -47,9 +47,6 @@ pub(crate) const EDIT_MESH_ARGS: ArgTable = ArgTable {
         ("target", &[]),
         ("pointPairs", &[]),
         ("maxIterations", &["0"]),
-        ("firstRun", &[]),
-        ("secondRun", &[]),
-        ("spans", &["0"]),
         ("edgeDistance", &[]),
         ("samplingFactor", &["0"]),
         ("createFillet", &["false"]),
@@ -183,6 +180,9 @@ fn mesh_targets(
 
 /// The selected meshes: two or more for a merge, and one for each other operation.
 fn mesh_keys(kind: SurfacingMeshKind, source: SourceArgs<'_>) -> Result<Vec<String>, DomainError> {
+    if kind == SurfacingMeshKind::MeshBridge {
+        return bridge::mesh_keys(source);
+    }
     if kind != SurfacingMeshKind::MeshMerge {
         return Ok(vec![source.required("surface")?.to_owned()]);
     }
@@ -323,19 +323,28 @@ fn settings_without_numbers(
     operation: &str,
 ) -> Result<MeshSettings, DomainError> {
     use SurfacingMeshKind as K;
-    let (kind, keys): (_, &[&str]) = match operation {
-        "merge" => {
-            source.only(&["surfaces", "operation"])?;
-            return Ok((K::MeshMerge, 0, 0.0));
-        }
+    let (kind, keys) = operation_keys(operation);
+    match kind {
+        // These two can have several meshes.
+        K::MeshMerge | K::MeshBridge => source.only(keys)?,
+        _ => only_mesh_keys(source, keys)?,
+    }
+    Ok((kind, 0, 0.0))
+}
+
+/// The operation without numbers, and the arguments that it reads.
+fn operation_keys(operation: &str) -> (SurfacingMeshKind, &'static [&'static str]) {
+    use SurfacingMeshKind as K;
+    match operation {
+        "merge" => (K::MeshMerge, &["surfaces", "operation"]),
+        bridge::BRIDGE => (K::MeshBridge, bridge::KEYS),
         "reverse" => (K::MeshReverse, &["component", "near"]),
         "repair" => (K::MeshRepair, REPAIR_KEYS),
         cut::CUT => (K::MeshCut, cut::KEYS),
         subset::SUBSET => (K::MeshSubset, subset::KEYS),
         subset::DELETE_REGION => (K::MeshSubset, &["region"]),
         _ => (K::NurbsToMesh, &[]),
-    };
-    only_mesh_keys(source, keys).map(|()| (kind, 0, 0.0))
+    }
 }
 
 fn count(source: SourceArgs<'_>, key: &str, default: usize) -> Result<u32, DomainError> {

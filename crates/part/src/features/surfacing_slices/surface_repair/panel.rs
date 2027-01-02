@@ -4,7 +4,7 @@ use super::{
     super::panel_parts::{
         choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces, toggle,
     },
-    KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES,
+    KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, bridge,
     curves::{boundary_curves, crossing_curves},
     cut,
     mesh_tools::{BOUNDARIES, INTERSECT, MESH_TOOLS, TOOL_LABELS, chosen_tool},
@@ -111,6 +111,7 @@ const GROUPS: &[&[FieldBlueprint]] = &[
     repair::ROWS,
     region_fields::STEP_BUTTONS,
     subset::ROWS,
+    bridge::ROWS,
     BUTTONS,
 ];
 
@@ -160,6 +161,7 @@ pub(super) fn mesh_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, D
     match name {
         BOUNDARIES => boundary_curves(input),
         INTERSECT => crossing_curves(input),
+        bridge::BRIDGE => bridge::request(input),
         cut::CUT | subset::SUBSET | subset::DELETE_REGION => part_request(input, name),
         _ => edit_request(input, name, tool.fields),
     }
@@ -294,6 +296,7 @@ fn shown_tool(def: &PartFeatureDefinition) -> Option<(&'static str, InitialPanel
     match kind {
         SurfacingMeshKind::MeshCut => Some((cut::CUT, cut::shown(def, inputs))),
         SurfacingMeshKind::MeshSubset => Some((subset::SUBSET, subset::shown(def, inputs))),
+        SurfacingMeshKind::MeshBridge => Some((bridge::BRIDGE, bridge::shown(inputs))),
         _ => mesh_tool(*kind, (*iterations, *factor), inputs),
     }
 }
@@ -316,7 +319,7 @@ fn mesh_tool(
         K::MeshReverse => ("reverse", shown_component(inputs)),
         K::MeshRepair => ("repair", repair::shown(inputs)),
         K::MeshPatch => ("patch", shown_patch(factor, inputs)),
-        K::MeshCut | K::MeshSubset | K::FitNurbsFromMesh => return None,
+        _ => return None,
     })
 }
 

@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! What the panel of a mesh tool tells of its result (#4405).
-use super::{reduce, repair, smooth, subset};
+use super::{bridge, reduce, repair, smooth, subset};
 use crate::{
     feature::surfacing_feature::{
         MeasuredMesh, SurfacingMeshKind, SurfacingOperation, measured_edit,
@@ -13,11 +13,14 @@ use crate::{
 ///
 /// Example: `is_measured_mesh(definition.operation())` is true for a mesh repair.
 pub(crate) fn is_measured_mesh(operation: &SurfacingOperation) -> bool {
-    use SurfacingMeshKind::{MeshReduce, MeshRepair, MeshSmooth, MeshSubset};
+    use SurfacingMeshKind::{MeshBridge, MeshReduce, MeshRepair, MeshSmooth, MeshSubset};
     let SurfacingOperation::MeshSurface { kind, .. } = operation else {
         return false;
     };
-    matches!(kind, MeshRepair | MeshReduce | MeshSmooth | MeshSubset)
+    matches!(
+        kind,
+        MeshBridge | MeshRepair | MeshReduce | MeshSmooth | MeshSubset
+    )
 }
 
 /// The lines for the rows of a mesh tool.
@@ -63,6 +66,7 @@ fn changed_lines(
 ) -> Vec<String> {
     match kind {
         SurfacingMeshKind::MeshReduce => reduce::result_lines(source, made),
+        SurfacingMeshKind::MeshBridge => bridge::result_lines(source, &made.mesh),
         _ => smooth::result_lines(source, &made.mesh),
     }
 }

@@ -3,7 +3,7 @@
 use super::kinds::is_zero_f64;
 use crate::surfacing::{
     NurbsCurve3D,
-    mesh::{MeshRegion, SmoothLimits},
+    mesh::{MeshBridge, MeshRegion, SmoothLimits},
 };
 use serde::{Deserialize, Serialize};
 
@@ -52,6 +52,8 @@ pub enum SurfacingMeshKind {
     MeshCut,
     /// The selected triangles, or the other ones.
     MeshSubset,
+    /// A band of triangles between two border runs.
+    MeshBridge,
 }
 
 /// The [`MeshToolInputs::piece`] of a feature that keeps the two regions.
@@ -104,6 +106,9 @@ pub struct MeshToolInputs {
     /// The part of the triangles that a reduction keeps, in percent; 0 is no such limit.
     #[serde(default, skip_serializing_if = "is_no_part")]
     pub percent: u32,
+    /// The border runs that a bridge connects, with the numbers of the vertices of the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bridge: Option<MeshBridge>,
 }
 
 impl MeshToolInputs {
@@ -130,6 +135,7 @@ impl SurfacingMeshKind {
             Self::MeshPatch => "MeshPatch",
             Self::MeshCut => "MeshCut",
             Self::MeshSubset => "MeshSubset",
+            Self::MeshBridge => "MeshBridge",
             Self::FitNurbsFromMesh => "FitNurbsFromMesh",
         }
     }
@@ -150,6 +156,7 @@ impl SurfacingMeshKind {
             Self::MeshPatch => "Mesh Patch",
             Self::MeshCut => "Mesh Cut",
             Self::MeshSubset => "Mesh Subset",
+            Self::MeshBridge => "Mesh Bridge",
             Self::FitNurbsFromMesh => "Fit NURBS from Mesh",
         }
     }

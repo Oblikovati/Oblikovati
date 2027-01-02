@@ -14,6 +14,7 @@ const NONE: MeshToolInputs = MeshToolInputs {
     region: None,
     borders: Vec::new(),
     percent: 0,
+    bridge: None,
     smooth: SmoothLimits {
         frees_border: false,
         keeps_features: false,

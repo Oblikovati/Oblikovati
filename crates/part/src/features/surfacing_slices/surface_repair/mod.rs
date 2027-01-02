@@ -2,6 +2,7 @@
 //! Untrim Surface and Edit Mesh: tools that change one selected surface or mesh (#4395).
 //!
 //! The API has no kinds for them.
+mod bridge;
 mod curves;
 mod cut;
 #[cfg(test)]
