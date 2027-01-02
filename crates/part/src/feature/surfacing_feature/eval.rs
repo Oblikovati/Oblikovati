@@ -25,6 +25,7 @@ use crate::surfacing::NurbsCurve3D;
 use crate::surfacing::advanced_ops::offset_trimmed_sheet;
 use crate::surfacing::align_rebuild::{align_curve_to_mirror, align_to_mirror, nearest_end};
 use crate::surfacing::blend_curve::CurveEnd;
+use crate::surfacing::fillets_blends::edge_roll::build_rolled_edge;
 use crate::surfacing::object_change::ObjectChange;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
 use crate::surfacing::trim_extend::{
@@ -247,6 +248,7 @@ impl SurfacingOperation {
                 ..
             } if !recipe.full_surface => Some(offset_trimmed_sheet(sheet, *distance, recipe)),
             Self::PlacedCopy { body, placement } => Some(placement.place(body)),
+            Self::RolledEdge { spec } => Some(build_rolled_edge(spec)),
             _ => self.try_scaled_body(),
         }
     }

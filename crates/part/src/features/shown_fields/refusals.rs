@@ -8,7 +8,8 @@ use crate::features::{
     source_files::derive_panel,
     spec::InitialPanelValues,
     surfacing_slices::{
-        align_panel, attach, contour, detach, place_tool, planarize, project_curve, symmetry_align,
+        align_panel, attach, contour, detach, place_tool, planarize, project_curve, rolled_edge,
+        symmetry_align,
     },
 };
 use oblikovati_command_core::PanelValue;
@@ -30,7 +31,8 @@ pub(crate) fn refusal(
         sweep::COMMAND => sweep_refusal(field, values),
         loft::COMMAND => loft_refusal(field, values),
         thicken_offset::COMMAND => thicken_refusal(field, values),
-        _ => surface_refusal(command, field, values),
+        _ => rolled_edge::refusal(command, field, values, parameters)
+            .or_else(|| surface_refusal(command, field, values)),
     }
 }
 

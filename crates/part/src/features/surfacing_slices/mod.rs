@@ -36,6 +36,7 @@ mod curve_input;
 pub(crate) mod curve_kept;
 #[cfg(test)]
 mod curve_key_tests;
+pub(crate) mod curve_line;
 pub(crate) mod curve_options;
 pub(crate) mod curve_panels;
 mod curve_sections;
@@ -87,6 +88,7 @@ mod primary_values;
 pub(crate) mod project_curve;
 pub(crate) mod refine_panels;
 pub(crate) mod reverse_uv;
+pub(crate) mod rolled_edge;
 #[cfg(test)]
 mod several_bodies_tests;
 pub(crate) mod shape_panels;
@@ -103,9 +105,13 @@ pub(crate) mod surface_repair;
 mod surface_source;
 pub(crate) mod symmetric_fillet;
 pub(crate) mod symmetry_align;
+mod view_vector;
 pub(crate) mod zero_transforms;
 
-use oblikovati_api::wire::featureargs::{KIND_BOUNDARY_PATCH, KIND_SYMMETRIC_FILLET};
+use oblikovati_api::wire::featureargs::{
+    KIND_BOUNDARY_PATCH, KIND_FILLET_FLANGE, KIND_PANEL_GAP, KIND_SYMMETRIC_FILLET,
+    KIND_TUBE_FLANGE,
+};
 
 pub(crate) use curves::{
     BLEND_CURVE_SPEC, CV_CURVE_SPEC, CV_SCULPT_SPEC, DEFORM_SPEC, EDIT_POINT_CURVE_SPEC,
@@ -169,6 +175,20 @@ pub(crate) fn tool_title(command: &str, values: &InitialPanelValues) -> Option<&
     }
 }
 
+/// The fields of a tool whose curves must be on a surface.
+pub(crate) const fn surface_lines(kind: PartFeatureKind) -> &'static [&'static str] {
+    match kind {
+        PartFeatureKind::SymmetricFillet
+        | PartFeatureKind::FilletFlange
+        | PartFeatureKind::TubeFlange => &[curve_line::CONTACT_CURVES],
+        PartFeatureKind::PanelGap => &[
+            rolled_edge::panel_gap::PRIMARY_CURVES,
+            rolled_edge::panel_gap::SECONDARY_CURVES,
+        ],
+        _ => &[],
+    }
+}
+
 /// The prompt of a panel in which the chosen operation gives the prompt.
 pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<&'static str> {
     match command {
@@ -176,6 +196,7 @@ pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<
         subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
         curve_edit::REBUILD_COMMAND => curve_edit::rebuild_prompt(values),
         place_tool::COMMAND => Some(place_tool::prompt(values)),
+        rolled_edge::panel_gap::COMMAND => Some(rolled_edge::panel_gap::prompt(values)),
         _ => None,
     }
 }
@@ -305,6 +326,9 @@ const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
         (project_curve::KIND_PROJECT_CURVE, Kind::ProjectCurve),
         (curve_fillet::KIND_CURVE_FILLET, Kind::CurveFillet),
         (KIND_SYMMETRIC_FILLET, Kind::SymmetricFillet),
+        (KIND_FILLET_FLANGE, Kind::FilletFlange),
+        (KIND_TUBE_FLANGE, Kind::TubeFlange),
+        (KIND_PANEL_GAP, Kind::PanelGap),
         (object_copy::KIND_OBJECT_MIRROR, Kind::ObjectMirror),
         (object_scale::KIND_ROTATIONAL_SCALE, Kind::RotationalScale),
         (detach::KIND_DETACH, Kind::Detach),

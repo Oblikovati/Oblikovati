@@ -299,9 +299,9 @@ pub(super) fn build_fillet_section(
 
 /// The curvature vector (1/cm) of a surface at the end of a section, and its change (1/cm²) in the
 /// direction of the section.
-type SupportBend = [[f64; 3]; 2];
+pub(super) type SupportBend = [[f64; 3]; 2];
 
-fn support_bend(
+pub(super) fn support_bend(
     surface: &NurbsSurfacePatch,
     uv: [f64; 2],
     tangent: [f64; 3],
