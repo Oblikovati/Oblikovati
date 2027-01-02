@@ -10,6 +10,7 @@ fn native_application_background_survives_scene_refresh_and_clears_gradient() {
     let empty = ViewportScene {
         background: [0., 0., 1.],
         dotted_faces: Default::default(),
+        edge_colors: Default::default(),
         triangles: Vec::new(),
     };
     view.submit(&empty).unwrap();

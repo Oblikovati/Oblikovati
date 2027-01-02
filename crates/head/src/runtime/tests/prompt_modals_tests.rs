@@ -349,6 +349,7 @@ fn a_section_cut_without_a_cap_tells_the_user_one_time() {
     let scene = ViewportScene {
         background: [0.0; 3],
         dotted_faces: Default::default(),
+        edge_colors: Default::default(),
         triangles: vec![facet],
     };
     let kept = rt.clip_display_scene(scene.clone());
