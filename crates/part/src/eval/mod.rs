@@ -59,6 +59,7 @@ mod reference_shape;
 mod reference_shape_tests;
 mod row_item;
 mod section_pick;
+mod seen_edges;
 mod silhouette;
 mod sketch_overlay;
 mod spatial_item;

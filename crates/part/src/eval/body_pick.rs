@@ -3,7 +3,8 @@
 
 use super::{
     evaluated::{EvaluatedPart, eval_err},
-    item_pick::{EdgeHit, Sight},
+    item_pick::Sight,
+    seen_edges::front_edge,
 };
 use crate::kernel::NamedSolid;
 use oblikovati_foundation::DomainError;
@@ -31,19 +32,13 @@ impl EvaluatedPart {
     /// The position of the nearest visible curve, and the place on it at the cursor.
     fn curve_body_at(&self, sight: &Sight<'_>) -> Result<Option<(usize, [f64; 3])>, DomainError> {
         let widest = self.widest_pick_radius(sight)?;
-        let mut nearest: Option<(f64, EdgeHit)> = None;
-        let mut found = None;
+        let mut seen = Vec::new();
         for (index, body) in self.evaluation().ordered_bodies().enumerate() {
-            if !self.is_shown(sight.part, body) || !self.is_curve(body)? {
-                continue;
-            }
-            let before = nearest.as_ref().map(|(distance, _)| *distance);
-            self.collect_body_edge_hits(body, sight, widest, &mut nearest)?;
-            if nearest.as_ref().map(|(distance, _)| *distance) != before {
-                found = Some(index);
+            if self.is_shown(sight.part, body) && self.is_curve(body)? {
+                self.add_seen_edges((index, body), sight, widest, &mut seen)?;
             }
         }
-        Ok(found.zip(nearest.map(|(_, (_, at))| at)))
+        Ok(front_edge(sight, seen).map(|edge| (edge.body, edge.hit.1)))
     }
 
     fn is_curve(&self, body: &NamedSolid) -> Result<bool, DomainError> {
