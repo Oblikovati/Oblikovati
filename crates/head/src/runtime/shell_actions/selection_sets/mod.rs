@@ -319,7 +319,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn pick_set(&mut self, name: &str) -> Result<(), String> {
         let items = self.workspace.selection_set_items(name);
-        self.show_picked(items.map_err(|cause| cause.to_string())?);
+        let (items, note) = items.map_err(|cause| cause.to_string())?;
+        self.show_picked(items);
+        if let Some(note) = note {
+            self.status_message = note;
+        }
         Ok(())
     }
 

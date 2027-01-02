@@ -122,3 +122,28 @@ fn the_lister_changes_the_chosen_set() {
     change(&mut rt, ADD, PanelValue::Toggle(true));
     assert_eq!(rt.set_panel_command(), Some(CREATE));
 }
+
+#[test]
+fn the_status_bar_names_a_hidden_body_of_a_picked_set() {
+    let _lease = crate::test_context::acquire();
+    let mut rt = part_with_two_bodies();
+    create(&mut rt, "hood", MULTIPLE, &[0, 1]);
+    let hide = json!({ "bodyIndex": 1, "visible": false });
+    call_wire(&mut rt, "body.setVisible", hide);
+    rt.start_command(LISTER).unwrap();
+    change(&mut rt, SET, PanelValue::Choice("hood".into()));
+    change(&mut rt, PICK, PanelValue::Toggle(true));
+    assert_eq!(rt.picked_bodies().unwrap().len(), 1);
+    assert!(
+        rt.status_message.contains("1 not picked"),
+        "{}",
+        rt.status_message
+    );
+    rt.status_message = "Ready".into();
+    call_wire(&mut rt, "selectionSets.select", json!({ "name": "hood" }));
+    assert!(
+        rt.status_message.contains("(hidden)"),
+        "{}",
+        rt.status_message
+    );
+}

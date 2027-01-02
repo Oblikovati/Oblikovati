@@ -46,12 +46,16 @@ fn set_plane(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> 
 fn select_set(ws: &mut WorkspaceState, request: &[u8]) -> Result<Vec<u8>, Error> {
     let args: SelectionSetNameArgs = decode_wire_arguments(METHOD_SELECTION_SETS_SELECT, request)?;
     let id = requested_part_id(ws, request)?;
-    let items = ws.selection_set_items(id, &args.name).map_err(refusal)?;
+    let (items, note) = ws.selection_set_items(id, &args.name).map_err(refusal)?;
     ws.replace_selection(
         items
             .iter()
             .map(|item| SelectionItem::from_text(id, item.clone())),
     );
+    // The reply has no place for the bodies that stay out, thus the status bar names them.
+    if let Some(note) = note {
+        ws.shell.status_text = note;
+    }
     encode_wire_reply(&SelectionSetsSelectResult {
         count: items.len() as i64,
     })

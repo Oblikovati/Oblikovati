@@ -114,6 +114,15 @@ fn a_set_picks_its_visible_bodies_that_a_click_can_select() {
     let layer = json!({"name": "Locked", "referenceLock": true, "bodyKeys": [keys[1]]});
     call(&part.host(), METHOD_COLLECTIONS_CREATE, layer);
     assert_eq!(select(&mut part), (json!(1), json!(["body/2"])));
+    let status = part.workspace.status_text();
+    for expected in [
+        "\"all\"",
+        "1 picked, 2 not",
+        "(hidden)",
+        "(reference layer)",
+    ] {
+        assert!(status.contains(expected), "{status}");
+    }
     let unknown = json!({"name": "roof"});
     let cause = call_err(&part.host(), METHOD_SELECTION_SETS_SELECT, unknown);
     assert!(
