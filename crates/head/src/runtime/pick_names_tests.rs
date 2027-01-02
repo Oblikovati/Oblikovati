@@ -55,6 +55,9 @@ fn a_pick_has_the_name_of_its_feature_and_a_number_when_it_is_not_alone() {
         ("origin/plane/xy", "XY Plane"),
         ("sketch:3/profile/0", "Sketch 3: Profile 1"),
         ("sketch:3/entity/5", "Sketch 3: Curve 5"),
+        ("freeform/4/vertex/0", "Feature 4: Vertex 1"),
+        ("freeform/4/edge/2@0.25", "Feature 4: Edge 3"),
+        ("freeform/4/knot/2", "freeform/4/knot/2"),
         ("view:VIEW:2", "VIEW:2"),
     ];
     for (item, name) in wanted {

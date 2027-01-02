@@ -9,6 +9,7 @@ mod attach;
 mod cage_combine;
 mod cage_edit;
 mod cage_revolve;
+mod cage_targets;
 mod cage_thicken;
 mod cage_tool;
 mod checked_body;
@@ -51,6 +52,7 @@ mod mesh_sizes;
 mod network;
 mod object_copy;
 mod parameter_links;
+mod picked_cages;
 mod primitive_cages;
 mod replacement_chain;
 mod resolve;
@@ -79,10 +81,11 @@ pub(crate) use cage_combine::MirrorSource;
 pub use cage_combine::{CageBridge, CageMirror};
 pub use cage_edit::CageEdit;
 pub use cage_revolve::CageRevolve;
+pub(crate) use cage_targets::CageTargets;
 pub use cage_thicken::CageThicken;
 pub(crate) use cage_thicken::to_operation as cage_operation;
 pub(crate) use cage_thicken::{cage_of_feature, source_cage};
-pub use cage_tool::{CagePick, CageTool, CageToolUse};
+pub use cage_tool::{BridgeForm, BridgeProfile, CageCutPoint, CagePick, CageTool, CageToolUse};
 pub use contour_sections::{SectionCurve, SectionPlanes};
 pub(crate) use contour_sections::{section_plane, sectioned_surfaces};
 pub use curve_edit_recipe::CurveEditRecipe;
@@ -111,7 +114,7 @@ pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_r
 pub use keypoint_form::KeypointForm;
 pub use kinds::{
     CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
-    SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
+    SquareBoundaryOptions, SubdEdgeCrease, SurfacingDeformKind, SurfacingEvalOptions,
 };
 pub(crate) use last_mesh_edit::MeasuredMesh;
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
@@ -149,15 +152,6 @@ use kinds::{
     default_edge_influence, default_fair_iterations, default_lock_boundary, default_planarity_tol,
     default_subd_levels, default_true, is_default_edge_influence, is_true, is_zero_f64, is_zero_u8,
 };
-
-/// JSON-safe undirected edge crease entry for a first-class `SubdSurface` recipe.
-#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", deny_unknown_fields)]
-pub struct SubdEdgeCrease {
-    pub v0: usize,
-    pub v1: usize,
-    pub sharpness: f64,
-}
 
 /// First-class Class-A surfacing operation stored in a `SurfacingFeatureDefinition`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]

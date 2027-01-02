@@ -8,39 +8,80 @@ use super::{
     chains::refused,
 };
 use crate::{surfacing::curve_tools::GEOM_EPS, vec3};
+use serde::{Deserialize, Serialize};
 use std::collections::{BTreeMap, BTreeSet};
 
-impl SubdCage {
-    /// Move faces by `distance` along their mean normal, and connect them to the cage with new
-    /// faces. Faces with a common edge move together.
-    ///
-    /// Example: `let made = cage.extruded_faces(&[4], 1.0)?;`
-    pub(crate) fn extruded_faces(
-        &self,
-        faces: &[usize],
-        distance: f64,
-    ) -> Result<SubdCage, SubdError> {
+/// How far and in which direction parts of a cage move away from it.
+#[derive(Clone, Copy, Debug, PartialEq, Serialize, Deserialize)]
+#[serde(rename_all = "camelCase", deny_unknown_fields)]
+pub struct CageExtrusion {
+    pub distance_cm: f64,
+    /// Without it, each group of parts goes along its own normal.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<[f64; 3]>,
+    /// Parts beside each other stay connected.
+    #[serde(default = "yes", skip_serializing_if = "is_yes")]
+    pub together: bool,
+}
+
+const fn yes() -> bool {
+    true
+}
+
+const fn is_yes(together: &bool) -> bool {
+    *together
+}
+
+impl CageExtrusion {
+    /// The step of a group with this normal.
+    pub(super) fn step(self, normal: [f64; 3]) -> Result<[f64; 3], SubdError> {
+        let distance = self.distance_cm;
         if !distance.is_finite() || distance.abs() <= GEOM_EPS {
             return Err(refused(format!(
                 "distance {distance} cm, expected a length other than 0"
             )));
         }
+        let direction = self.direction.unwrap_or(normal);
+        let reason = || {
+            refused(format!(
+                "direction {direction:?}, expected a vector with a length"
+            ))
+        };
+        let unit = vec3::normalize(direction, GEOM_EPS).ok_or_else(reason)?;
+        Ok(vec3::scale(unit, distance))
+    }
+}
+
+impl SubdCage {
+    /// Move faces away, and connect them to the cage with new faces.
+    ///
+    /// Example: `let made = cage.extruded_faces(&[4], extrusion)?;`
+    pub(crate) fn extruded_faces(
+        &self,
+        faces: &[usize],
+        extrusion: CageExtrusion,
+    ) -> Result<SubdCage, SubdError> {
+        let faces = self.checked_faces(faces)?;
+        let groups = match extrusion.together {
+            true => self.face_groups(&faces),
+            false => faces.into_iter().map(|face| vec![face]).collect(),
+        };
         let mut made = self.clone();
-        for group in self.face_groups(&self.checked_faces(faces)?) {
-            made.raise(&group, distance)?;
+        for group in groups {
+            made.raise(&group, extrusion)?;
         }
         let faces = made.faces.clone();
         let made = made.with_faces(faces)?;
         made.check_fans().map(|()| made)
     }
 
-    fn raise(&mut self, group: &[usize], distance: f64) -> Result<(), SubdError> {
+    fn raise(&mut self, group: &[usize], extrusion: CageExtrusion) -> Result<(), SubdError> {
         let border = border_edges(group.iter().map(|face| &self.faces[*face]));
         if border.is_empty() {
             let reason = "the selected faces have no border, expected a part of the body";
             return Err(refused(reason.into()));
         }
-        let step = vec3::scale(self.mean_normal(group)?, distance);
+        let step = extrusion.step(self.mean_normal(group)?)?;
         let moved = self.copied_vertices(group, step);
         self.copy_creases(group, &moved);
         for face in group {

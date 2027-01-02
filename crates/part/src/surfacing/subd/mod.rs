@@ -2,20 +2,25 @@
 //! Subdivision (SubD / Catmull-Clark) control cages
 //! and exact SubD-to-NURBS bicubic B-spline conversion (Milestone M49 P4, #4257).
 
+mod align_curve;
+mod align_surface;
 mod bevel;
 mod bevel_corners;
 mod borders;
 mod bridge;
+mod bridge_rails;
 pub mod cage;
 #[cfg(test)]
 mod cage_checks_tests;
 pub mod catmull_clark;
 mod chains;
+mod cut;
 mod divide_faces;
 mod edge_match;
 mod edge_match_part;
 mod edge_samples;
 mod extrude;
+mod extrude_edges;
 mod fill_hole;
 mod flatten;
 mod grid_spacing;
@@ -25,12 +30,14 @@ mod keep_surface;
 mod mirror;
 mod part_lines;
 mod patch_points;
+mod picked_row;
 mod pieces;
 mod planarize_edges;
 pub mod primitives_ext;
 mod round_primitives;
 mod smooth;
 mod split;
+mod symmetry_seam;
 mod thicken;
 pub(crate) mod to_nurbs;
 mod uniform;
@@ -43,15 +50,22 @@ mod revolve_sweep_tests;
 #[cfg(test)]
 mod tests;
 
+pub use align_curve::{CurveAlignment, CurveDistribution, CurveProjection};
+pub use align_surface::{SurfaceAlignment, SurfaceContact, SurfaceProjection};
 pub use bevel::{BevelWidth, EdgeBevel};
 pub(crate) use bridge::BridgePath;
+pub(crate) use bridge_rails::BridgeShape;
 pub use cage::SubdCage;
 pub use catmull_clark::catmull_clark_subdivide;
+pub(crate) use cut::EdgePlace;
 pub use divide_faces::FaceDivision;
+pub use extrude::CageExtrusion;
 pub use fill_hole::HoleFill;
 pub(crate) use grid_spacing::spaced_cage;
 pub use insert_edge::EdgeInsertion;
+pub(crate) use join_borders::BorderStrip;
 pub(crate) use mirror::MirrorPlane;
+pub use picked_row::AlignedPart;
 pub use planarize_edges::EdgePlane;
 pub use primitives_ext::{CageSweep, subd_revolve_sweep, subd_sphere_cage, subd_torus_cage};
 pub(crate) use round_primitives::{

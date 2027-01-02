@@ -165,6 +165,20 @@ fn the_caption_of_a_field_is_not_the_field() {
 
 /// The check tried to open a list that the scenario tells to be disabled (#4405).
 #[test]
+fn an_option_with_a_number_belongs_to_its_list() {
+    let read = read_line("- Approximation: Degree 2 (dropdown)");
+    assert_eq!(
+        read,
+        [list("Approximation", &["Degree 2"], Some("Degree 2"))]
+    );
+    assert_ne!(
+        read_line("- Approximation: Degree 2"),
+        read,
+        "a field Degree"
+    );
+}
+
+#[test]
 fn a_disabled_list_must_be_disabled_in_the_window() {
     let read = read_line("- Principal Plane: XY, YZ or XZ (disabled unless Axis is chosen)");
     let expected = Captured::Choice {

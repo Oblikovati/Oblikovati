@@ -33,7 +33,9 @@ fn two_boxes(axis: usize) -> SubdCage {
 
 #[test]
 fn opposite_sides_of_a_plate_get_a_straight_tunnel() {
-    let ring = plate(3).bridged(&[vec![4], vec![13]], path(2)).unwrap();
+    let ring = plate(3)
+        .bridged(&[vec![4], vec![13]], path(2), BridgeShape::Blend)
+        .unwrap();
     assert_closed(&ring);
     assert_eq!(euler(&ring), 0, "one hole");
     let middle = ring.vertices.iter().filter(|at| at[2] == 0.5);
@@ -45,13 +47,15 @@ fn opposite_sides_of_a_plate_get_a_straight_tunnel() {
 /// The tunnel and the side faces of the box would be at one place.
 #[test]
 fn a_tunnel_along_an_edge_of_the_body_is_refused() {
-    let made = solid().bridged(&[vec![0], vec![1]], path(2));
+    let made = solid().bridged(&[vec![0], vec![1]], path(2), BridgeShape::Blend);
     assert!(made.unwrap_err().to_string().contains("along the edge"));
 }
 
 #[test]
 fn sides_that_face_each_other_get_a_straight_bar() {
-    let bar = two_boxes(0).bridged(&[vec![5], vec![10]], path(3)).unwrap();
+    let bar = two_boxes(0)
+        .bridged(&[vec![5], vec![10]], path(3), BridgeShape::Blend)
+        .unwrap();
     assert_closed(&bar);
     assert_eq!(euler(&bar), 2);
     assert!((volume(&bar) - 8.0 * 4.0).abs() < 1e-9);
@@ -59,7 +63,9 @@ fn sides_that_face_each_other_get_a_straight_bar() {
 
 #[test]
 fn sides_in_one_plane_get_an_arch_above_it() {
-    let arch = two_boxes(0).bridged(&[vec![1], vec![7]], path(4)).unwrap();
+    let arch = two_boxes(0)
+        .bridged(&[vec![1], vec![7]], path(4), BridgeShape::Blend)
+        .unwrap();
     assert_closed(&arch);
     assert_eq!(euler(&arch), 2);
     let top = arch.vertices.iter().map(|at| at[2]).fold(0.0, f64::max);
@@ -77,12 +83,14 @@ fn sides_with_a_common_edge_get_a_hinge() {
         .unwrap();
     let before = volume(&plate);
     for rows in [2, 3] {
-        let hinged = plate.bridged(&[vec![0], vec![1]], path(rows)).unwrap();
+        let hinged = plate
+            .bridged(&[vec![0], vec![1]], path(rows), BridgeShape::Blend)
+            .unwrap();
         assert_closed(&hinged);
         assert_eq!(euler(&hinged), 2);
         assert!(volume(&hinged) > before);
     }
-    let flat = plate.bridged(&[vec![0], vec![1]], path(1));
+    let flat = plate.bridged(&[vec![0], vec![1]], path(1), BridgeShape::Blend);
     assert!(flat.is_err(), "one row is flat in the plane of both sides");
 }
 
@@ -90,7 +98,7 @@ fn sides_with_a_common_edge_get_a_hinge() {
 fn a_twist_connects_each_vertex_with_a_later_one() {
     let twisted = |twists: f64| {
         let path = BridgePath { rows: 4, twists };
-        two_boxes(0).bridged(&[vec![5], vec![10]], path)
+        two_boxes(0).bridged(&[vec![5], vec![10]], path, BridgeShape::Blend)
     };
     let quarter = twisted(0.25).unwrap();
     assert_closed(&quarter);
@@ -110,7 +118,9 @@ fn a_set_of_faces_is_one_side_and_its_inner_vertices_go_away() {
     source.edge_creases.insert((6, 7), 0.5);
     let middle = vec![5, 6, 9, 10];
     let below = middle.iter().map(|face| face + 16).collect();
-    let ring = source.bridged(&[middle, below], path(1)).unwrap();
+    let ring = source
+        .bridged(&[middle, below], path(1), BridgeShape::Blend)
+        .unwrap();
     assert_closed(&ring);
     assert_eq!((euler(&ring), ring.vertices.len()), (0, 48));
     assert_eq!(ring.edge_creases.len(), sharp + 1, "the inner edge is gone");
@@ -119,7 +129,7 @@ fn a_set_of_faces_is_one_side_and_its_inner_vertices_go_away() {
 #[test]
 fn wrong_sides_and_counts_are_refused() {
     let refused = |sides: [Vec<usize>; 2], rows| {
-        let made = two_boxes(0).bridged(&sides, path(rows));
+        let made = two_boxes(0).bridged(&sides, path(rows), BridgeShape::Blend);
         made.unwrap_err().to_string()
     };
     assert!(refused([vec![5], vec![10]], 0).contains("0 faces"));

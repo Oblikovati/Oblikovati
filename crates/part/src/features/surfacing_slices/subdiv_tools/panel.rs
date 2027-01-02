@@ -3,7 +3,7 @@
 //! which of them each tool shows.
 use super::table::TOOL_LABELS;
 use crate::features::{
-    field::{choice, picks, quantity, toggle},
+    field::{choice, one_pick, picks, quantity, toggle},
     spec::{open_section, prelude::*},
 };
 
@@ -48,6 +48,32 @@ pub(super) mod fields {
     pub const CREASE_EDGES: &str = "creaseEdges";
     pub const WELD_TYPE: &str = "weldType";
     pub const WELD_TOLERANCE: &str = "weldTolerance";
+    pub const CURVE: &str = "curve";
+    pub const SURFACE: &str = "surface";
+    pub const ALIGN: &str = "align";
+    pub const APPROXIMATION: &str = "approximation";
+    pub const CURVE_PROJECTION: &str = "curveProjection";
+    pub const SURFACE_PROJECTION: &str = "surfaceProjection";
+    pub const DISTRIBUTION: &str = "distribution";
+    pub const MODIFY_RANGE: &str = "modifyRange";
+    pub const RANGE_START: &str = "rangeStart";
+    pub const RANGE_END: &str = "rangeEnd";
+    pub const ROTATION: &str = "rotation";
+    pub const FLIP_1: &str = "flip1";
+    pub const FLIP_2: &str = "flip2";
+    pub const PATH: &str = "path";
+    pub const PROFILE: &str = "bridgeProfile";
+    pub const CUT_POINTS: &str = "cutPoints";
+    pub const EXTRUDE_TYPE: &str = "extrudeType";
+    pub const DIRECTION_TYPE: &str = "directionType";
+    pub const DIRECTION_AXIS: &str = "directionAxis";
+    pub const DIRECTION_VECTOR: &str = "directionVector";
+    /// The direction that an edited feature has, which has no control.
+    pub const DIRECTION_KEPT: &str = "directionKept";
+    pub const WELD_TOGETHER: &str = "weldTogether";
+    pub const AS_NEW_BODIES: &str = "edgesAsNewBodies";
+    pub const SEAM_TOLERANCE: &str = "seamTolerance";
+    pub const SYMMETRY_PLANE: &str = "symmetryPlane";
     pub const RESET: &str = "reset";
 
     /// The fields that a tool can have, without its selections.
@@ -88,6 +114,31 @@ pub(super) mod fields {
         OTHER_FACES,
         VERTICES,
         BODIES,
+        CURVE,
+        SURFACE,
+        ALIGN,
+        APPROXIMATION,
+        CURVE_PROJECTION,
+        SURFACE_PROJECTION,
+        DISTRIBUTION,
+        MODIFY_RANGE,
+        RANGE_START,
+        RANGE_END,
+        ROTATION,
+        FLIP_1,
+        FLIP_2,
+        PATH,
+        PROFILE,
+        CUT_POINTS,
+        EXTRUDE_TYPE,
+        DIRECTION_TYPE,
+        DIRECTION_AXIS,
+        DIRECTION_VECTOR,
+        DIRECTION_KEPT,
+        WELD_TOGETHER,
+        AS_NEW_BODIES,
+        SEAM_TOLERANCE,
+        SYMMETRY_PLANE,
     ];
 }
 use fields as f;
@@ -103,6 +154,20 @@ pub(super) const PLANES: Names = &[
     ("Z", "z"),
 ];
 pub(super) const SMOOTH_MODES: Names = &[("Smooth", "smooth"), ("Relax", "relax")];
+pub(super) const ALIGNED_PARTS: Names = &[
+    ("Control Cage", "controlCage"),
+    ("Limit Surface", "limitSurface"),
+];
+pub(super) const CURVE_PROJECTIONS: Names = &[
+    ("Closest", "closest"),
+    ("Normal", "normal"),
+    ("View", "view"),
+];
+pub(super) const SURFACE_PROJECTIONS: Names =
+    &[("Closest", "closest"), ("X", "x"), ("Y", "y"), ("Z", "z")];
+pub(super) const DISTRIBUTIONS: Names = &[("Parameter", "parameter"), ("Arc Length", "arcLength")];
+pub(super) const PROFILES: Names = &[("Linear", "linear"), ("Blend", "blend")];
+pub(super) const EXTRUDE_DIRECTIONS: Names = &[("Normal", "normal"), ("Vector", "vector")];
 pub(super) const WELDS: Names = &[
     ("To Target", "target"),
     ("To Midpoint", "midpoint"),
@@ -218,6 +283,89 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
             "Weld Tolerance",
             Dimension::Length,
             "1 mm",
+        ),
+        one_pick(f::CURVE, "Curve", SelectorKind::Curve),
+        one_pick(f::SURFACE, "Surface", SelectorKind::Face),
+        choice(
+            f::ALIGN,
+            "Align",
+            &["Control Cage", "Limit Surface"],
+            "Control Cage",
+        ),
+        choice(
+            f::APPROXIMATION,
+            "Approximation",
+            &["Degree 2", "Degree 3"],
+            "Degree 3",
+        ),
+        choice(
+            f::CURVE_PROJECTION,
+            "Projection Type",
+            &["Closest", "Normal", "View"],
+            "Closest",
+        ),
+        choice(
+            f::SURFACE_PROJECTION,
+            "Projection Direction",
+            &["Closest", "X", "Y", "Z"],
+            "Closest",
+        ),
+        choice(
+            f::DISTRIBUTION,
+            "Distribution Type",
+            &["Parameter", "Arc Length"],
+            "Parameter",
+        ),
+        toggle(f::MODIFY_RANGE, "Modify Range", true),
+        quantity(f::RANGE_START, "Start", Dimension::Unitless, "0"),
+        quantity(f::RANGE_END, "End", Dimension::Unitless, "1"),
+        quantity(f::ROTATION, "Rotation", Dimension::Angle, "0 deg"),
+        toggle(f::FLIP_1, "Flip Direction 1", false),
+        toggle(f::FLIP_2, "Flip Direction 2", false),
+        picks(f::PATH, "Path", SelectorKind::Curve, 0, Some(1)),
+        choice(f::PROFILE, "Profile", &["Linear", "Blend"], "Linear"),
+        // A place on an edge, or a vertex.
+        picks(f::CUT_POINTS, "Cut Points", SelectorKind::Edge, 2, None),
+        choice(
+            f::EXTRUDE_TYPE,
+            "Pick Type",
+            &["Subdiv Faces", "Subdiv Edges", "All"],
+            "Subdiv Faces",
+        ),
+        choice(
+            f::DIRECTION_TYPE,
+            "Direction Type",
+            &["Normal", "Global", "Vector"],
+            "Normal",
+        ),
+        choice(f::DIRECTION_AXIS, "Axis", &["X", "Y", "Z"], "Z"),
+        picks(
+            f::DIRECTION_VECTOR,
+            "Vector",
+            SelectorKind::Axis,
+            0,
+            Some(1),
+        ),
+        FieldBlueprint::Text {
+            id: f::DIRECTION_KEPT,
+            label: "Direction",
+            required: false,
+        },
+        toggle(f::WELD_TOGETHER, "Weld Together", true),
+        toggle(f::AS_NEW_BODIES, "Edges As New Bodies", false),
+        quantity(
+            f::SEAM_TOLERANCE,
+            "Welding Tolerance",
+            Dimension::Length,
+            "1 mm",
+        ),
+        // Without a pick it is the symmetry plane of the part.
+        picks(
+            f::SYMMETRY_PLANE,
+            "Symmetry Plane",
+            SelectorKind::WorkPlane,
+            0,
+            Some(1),
         ),
         RESET,
     ],

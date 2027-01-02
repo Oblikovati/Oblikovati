@@ -1,23 +1,15 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Alignment, bevel, cage visibility and check of a subdivision body. The application has the
-//! alignment only, with the name Match Edge (#4304, review of #4453).
+//! Bevel, cage visibility and check of a subdivision body (#4304, review of #4453).
 
-use super::{
-    cages::{BODY, Cage, add_cube_cage, add_sheet, cage_of, made_cage},
-    meshes::{distance_to, triangles_of},
-};
+use super::cages::{BODY, Cage, add_cube_cage, cage_of, made_cage};
 use crate::{
     a11y::find_widget_by_name,
     steps::{
         advanced_surfacing::{
-            audit::{
-                collections::add_level_patch,
-                notes::{recall, remember},
-            },
-            edit_panel::set_open_choice,
+            audit::notes::{recall, remember},
             eval::blackbox::click_ui,
-            geometry_probe::{Point3, distance, edge_samples},
-            shared::{click_ui_widget, create_cv_curve},
+            geometry_probe::{Point3, distance},
+            shared::click_ui_widget,
             tool_picks::{accept, begin, pick_edge_near},
             tool_windows::fill_field,
         },
@@ -28,111 +20,7 @@ use crate::{
 };
 use cucumber::{given, then, when};
 
-const ALIGN_TO_CURVE: &str = "Subdiv Align to Curve";
-const ALIGN_TO_SURFACE: &str = "Freeform.MatchEdge";
 const BEVEL: &str = "Subdiv Bevel";
-const CURVE: &str = "TargetCurve";
-const PATCH: &str = "TargetPatch";
-/// The middle of the side of the sheet that a tool aligns. The sheet goes from -5 to 5 cm.
-const SIDE: Point3 = [5.0, 0.0, 0.0];
-
-/// A sheet of 4 x 4 faces has five CVs along each side. The curve is an arch beside one side.
-#[given(
-    regex = r"^(?:a subdivision body and a free curve near one of its edge loops|a row of 5 cage CVs and a target curve)$"
-)]
-fn given_subd_and_target_curve(world: &mut BddWorld) {
-    add_sheet(world, BODY, 4);
-    let arch = [
-        [6.0, -5.0, 0.0],
-        [6.5, -2.0, 0.6],
-        [6.5, 2.0, 0.6],
-        [6.0, 5.0, 0.0],
-    ];
-    create_cv_curve(world, CURVE, &arch);
-}
-
-#[when(regex = r"^I align (?:the edge loop's CVs to the curve|with Limit Surface)$")]
-fn when_align_subd_to_curve(world: &mut BddWorld) {
-    begin(world, ALIGN_TO_CURVE);
-    pick_edge_near(world, "Edges", SIDE);
-    pick_edge_near(world, "Curve", [6.5, 0.0, 0.5]);
-    accept(world);
-}
-
-#[then("the body's limit surface edge follows the curve")]
-#[then("the limit points of that row lie on the curve within 0.01 mm")]
-fn then_limit_edge_follows_curve(world: &mut BddWorld) {
-    assert_limit_at(world, &edge_samples(world, CURVE, 0, 9));
-}
-
-/// The limit surface goes through `places`.
-fn assert_limit_at(world: &BddWorld, places: &[Point3]) {
-    let limit = triangles_of(world, BODY);
-    for at in places {
-        let gap = distance_to(&limit, *at);
-        assert!(gap <= 1e-3, "the limit surface is {gap} cm from {at:?}");
-    }
-}
-
-/// The patch is level, and it starts 5 mm to the side of the sheet and 3 mm above it.
-fn add_target_patch(world: &mut BddWorld) {
-    add_sheet(world, BODY, 4);
-    add_level_patch(world, PATCH, [[5.5, 15.5], [-5.0, 5.0]], 0.3);
-}
-
-fn match_edge(world: &mut BddWorld, continuity: &str) {
-    begin(world, ALIGN_TO_SURFACE);
-    pick_edge_near(world, "Freeform Edge", SIDE);
-    pick_edge_near(world, "Target", [5.5, 0.0, 0.3]);
-    set_open_choice(world, "Continuity", continuity);
-    accept(world);
-}
-
-#[given("a subdivision body next to a NURBS patch")]
-fn given_subd_next_to_nurbs_patch(world: &mut BddWorld) {
-    add_target_patch(world);
-}
-
-#[when("I align the body's border edges to the patch edge with tangency")]
-fn when_align_border_to_patch_tangency(world: &mut BddWorld) {
-    match_edge(world, "Tangent");
-}
-
-/// The patch is level, thus the cage row beside the border has the height of the patch.
-#[then("the body's limit surface meets the patch edge tangentially")]
-fn then_limit_meets_patch_tangentially(world: &mut BddWorld) {
-    assert_limit_at(world, &[-4.0, 0.0, 4.0].map(|y| [5.5, y, 0.3]));
-    let row = rows_from_side(&cage_of(world, BODY)).swap_remove(1);
-    let is_level = row.iter().all(|at| (at[2] - 0.3).abs() < 1e-3);
-    assert!(
-        is_level,
-        "expected the second row at z = 0.3 cm, got {row:?}"
-    );
-}
-
-/// The CV rows of a sheet of 4 x 4 faces, the row with the largest X first.
-fn rows_from_side(cage: &Cage) -> Vec<Vec<Point3>> {
-    let mut vertices = cage.vertices.clone();
-    vertices.sort_by(|a, b| b[0].total_cmp(&a[0]));
-    vertices.chunks(5).map(<[Point3]>::to_vec).collect()
-}
-
-#[given("a border row aligned to a surface with Cubic continuity")]
-fn given_border_row_cubic_continuity(world: &mut BddWorld) {
-    add_target_patch(world);
-    let before = rows_from_side(&cage_of(world, BODY)).concat().concat();
-    remember(world, "cage-rows", &before);
-    match_edge(world, "Cubic");
-}
-
-#[then("the first two interior rows have moved")]
-fn then_first_two_interior_rows_moved(world: &mut BddWorld) {
-    let before = recall(world, "cage-rows");
-    let (before, _) = before.as_chunks::<3>();
-    let after = rows_from_side(&cage_of(world, BODY)).concat();
-    let moved = |row: usize| (5 * row..5 * row + 5).any(|i| distance(before[i], after[i]) > 1e-4);
-    assert_eq!([1, 2].map(moved), [true, true], "interior rows that moved");
-}
 
 #[given("a subdivision cube")]
 fn given_subd_cube(world: &mut BddWorld) {

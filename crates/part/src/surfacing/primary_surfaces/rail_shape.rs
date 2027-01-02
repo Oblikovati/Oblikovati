@@ -240,7 +240,9 @@ fn moved(curve: &NurbsCurve3D, step: [f64; 3]) -> NurbsCurve3D {
 }
 
 /// The part of `curve` between two shares of its domain. Its shape is exact.
-fn part(curve: &NurbsCurve3D, [start, end]: [f64; 2]) -> Result<NurbsCurve3D, String> {
+///
+/// Example: `let first_half = part(&curve, [0.0, 0.5])?;`
+pub(crate) fn part(curve: &NurbsCurve3D, [start, end]: [f64; 2]) -> Result<NurbsCurve3D, String> {
     let is_range = start >= 0.0 && end <= 1.0 && start + CURVE_PARAM_KNOT_TOL < end;
     if !is_range {
         return Err(format!(
