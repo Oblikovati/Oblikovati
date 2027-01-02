@@ -114,8 +114,17 @@ fn a_template_has_the_reference_color_and_only_pick_template_selects_it() {
     click_and_settle(&mut rt, [1.0, 0.5]);
     run(&mut rt, "View.Template");
     let is_blue = |rt: &Runtime| {
-        let mut triangles = rt.current_scene().triangles.iter();
-        triangles.all(|triangle| triangle.color == [0.0, 0.0, 1.0, 1.0])
+        let scene = rt.current_scene();
+        let edges: Vec<_> = scene.edge_colors.values().collect();
+        assert!(edges.iter().all(|color| **color == [0.0, 0.0, 1.0]));
+        let is_blue = |color: [f32; 4]| color == [0.0, 0.0, 1.0, 1.0];
+        let all = scene.triangles.iter().all(|it| is_blue(it.color));
+        assert_eq!(
+            all,
+            edges.len() == 6,
+            "the edges have the color of the faces"
+        );
+        all
     };
     assert!(is_blue(&rt));
     click_and_settle(&mut rt, [1.0, 0.5]);

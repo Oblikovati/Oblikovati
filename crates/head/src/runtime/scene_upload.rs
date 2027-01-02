@@ -31,6 +31,7 @@ pub fn build_viewport_scene(snapshot: &WorkspaceDisplaySnapshot) -> ViewportScen
     ViewportScene {
         background: DEFAULT_BACKGROUND_RGB,
         dotted_faces,
+        edge_colors: Default::default(),
         triangles,
     }
 }
@@ -81,6 +82,7 @@ pub fn empty_viewport_scene() -> ViewportScene {
     ViewportScene {
         background: DEFAULT_BACKGROUND_RGB,
         dotted_faces: Default::default(),
+        edge_colors: Default::default(),
         triangles: Vec::new(),
     }
 }

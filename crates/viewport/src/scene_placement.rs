@@ -16,6 +16,7 @@ impl ViewportScene {
             .collect::<Result<Vec<_>, _>>()?;
         Ok(Self {
             dotted_faces: self.dotted_faces.clone(),
+            edge_colors: self.edge_colors.clone(),
             background: self.background,
             triangles,
         })

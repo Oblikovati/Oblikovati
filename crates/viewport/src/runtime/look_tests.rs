@@ -31,6 +31,7 @@ impl Stage {
         let scene = ViewportScene {
             background: [0.; 3],
             dotted_faces: Default::default(),
+            edge_colors: Default::default(),
             triangles: faces.flat_map(|(face, of)| square(face, *of)).collect(),
         };
         view.submit(&scene).expect("scene");
@@ -144,6 +145,25 @@ fn the_edges_of_an_old_shape_are_dotted() {
     stage.scene.dotted_faces.clear();
     stage.view.submit(&stage.scene).expect("scene");
     assert_eq!(stage.changed(1.5, &plain), solid[1]);
+}
+
+/// A template is one reference, thus its edges have its color and not the one of the look (#4405).
+#[test]
+fn the_edges_of_a_face_can_have_their_own_color() {
+    let mut stage = Stage::new(&[(1.5, 0., GRAY), (0.5, 1., GRAY)]);
+    stage.look(&with_edges(ViewportFaces::Lit, ViewportEdges::Visible));
+    let usual = stage.at([0.5, 0.]);
+    stage.scene.edge_colors.insert(1, [0., 0., 1.]);
+    stage.view.submit(&stage.scene).expect("scene");
+    let [red, green, blue] = stage.at([0.5, 0.]);
+    assert!(
+        blue > 200 && red < 60 && green < 60,
+        "{:?}",
+        [red, green, blue]
+    );
+    stage.scene.edge_colors.clear();
+    stage.view.submit(&stage.scene).expect("scene");
+    assert_eq!(stage.at([0.5, 0.]), usual);
 }
 
 /// The desktop shows edges in its window, and renders the other document windows at the same time.

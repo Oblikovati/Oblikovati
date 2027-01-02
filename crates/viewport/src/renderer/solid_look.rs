@@ -16,7 +16,7 @@ use martensite_tkservice::{
     graphic3d::*,
 };
 use martensite_tkv3d::v3d::V3dViewer;
-use std::{cell::Cell, rc::Rc};
+use std::{cell::Cell, collections::BTreeMap, rc::Rc};
 
 /// The color of a visible edge and of an edge behind a face, over a dark or a light picture.
 const VISIBLE_ON_FACES: [f64; 3] = [0.02; 3];
@@ -143,34 +143,30 @@ impl RenderView {
         if shown == ViewportEdges::Hidden || scene.triangles.is_empty() {
             return Ok(Vec::new());
         }
-        let [current, old] = current_and_old_edges(scene);
         let layers = self.edge_layers()?;
-        let colors = self.edge_colors(scene)?;
         let mut built = Vec::new();
-        if !current.is_empty() {
-            built = self.build_edge_structures(&current, layers, colors, shown)?;
-        }
-        if !old.is_empty() {
-            let style = EdgeLineStyle::dotted(colors[0]);
-            built.push(lines(&self.viewer, &old, layers.visible, style)?);
+        for group in edge_groups(scene, self.edge_colors(scene)?) {
+            built.extend(self.build_edge_group(&group, layers, shown)?);
         }
         Ok(built)
     }
 
-    fn build_edge_structures(
+    fn build_edge_group(
         &self,
-        edges: &[Line],
+        group: &EdgeGroup,
         layers: EdgeLayers,
-        [visible, dashed]: [[f64; 3]; 2],
         shown: ViewportEdges,
     ) -> Result<Vec<SketchStructure>, String> {
         let mut built = Vec::new();
-        if shown == ViewportEdges::VisibleAndDashed {
-            let style = EdgeLineStyle::dashed(dashed);
-            built.push(lines(&self.viewer, edges, layers.dashed, style)?);
+        if group.lines.is_empty() {
+            return Ok(built);
         }
-        let style = EdgeLineStyle::visible(visible);
-        built.push(lines(&self.viewer, edges, layers.visible, style)?);
+        if shown == ViewportEdges::VisibleAndDashed && !group.is_old {
+            let style = EdgeLineStyle::dashed(group.colors[1]);
+            built.push(lines(&self.viewer, &group.lines, layers.dashed, style)?);
+        }
+        let style = group.visible_style();
+        built.push(lines(&self.viewer, &group.lines, layers.visible, style)?);
         Ok(built)
     }
 
@@ -217,17 +213,62 @@ impl RenderView {
     }
 }
 
-/// The edges of the model, and the edges of the shapes that stay from a feature that fails now.
-fn current_and_old_edges(scene: &ViewportScene) -> [Vec<Line>; 2] {
-    if scene.dotted_faces.is_empty() {
-        return [face_edges(&scene.triangles), Vec::new()];
+/// Edges that have one look.
+struct EdgeGroup {
+    lines: Vec<Line>,
+    /// The color of a visible edge and of an edge behind a face.
+    colors: [[f64; 3]; 2],
+    /// The edges of a shape that stays from a feature that fails now.
+    is_old: bool,
+}
+
+impl EdgeGroup {
+    fn visible_style(&self) -> EdgeLineStyle {
+        match self.is_old {
+            true => EdgeLineStyle::dotted(self.colors[0]),
+            false => EdgeLineStyle::visible(self.colors[0]),
+        }
     }
-    let is_old = |triangle: &ViewportTriangle| {
-        let face = triangle.face_index;
-        face.is_some_and(|face| scene.dotted_faces.contains(&face))
+}
+
+/// The edges of the model in the colors of the look, then those with an own color, and then those
+/// of the old shapes.
+fn edge_groups(scene: &ViewportScene, colors: [[f64; 3]; 2]) -> Vec<EdgeGroup> {
+    let group = |faces: &[ViewportTriangle], colors, is_old| EdgeGroup {
+        lines: face_edges(faces),
+        colors,
+        is_old,
     };
-    let (old, current): (Vec<_>, Vec<_>) = scene.triangles.iter().copied().partition(is_old);
-    [current, old].map(|faces: Vec<ViewportTriangle>| face_edges(&faces))
+    if scene.dotted_faces.is_empty() && scene.edge_colors.is_empty() {
+        return vec![group(&scene.triangles, colors, false)];
+    }
+    let groups = faces_by_look(scene).into_iter();
+    let groups = groups.map(|((is_old, own), faces)| {
+        let own = own.map(|bits| [bits.map(|part| f64::from(f32::from_bits(part))); 2]);
+        group(&faces, own.unwrap_or(colors), is_old)
+    });
+    groups.collect()
+}
+
+type EdgeLook = (bool, Option<[u32; 3]>);
+
+fn faces_by_look(scene: &ViewportScene) -> BTreeMap<EdgeLook, Vec<ViewportTriangle>> {
+    let mut looks: BTreeMap<EdgeLook, Vec<ViewportTriangle>> = BTreeMap::new();
+    for triangle in &scene.triangles {
+        let faces = looks.entry(edge_look(scene, triangle)).or_default();
+        faces.push(*triangle);
+    }
+    looks
+}
+
+/// Whether the edges of the triangle are of an old shape, and the bits of their own color.
+fn edge_look(scene: &ViewportScene, triangle: &ViewportTriangle) -> EdgeLook {
+    let Some(face) = triangle.face_index else {
+        return (false, None);
+    };
+    let own = scene.edge_colors.get(&face);
+    let own = own.map(|color| color.map(f32::to_bits));
+    (scene.dotted_faces.contains(&face), own)
 }
 
 fn add_layer(

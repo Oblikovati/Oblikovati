@@ -9,6 +9,7 @@ fn mixed_body_scene_preserves_color_breaks_and_translucent_draw_order() {
     view.submit(&ViewportScene {
         background: [0.1, 0.1, 0.1],
         dotted_faces: Default::default(),
+        edge_colors: Default::default(),
         triangles: triangles.to_vec(),
     })
     .unwrap();

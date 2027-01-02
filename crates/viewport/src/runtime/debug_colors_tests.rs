@@ -13,6 +13,7 @@ fn sample_scene(face_index: Option<usize>) -> ViewportScene {
     ViewportScene {
         background: [0.08, 0.09, 0.11],
         dotted_faces: Default::default(),
+        edge_colors: Default::default(),
         triangles: vec![ViewportTriangle {
             positions: [[0.0, 0.0, 0.0], [2.0, 0.0, 0.0], [0.0, 2.0, 0.0]],
             normals: Some([[0.0, 0.0, 1.0]; 3]),

@@ -105,6 +105,7 @@ mod tests {
         let scene = ViewportScene {
             background: [0.05, 0.08, 0.12],
             dotted_faces: Default::default(),
+            edge_colors: Default::default(),
             triangles: vec![ViewportTriangle {
                 positions: [[-5.0, -5.0, 0.0], [5.0, -5.0, 0.0], [0.0, 5.0, 0.0]],
                 normals: Some([[0.0, 0.0, 1.0]; 3]),
