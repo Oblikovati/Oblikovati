@@ -5,6 +5,7 @@ use std::{
     fs::File,
     path::{Path, PathBuf},
     process::Command,
+    time::SystemTime,
 };
 pub struct WorkflowCompiler {
     resources: FixtureResources,
@@ -65,6 +66,11 @@ fn build_in_shared_target(manifest: &Path, library: &str, built: &Path) {
     std::fs::create_dir_all(&target).unwrap();
     let turn = File::create(target.join("fixture.lock")).unwrap();
     turn.lock().unwrap();
+    // Cargo gives the project of each test the same fingerprint and compares times only. A source
+    // from before the last build would give this test the library of the other one.
+    let source = manifest.with_file_name("src").join("lib.rs");
+    let source = File::options().append(true).open(source).unwrap();
+    source.set_modified(SystemTime::now()).unwrap();
     run(Command::new("cargo")
         .args(["build", "--offline", "--manifest-path"])
         .arg(manifest)
