@@ -161,6 +161,7 @@ impl EvaluatedPart {
             SelectorKind::Vertex => self.point_item(sight),
             SelectorKind::Place => self.place_item(sight),
             SelectorKind::Section => self.section_item(sight),
+            SelectorKind::Curve => self.edge_or_curve_item(sight),
             SelectorKind::Profile => self.profile_item(sight),
             SelectorKind::SketchEntity => Ok(self.curve_item(sight, false)),
             SelectorKind::Axis => {
@@ -194,11 +195,8 @@ impl EvaluatedPart {
 
     /// The smallest item under the cursor: a sketch curve, then an edge, then a face.
     fn any_item(&self, sight: &Sight<'_>) -> Result<Option<String>, DomainError> {
-        if let Some(curve) = self.curve_item(sight, false) {
-            return Ok(Some(curve));
-        }
-        match self.edge_hit(sight)? {
-            Some((edge, _)) => Ok(Some(edge)),
+        match self.edge_or_curve_item(sight)? {
+            Some(curve) => Ok(Some(curve)),
             None => self.surface_item(sight),
         }
     }

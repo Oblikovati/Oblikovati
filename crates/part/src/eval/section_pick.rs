@@ -48,6 +48,17 @@ impl EvaluatedPart {
         failure.map_or(Ok(None), Err)
     }
 
+    /// The sketch curve at the cursor, or else the edge.
+    pub(super) fn edge_or_curve_item(
+        &self,
+        sight: &Sight<'_>,
+    ) -> Result<Option<String>, DomainError> {
+        match self.curve_item(sight, false) {
+            Some(curve) => Ok(Some(curve)),
+            None => Ok(self.edge_hit(sight)?.map(|(edge, _)| edge)),
+        }
+    }
+
     pub(super) fn curve_item(&self, sight: &Sight<'_>, lines_only: bool) -> Option<String> {
         self.seen_sketches(sight).into_iter().find_map(|sketch| {
             let radius = sight.radius(sketch.reach);

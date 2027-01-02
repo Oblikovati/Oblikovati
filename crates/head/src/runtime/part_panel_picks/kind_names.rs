@@ -15,6 +15,7 @@ pub(in crate::runtime) const fn kind_name(kind: SelectorKind) -> &'static str {
         SelectorKind::AnyEntity => "curve, edge, or face",
         SelectorKind::Boundary => "face, work plane, or point",
         SelectorKind::Section => "section",
+        SelectorKind::Curve => "edge or sketch curve",
         SelectorKind::Place => "point or work plane",
         SelectorKind::Occurrence => "occurrence of the pattern",
     }

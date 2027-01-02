@@ -45,12 +45,16 @@ fn model() -> PartDocument {
 }
 
 fn section_at(x: f64, y: f64) -> Option<String> {
+    item_at(SelectorKind::Section, [x, y])
+}
+
+fn item_at(kind: SelectorKind, [x, y]: [f64; 2]) -> Option<String> {
     let mut part = model();
     let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
     let all = [([0.0, 100.0], false)];
     let line = [[x, y, 10.0], [0.0, 0.0, -1.0]];
     let sight = Sight::new(&part, line, &all, [0.05, 0.0]);
-    let found = evaluated.item_in_sight(&sight, SelectorKind::Section);
+    let found = evaluated.item_in_sight(&sight, kind);
     found.unwrap_or_default()
 }
 
@@ -68,6 +72,17 @@ fn an_open_curve_and_an_edge_are_sections() {
     let edge = section_at(6.0, 1.0).expect("an edge");
     assert!(edge.starts_with("edge:"), "{edge}");
     assert_eq!(section_at(8.0, 1.0), None);
+}
+
+/// Project takes one curve, not the profile around it, and no area.
+#[test]
+fn a_curve_field_takes_a_sketch_curve_or_an_edge() {
+    let curve = |x| item_at(SelectorKind::Curve, [x, 1.0]);
+    assert_eq!(curve(1.0), None);
+    let side = curve(2.0).expect("a side of the square");
+    assert!(side.ends_with("/entity/102"), "{side}");
+    let edge = curve(6.0).expect("an edge");
+    assert!(edge.starts_with("edge:"), "{edge}");
 }
 
 /// The user can select a curve first and start Loft after it.

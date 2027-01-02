@@ -10,6 +10,7 @@ use crate::{
     surfacing::NurbsCurve3D,
 };
 use oblikovati_command_core::PanelValue;
+use oblikovati_sketch::{Sketch2D, SketchEntityId, SketchPlane};
 use serde_json::json;
 
 type Pick = (&'static str, PanelValue);
@@ -50,6 +51,28 @@ fn made(part: &Fixture) -> (Vec<NurbsCurve3D>, bool) {
         },
         other => panic!("{other:?}"),
     }
+}
+
+/// The curve of a sketch is a source too, and the panel shows it again (#4405).
+#[test]
+fn a_sketch_line_goes_onto_the_face() {
+    let (mut part, [_, surface]) = over_box();
+    let mut sketch = Sketch2D::default();
+    for (id, at) in [(21, [1.3, 0.5]), (22, [1.7, 0.5])] {
+        sketch.add_point(SketchEntityId(id), at).unwrap();
+    }
+    let ends = [SketchEntityId(21), SketchEntityId(22)];
+    sketch.add_line(SketchEntityId(23), ends).unwrap();
+    let plane = SketchPlane::xy();
+    let id = part.doc.add_sketch("Source", plane, sketch).unwrap();
+    let curve = selected([&format!("sketch:{}/entity/23", id.0)]);
+    let picks = [("curve", curve.clone()), surface];
+    part.panel(
+        Kind::ProjectCurve,
+        &with(&picks, &[("vectorOptions", chosen("Z"))]),
+    );
+    assert!(!made(&part).0.is_empty());
+    assert_eq!(part.shown("curve"), curve);
 }
 
 #[test]

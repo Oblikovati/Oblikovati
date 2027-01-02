@@ -24,6 +24,8 @@ pub enum SelectorKind {
     Boundary,
     /// What a loft goes through: a closed profile, an open curve of a sketch, or an edge.
     Section,
+    /// A curve that a tool copies or projects: a curve of a sketch, or an edge of a body.
+    Curve,
     /// Where an object goes: a point, or a work plane, which gives a point and two directions.
     Place,
     /// A copy that the pattern in the panel makes.
