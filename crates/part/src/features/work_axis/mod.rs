@@ -2,6 +2,7 @@
 //! Vertical `FeatureSlice` specifications for `WorkAxis.Line` and `WorkAxis.ThroughPoints`.
 
 pub(crate) mod linked;
+pub(crate) mod located;
 mod panel;
 pub(crate) mod wire;
 
@@ -18,6 +19,7 @@ use crate::{
         wire_helpers::dto::format_point_ref,
     },
 };
+use located::LocatedAxis;
 use oblikovati_api::{
     types::SMALL_ICON_BUTTON,
     wire::{
@@ -50,6 +52,12 @@ const LINE_FIELDS: &[FieldBlueprint] = &[
     FieldBlueprint::Quantity {
         id: "origin_z",
         label: "Origin Z",
+        dimension: Dimension::Length,
+        default_expr: "0 cm",
+    },
+    FieldBlueprint::Quantity {
+        id: "length",
+        label: "Length",
         dimension: Dimension::Length,
         default_expr: "0 cm",
     },
@@ -182,15 +190,18 @@ fn axis_direction_label(dir: [f64; 3]) -> &'static str {
 }
 
 fn hydrate_line(def: &PartFeatureDefinition, doc: &PartDocument) -> InitialPanelValues {
-    let Some((origin, direction)) = wire::located_parts(def) else {
+    let Some(axis) = LocatedAxis::of(def) else {
         return InitialPanelValues::new();
     };
-    let [x, y, z] = origin.each_ref().map(|length| length_value(length, doc));
+    let ([x, y, z], direction) = (axis.origin, axis.direction);
+    let sizes = [x, y, z, axis.length.unwrap_or_default()];
+    let [x, y, z, length] = sizes.map(|size| length_value(&size, doc));
     let named = axis_direction_label(direction);
     panel_map([
         ("origin_x", x),
         ("origin_y", y),
         ("origin_z", z),
+        ("length", length),
         ("axis_direction", PanelValue::Choice(named.into())),
         ("direction_x", expr_val(direction[0], "")),
         ("direction_y", expr_val(direction[1], "")),

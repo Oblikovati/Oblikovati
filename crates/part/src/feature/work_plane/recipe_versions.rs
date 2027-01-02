@@ -113,6 +113,7 @@ impl WorkPlaneDefinitionRecipe {
             Self::WorkPoint(_) => (56, 66),
             Self::WorkPlaneExtended(_) => (58, 68),
             Self::Ucs(_) => (59, 69),
+            Self::WorkAxis(axis) if axis.has_end() => (92, 103),
             Self::WorkAxis(_) => (89, 99),
             Self::AtAngleAboutAxis(_) => (10, 15),
             Self::ThroughTwoAxes(_) => (9, 14),

@@ -77,7 +77,7 @@ impl EvaluatedPart {
         Some([ring[0], ring[2]].map(|corner| corner.map(|value| value * scale)))
     }
 
-    pub(super) fn datum_shapes(&self, part: &PartDocument) -> Vec<DatumShape> {
+    pub(crate) fn datum_shapes(&self, part: &PartDocument) -> Vec<DatumShape> {
         let snapshot = part.to_eval_snapshot();
         let datums = self.evaluation().datum_evaluation();
         let reach = self.model_corners(part);
@@ -228,6 +228,20 @@ fn append_work_plane_shapes(
     }
 }
 
+/// The length of a vector, which has ends of its own (#4430).
+fn vector_length(snapshot: &PartEvalSnapshot, id: FeatureId) -> Option<f64> {
+    let feature = snapshot.work_geometry.get(id).ok()?;
+    match feature.definition() {
+        PartFeatureDefinition::WorkAxis(axis) => axis.length(&snapshot.parameters).ok()?,
+        _ => None,
+    }
+}
+
+fn vector_ends(line: crate::feature::work_axis::WorkAxisLine, length: f64) -> Vec<[f64; 3]> {
+    let along = crate::vec3::scale(line.direction(), length);
+    vec![line.origin(), crate::vec3::add(line.origin(), along)]
+}
+
 fn append_work_axis_point_shapes(
     snapshot: &PartEvalSnapshot,
     datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
@@ -235,16 +249,16 @@ fn append_work_axis_point_shapes(
     shapes: &mut Vec<DatumShape>,
 ) {
     for (id, line) in datums.axes() {
-        let ends = axis_ends(line.origin(), line.direction(), reach);
+        let ends = match vector_length(snapshot, id) {
+            Some(length) => vector_ends(line, length),
+            None => axis_ends(line.origin(), line.direction(), reach),
+        };
         shapes.push((format!("axis/{}", id.0), datum_is_shown(snapshot, id), ends));
     }
-    shapes.extend(datums.points().map(|(id, at)| {
-        (
-            format!("point/{}", id.0),
-            datum_is_shown(snapshot, id),
-            vec![at],
-        )
-    }));
+    for (id, at) in datums.points() {
+        let is_shown = datum_is_shown(snapshot, id);
+        shapes.push((format!("point/{}", id.0), is_shown, vec![at]));
+    }
 }
 
 fn append_ucs_datum_shapes(

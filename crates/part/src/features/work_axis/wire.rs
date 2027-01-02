@@ -1,19 +1,19 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Typed wire create, list, scalar, and edit handlers for `WorkAxis.Line` and `WorkAxis.ThroughPoints`.
 
-use super::linked;
+use super::{
+    linked,
+    located::{self, LocatedAxis},
+};
 use crate::{
     document::PartDocument,
     eval::{EvaluatedPart, PartEvaluationService},
     feature::{
         AuthoredFeature, FeatureId,
         part::PartFeatureDefinition,
-        work_axis::{WorkAxisConstruction, WorkAxisLine},
         work_geometry::{DatumLength, WorkAxisPoints},
     },
-    features::wire_helpers::{
-        json_str_list, point_ref, scalar, scalar_f64_at, vec3_from, wire_err,
-    },
+    features::wire_helpers::{json_str_list, point_ref, scalar, scalar_f64_at, wire_err},
     features::{
         datum_refs::ref_texts, feature_args::refuse_unused, new_datum::DatumLabel,
         wire_index::WorkList,
@@ -35,7 +35,7 @@ pub(crate) fn create(
     eval: &mut PartEvaluationService,
     req: &CreateWorkAxisArgs,
 ) -> Result<CreateWorkAxisResult, DomainError> {
-    let def = parse_axis_def(req)?;
+    let def = parse_axis_def(doc, req)?;
     let label = DatumLabel {
         name: &req.name,
         shows_name: req.show_name,
@@ -73,7 +73,7 @@ pub(crate) fn list(doc: &PartDocument, eval: &EvaluatedPart) -> ListWorkAxesResu
         .zip(WorkList::Axes.origin_items()..)
         .map(|(f, index)| WorkAxisInfo {
             index: index as i64,
-            ..axis_info(f, eval)
+            ..axis_info(f, doc, eval)
         });
     let mut axes = super::super::work_plane::origin_frame::axes();
     axes.extend(user_axes);
@@ -84,46 +84,11 @@ pub(crate) fn line_scalars(
     def: &PartFeatureDefinition,
     params: &ParameterSheet,
 ) -> Vec<FeatureScalar> {
-    let Some((origin, _)) = located_parts(def) else {
-        return Vec::new();
-    };
-    let labels = ["Origin X", "Origin Y", "Origin Z"];
-    let shown = (0..).zip(labels).zip(origin);
-    shown
-        .map(|((index, label), at)| scalar(index, label, "cm", at.resolve(params).unwrap_or(0.0)))
+    let axis = LocatedAxis::of(def);
+    let sizes = axis.iter().flat_map(LocatedAxis::sizes);
+    sizes
+        .map(|(index, label, at)| scalar(index, label, "cm", at.resolve(params).unwrap_or(0.0)))
         .collect()
-}
-
-/// The origin and the direction of an axis that follows no other geometry.
-pub(crate) fn located_parts(def: &PartFeatureDefinition) -> Option<([DatumLength; 3], [f64; 3])> {
-    match def {
-        PartFeatureDefinition::Axis(line) => {
-            Some((line.origin().map(DatumLength::Constant), line.direction()))
-        }
-        PartFeatureDefinition::WorkAxis(axis) => match axis.as_ref() {
-            WorkAxisConstruction::Located { origin, direction } => Some((*origin, *direction)),
-            _ => None,
-        },
-        _ => None,
-    }
-}
-
-/// An axis at `origin`. Numbers make the line itself, and a parameter keeps its link.
-pub(crate) fn located(
-    origin: [DatumLength; 3],
-    direction: [f64; 3],
-) -> Result<PartFeatureDefinition, DomainError> {
-    let numbers = origin.map(|length| match length {
-        DatumLength::Constant(number) => Some(number),
-        DatumLength::Parameter(_) => None,
-    });
-    let line = WorkAxisLine::new(numbers.map(Option::unwrap_or_default), direction);
-    let line = line.map_err(|cause| wire_err("work axis line", cause))?;
-    if numbers.iter().all(Option::is_some) {
-        return Ok(PartFeatureDefinition::Axis(line));
-    }
-    let axis = WorkAxisConstruction::Located { origin, direction };
-    Ok(PartFeatureDefinition::WorkAxis(Box::new(axis)))
 }
 
 pub(crate) fn points_scalars(
@@ -139,17 +104,18 @@ pub(crate) fn edit_line(
     def: &PartFeatureDefinition,
     req: &EditFeatureArgs,
 ) -> Result<PartFeatureDefinition, DomainError> {
-    let Some((origin, direction)) = located_parts(def) else {
+    let Some(mut axis) = LocatedAxis::of(def) else {
         let msg = format!("Axis definition, got {:?}", def.kind());
         return Err(wire_err("edit workAxis", msg));
     };
-    let dir_arg = parse_line_direction_arg(req, direction)?;
-    let (origin, changed) = updated_origin(origin, req);
+    let dir_arg = parse_line_direction_arg(req, axis.direction)?;
+    let changed = update_sizes(&mut axis, req);
     if !changed && dir_arg.is_none() {
-        let msg = "origin scalar 0..=2 or axis_direction (X|Y|Z|Custom)";
+        let msg = "origin scalar 0..=2, length scalar 3, or axis_direction (X|Y|Z|Custom)";
         return Err(wire_err("edit workAxis", msg));
     }
-    located(origin, dir_arg.unwrap_or(direction))
+    axis.direction = dir_arg.unwrap_or(axis.direction);
+    axis.definition()
 }
 
 fn parse_line_direction_arg(
@@ -172,15 +138,16 @@ fn parse_line_direction_arg(
     }
 }
 
-fn updated_origin(mut origin: [DatumLength; 3], req: &EditFeatureArgs) -> ([DatumLength; 3], bool) {
+/// Only an axis with an end has a length to change.
+fn update_sizes(axis: &mut LocatedAxis, req: &EditFeatureArgs) -> bool {
     let mut changed = false;
-    for (index, slot) in (0..).zip(&mut origin) {
+    for (index, slot) in (0..).zip(axis.origin.iter_mut().chain(&mut axis.length)) {
         if let Some(number) = scalar_f64_at(req, index) {
             *slot = DatumLength::Constant(number);
             changed = true;
         }
     }
-    (origin, changed)
+    changed
 }
 
 fn axis_edit_args(req: &EditFeatureArgs) -> Result<&serde_json::Value, DomainError> {
@@ -254,22 +221,23 @@ fn reversed_axis(def: &PartFeatureDefinition) -> Result<PartFeatureDefinition, D
     }
 }
 
-fn parse_axis_def(req: &CreateWorkAxisArgs) -> Result<PartFeatureDefinition, DomainError> {
-    refuse_unused(
-        METHOD_WORK_AXES_CREATE,
-        &[("construction", req.construction)],
-    )?;
+fn parse_axis_def(
+    doc: &mut PartDocument,
+    req: &CreateWorkAxisArgs,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let is_line = req.kind == WORK_AXIS_LINE.0;
+    let unused = [
+        ("construction", req.construction),
+        ("length", !is_line && !req.length.is_empty()),
+        ("endPoint", !is_line && req.end_point.is_some()),
+    ];
+    refuse_unused(METHOD_WORK_AXES_CREATE, &unused)?;
+    let refs = req.refs.as_deref().unwrap_or_default();
     match req.kind.as_str() {
-        k if k == WORK_AXIS_LINE.0 => parse_axis_line(req),
-        k if k == WORK_AXIS_TWO_POINTS.0 => parse_axis_points(req.refs.as_deref().unwrap_or(&[])),
-        other => linked::parse(other, req.refs.as_deref().unwrap_or(&[])),
+        _ if is_line => located::from_request(doc, req),
+        k if k == WORK_AXIS_TWO_POINTS.0 => parse_axis_points(refs),
+        other => linked::parse(other, refs),
     }
-}
-
-fn parse_axis_line(req: &CreateWorkAxisArgs) -> Result<PartFeatureDefinition, DomainError> {
-    let o = vec3_from(req.origin.as_deref(), [0.0, 0.0, 0.0])?;
-    let d = vec3_from(req.direction.as_deref(), [0.0, 0.0, 1.0])?;
-    located(o.map(DatumLength::Constant), d)
 }
 
 fn parse_axis_points(refs: &[String]) -> Result<PartFeatureDefinition, DomainError> {
@@ -285,7 +253,11 @@ fn parse_axis_points(refs: &[String]) -> Result<PartFeatureDefinition, DomainErr
     }))
 }
 
-fn axis_info(axis: &AuthoredFeature<PartFeatureDefinition>, eval: &EvaluatedPart) -> WorkAxisInfo {
+fn axis_info(
+    axis: &AuthoredFeature<PartFeatureDefinition>,
+    doc: &PartDocument,
+    eval: &EvaluatedPart,
+) -> WorkAxisInfo {
     let id = axis.id();
     let (origin, direction, healthy, reason) = axis_eval_fields(eval, id);
     WorkAxisInfo {
@@ -293,12 +265,20 @@ fn axis_info(axis: &AuthoredFeature<PartFeatureDefinition>, eval: &EvaluatedPart
         ref_: format!("axis/{}", id.0),
         kind: axis_wire_kind(axis.definition()),
         show_name: axis.shows_name(),
+        length: length_cm(axis.definition(), doc.parameters()).map(Box::new),
         origin,
         direction,
-        is_origin: false,
         healthy,
         reason,
         ..WorkAxisInfo::default()
+    }
+}
+
+/// The length of a vector; nothing for an axis without an end, or with a wrong length.
+fn length_cm(def: &PartFeatureDefinition, parameters: &ParameterSheet) -> Option<f64> {
+    match def {
+        PartFeatureDefinition::WorkAxis(axis) => axis.length(parameters).ok()?,
+        _ => None,
     }
 }
 
