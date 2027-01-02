@@ -40,8 +40,6 @@ fn then_audit_group_42(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the plane is drawn 3 along its X axis and 2 along its Y axis|\
-    the point is attached to the surface at u 0\\.25 and v 0\\.625|\
     the point of the largest deviation between the result and the input surfaces is marked with its value|\
     the point reports Directed and the tangent at that point is parallel to world X|\
     the primary surface is trimmed along the boundary of the corner surface|\
@@ -149,8 +147,6 @@ fn then_audit_group_48(world: &mut BddWorld, step: &Step) {
     the two curves still share one point|\
     the two input surfaces are listed as its inputs|\
     the two new surfaces have object identifiers different from those of the original two|\
-    the vector reports the direction 0 0\\.6 0\\.8 and the length 5|\
-    the vector reports the direction 1 0 0 and the length 4|\
     the whole cage of the body is hidden and the limit surface is unchanged|\
     three blend surfaces and one base surface are listed as its inputs|\
     two trimmed surfaces exist\

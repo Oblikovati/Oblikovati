@@ -32,6 +32,7 @@ fn solid_scene() -> ViewportScene {
     ViewportScene {
         background: [0.1, 0.1, 0.12],
         dotted_faces: Default::default(),
+        edge_colors: Default::default(),
         triangles: vec![
             ViewportTriangle {
                 face_index: Some(0),

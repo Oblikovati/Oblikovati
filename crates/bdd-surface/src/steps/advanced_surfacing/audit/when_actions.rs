@@ -66,7 +66,6 @@ fn when_audit_group_2(world: &mut BddWorld, step: &Step) {
     I conform the badge onto the mesh|\
     I continue with Next and create a region of four edges|\
     I create a line from 0 0 0 to 20 0 0|\
-    I create a vector from 0 0 0 to 4 0 0|\
     I create an arc with a sweep of 200 degrees|\
     I delete the corner blend feature|\
     I delete the round feature|\
@@ -110,7 +109,6 @@ fn when_audit_group_3(world: &mut BddWorld, step: &Step) {
     I evaluate pedestrian protection on a hood surface|\
     I fit it to the mesh with U degree 3, V degree 1, U spans 1 and V spans 1|\
     I hide the cage of the body|\
-    I inspect the point|\
     I look at the Cross Variation control|\
     I move a CV on one side by 5 mm\
     )$")]
@@ -257,7 +255,6 @@ fn when_audit_group_9(world: &mut BddWorld, step: &Step) {
 }
 
 #[when(regex = "^(?:\
-    I scale it to 3 along its X axis and 2 along its Y axis, save the document and reopen it|\
     I select a region of 18 triangles and create a degree 3 x 3 surface with history|\
     I select one edge as side 1, the facing edge as side 2 and both profile curves|\
     I select one wall as side A, the other wall as side B and the floor as the bridge, and build|\

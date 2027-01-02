@@ -4,6 +4,7 @@
 mod accessors;
 mod construction_plane;
 mod curvature_combs;
+mod datum_names;
 mod derived_sources;
 mod feature_delete;
 mod feature_mutations;
@@ -18,6 +19,7 @@ mod opened_file_notes;
 mod sample;
 mod selection_sets;
 mod sketch_chain;
+mod sketch_curve_points;
 mod sketch_delete;
 mod sketch_dimensions;
 mod sketch_marks;

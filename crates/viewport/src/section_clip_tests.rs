@@ -42,6 +42,7 @@ pub(crate) fn unit_box_scene() -> ViewportScene {
     ViewportScene {
         background: [0.1, 0.1, 0.1],
         dotted_faces: Default::default(),
+        edge_colors: Default::default(),
         triangles,
     }
 }
@@ -163,6 +164,7 @@ fn half_cut(triangles: Vec<ViewportTriangle>, normal: [f64; 3], offset: f64) -> 
     let scene = ViewportScene {
         background: [0.1; 3],
         dotted_faces: Default::default(),
+        edge_colors: Default::default(),
         triangles,
     };
     let plane = SectionClipPlane::new(normal.map(|n| n * offset), normal).unwrap();

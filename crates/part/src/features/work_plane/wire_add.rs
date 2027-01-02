@@ -9,7 +9,7 @@ use crate::{
         work_geometry::{
             DatumAngle, WorkPlaneLineAngle, WorkPlaneLinePoint, WorkPlaneThroughPoint,
         },
-        work_plane::WorkPlaneExtendedDefinition,
+        work_plane::{PlacedPlane, PlaneSource, WorkPlaneExtendedDefinition},
     },
     features::{
         feature_args::{datum_angle, datum_length, refuse_unused},
@@ -24,8 +24,8 @@ use crate::{
 use oblikovati_api::{
     types::{
         WORK_PLANE_LINE_AND_POINT, WORK_PLANE_LINE_PLANE_ANGLE, WORK_PLANE_NORMAL_TO_CURVE,
-        WORK_PLANE_OFFSET, WORK_PLANE_PLANE_AND_POINT, WORK_PLANE_THREE_POINTS,
-        WORK_PLANE_TWO_LINES,
+        WORK_PLANE_OFFSET, WORK_PLANE_PLANE_AND_POINT, WORK_PLANE_SLICE, WORK_PLANE_THREE_POINTS,
+        WORK_PLANE_TWO_LINES, WORK_PLANE_VIEW,
     },
     wire::{
         CreateWorkPlaneArgs, METHOD_WORK_PLANES_CREATE, METHOD_WORK_PLANES_REDEFINE as REDEFINE,
@@ -56,7 +56,9 @@ fn parse_plane_kind(
     refs: &[String],
 ) -> Result<PartFeatureDefinition, DomainError> {
     match req.kind.as_str() {
-        "fixed-frame" | "fixed" => parse_fixed_frame(req),
+        "fixed-frame" | "fixed" => frame_of(req).map(PartFeatureDefinition::Fixed),
+        k if k == WORK_PLANE_VIEW.0 => placed(req, PlaneSource::View),
+        k if k == WORK_PLANE_SLICE.0 => placed(req, PlaneSource::Slice),
         k if k == WORK_PLANE_OFFSET.0 => parse_offset(doc, refs, &req.offset),
         k if k == WORK_PLANE_PLANE_AND_POINT.0 => parse_parallel(refs),
         k if k == WORK_PLANE_THREE_POINTS.0 => parse_three_points(refs),
@@ -68,15 +70,23 @@ fn parse_plane_kind(
     }
 }
 
-fn parse_fixed_frame(req: &CreateWorkPlaneArgs) -> Result<PartFeatureDefinition, DomainError> {
+fn placed(
+    req: &CreateWorkPlaneArgs,
+    source: PlaneSource,
+) -> Result<PartFeatureDefinition, DomainError> {
+    let placed = PlacedPlane::new(source, frame_of(req)?);
+    let plane = WorkPlaneExtendedDefinition::Placed(placed);
+    Ok(PartFeatureDefinition::WorkPlaneExtended(Box::new(plane)))
+}
+
+fn frame_of(req: &CreateWorkPlaneArgs) -> Result<oblikovati_sketch::SketchPlane, DomainError> {
     let plane = oblikovati_sketch::SketchPlane::from_axis_directions(
         vec3_from(req.origin.as_deref(), [0.0, 0.0, 0.0])?,
         vec3_from(req.x_axis.as_deref(), [1.0, 0.0, 0.0])?,
         vec3_from(req.y_axis.as_deref(), [0.0, 1.0, 0.0])?,
         oblikovati_sketch::SketchPlaneOptions::default(),
     );
-    let plane = plane.map_err(|cause| wire_err("fixed-frame workPlane", cause))?;
-    Ok(PartFeatureDefinition::Fixed(plane))
+    plane.map_err(|cause| wire_err(format!("{} workPlane", req.kind), cause))
 }
 
 fn parse_offset(

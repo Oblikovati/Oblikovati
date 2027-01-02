@@ -14,7 +14,6 @@ const NOT_MADE: &[&str] = &[
     METHOD_FREEFORM_SET_CAGE_VISIBLE,
     METHOD_SURFACES_GET_VISUAL_ORIENTATION,
     METHOD_SURFACES_SET_VISUAL_ORIENTATION,
-    METHOD_WORK_FEATURES_EDIT,
 ];
 
 /// The part that `method` needs, or nothing when this table does not have the method.

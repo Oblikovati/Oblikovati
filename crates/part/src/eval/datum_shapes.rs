@@ -12,6 +12,7 @@ use crate::{
         FeatureId, part::PartFeatureDefinition, ucs::ResolvedUcs,
         work_geometry::WorkPlaneDisplaySettings,
     },
+    kernel::body_queries::attached_place::AttachedPlace,
     sketch::SketchPlane,
 };
 use oblikovati_foundation::DomainError;
@@ -48,6 +49,37 @@ impl EvaluatedPart {
             .map_err(|e| eval_err("ucs", e))
     }
 
+    /// Where the attached point `id` is on its curve or surface.
+    ///
+    /// Example: `let is_clamped = evaluated.attached_place(id).is_some_and(|it| it.is_out_of_range);`
+    pub(crate) fn attached_place(&self, id: FeatureId) -> Option<AttachedPlace> {
+        self.evaluation().attached_place(id)
+    }
+
+    /// The places of the visible points whose parameters are past the end of their curve or
+    /// surface. The view shows them in the warning color (#4430).
+    ///
+    /// # Example
+    /// ```
+    /// use oblikovati_foundation::DocumentId;
+    /// use oblikovati_part::{PartDocument, PartEvaluationService};
+    /// let mut part = PartDocument::new(DocumentId::new(1).unwrap(), "Part1");
+    /// let evaluated = PartEvaluationService::new().evaluate(&mut part).unwrap();
+    /// assert!(evaluated.points_out_of_range(&part).is_empty());
+    /// ```
+    pub fn points_out_of_range(&self, part: &PartDocument) -> Vec<[f64; 3]> {
+        let snapshot = part.to_eval_snapshot();
+        let ids = part
+            .features()
+            .features()
+            .iter()
+            .map(|feature| feature.id());
+        let places = ids.filter_map(|id| Some((id, self.attached_place(id)?)));
+        let clamped =
+            places.filter(|(id, it)| it.is_out_of_range && datum_is_shown(&snapshot, *id));
+        clamped.map(|(_, it)| it.position).collect()
+    }
+
     /// The visible work planes (four corners), axes (two ends), and points (one position), each
     /// with the reference that a panel selector takes, for example `plane/4` or `origin/axis/z`.
     ///
@@ -77,7 +109,7 @@ impl EvaluatedPart {
         Some([ring[0], ring[2]].map(|corner| corner.map(|value| value * scale)))
     }
 
-    pub(super) fn datum_shapes(&self, part: &PartDocument) -> Vec<DatumShape> {
+    pub(crate) fn datum_shapes(&self, part: &PartDocument) -> Vec<DatumShape> {
         let snapshot = part.to_eval_snapshot();
         let datums = self.evaluation().datum_evaluation();
         let reach = self.model_corners(part);
@@ -228,6 +260,20 @@ fn append_work_plane_shapes(
     }
 }
 
+/// The length of a vector, which has ends of its own (#4430).
+fn vector_length(snapshot: &PartEvalSnapshot, id: FeatureId) -> Option<f64> {
+    let feature = snapshot.work_geometry.get(id).ok()?;
+    match feature.definition() {
+        PartFeatureDefinition::WorkAxis(axis) => axis.length(&snapshot.parameters).ok()?,
+        _ => None,
+    }
+}
+
+fn vector_ends(line: crate::feature::work_axis::WorkAxisLine, length: f64) -> Vec<[f64; 3]> {
+    let along = crate::vec3::scale(line.direction(), length);
+    vec![line.origin(), crate::vec3::add(line.origin(), along)]
+}
+
 fn append_work_axis_point_shapes(
     snapshot: &PartEvalSnapshot,
     datums: &crate::feature::work_geometry::WorkGeometryEvaluation,
@@ -235,16 +281,16 @@ fn append_work_axis_point_shapes(
     shapes: &mut Vec<DatumShape>,
 ) {
     for (id, line) in datums.axes() {
-        let ends = axis_ends(line.origin(), line.direction(), reach);
+        let ends = match vector_length(snapshot, id) {
+            Some(length) => vector_ends(line, length),
+            None => axis_ends(line.origin(), line.direction(), reach),
+        };
         shapes.push((format!("axis/{}", id.0), datum_is_shown(snapshot, id), ends));
     }
-    shapes.extend(datums.points().map(|(id, at)| {
-        (
-            format!("point/{}", id.0),
-            datum_is_shown(snapshot, id),
-            vec![at],
-        )
-    }));
+    for (id, at) in datums.points() {
+        let is_shown = datum_is_shown(snapshot, id);
+        shapes.push((format!("point/{}", id.0), is_shown, vec![at]));
+    }
 }
 
 fn append_ucs_datum_shapes(

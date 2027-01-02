@@ -18,10 +18,13 @@ use oblikovati_foundation::ANGULAR_TOLERANCE_RAD;
 #[derive(Clone, Debug, PartialEq, serde::Serialize, serde::Deserialize)]
 #[serde(deny_unknown_fields)]
 pub enum WorkAxisConstruction {
-    /// A line in a known direction; a parameter can give each coordinate of its origin.
+    /// A line in a known direction; a parameter can give each coordinate of its origin. With a
+    /// length it is a vector, which ends there (#4430).
     Located {
         origin: [DatumLength; 3],
         direction: [f64; 3],
+        #[serde(default, skip_serializing_if = "Option::is_none")]
+        length: Option<DatumLength>,
     },
     /// The line that two planes have in common.
     TwoPlanes([WorkPlaneReference; 2]),
@@ -62,19 +65,18 @@ impl WorkAxisConstruction {
         parameters: &ParameterCollection<u64>,
         resolver: &impl WorkPlaneExtendedResolver,
     ) -> Result<WorkAxisLine, WorkGeometryError> {
+        self.length(parameters)?;
         match self {
-            Self::Located { origin, direction } => located_line(*origin, *direction, parameters),
+            Self::Located {
+                origin, direction, ..
+            } => located_line(*origin, *direction, parameters),
             Self::Edge(edge) => resolver.edge_axis(edge),
             Self::RevolvedFace(face) => resolver.revolved_face_axis(face),
             Self::OfUcs { ucs, axis } => {
                 (resolver.ucs(*ucs)?.axis(*axis)).map_err(WorkGeometryError::BodyReference)
             }
-            Self::LineOnPlane { line, plane } => {
-                project_line(line.resolve(resolver)?, plane.clone().frame(resolver)?)
-            }
-            _ => self
-                .evaluate_geometric(resolver)
-                .and_then(|r| r.map_err(WorkGeometryError::Axis)),
+            Self::LineOnPlane { line, plane } => project_line(line, plane, resolver),
+            _ => (self.evaluate_geometric(resolver)?).map_err(WorkGeometryError::Axis),
         }
     }
 
@@ -120,6 +122,47 @@ impl WorkAxisConstruction {
         })
     }
 
+    /// The origin, the direction, and the length of an axis that follows no other geometry.
+    /// Example: `let (origin, direction, length) = construction.located()?;`
+    pub fn located(&self) -> Option<([DatumLength; 3], [f64; 3], Option<DatumLength>)> {
+        match self {
+            Self::Located {
+                origin,
+                direction,
+                length,
+            } => Some((*origin, *direction, *length)),
+            _ => None,
+        }
+    }
+
+    /// True for a vector, whose line has an end; example: `construction.has_end()`.
+    pub fn has_end(&self) -> bool {
+        matches!(self, Self::Located { length, .. } if length.is_some())
+    }
+
+    /// The distance from the origin to the end; nothing for a line without an end.
+    /// Example: `construction.length(&parameters)?`.
+    pub fn length(
+        &self,
+        parameters: &ParameterCollection<u64>,
+    ) -> Result<Option<f64>, WorkGeometryError> {
+        let Self::Located { length, .. } = self else {
+            return Ok(None);
+        };
+        let Some(length) = length else {
+            return Ok(None);
+        };
+        let value = length.resolve(parameters).map_err(|cause| {
+            WorkGeometryError::BodyReference(format!("work axis length: {cause}"))
+        })?;
+        match value > 0.0 {
+            true => Ok(Some(value)),
+            false => Err(WorkGeometryError::BodyReference(format!(
+                "work axis length {value} cm: expected a length of more than zero"
+            ))),
+        }
+    }
+
     /// Calculate a line that needs no body; example: `construction.evaluate_plain(&parameters, &resolver)?`.
     pub fn evaluate_plain(
         &self,
@@ -132,7 +175,7 @@ impl WorkAxisConstruction {
     /// The features and the parameters that the axis follows; example: `construction.reads()`.
     pub fn reads(&self) -> FeatureReadFootprint {
         let keys = match self {
-            Self::Located { origin, .. } => coordinate_keys(origin),
+            Self::Located { origin, length, .. } => located_keys(origin, *length),
             Self::TwoPlanes(planes) => planes.iter().filter_map(plane_key).collect(),
             Self::TwoPoints(points) => points.iter().filter_map(|it| it.read_key()).collect(),
             Self::NormalToPlane { plane, point } => pair(plane_key(plane), point.read_key()),
@@ -175,11 +218,23 @@ fn located_line(
     WorkAxisLine::new(origin, direction).map_err(WorkGeometryError::Axis)
 }
 
+fn located_keys(origin: &[DatumLength; 3], length: Option<DatumLength>) -> Vec<FeatureReadKey> {
+    let end = length.and_then(DatumLength::parameter);
+    let end = end.map(FeatureReadKey::Parameter);
+    coordinate_keys(origin).into_iter().chain(end).collect()
+}
+
 fn pair(first: Option<FeatureReadKey>, second: Option<FeatureReadKey>) -> Vec<FeatureReadKey> {
     first.into_iter().chain(second).collect()
 }
 
-fn project_line(line: WorkAxisLine, plane: SketchPlane) -> Result<WorkAxisLine, WorkGeometryError> {
+fn project_line(
+    line: &WorkPlaneEdgeReference,
+    plane: &WorkPlaneReference,
+    resolver: &impl WorkPlaneExtendedResolver,
+) -> Result<WorkAxisLine, WorkGeometryError> {
+    let line = line.resolve(resolver)?;
+    let plane: SketchPlane = plane.clone().frame(resolver)?;
     let (normal, direction) = (plane.normal(), line.direction());
     let height = vec3::dot(vec3::sub(line.origin(), plane.recipe().origin), normal);
     let origin = vec3::sub(line.origin(), vec3::scale(normal, height));

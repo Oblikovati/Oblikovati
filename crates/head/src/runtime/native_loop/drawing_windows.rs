@@ -157,6 +157,7 @@ impl DrawingWindow {
         view.submit(&ViewportScene {
             background: [0.; 3],
             dotted_faces: Default::default(),
+            edge_colors: Default::default(),
             triangles: Vec::new(),
         })?;
         Ok(Self {
