@@ -51,8 +51,6 @@ fn given_audit_group_1(world: &mut BddWorld, step: &Step) {
     Symmetry Plane Align is applied to that end|\
     Symmetry Plane Align is applied with Project For Position off|\
     Type is Exponential with Exponent 1|\
-    a Work Point attached to a surface|\
-    a Work Point placed on a surface at u 0\\.25 and v 0\\.625|\
     a bead object and two separate path curves|\
     a bend rig with one target surface bent along a chain of two curves\
     )$")]
@@ -177,7 +175,6 @@ fn given_audit_group_7(_world: &mut BddWorld, step: &Step) {
     a committed two-section skin with Modify range on|\
     a conform rig that places a flat badge on a curved panel|\
     a conform rig whose destination is a curve on the curved panel|\
-    a construction plane|\
     a control vertex of the free curve is moved by 5 mm after it was added|\
     a corner lattice point is moved|\
     a crease chain modified with Sharpness 3 and Bias 0\\.5\

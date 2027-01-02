@@ -2,6 +2,7 @@
 //! Saved-document audit Cucumber steps for Advanced Surfacing (#4405).
 
 mod actions;
+pub(super) mod attached_points;
 pub(super) mod blend_points;
 pub(super) mod body_groups;
 mod built_surfaces;
