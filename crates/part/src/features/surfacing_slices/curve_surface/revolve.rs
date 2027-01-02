@@ -236,26 +236,35 @@ fn angle_arg(curves: &CurveInputs<'_>, key: &str, default: f64) -> Result<f64, D
 /// panel always gives all options, and a feature without them must stay as it is.
 fn read_turn(curves: &CurveInputs<'_>, angle: f64) -> Result<Option<RevolveTurn>, DomainError> {
     let source = curves.source();
-    let is_absent = |key: &&str| source.args.get(*key).is_none_or(Value::is_null);
+    let is_given = |key: &&&str| !source.args.get(**key).is_none_or(Value::is_null);
     let periodic = source.switch("periodic", false)?;
     let mut options = ["surfaceType", "startAngle"].iter().chain(&FREEFORM_ONLY);
-    if !periodic && options.all(|key| is_absent(&key)) {
+    if !periodic && !options.any(|key| is_given(&key)) {
         return Ok(None);
     }
     let barrel = source.choice_or_first("surfaceType", TYPES)? == TYPES[1].1;
-    if let (true, Some(key)) = (barrel, FREEFORM_ONLY.iter().find(|key| !is_absent(key))) {
+    if let Some(key) = FREEFORM_ONLY.iter().filter(|_| barrel).find(is_given) {
         return Err(wire_err(source.label(key), "no value for a side glass"));
     }
     let plain = plain_turn(angle);
-    let turn = RevolveTurn {
+    let turn = given_turn(curves, &plain, (barrel, periodic))?;
+    Ok((turn != plain).then_some(turn))
+}
+
+fn given_turn(
+    curves: &CurveInputs<'_>,
+    plain: &RevolveTurn,
+    (barrel, periodic): (bool, bool),
+) -> Result<RevolveTurn, DomainError> {
+    let source = curves.source();
+    Ok(RevolveTurn {
         start_rad: angle_arg(curves, "startAngle", 0.0)?,
         segments: source.count("segments", if barrel { 1 } else { plain.segments })?,
         degree: source.count("degree", plain.degree)?,
         pitch: source.length_or(curves.doc, "pitch", 0.0)?,
         barrel,
         periodic,
-    };
-    Ok((turn != plain).then_some(turn))
+    })
 }
 
 #[cfg(test)]

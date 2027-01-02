@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of the Rail and Square surfaces.
-use super::{super::curve_input::CurveInputs, KIND_SQUARE, rail_options, square_options};
+use super::{super::curve_input::CurveInputs, KIND_SQUARE, square_options};
 use crate::{
     feature::surfacing_feature::{
         SurfacingEvalOptions, SurfacingOperation, orient_square_quad_curves,

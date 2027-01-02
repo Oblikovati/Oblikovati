@@ -51,28 +51,34 @@ impl BsplineSurfaceModel {
     ///
     /// Example: `let clamped = model.opened_u()?;`
     pub(crate) fn opened_u(&self) -> Result<Self, PrimarySurfaceError> {
+        let row = self.poles_v.unsigned_abs() as usize;
+        let [first, last] = self.period_u(row)?;
         let mut open = self.clone();
-        let (row, degree) = (self.poles_v.unsigned_abs() as usize, self.degree_u);
+        open.poles.extend_from_slice(&self.poles[..row]);
+        if let Some(weights) = open.weights.as_mut() {
+            weights.extend_from_within(..row);
+        }
+        open.knots_u.insert(0, first);
+        open.knots_u.push(last);
+        (open.poles_u, open.periodic_u) = (self.poles_u + 1, false);
+        Ok(open)
+    }
+
+    /// The first and the last knot of the period in U. Only a knot with the multiplicity of the
+    /// degree gives a first row that is a row of poles.
+    fn period_u(&self, row: usize) -> Result<[f64; 2], PrimarySurfaceError> {
+        let (count, degree) = (self.poles.len(), self.degree_u);
         let ends = self.knots_u.first().zip(self.knots_u.last());
-        let (Some((first, last)), true) = (ends, self.poles.len() >= row) else {
-            let count = self.poles.len();
-            return Err(refuse(format!(
-                "{count} poles: expected rows of {row} and knots"
-            )));
+        let Some((first, last)) = ends.filter(|_| count >= row) else {
+            let expected = format!("{count} poles: expected rows of {row} and knots");
+            return Err(refuse(expected));
         };
         let repeats = self.knots_u.iter().filter(|knot| *knot == first).count();
         if repeats != degree.unsigned_abs() as usize {
             let expected = format!("{repeats} first knots: expected {degree}, as the degree");
             return Err(refuse(expected));
         }
-        open.poles.extend_from_slice(&self.poles[..row]);
-        if let Some(weights) = open.weights.as_mut() {
-            weights.extend_from_within(..row);
-        }
-        open.knots_u.insert(0, *first);
-        open.knots_u.push(*last);
-        (open.poles_u, open.periodic_u) = (self.poles_u + 1, false);
-        Ok(open)
+        Ok([*first, *last])
     }
 }
 

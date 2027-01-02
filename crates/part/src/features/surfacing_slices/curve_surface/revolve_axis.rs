@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The axis of a surface of revolution: a fixed line, or a work axis that the surface follows
 //! (#4405).
-use super::super::curve_input::CurveInputs;
+use super::super::{curve_input::CurveInputs, source_args::SourceArgs};
 use crate::{
     feature::{FeatureId, surfacing_feature::SurfacingOperation, work_axis::WorkAxisReference},
     features::{
@@ -44,12 +44,7 @@ pub(super) fn read_axis(curves: &mut CurveInputs<'_>) -> Result<RevolveAxis, Dom
             feature: None,
         });
     };
-    let is_given = |key: &&str| !source.args.get(*key).is_none_or(Value::is_null);
-    if let Some(key) = [ORIGIN, DIRECTION].iter().find(|key| is_given(key)) {
-        let subject = format!("{} {}", source.label(key), source.args[*key]);
-        let expected = format!("no value together with {REFERENCE} {text:?}");
-        return Err(wire_err(subject, expected));
-    }
+    refuse_fixed_line(&source, text)?;
     let wrong = |cause| wire_err(format!("{} {text:?}", source.label(REFERENCE)), cause);
     match axis_ref(text).map_err(wrong)? {
         WorkAxisReference::OriginX => Ok(RevolveAxis::of_part([1.0, 0.0, 0.0])),
@@ -57,6 +52,17 @@ pub(super) fn read_axis(curves: &mut CurveInputs<'_>) -> Result<RevolveAxis, Dom
         WorkAxisReference::OriginZ => Ok(RevolveAxis::of_part([0.0, 0.0, 1.0])),
         WorkAxisReference::Feature(feature) => followed(curves, feature, text),
     }
+}
+
+/// A request has one source of the axis. A second one is not ignored.
+fn refuse_fixed_line(source: &SourceArgs<'_>, text: &str) -> Result<(), DomainError> {
+    let is_given = |key: &&&str| !source.args.get(**key).is_none_or(Value::is_null);
+    let Some(key) = [ORIGIN, DIRECTION].iter().find(is_given) else {
+        return Ok(());
+    };
+    let subject = format!("{} {}", source.label(key), source.args[*key]);
+    let expected = format!("no value together with {REFERENCE} {text:?}");
+    Err(wire_err(subject, expected))
 }
 
 fn followed(

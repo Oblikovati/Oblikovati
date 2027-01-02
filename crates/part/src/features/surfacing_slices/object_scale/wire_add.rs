@@ -6,7 +6,7 @@ use super::{
         source_args::SourceArgs,
     },
     ANGLE, AXIS_PLANE, DIVISIONS, FACTOR, KIND_AXIS_SCALE, KIND_ROTATIONAL_SCALE, NORMAL_AXES,
-    PIVOT, PLANE, PLANES, ROTATE_PIVOT, SCALES, SOURCE, STEP,
+    PIVOT, PLANE, PLANES, ROTATE_PIVOT, SCALES, STEP,
 };
 use crate::{
     features::{
