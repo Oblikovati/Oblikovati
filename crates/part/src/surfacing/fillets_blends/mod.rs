@@ -5,6 +5,7 @@
 mod contact_build;
 mod contact_line;
 pub mod edge_eval;
+pub mod edge_roll;
 mod fillet_ball;
 mod fillet_contact;
 mod fillet_crown;
@@ -29,6 +30,7 @@ mod surface_fillet_tests;
 
 pub use contact_build::{ContactResult, contact_result};
 pub use edge_eval::{SurfaceEdgeSide, extract_edge_curve, extract_isoparam_across};
+pub use edge_roll::RolledEdgeSpec;
 pub use fillet_crown::{CrownMode, FilletCrown};
 pub use fillet_spans::FilletSpans;
 pub use flange::{FlangeDirection, FlangeSpec, build_flange};

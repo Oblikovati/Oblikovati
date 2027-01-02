@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The layer on which Sort Sections puts a planar curve (#4405).
-use super::symmetric_fillet::curve_edges;
+use super::curve_line::curve_edges;
 use crate::{
     eval::EvaluatedPart,
     surfacing::{NurbsCurve3D, curve_tools::plane_through},

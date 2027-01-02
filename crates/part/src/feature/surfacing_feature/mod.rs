@@ -35,7 +35,6 @@ mod eval_ops;
 mod eval_ops_prim;
 mod eval_primitives;
 mod eval_rail;
-mod keypoint_form;
 mod last_mesh_edit;
 pub(crate) use eval_rail::rail_side;
 mod eval_square;
@@ -66,6 +65,7 @@ mod resolve_mesh_subd;
 mod resolve_offset;
 mod resolve_params;
 mod resolve_pieces;
+pub(crate) mod rolled_edge;
 mod side_outputs;
 mod sketch_curves;
 mod stored_plane;
@@ -89,7 +89,7 @@ pub use curve_edit_recipe::{CurveEditRecipe, CurveReshape, IsoLine};
 pub use curve_kind::SurfacingCurveKind;
 pub use curve_parents::CurveParents;
 pub use curve_projection::{CurveProjection, ProjectionVector};
-pub use curve_shapes::KeypointShape;
+pub use curve_shapes::{KeypointForm, KeypointShape};
 pub use cv_sculpt::{CvSculptOffset, CvSculptReach, local_cv_uvn_frame};
 pub use definition::{
     ResolvedSurfacingFeature, SurfacingFeatureDefinition, SurfacingFeatureRecipe,
@@ -109,7 +109,6 @@ pub use inputs::{
 };
 pub(crate) use inputs_face_key::producer_of_key;
 pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_ref_before};
-pub use keypoint_form::KeypointForm;
 pub use kinds::{
     CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
     SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
@@ -136,19 +135,18 @@ use crate::surfacing::{
     ContinuityOrder, NurbsCurve3D,
     advanced_ops::OffsetRecipe,
     align_rebuild::AlignSurfaceOptions,
-    fillets_blends::{FlangeSpec, FreeformBlendSpec, SurfaceFilletSpec},
+    fillets_blends::{FlangeSpec, FreeformBlendSpec, RolledEdgeSpec, SurfaceFilletSpec},
     mesh::TriangleMesh,
     primary_surfaces::{NurbsSurfacePatch, RevolveTurn, SkinOptions, SquareFill, rail::RailShape},
     symmetry::SurfaceBoundaryEdge,
     trim_extend::{ExtendMode, TrimKeepRegion},
 };
-use serde::{Deserialize, Serialize};
-use std::collections::BTreeMap;
-
 use kinds::{
     default_edge_influence, default_fair_iterations, default_lock_boundary, default_planarity_tol,
     default_subd_levels, default_true, is_default_edge_influence, is_true, is_zero_f64, is_zero_u8,
 };
+use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 
 /// First-class Class-A surfacing operation stored in a `SurfacingFeatureDefinition`.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
@@ -325,6 +323,9 @@ pub enum SurfacingOperation {
     },
     SurfaceFillet {
         spec: Box<SurfaceFilletSpec>,
+    },
+    RolledEdge {
+        spec: Box<RolledEdgeSpec>,
     },
     TrimSurface {
         base_surface: NurbsSurfacePatch,

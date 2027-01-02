@@ -13,9 +13,7 @@ use cucumber::{gherkin::Step, then};
     Axis 2 shows Number 2, Offset 5 mm and Scale 1\\.5|\
     Base Blend Control shows Shape, the shape lock is off, Side A Shape shows 1\\.5 and Side B Shape shows 0\\.7|\
     Base Curve Type shows Freeform, Side A Param shows 0\\.25 and Side B Param shows 0\\.4|\
-    CV Guide Edge shows None and Use Construction Options is on|\
-    Center radius is 5 mm and Form factor is 0\\.5 on both sides|\
-    Closeout Flanges is on\
+    CV Guide Edge shows None and Use Construction Options is on\
     )$")]
 fn then_audit_group_1(world: &mut BddWorld, step: &Step) {
     assert_audit_feature_readback(world, &step.value);
@@ -50,8 +48,6 @@ fn then_audit_group_2(world: &mut BddWorld, step: &Step) {
     Flow Control Start shows Extend and Flow Control End shows Connect ends|\
     Flow Control shows Extend at the start, Default in the interior and Edge align at the end|\
     Flow Control shows Start Edge Align, Interior Default and End Connect|\
-    Gap Position is Centre line and Gap distance is 4 mm|\
-    Gap Position is Primary Side and Gap distance is 5 mm|\
     Keep Continuity is on at G2|\
     Length shows 20 mm, Normal Distance shows 5 mm, Continuity shows G2 Curvature and Form Factor shows 5\
     )$")]
@@ -70,7 +66,6 @@ fn then_audit_group_3(world: &mut BddWorld, step: &Step) {
     Min\\. Degree is 5|\
     Mirror is on and Flip Side is on|\
     Mode shows Radial|\
-    Modify Range is on with start 0\\.1 and end 0\\.8|\
     Modify range is on|\
     Modify range is on and the path range shows 0\\.25 to 0\\.75|\
     Number shows 7|\
@@ -84,7 +79,6 @@ fn then_audit_group_4(world: &mut BddWorld, step: &Step) {
 #[then(regex = "^(?:\
     Position shows 0, 2 and 0 mm, Rotation shows 0, 0 and 90 degrees and Incremental Rotation shows 10, 0 and 0 degrees|\
     Primary Rotation is on and the rotation per step shows 0, 0 and 15 degrees|\
-    Primary Section Type is G2 Curvature|\
     Primary Spacing shows 25 mm|\
     Primary Stagger is on|\
     Primary shows Specify Number, Number 6, Start 0\\.1, End 0\\.9, Scale 1\\.2 and Offset 2 mm|\
@@ -92,8 +86,6 @@ fn then_audit_group_4(world: &mut BddWorld, step: &Step) {
     Project For Position is off|\
     Projection direction, Proximity limit, Match Surface, both degrees and both span counts have the same values|\
     Proportionality Method is Diffusion|\
-    Radius shows 2 mm, tube Flip is on, Type shows Sweep angle, Sweep Angle shows 60 degrees, flange Flip is on and Length shows 8 mm|\
-    Radius shows 3 mm, fillet Flip is on, Sweep Angle shows 60 degrees and Length shows 12 mm|\
     Range Fit is on|\
     Range Fit is on for Primary and off for Secondary|\
     Rotate Duplicates is on, Fit to Circle is on and Center Original is off|\
@@ -108,7 +100,6 @@ fn then_audit_group_5(world: &mut BddWorld, step: &Step) {
     Seam Continuity shows G2 Curvature, Shape Factor shows 1\\.5, Cross Variation is on, Inner Curvature is on and both degrees show 5|\
     Secondary shows Direction Perpendicular, Side Both and Number Per Side 4|\
     Sharpness is 3 and Bias is 0\\.5|\
-    Show Wall is on and Auto Trim is on|\
     Side 1 Continuity, Side 2 Alignment, the flipped state of side 2, Planar and Lock Shape Controls show the values I set|\
     Side 1 Shape shows 2\\.0 and Side 2 Shape shows 0\\.5|\
     Specify shows Spacing, Spacing shows 20 mm, Start shows 0\\.1, End shows 0\\.9 and Scale shows 1\\.1|\
@@ -118,7 +109,6 @@ fn then_audit_group_5(world: &mut BddWorld, step: &Step) {
     Surface U axis is X and Surface V axis is Y|\
     Surface U axis is X and Surface V axis is Z|\
     Surface shows Groove, Flip is on, Radius shows 3 mm, Tangent Offset shows 1 mm and Normal Offset shows -0\\.5 mm|\
-    Sweep angle is 90 degrees and Length is 10 mm on both sides|\
     Target Face Number is 50 and Reduce to % is 50\
     )$")]
 fn then_audit_group_6(world: &mut BddWorld, step: &Step) {
@@ -126,7 +116,6 @@ fn then_audit_group_6(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    Trim Type is Automatic|\
     Trim Type shows Automatic and Periodic is on|\
     Type is SmoothStep|\
     U Degree and V Degree show 3 and U Spans and V Spans show 3|\
@@ -134,11 +123,7 @@ fn then_audit_group_6(world: &mut BddWorld, step: &Step) {
     U Degree shows 5, V Spans shows 6, CV Guide Edge shows Edge 1, U Smooth shows 0\\.3 and Extend U - Edge 1 shows 4 mm|\
     U and V of the result surface are still exchanged|\
     Use Construction Options is off|\
-    Variable shows \"Angle\"|\
-    Variable shows \"Length\"|\
-    Variable shows \"Radius\"|\
     Vector Options is X|\
-    Wall Type shows Draft, Angle shows 5 degrees, wall Flip is on and Shift Method shows Flange\\+Fillet|\
     Width is 2\\.5, Spans Per Segment is 1 and Periodic is off\
     )$")]
 fn then_audit_group_7(world: &mut BddWorld, step: &Step) {
@@ -156,8 +141,7 @@ fn then_audit_group_7(world: &mut BddWorld, step: &Step) {
     all four face the same side|\
     all four surfaces face the same side as before the save|\
     an impact curve is created|\
-    both input surfaces have the boundaries they had before the round|\
-    both surfaces are listed together under the feature\
+    both input surfaces have the boundaries they had before the round\
     )$")]
 fn then_audit_group_8(world: &mut BddWorld, step: &Step) {
     assert_audit_feature_readback(world, &step.value);

@@ -133,6 +133,9 @@ pub enum PartFeatureKind {
     BreakJoin,
     EditSubdiv,
     PlaceTool,
+    FilletFlange,
+    TubeFlange,
+    PanelGap,
     VariableSurfaceOffset,
 }
 
@@ -261,6 +264,9 @@ impl PartFeatureKind {
         Self::BreakJoin,
         Self::EditSubdiv,
         Self::PlaceTool,
+        Self::FilletFlange,
+        Self::TubeFlange,
+        Self::PanelGap,
         Self::VariableSurfaceOffset,
     ];
 

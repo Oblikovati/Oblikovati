@@ -8,8 +8,8 @@ use super::{
     spec::InitialPanelValues,
     spec_for,
     surfacing_slices::{
-        achieved, curve_edit, curve_options, piece_names, place_tool, surface_offset,
-        surface_repair, symmetric_fillet,
+        achieved, curve_edit, curve_line::refused_line_pick, curve_options, piece_names,
+        place_tool, surface_lines, surface_offset, surface_repair,
     },
     ucs::own_items,
     wire,
@@ -113,13 +113,12 @@ impl PartFeatureSlice {
         field: &str,
         item: &str,
     ) -> Option<String> {
-        match self.kind() {
-            PartFeatureKind::SymmetricFillet if field == symmetric_fillet::CONTACT_CURVES => {
-                symmetric_fillet::refused_pick(doc, eval, item)
-            }
-            PartFeatureKind::VariableSurfaceOffset => surface_offset::refused_pick(doc, eval, item),
-            _ => None,
+        if self.kind() == PartFeatureKind::VariableSurfaceOffset {
+            return surface_offset::refused_pick(doc, eval, item);
         }
+        let spec = spec_for(self.kind());
+        let field = surface_lines(self.kind()).iter().find(|it| **it == field)?;
+        refused_line_pick((doc, eval), spec, (field, item))
     }
 
     /// What the user must know of the result of a feature, for its panel. The newest feature is that

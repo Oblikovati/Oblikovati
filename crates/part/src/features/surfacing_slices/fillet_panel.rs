@@ -3,7 +3,8 @@
 use super::{
     fillet_shape_panel,
     panel_parts::{
-        choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces, toggle,
+        choice, linked_name, number, operation, quantity, shown_choice, shown_surfaces, surfaces,
+        toggle,
     },
     refine_panels::surface_pair,
 };
@@ -288,15 +289,6 @@ fn shown_size(spec: &SurfaceFilletSpec) -> InitialPanelValues {
         ("variableFillets", PanelValue::Toggle(false)),
         (field, expr_val(spec.radius, "cm")),
     ])
-}
-
-/// The name of the parameter that gives the size at this place of the arguments.
-fn linked_name(def: &PartFeatureDefinition, doc: &PartDocument, place: &str) -> Option<String> {
-    let PartFeatureDefinition::Surfacing(surface) = def else {
-        return None;
-    };
-    let id = surface.parameter_links().get(place)?;
-    Some(doc.parameters().get(*id)?.name.clone())
 }
 
 /// The rows of the stations. A radius with a parameter shows the name of the parameter.

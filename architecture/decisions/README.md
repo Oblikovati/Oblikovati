@@ -146,6 +146,7 @@ Each record states its decision date. No application runtime acceptance is claim
 | [ADR-0048](ADR-0048-vertical-slice-command-and-ui.md) | Vertical-slice command registration and UI separation; supersedes ADR-0009 | M50; #4264, #4276 |
 | [ADR-0049](ADR-0049-cross-platform-installers-repositories-and-self-upgrade.md) | Cross-platform native installers, package repositories, thumbnails, and self-upgrade | M51; #4312, #4313, #4288 |
 | [ADR-0050](ADR-0050-assembly-positioning.md) | One solver positions the components of an assembly | #4380, #4398 |
+| [ADR-0051](ADR-0051-rolled-edges-in-the-blend-engine.md) | Rolled edges are a part of the one blend engine | #4405 |
 
 Use the [domain glossary](../../CONTEXT.md) for shared model terms. The
 [port plan](../rust-port/plan.md#architecture-decisions-and-implementation-evidence)
