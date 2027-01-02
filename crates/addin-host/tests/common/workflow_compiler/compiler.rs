@@ -2,6 +2,7 @@
 use super::resources::{FixtureResources, run};
 use std::{
     env::consts::{DLL_PREFIX, DLL_SUFFIX},
+    fs::File,
     path::{Path, PathBuf},
     process::Command,
 };
@@ -34,14 +35,10 @@ impl WorkflowCompiler {
             catalog,
             &self.fixtures,
         );
-        run(Command::new("cargo")
-            .args(["build", "--offline", "--manifest-path"])
-            .arg(project.join("Cargo.toml"))
-            .arg("--target-dir")
-            .arg(project.join("target")));
-        project
-            .join("target/debug")
-            .join(format!("{DLL_PREFIX}typed_workflow_fixture{DLL_SUFFIX}"))
+        let library = format!("{DLL_PREFIX}typed_workflow_fixture{DLL_SUFFIX}");
+        let built = project.join(&library);
+        build_in_shared_target(&project.join("Cargo.toml"), &library, &built);
+        built
     }
     /// Build an API-only Go document add-in; example: `compiler.go_workflow(path, false)`.
     pub fn go_workflow(&self, output: &Path, catalog: bool) -> PathBuf {
@@ -59,6 +56,21 @@ impl WorkflowCompiler {
             .arg("."));
         library
     }
+}
+/// Build the library and copy it to `built`. All tests have one target folder, because the packages
+/// of the API need more than a minute and are the same for each test (#4405). The name of the library
+/// is also the same, thus no other test builds before the copy is complete.
+fn build_in_shared_target(manifest: &Path, library: &str, built: &Path) {
+    let target = Path::new(env!("CARGO_TARGET_TMPDIR")).join("typed-workflow");
+    std::fs::create_dir_all(&target).unwrap();
+    let turn = File::create(target.join("fixture.lock")).unwrap();
+    turn.lock().unwrap();
+    run(Command::new("cargo")
+        .args(["build", "--offline", "--manifest-path"])
+        .arg(manifest)
+        .arg("--target-dir")
+        .arg(&target));
+    std::fs::copy(target.join("debug").join(library), built).unwrap();
 }
 impl Default for WorkflowCompiler {
     fn default() -> Self {
