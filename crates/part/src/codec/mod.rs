@@ -65,7 +65,7 @@ impl DocumentPackageCodec for PartDocument {
         require_part_kind(package)?;
         if let Some(present) = present_forms(package)? {
             let mut part = decode_present(&present.package)?;
-            part.extras.replaced_forms = present.replaced;
+            part.extras.opened_file_notes.extend(present.notes);
             return Ok(part);
         }
         decode_present(package)
@@ -266,7 +266,7 @@ fn build_restored_fields(
     let mut extras =
         build_restored_extras(part_pkg, core.assets, design_views, meta, preserved_package)?;
     extras.dimension_names = core.dimension_names;
-    let base = adopt_old_attributes(core.base, &mut extras)?;
+    let base = adopt_old_attributes(core.base, &mut extras);
     Ok(RestoredPartFields {
         base,
         parameters: core.parameters,
@@ -276,13 +276,10 @@ fn build_restored_fields(
     })
 }
 
-fn adopt_old_attributes(
-    mut base: DocumentBase,
-    extras: &mut PartExtras,
-) -> Result<DocumentBase, PackageCodecError> {
+fn adopt_old_attributes(mut base: DocumentBase, extras: &mut PartExtras) -> DocumentBase {
     let attributes = &mut base.metadata_mut().attributes;
-    sections::scene_lists::adopt_scene_attributes(attributes, extras)?;
-    Ok(base)
+    sections::scene_lists::adopt_scene_attributes(attributes, extras);
+    base
 }
 
 fn build_restored_extras(

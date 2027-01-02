@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The selection sets of a part: names with links to bodies (#4405).
 
-use super::PartDocument;
+use super::{PartDocument, old_attributes::OLD_SELECTION_SETS};
 use crate::features::wire_helpers::wire_err;
 use oblikovati_api::wire;
 use oblikovati_foundation::DomainError;
@@ -137,6 +137,7 @@ impl PartDocument {
         let before = self.extras.selection_sets.clone();
         let made = change(&mut self.extras.selection_sets);
         if self.extras.selection_sets != before {
+            self.forget_old_text(OLD_SELECTION_SETS);
             self.bump_generation();
         }
         made

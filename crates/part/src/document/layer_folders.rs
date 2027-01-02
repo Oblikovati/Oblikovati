@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The folders of the layers (#4405): undo, save and reopen include them.
 
-use super::PartDocument;
+use super::{PartDocument, old_attributes::OLD_LAYER_FOLDERS};
 use crate::features::wire_helpers::wire_err;
 use oblikovati_api::{
     types::Color,
@@ -248,6 +248,7 @@ impl PartDocument {
         let before = self.extras.layer_folders.clone();
         let made = change(&mut self.extras.layer_folders);
         if self.extras.layer_folders != before {
+            self.forget_old_text(OLD_LAYER_FOLDERS);
             self.bump_generation();
         }
         made

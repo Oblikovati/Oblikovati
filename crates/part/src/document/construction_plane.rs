@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The plane whose axes the typed coordinates and the grid use (#4405).
 
-use super::PartDocument;
+use super::{PartDocument, old_attributes::OLD_CONSTRUCTION_PLANE};
 
 impl PartDocument {
     /// The reference of the construction plane, such as `plane/4`; nothing for the axes of the
@@ -32,6 +32,7 @@ impl PartDocument {
         if self.construction_plane() == plane {
             return;
         }
+        self.forget_old_text(OLD_CONSTRUCTION_PLANE);
         self.extras.construction_plane = plane.map(Into::into);
         self.bump_generation();
     }

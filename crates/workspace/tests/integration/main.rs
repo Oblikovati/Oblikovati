@@ -40,6 +40,7 @@ mod cross_document_propagation;
 mod cube_journey_host;
 mod curvature_combs;
 mod cut_split_4365;
+mod damaged_part_values_4405;
 mod deferred_open_host;
 mod deferred_update_4430;
 mod dense_mesh_import_host;
