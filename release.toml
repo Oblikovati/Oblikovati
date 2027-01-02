@@ -16,8 +16,8 @@ revision = "c012899391444fcf302e038a3919edc5f86c035c"
 
 [kernel]
 repository = "Oblikovati/Martensite"
-version = "0.19.2"
-revision = "4f85830cb276d5e2bef35b0cffd336ac05d60b21"
+version = "0.20.0"
+revision = "d2298fa61b136870286abbe8c209256e8612ea7f"
 
 # Pin an immutable HTTPS linuxdeploy-x86_64.AppImage release asset and its verified
 # 64-character lowercase SHA-256 before enabling preview or stable publication.

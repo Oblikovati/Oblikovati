@@ -219,7 +219,7 @@
 ### Changed
 
 - Refused unimplemented `dsJoints.*` dynamic simulation joint endpoints explicitly instead of silently succeeding (#4423)
-- Updated the Martensite kernel to `v0.19.2`, fixing `BRepGProp::volume_properties_eps` volume integration on solids with periodic B-spline `SurfaceOfExtrusion` faces (#4453)
+- Updated the Martensite kernel to `v0.20.0`. Volumes and centroids no longer depend on the order of the faces or on a plane away from the origin, and Boolean operations, validity checks, sewing, distances, and large meshes are faster. `BRepGProp::volume_properties_eps` integrates solids with periodic B-spline `SurfaceOfExtrusion` faces correctly (#4453)
 - Unified the live top-bar Command Search and Quick Access Toolbar pinning/KeyTips on `CommandCatalog` and `KeyboardRouter`, exposing add-in commands, aliases, and live shortcut badges while retiring legacy static command tables (#4449)
 - Added `cargo xtask gate-bdd-shard` for sharded Stage-3 `oblikovati-bdd` enforcement in CI and sharded cross-platform `ci-native` execution across all six supported targets (#4448)
 - **Breaking for add-ins:** changed `sketchIndex` and the indexes of work planes, axes, and points from internal numbers to positions in their lists, as the contract says (#4437)

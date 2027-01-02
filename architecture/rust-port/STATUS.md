@@ -33,8 +33,8 @@ using this status; the live scenario directory can change.
   released dependency pins in `release.toml` are
   [Oblikovati.API v0.173.0](https://github.com/Oblikovati/Oblikovati.API/releases/tag/v0.173.0)
   at `c012899391444fcf302e038a3919edc5f86c035c` and
-  [Martensite v0.19.2](https://github.com/Oblikovati/Martensite/releases/tag/v0.19.2)
-  at `4f85830cb276d5e2bef35b0cffd336ac05d60b21`.
+  [Martensite v0.20.0](https://github.com/Oblikovati/Martensite/releases/tag/v0.20.0)
+  at `d2298fa61b136870286abbe8c209256e8612ea7f`.
   Do not change Martensite; report kernel defects to its agent.
 
 ## Current evidence
