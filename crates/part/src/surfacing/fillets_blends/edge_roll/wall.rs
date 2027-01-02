@@ -118,6 +118,11 @@ impl WallSurface {
         let patch = section_along_rail(parts, &straight, CONTACT_FIT_TOL_CM, &ends)?.patch;
         Ok(Self { patch, length })
     }
+
+    /// The largest distance in cm from the curve to the contact of the ball with the panel.
+    pub(super) fn contact_reach(&self) -> f64 {
+        self.length / LENGTHS
+    }
 }
 
 fn needed_length(

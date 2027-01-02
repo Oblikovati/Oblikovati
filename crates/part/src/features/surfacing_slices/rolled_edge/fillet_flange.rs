@@ -37,7 +37,7 @@ use serde_json::{Value, json};
 
 pub(crate) const COMMAND: &str = "Surface.FilletFlange";
 const WALL_TYPE: &str = "wallType";
-const WALL_ANGLE: &str = "wallAngle";
+pub(super) const WALL_ANGLE: &str = "wallAngle";
 const WALL_DIRECTION: &str = "wallDirection";
 const FLIP_WALL: &str = "flipWall";
 const SHIFT: &str = "shiftMethod";

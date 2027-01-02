@@ -39,6 +39,23 @@ fn the_wall_angle_has_a_limit_of_89_degrees() {
     assert_eq!(spec.validate(), Ok(()));
 }
 
+/// The panel refuses a value before the user selects a curve, in the words of the engine.
+#[test]
+fn one_size_is_refused_without_a_rolled_edge() {
+    let text = RollSize::WallAngle.refusal(95.0).unwrap();
+    assert_eq!(text, "wall angle 95 degrees: expected -89 to 89 degrees");
+    assert_eq!(RollSize::WallAngle.refusal(-89.0), None);
+    assert_eq!(RollSize::Section.refusal(15.0), None);
+    let text = RollSize::GapSection.refusal(15.0).unwrap();
+    assert_eq!(text, "radius 150 mm: expected 0.1 to 100 mm");
+    let text = RollSize::FormFactor.refusal(2.5).unwrap();
+    assert_eq!(text, "form factor 2.5: expected 0.1 to 2");
+    for size in [RollSize::FlangeLength, RollSize::GapDistance] {
+        assert!(size.refusal(0.0).unwrap().contains("expected"), "{size:?}");
+    }
+    assert!(RollSize::FlangeAngle.refusal(181.0).is_some());
+}
+
 #[test]
 fn an_option_without_a_function_is_refused() {
     let text = refused(|spec| spec.sides[0].section.mode = SurfaceFilletMode::Chordal);

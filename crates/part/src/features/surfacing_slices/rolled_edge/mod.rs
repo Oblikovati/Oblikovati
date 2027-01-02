@@ -15,6 +15,7 @@ mod side_fields;
 mod side_names;
 mod stations;
 pub(crate) mod tube_flange;
+mod value_limits;
 
 use super::panel_parts::operation;
 use crate::{
@@ -30,6 +31,7 @@ use crate::{
 };
 use oblikovati_command_core::PanelValue;
 pub(crate) use side_names::size_field;
+pub(crate) use value_limits::refusal;
 
 /// Panel text and API name of each section, in the order of `MODES`.
 const SECTIONS: [(&str, &str); 3] = [

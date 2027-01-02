@@ -7,6 +7,7 @@
 //! two sides of the gap. The ball solver, the section functions, and the section along a rail are
 //! those of the surface fillet (ADR-0051).
 mod ball_place;
+mod panel_ends;
 mod panel_trim;
 mod roll_rail;
 mod roll_section;
@@ -18,6 +19,7 @@ mod wall;
 pub(crate) use roll_sizes::NewSize;
 pub use roll_sizes::RollLaw;
 pub use roll_surfaces::build_rolled_edge;
+pub(crate) use rules::RollSize;
 
 use super::surface_fillet::{FilletTrimType, SurfaceFilletMode};
 use crate::{
@@ -47,7 +49,7 @@ pub enum RollPiece {
 
 /// Where the ball of a roll is.
 #[derive(Clone, Debug, PartialEq, Serialize, Deserialize)]
-#[serde(rename_all = "camelCase", tag = "at", deny_unknown_fields)]
+#[serde(rename_all = "camelCase")]
 pub enum RollStart {
     /// The ball touches the panel at the curve.
     Contact,

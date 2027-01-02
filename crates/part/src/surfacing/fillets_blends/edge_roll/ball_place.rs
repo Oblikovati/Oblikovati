@@ -7,10 +7,14 @@ use super::{
         fillet_solver::FilletStation,
     },
     RollStart,
+    panel_ends::panel_past_ends,
     roll_rail::{RailPlace, RollRail, at_position, unit},
     wall::{WallPlace, WallSurface},
 };
-use crate::{surfacing::trim_extend::foot_on_patch, vec3};
+use crate::{
+    surfacing::{primary_surfaces::NurbsSurfacePatch, trim_extend::foot_on_patch},
+    vec3,
+};
 
 type Vec3 = [f64; 3];
 
@@ -84,6 +88,8 @@ impl BallPlace {
 pub(super) struct BallSolver<'a> {
     pub(super) rail: RollRail<'a>,
     pub(super) wall: Option<WallSurface>,
+    /// The panel, also past the sides where the curve ends.
+    panel: NurbsSurfacePatch,
     /// The distance in cm from the curve back to the wall, along the panel.
     setback: Box<dyn Fn(f64) -> f64 + 'a>,
 }
@@ -97,9 +103,15 @@ impl<'a> BallSolver<'a> {
             RollStart::Contact => None,
             RollStart::Wall(wall) => Some(WallSurface::new(&rail, wall, &*setback)?),
         };
+        let contact_reach = wall.as_ref().map(WallSurface::contact_reach);
+        let panel = match contact_reach {
+            None => rail.side.panel.clone(),
+            Some(length) => panel_past_ends(&rail, length)?,
+        };
         Ok(Self {
             rail,
             wall,
+            panel,
             setback,
         })
     }
@@ -127,7 +139,7 @@ impl<'a> BallSolver<'a> {
     ) -> BallProblem<'b> {
         BallProblem {
             sa: &wall.patch,
-            sb: &self.rail.side.panel,
+            sb: &self.panel,
             sign_a,
             sign_b,
             drive: BallDrive::Sweep {
@@ -146,7 +158,7 @@ impl<'a> BallSolver<'a> {
     ) -> Result<BallPlace, String> {
         let reach = radius * (0.5 * line.turn(inward)).tan();
         let near = vec3::add(line.start, vec3::scale(inward, reach));
-        let ([u, v], _) = foot_on_patch(&self.rail.side.panel, near);
+        let ([u, v], _) = foot_on_patch(&self.panel, near);
         let wall_normal = vec3::cross(place.along, line.direction);
         let signs = [vec3::dot(wall_normal, inward).signum(), line.side];
         let problem = self.ball_problem(wall, (part, radius), signs);

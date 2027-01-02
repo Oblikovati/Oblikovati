@@ -47,7 +47,7 @@ pub(crate) const SECONDARY_CURVES: &str = "secondaryCurves";
 const FLIP_SURFACE: &str = "flipSurfaceSide";
 const FLIP_GAP: &str = "flipGapSide";
 const POSITION: &str = "gapPosition";
-const DISTANCE: &str = "gapDistance";
+pub(super) const DISTANCE: &str = "gapDistance";
 const CLOSEOUT: &str = "closeoutFlanges";
 const TRIM: &str = "trimType";
 

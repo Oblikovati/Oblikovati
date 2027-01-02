@@ -1,18 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The panel without the part that a rolled edge replaces (#4405).
 
-use super::{
-    RollStart,
-    roll_rail::{RollRail, uv_direction},
-    roll_section::SectionMaker,
-};
+use super::{RollStart, panel_ends::end_on_side, roll_rail::RollRail, roll_section::SectionMaker};
 use crate::{
     feature::non_parametric_base::BrepBodyModel,
     surfacing::{
         primary_surfaces::NurbsSurfacePatch,
         trim_extend::{
-            TrimKeepRegion, side_ahead, signed_area_2d, trim_body_by_uv_line,
-            trim_body_with_uv_loop,
+            TrimKeepRegion, signed_area_2d, trim_body_by_uv_line, trim_body_with_uv_loop,
         },
     },
     tolerances::{DEFAULT_MAX_TOL_CM, SPATIAL_CLOSURE_TOL_CM},
@@ -109,17 +104,12 @@ fn contact_line(maker: &SectionMaker<'_>) -> Result<UvLine, String> {
     let [start, end] = rail.side.range;
     let back = vec3::scale(first.along, -1.0);
     if start == 0.0 && !rail.is_closed() && ends(first.uv, back) {
-        line.insert(0, to_side(panel, line[0], back));
+        line = reversed(end_on_side(panel, reversed(line), back));
     }
     if end == 1.0 && !rail.is_closed() && ends(last.uv, last.along) {
-        line.push(to_side(panel, line[line.len() - 1], last.along));
+        line = end_on_side(panel, line, last.along);
     }
     Ok(line)
-}
-
-fn to_side(panel: &NurbsSurfacePatch, from: [f64; 2], direction: [f64; 3]) -> [f64; 2] {
-    let towards = uv_direction(panel, from, direction);
-    towards.map_or(from, |towards| side_ahead(panel, from, towards))
 }
 
 fn curve_line(rail: &RollRail<'_>, [start, end]: [f64; 2]) -> Result<UvLine, String> {

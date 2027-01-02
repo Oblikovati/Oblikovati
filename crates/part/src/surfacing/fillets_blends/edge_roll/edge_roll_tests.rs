@@ -16,7 +16,7 @@ pub(super) fn plate() -> NurbsSurfacePatch {
     primitive_plane([0.0; 3], [1.0, 0.0, 0.0], [0.0, 1.0, 0.0], 10.0, 10.0).unwrap()
 }
 
-fn line(start: Vec3, end: Vec3) -> NurbsCurve3D {
+pub(super) fn line(start: Vec3, end: Vec3) -> NurbsCurve3D {
     NurbsCurve3D::from_cvs(1, vec![start, end], None).unwrap()
 }
 
@@ -93,11 +93,11 @@ fn body(spec: &RolledEdgeSpec, piece: RollPiece) -> BrepBodyModel {
     build_rolled_edge(&spec.with_piece(piece)).unwrap()
 }
 
-fn patch(spec: &RolledEdgeSpec, piece: RollPiece) -> NurbsSurfacePatch {
+pub(super) fn patch(spec: &RolledEdgeSpec, piece: RollPiece) -> NurbsSurfacePatch {
     NurbsSurfacePatch::from_brep_body_first_surface(&body(spec, piece)).unwrap()
 }
 
-fn assert_at(found: Vec3, wanted: Vec3) {
+pub(super) fn assert_at(found: Vec3, wanted: Vec3) {
     assert!(vec3::dist(found, wanted) < 1e-4, "{found:?} {wanted:?}");
 }
 
@@ -106,7 +106,7 @@ fn refusal(spec: &RolledEdgeSpec) -> String {
 }
 
 /// The area of the trimmed plate in cm².
-fn plate_area(body: &BrepBodyModel) -> f64 {
+pub(super) fn plate_area(body: &BrepBodyModel) -> f64 {
     let places = |face: &crate::feature::non_parametric_base::BrepFaceModel| {
         let uses = face.loops[0].uses.iter();
         let first = uses.map(|edge| &edge.pcurve.as_ref().unwrap().poles[0]);

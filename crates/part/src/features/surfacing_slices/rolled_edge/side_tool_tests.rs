@@ -4,15 +4,19 @@ use super::{
     super::curve_line::CONTACT_CURVES,
     plate_tests::{Field, assert_edges, edges, entity, line_on, plate},
 };
-use crate::features::{
-    PartFeatureKind as Kind, PartFeatureSlice,
-    test_args_fixture::{Fixture, OFF, ON, chosen, selected, typed},
+use crate::{
+    document::PartDocument,
+    features::{
+        PartFeatureKind as Kind, PartFeatureSlice,
+        test_args_fixture::{Fixture, OFF, ON, chosen, selected, typed},
+    },
 };
 use oblikovati_api::wire::{
     METHOD_FEATURES_EDIT,
     featureargs::{KIND_FILLET_FLANGE, KIND_TUBE_FLANGE},
 };
 use oblikovati_command_core::PanelValue;
+use oblikovati_storage::DocumentPackageCodec;
 use serde_json::json;
 
 fn with_edge(edge: &str, more: &[Field]) -> Vec<Field> {
@@ -118,6 +122,31 @@ fn the_stations_of_one_size_stay_when_the_panel_shows_another_one() {
     ];
     part.panel(Kind::TubeFlange, &with_edge(&edge, &options));
     assert_edges(&mut part, [[6.8, 3.0, -0.8], [6.8, 3.0, -2.0]]);
+}
+
+/// A direction is a list of numbers, and the file must accept it in each place.
+#[test]
+fn a_saved_draft_opens_again() {
+    let draft = [
+        ("wallType", chosen("Draft")),
+        ("draftVector", chosen("Z")),
+        ("wallAngle", typed("5 deg")),
+    ];
+    let pulled = [
+        ("flangeType", chosen("Draft angle")),
+        ("draftVector", chosen("Z")),
+    ];
+    for (kind, options) in [
+        (Kind::FilletFlange, &draft[..]),
+        (Kind::TubeFlange, &pulled[..]),
+    ] {
+        let (mut part, edge) = plate();
+        part.panel(kind, &with_edge(&edge, options));
+        let saved = part.doc.encode_package().unwrap();
+        let before = part.shown("draftVector");
+        part.doc = PartDocument::decode_package(&saved).unwrap();
+        assert_eq!(part.shown("draftVector"), before, "{kind:?}");
+    }
 }
 
 /// The draft is 5 degrees from the pull direction -Z.

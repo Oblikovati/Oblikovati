@@ -80,7 +80,7 @@ pub(super) const PRIMARY: SideNames = SideNames {
         field("primaryTangentOffset", "Primary Tangent offset"),
     ],
     factor: field("primaryFormFactor", "Primary Form factor"),
-    create: field("primaryCreate", "Primary Flange"),
+    create: field("primaryCreate", "Create Primary Flange"),
     end: field("primaryFlangeType", "Primary Flange Type"),
     angles: [
         field("primaryAngle", "Primary Sweep angle"),
@@ -102,7 +102,7 @@ pub(super) const SECONDARY: SideNames = SideNames {
         field("secondaryTangentOffset", "Secondary Tangent offset"),
     ],
     factor: field("secondaryFormFactor", "Secondary Form factor"),
-    create: field("secondaryCreate", "Secondary Flange"),
+    create: field("secondaryCreate", "Create Secondary Flange"),
     end: field("secondaryFlangeType", "Secondary Flange Type"),
     angles: [
         field("secondaryAngle", "Secondary Sweep angle"),

@@ -18,6 +18,47 @@ const WALL_ANGLE_LIMIT: f64 = 89.0;
 const FORM_FACTOR_LIMITS: RangeInclusive<f64> = 0.1..=2.0;
 const MM_PER_CM: f64 = 10.0;
 
+/// A size of a rolled edge that the user types.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub(crate) enum RollSize {
+    /// The radius, the center radius, or the tangent offset of a section.
+    Section,
+    /// The same for a section of a panel gap, which has a smaller range.
+    GapSection,
+    FormFactor,
+    FlangeLength,
+    FlangeAngle,
+    WallAngle,
+    GapDistance,
+}
+
+impl RollSize {
+    /// Why the size cannot be `value`, in cm or in degrees. The engine has the same ranges.
+    ///
+    /// Example: `let text = RollSize::WallAngle.refusal(95.0);`
+    pub(crate) fn refusal(self, value: f64) -> Option<String> {
+        let law = RollLaw::constant(value);
+        let checked = match self {
+            Self::Section => in_range("radius", &law, &SIZE_LIMITS),
+            Self::GapSection => in_range("radius", &law, &CENTER_RADIUS_LIMITS),
+            Self::FormFactor => form_factor(value),
+            Self::FlangeLength => in_range("flange length", &law, &SIZE_LIMITS),
+            Self::FlangeAngle => degrees_within("flange angle", &law, 180.0),
+            Self::WallAngle => degrees_within("wall angle", &law, WALL_ANGLE_LIMIT),
+            Self::GapDistance => in_range("gap distance", &law, &GAP_LIMITS),
+        };
+        checked.err()
+    }
+}
+
+fn form_factor(factor: f64) -> Result<(), String> {
+    let (least, most) = (FORM_FACTOR_LIMITS.start(), FORM_FACTOR_LIMITS.end());
+    match FORM_FACTOR_LIMITS.contains(&factor) {
+        true => Ok(()),
+        false => Err(format!("form factor {factor}: expected {least} to {most}")),
+    }
+}
+
 impl RolledEdgeSpec {
     /// Refuse a value that the tool cannot have, with its name and the expected range.
     ///
@@ -70,12 +111,7 @@ impl RollSide {
     fn validate(&self, sizes: RangeInclusive<f64>) -> Result<(), String> {
         in_range("radius", &self.section.size, &sizes)?;
         in_range("flange length", &self.flange.length, &SIZE_LIMITS)?;
-        let factor = self.section.form_factor;
-        if !FORM_FACTOR_LIMITS.contains(&factor) {
-            return Err(format!(
-                "form factor {factor}: expected {FORM_FACTOR_LIMITS:?}"
-            ));
-        }
+        form_factor(self.section.form_factor)?;
         let [start, end] = self.range;
         if !(0.0 <= start && start < end && end <= 1.0) {
             return Err(format!(
