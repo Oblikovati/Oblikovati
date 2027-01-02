@@ -2,6 +2,8 @@
 //! Read the inputs that only some operations of Edit Mesh have (#4405).
 use super::{
     super::source_args::SourceArgs,
+    bridge,
+    panel::BORDERS,
     reduce::{self, ReduceLimit},
     smooth, subset,
     wire_add::above_zero,
@@ -23,16 +25,39 @@ pub(super) fn tool_inputs(
     let mut inputs = MeshToolInputs::default();
     match kind {
         SurfacingMeshKind::MeshReverse => inputs.shell = shell_of(source, mesh)?,
-        SurfacingMeshKind::MeshPatch => {
-            inputs.tolerance = above_zero(doc, source, ("tolerance", 0.05))?;
-        }
+        SurfacingMeshKind::MeshPatch => inputs = patch_inputs(doc, source)?,
         SurfacingMeshKind::MeshRepair => inputs = repair_inputs(source),
         SurfacingMeshKind::MeshSmooth => inputs.smooth = smooth::limits(doc, source)?,
+        SurfacingMeshKind::MeshBridge => inputs = bridge::inputs(source)?,
         SurfacingMeshKind::MeshSubset => inputs = subset::inputs(source)?,
         SurfacingMeshKind::MeshReduce => inputs.percent = percent(doc, source)?,
         _ => {}
     }
     Ok(inputs)
+}
+
+fn patch_inputs(doc: &PartDocument, source: SourceArgs<'_>) -> Result<MeshToolInputs, DomainError> {
+    Ok(MeshToolInputs {
+        tolerance: above_zero(doc, source, ("tolerance", 0.05))?,
+        borders: listed_numbers(source, BORDERS)?,
+        ..Default::default()
+    })
+}
+
+/// A list of numbers from 0; an empty one when the request does not have it.
+///
+/// Example: `let borders = listed_numbers(source, "borders")?;`
+pub(in super::super) fn listed_numbers(
+    source: SourceArgs<'_>,
+    key: &str,
+) -> Result<Vec<usize>, DomainError> {
+    let Some(given) = source.args.get(key).filter(|it| !it.is_null()) else {
+        return Ok(Vec::new());
+    };
+    serde_json::from_value(given.clone()).map_err(|cause| {
+        let label = format!("{} {given}", source.label(key));
+        wire_err(label, format!("numbers of 0 or more: {cause}"))
+    })
 }
 
 /// 0 for a reduction with another limit.

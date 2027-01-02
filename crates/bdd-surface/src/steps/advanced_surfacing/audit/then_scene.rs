@@ -43,7 +43,6 @@ fn then_audit_group_42(world: &mut BddWorld, step: &Step) {
     the point of the largest deviation between the result and the input surfaces is marked with its value|\
     the point reports Directed and the tangent at that point is parallel to world X|\
     the primary surface is trimmed along the boundary of the corner surface|\
-    the projected curve updates to the new closest positions on the mesh|\
     the radius stations show 1\\.5 mm at the start, 3 mm at the middle and 1\\.5 mm at the end\
     )$")]
 fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
@@ -61,7 +60,6 @@ fn then_audit_group_43(world: &mut BddWorld, step: &Step) {
     the referenced geometry is not stored inside the document|\
     the region pin is shown at the same place on the patch with the same action|\
     the result is a curve-on-surface on the same patch|\
-    the result is one group that holds the projected curves|\
     the retopo feature lists no projection target\
     )$")]
 fn then_audit_group_44(world: &mut BddWorld, step: &Step) {

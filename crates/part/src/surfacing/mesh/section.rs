@@ -98,14 +98,20 @@ impl<'a> MeshCut<'a> {
         places
     }
 
-    fn place(&self, (from, to): Side) -> Vec3 {
-        let part = self.heights[from] / (self.heights[from] - self.heights[to]);
-        let [start, end] = [from, to].map(|vertex| self.mesh.vertices[vertex]);
-        vec3::add(start, vec3::scale(vec3::sub(end, start), part))
+    fn place(&self, side: Side) -> Vec3 {
+        crossing(self.mesh, side, &self.heights)
     }
 }
 
-fn crossed_sides([a, b, c]: [usize; 3], heights: &[f64]) -> Option<[Side; 2]> {
+/// The place with the height zero on a side with its ends on the two sides of a plane.
+pub(super) fn crossing(mesh: &TriangleMesh, (from, to): Side, heights: &[f64]) -> Vec3 {
+    let part = heights[from] / (heights[from] - heights[to]);
+    let [start, end] = [from, to].map(|vertex| mesh.vertices[vertex]);
+    vec3::add(start, vec3::scale(vec3::sub(end, start), part))
+}
+
+/// The two sides of a triangle that go from one side of a plane to the other one.
+pub(super) fn crossed_sides([a, b, c]: [usize; 3], heights: &[f64]) -> Option<[Side; 2]> {
     let is_crossed = |(from, to): &Side| (heights[*from] < 0.0) != (heights[*to] < 0.0);
     let sides = [(a, b), (b, c), (c, a)].map(|(from, to)| canonical_edge(from, to));
     let mut crossed = sides.into_iter().filter(is_crossed);

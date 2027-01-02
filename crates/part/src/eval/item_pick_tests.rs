@@ -102,3 +102,22 @@ fn a_click_on_a_curve_finds_its_body() {
     assert_eq!(body_at(1.0, 0.5).as_deref(), Some("body/0"), "on the face");
     assert_eq!(body_at(1.0, 1.5).as_deref(), Some("body/3"), "in front");
 }
+
+/// Two parallel lines are one line in the picture, and the click takes the one in front.
+#[test]
+fn a_click_takes_the_edge_in_front_of_an_edge_at_the_same_place() {
+    for [first, second] in [[0.0, 2.0], [2.0, 0.0]] {
+        let mut part = crate::features::test_args_fixture::fixture();
+        let line = |z: f64| json!({ "points": [[5.0, 0.0, z], [5.0, 4.0, z]], "degree": 1 });
+        part.add("cvCurve", line(first));
+        part.add("cvCurve", line(second));
+        let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+        for [x, aperture] in [[5.0, 0.1], [5.03, 0.1], [4.95, 0.1]] {
+            let sight = [[x, 2.0, 10.0], [0.0, 0.0, -1.0]];
+            let seen = [([0.0, 100.0], false)];
+            let hit = evaluated.pick_edge_item(&part.doc, sight, &seen, [aperture, 0.0]);
+            let (_, at) = hit.unwrap().expect("an edge");
+            assert!((at[2] - 2.0).abs() < 1e-9, "{at:?} at x = {x}");
+        }
+    }
+}

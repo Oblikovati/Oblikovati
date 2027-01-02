@@ -3,7 +3,7 @@
 use super::kinds::is_zero_f64;
 use crate::surfacing::{
     NurbsCurve3D,
-    mesh::{MeshRegion, SmoothLimits},
+    mesh::{MeshBridge, MeshPosition, MeshRegion, SmoothLimits},
 };
 use serde::{Deserialize, Serialize};
 
@@ -52,7 +52,14 @@ pub enum SurfacingMeshKind {
     MeshCut,
     /// The selected triangles, or the other ones.
     MeshSubset,
+    /// A band of triangles between two border runs.
+    MeshBridge,
+    /// The mesh at its best place on another mesh.
+    MeshPosition,
 }
+
+/// The [`MeshToolInputs::piece`] of a feature that keeps the two regions.
+pub(crate) const BOTH_PIECES: usize = 2;
 
 /// The inputs that only some mesh tools have.
 ///
@@ -81,19 +88,32 @@ pub struct MeshToolInputs {
     /// The curve of degree 1 on the mesh along which a cut goes.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub curve: Option<NurbsCurve3D>,
-    /// The region that a cut keeps: 0 on the left side of the curve, and 1 for the rest. A subset
-    /// keeps the selected triangles for 0.
+    /// The direction in which a curve that is not on the mesh goes to it.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub direction: Option<[f64; 3]>,
+    /// The region that a cut keeps: 0 on the left side of the curve, 1 for the rest, and
+    /// [`BOTH_PIECES`] for two parts without a common side. A subset keeps the selected triangles
+    /// for 0.
     #[serde(default, skip_serializing_if = "is_zero")]
     pub piece: usize,
     /// The selected triangles of a subset.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub region: Option<MeshRegion>,
+    /// The numbers of the borders that a patch fills; empty is all of them.
+    #[serde(default, skip_serializing_if = "Vec::is_empty")]
+    pub borders: Vec<usize>,
     /// What stays in a smoothing.
     #[serde(default, skip_serializing_if = "SmoothLimits::is_empty")]
     pub smooth: SmoothLimits,
     /// The part of the triangles that a reduction keeps, in percent; 0 is no such limit.
     #[serde(default, skip_serializing_if = "is_no_part")]
     pub percent: u32,
+    /// The border runs that a bridge connects, with the numbers of the vertices of the source.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub bridge: Option<MeshBridge>,
+    /// The other mesh to which the mesh goes.
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    pub position: Option<MeshPosition>,
 }
 
 impl MeshToolInputs {
@@ -120,6 +140,8 @@ impl SurfacingMeshKind {
             Self::MeshPatch => "MeshPatch",
             Self::MeshCut => "MeshCut",
             Self::MeshSubset => "MeshSubset",
+            Self::MeshBridge => "MeshBridge",
+            Self::MeshPosition => "MeshPosition",
             Self::FitNurbsFromMesh => "FitNurbsFromMesh",
         }
     }
@@ -140,6 +162,8 @@ impl SurfacingMeshKind {
             Self::MeshPatch => "Mesh Patch",
             Self::MeshCut => "Mesh Cut",
             Self::MeshSubset => "Mesh Subset",
+            Self::MeshBridge => "Mesh Bridge",
+            Self::MeshPosition => "Mesh Positioning",
             Self::FitNurbsFromMesh => "Fit NURBS from Mesh",
         }
     }

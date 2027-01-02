@@ -173,9 +173,7 @@ fn given_audit_group_8(_world: &mut BddWorld, step: &Step) {
     a curve is added as a constraint|\
     a curve offset by 1 mm with Curve Break Connection Circular, Curve Cutting Radius 2 mm and Curve Loop Cutting off|\
     a curve offset by 5 mm with Offset Measure Chordal Length, Both Sides on, Cut Curve Loops on and Blend G2|\
-    a curve offset created with Deviation Tolerance 0\\.1 mm and Min\\. Span Length 0\\.1 mm|\
-    a curve projected normal to a mesh, with history|\
-    a curve projected onto a mesh along a direction vector, with history\
+    a curve offset created with Deviation Tolerance 0\\.1 mm and Min\\. Span Length 0\\.1 mm\
     )$")]
 fn given_audit_group_9(_world: &mut BddWorld, step: &Step) {
     start_not_made(&step.value);

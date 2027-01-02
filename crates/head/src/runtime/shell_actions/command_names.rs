@@ -288,6 +288,30 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Intersect",
     ),
     (
+        "Surface.MeshProjectCurve",
+        "Surface.MeshCurves",
+        "operation",
+        "Project Along Vector",
+    ),
+    (
+        "Surface.MeshProjectNormal",
+        "Surface.MeshCurves",
+        "operation",
+        "Project Normal",
+    ),
+    (
+        "Surface.MeshBridge",
+        "Surface.EditMesh",
+        "operation",
+        "Bridge",
+    ),
+    (
+        "Surface.MeshPosition",
+        "Surface.EditMesh",
+        "operation",
+        "Position",
+    ),
+    (
         "Surface.MeshMerge",
         "Surface.EditMesh",
         "operation",

@@ -6,7 +6,7 @@ use super::{
     region_fields as region,
 };
 use crate::{
-    feature::surfacing_feature::MeshToolInputs,
+    feature::surfacing_feature::{BOTH_PIECES, MeshToolInputs},
     features::{
         field::{note, toggle},
         panel_input::{PanelInput, PanelRequest},
@@ -41,6 +41,19 @@ pub(super) const FIELDS: &[&str] = &[
     "invert",
     "clearRegion",
     DELETE,
+];
+pub(super) const DELETE_REGION: &str = "delete";
+/// The fields of the operation that only removes the region.
+pub(super) const DELETE_FIELDS: &[&str] = &[
+    region::REGION,
+    region::MODE,
+    region::ANGLE,
+    region::BRUSH,
+    "select",
+    "growOnce",
+    "growAll",
+    "invert",
+    "clearRegion",
 ];
 pub(super) const KEYS: &[&str] = &[region::REGION, PIECE, KEEP_ORIGINAL];
 
@@ -85,10 +98,25 @@ pub(super) fn request(
     })
 }
 
+/// One feature without the region; its source goes away.
+pub(super) fn delete_request(
+    input: &mut PanelInput<'_>,
+    surface: Value,
+) -> Result<PanelRequest, DomainError> {
+    input.required_picks(region::REGION)?;
+    let mut args = json!({ "operation": DELETE_REGION, "surface": surface });
+    region::add_region(input, &mut args)?;
+    Ok(PanelRequest::feature(KIND_EDIT_MESH, args))
+}
+
 pub(super) fn inputs(source: SourceArgs<'_>) -> Result<MeshToolInputs, DomainError> {
+    let piece = match source.text("operation") {
+        Some(DELETE_REGION) => 1,
+        _ => source.count(PIECE, BOTH_PIECES)?,
+    };
     Ok(MeshToolInputs {
         region: region::region_of(source)?,
-        piece: source.count(PIECE, 0)?,
+        piece,
         ..Default::default()
     })
 }

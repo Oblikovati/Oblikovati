@@ -4,24 +4,27 @@ use super::{
     super::panel_parts::{
         choice, number, operation, quantity, shown_choice, shown_surfaces, surfaces, toggle,
     },
-    KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES,
+    KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, bridge,
     curves::{boundary_curves, crossing_curves},
     cut,
     mesh_tools::{BOUNDARIES, INTERSECT, MESH_TOOLS, TOOL_LABELS, chosen_tool},
-    reduce, region_fields, repair, result_map, smooth, subset,
+    position, reduce, region_fields, repair, result_map, smooth, subset,
 };
 use crate::{
     feature::surfacing_feature::{
         FLAT_PATCH, MeshToolInputs, OFFSET_SHELL, SurfacingMeshKind, SurfacingOperation,
     },
     features::{
-        field::one_pick,
+        field::{note, one_pick},
         panel_input::{PanelInput, PanelRequest},
         spec::{open_section, prelude::*},
     },
 };
 use oblikovati_command_core::PanelControlSpec;
 use serde_json::{Value, json};
+
+/// The holes that a patch fills.
+pub(crate) const BORDERS: &str = "borders";
 
 pub(super) const UNTRIM: &[SectionBlueprint] = &[open_section(
     "untrim_surface",
@@ -80,6 +83,9 @@ const COMMON: &[FieldBlueprint] = &[
     quantity("component", "Component (0 = all)", Dimension::Unitless, "0"),
     one_pick(cut::CURVE, "Curves", SelectorKind::Curve),
     toggle(cut::KEEP_HISTORY, "Keep intersection history", true),
+    // The holes that an edited patch fills, and the direction of an edited cut, have no control.
+    note(BORDERS, "Borders"),
+    note(cut::DIRECTION, "Direction"),
     // A feature that is one region of a cut keeps the number of it here, which has no control.
     FieldBlueprint::Text {
         id: cut::PIECE,
@@ -91,6 +97,7 @@ const COMMON: &[FieldBlueprint] = &[
 /// The button of an operation does the same as OK, and the operation gives its text.
 const BUTTONS: &[FieldBlueprint] = &[
     RESET,
+    position::UNDO_BUTTON,
     window_button(PanelControlSpec::PREVIEW, "Patch View"),
     window_button(PanelControlSpec::ACCEPT, ""),
     window_button(PanelControlSpec::DONE, "Done"),
@@ -105,6 +112,8 @@ const GROUPS: &[&[FieldBlueprint]] = &[
     repair::ROWS,
     region_fields::STEP_BUTTONS,
     subset::ROWS,
+    bridge::ROWS,
+    position::ROWS,
     BUTTONS,
 ];
 
@@ -131,8 +140,10 @@ const ALL_FIELDS: [FieldBlueprint; FIELD_COUNT] = {
     all
 };
 
-pub(super) const EDIT_MESH: &[SectionBlueprint] =
-    &[open_section("edit_mesh", "Edit Mesh", &ALL_FIELDS)];
+pub(super) const EDIT_MESH: &[SectionBlueprint] = &[
+    open_section("edit_mesh", "Edit Mesh", &ALL_FIELDS),
+    position::ADVANCED,
+];
 
 fn target(input: &mut PanelInput<'_>) -> Result<Value, DomainError> {
     input.single_pick("surfaces")?;
@@ -149,20 +160,28 @@ pub(super) fn mesh_request(input: &mut PanelInput<'_>) -> Result<PanelRequest, D
     let name = input.choice_as("operation", MESH_TOOLS)?;
     let tool = chosen_tool(input.values());
     // Each operation reads only its own fields, and the view uses the settings of the map.
-    let others = ALL_FIELDS.iter().map(|field| field.id()).skip(2);
+    let others = ALL_FIELDS.iter().chain(position::ADVANCED.fields);
+    let others = others.map(|field| field.id()).skip(2);
     input.not_applicable(&others.collect::<Vec<_>>());
     match name {
         BOUNDARIES => boundary_curves(input),
         INTERSECT => crossing_curves(input),
-        cut::CUT => {
-            let surface = target(input)?;
-            cut::cut_request(input, surface)
-        }
-        subset::SUBSET => {
-            let surface = target(input)?;
-            subset::request(input, surface)
+        bridge::BRIDGE => bridge::request(input),
+        cut::CUT | subset::SUBSET | subset::DELETE_REGION | position::POSITION => {
+            one_mesh_request(input, name)
         }
         _ => edit_request(input, name, tool.fields),
+    }
+}
+
+/// The tools that read the other inputs for one mesh themselves.
+fn one_mesh_request(input: &mut PanelInput<'_>, name: &str) -> Result<PanelRequest, DomainError> {
+    let surface = target(input)?;
+    match name {
+        cut::CUT => cut::cut_request(input, surface),
+        subset::SUBSET => subset::request(input, surface),
+        position::POSITION => position::request(input, surface),
+        _ => subset::delete_request(input, surface),
     }
 }
 
@@ -172,10 +191,12 @@ fn edit_request(
     fields: &[&'static str],
 ) -> Result<PanelRequest, DomainError> {
     let mut args = match name {
-        "merge" => json!({ "surfaces": input.surfaces("surfaces")? }),
-        _ => json!({ "surface": target(input)? }),
+        "merge" => json!({ "operation": name, "surfaces": input.surfaces("surfaces")? }),
+        _ => json!({ "operation": name, "surface": target(input)? }),
     };
-    args["operation"] = json!(name);
+    if name == "patch" {
+        args[BORDERS] = json!(chosen_borders(input)?);
+    }
     match name {
         "repair" => repair::add_settings(input, &mut args)?,
         "reduce" => reduce::add_limit(input, &mut args)?,
@@ -183,6 +204,22 @@ fn edit_request(
         _ => add_settings(fields, input, &mut args)?,
     }
     Ok(PanelRequest::feature(KIND_EDIT_MESH, args))
+}
+
+/// The numbers of the borders that an edited feature uses; `None` is all of them.
+///
+/// Example: `args["borders"] = json!(chosen_borders(input)?);`
+pub(crate) fn chosen_borders(
+    input: &mut PanelInput<'_>,
+) -> Result<Option<Vec<usize>>, DomainError> {
+    let Some(text) = input.note(BORDERS)? else {
+        return Ok(None);
+    };
+    let numbers = text.split(',').map(|number| number.trim().parse());
+    let numbers = numbers.collect::<Result<_, _>>();
+    numbers
+        .map(Some)
+        .map_err(|cause| input.refuse(BORDERS, cause))
 }
 
 fn add_settings(
@@ -246,10 +283,10 @@ pub(super) fn show_mesh(def: &PartFeatureDefinition, _: &PartDocument) -> Initia
     let Some((tool, mut shown)) = shown_tool(def) else {
         return InitialPanelValues::new();
     };
-    shown.extend(panel_map([
-        ("surfaces", shown_surfaces(def)),
-        ("operation", shown_choice(MESH_TOOLS, tool)),
-    ]));
+    shown.extend(panel_map([("operation", shown_choice(MESH_TOOLS, tool))]));
+    // A position shows its second source in a field of its own.
+    let meshes = || shown_surfaces(def);
+    shown.entry("surfaces".into()).or_insert_with(meshes);
     shown
 }
 
@@ -267,6 +304,8 @@ fn shown_tool(def: &PartFeatureDefinition) -> Option<(&'static str, InitialPanel
     match kind {
         SurfacingMeshKind::MeshCut => Some((cut::CUT, cut::shown(def, inputs))),
         SurfacingMeshKind::MeshSubset => Some((subset::SUBSET, subset::shown(def, inputs))),
+        SurfacingMeshKind::MeshBridge => Some((bridge::BRIDGE, bridge::shown(inputs))),
+        SurfacingMeshKind::MeshPosition => Some((position::POSITION, position::shown(def, inputs))),
         _ => mesh_tool(*kind, (*iterations, *factor), inputs),
     }
 }
@@ -288,8 +327,8 @@ fn mesh_tool(
         K::MeshStitch => ("stitch", tolerance("stitchTolerance", factor)),
         K::MeshReverse => ("reverse", shown_component(inputs)),
         K::MeshRepair => ("repair", repair::shown(inputs)),
-        K::MeshPatch => ("patch", shown_patch(factor, inputs.tolerance)),
-        K::MeshCut | K::MeshSubset | K::FitNurbsFromMesh => return None,
+        K::MeshPatch => ("patch", shown_patch(factor, inputs)),
+        _ => return None,
     })
 }
 
@@ -318,11 +357,20 @@ fn shown_component(inputs: &MeshToolInputs) -> InitialPanelValues {
     panel_map([("component", number(component as f64))])
 }
 
-fn shown_patch(longest: f64, gap: f64) -> InitialPanelValues {
+fn shown_patch(longest: f64, inputs: &MeshToolInputs) -> InitialPanelValues {
     panel_map([
         ("maxEdgeLength", expr_val(longest, "cm")),
-        ("patchTolerance", expr_val(gap, "cm")),
+        ("patchTolerance", expr_val(inputs.tolerance, "cm")),
+        (BORDERS, shown_borders(&inputs.borders)),
     ])
+}
+
+/// The text that [`chosen_borders`] reads.
+///
+/// Example: `shown_borders(&[0, 2])` is the text "0,2".
+pub(crate) fn shown_borders(numbers: &[usize]) -> PanelValue {
+    let numbers = numbers.iter().map(ToString::to_string);
+    PanelValue::Text(numbers.collect::<Vec<_>>().join(","))
 }
 
 fn tolerance(field: &'static str, distance: f64) -> InitialPanelValues {

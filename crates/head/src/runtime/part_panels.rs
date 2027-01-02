@@ -76,6 +76,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if self.workspace.repl().active_tool().is_none() {
             return Err("commit part panel: no active tool; expected an open Part panel".into());
         }
+        self.follow_current_view();
         let committed = self.workspace.commit_active_tool(keep_open);
         let msg = committed.map_err(|e| e.to_string())?;
         self.clear_active_sketch_for_part_feature();

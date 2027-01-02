@@ -2,12 +2,18 @@
 //! Untrim Surface and Edit Mesh: tools that change one selected surface or mesh (#4395).
 //!
 //! The API has no kinds for them.
+mod bridge;
 mod curves;
 mod cut;
+#[cfg(test)]
+pub(crate) use mesh_tools::tests::add_mesh;
+#[cfg(test)]
+mod edit_args_tests;
 #[cfg(test)]
 mod entity_places_tests;
 mod mesh_tools;
 mod panel;
+mod position;
 mod reduce;
 mod region_fields;
 mod repair;
@@ -27,11 +33,13 @@ use crate::{
     },
 };
 pub(crate) use mesh_tools::{disabled, fit_panel, is_shown, mesh_size_field, prompt};
+pub(crate) use panel::{chosen_borders, shown_borders};
 pub(crate) use reduce::follow_edit;
 pub(crate) use report::{is_measured_mesh, mesh_lines};
 pub(crate) use result_map::{result_display, shows_display};
 pub(crate) use subset::{hides_subset, is_new_subset};
 pub(crate) use wire_add::{EDIT_MESH_ARGS, UNTRIM_ARGS, add_edited_mesh, add_untrim};
+pub(super) use wire_inputs::listed_numbers;
 
 pub(crate) const EDIT_MESH_COMMAND: &str = "Surface.EditMesh";
 pub(crate) const KIND_UNTRIM: &str = "untrim";
@@ -88,7 +96,7 @@ pub(crate) const EDIT_MESH_SPEC: PartSliceSpec = surfacing_slice_spec(SurfacingS
     label: "Edit Mesh",
     alias: "SEM",
     primary_word: "SURFEDITMESH",
-    syntax: "SURFEDITMESH (body) [Convert|Fill Holes|Smooth|Reduce|Offset|Weld Vertices|Stitch|Merge|Reverse|Repair|Patch|Cut|Subset|Intersect|Boundaries]",
+    syntax: "SURFEDITMESH (body) [Convert|Fill Holes|Smooth|Reduce|Offset|Weld Vertices|Stitch|Merge|Reverse|Repair|Patch|Cut|Subset|Delete|Bridge|Position|Intersect|Boundaries]",
     prompt: "Select a mesh or a surface, and an operation",
     sections: panel::EDIT_MESH,
     hydrate_edit: panel::show_mesh,

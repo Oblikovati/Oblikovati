@@ -133,7 +133,6 @@ fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
     the feature owns two flanges on the first side and two flanges on the second side|\
     the feature refers to the same mesh|\
     the feature reports that it was built with a tangent tolerance of 0\\.1 degrees|\
-    the feature reports the same direction vector, source curve and mesh|\
     the feature shows Ground Height 50, Impact Zone 600, Pedestrian Height 1000 and Impact Curve Samples 80|\
     the fillet definition records Section Type Bias with side selection side 2 only|\
     the fillet definition records the three choices independently\

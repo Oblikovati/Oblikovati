@@ -19,6 +19,8 @@ use serde_json::{Value, json};
 use std::collections::BTreeSet;
 
 mod datum_link;
+mod edge_pick;
+pub(crate) use edge_pick::EdgeSide;
 mod pick;
 mod selected_item;
 mod surface_pick;

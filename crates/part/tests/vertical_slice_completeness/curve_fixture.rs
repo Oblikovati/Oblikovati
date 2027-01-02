@@ -223,6 +223,16 @@ impl PartFixture {
                 let args = json!({ "surface": surface, "operation": "convert" });
                 self.add_feature("editMesh", args)
             }
+            PartFeatureKind::MeshCurves => {
+                let mesh = self.repair_surface(PartFeatureKind::EditMesh);
+                let args = json!({
+                    "operation": "projectAlong",
+                    "meshes": [{ "featureId": mesh }],
+                    "others": [self.line([-1, 0, 5], [1, 0, 5])],
+                    "direction": [0, 0, -1],
+                });
+                self.add_feature("meshCurves", args)
+            }
             surfacing => self.surfacing_wire_create(surfacing),
         }
     }
@@ -309,6 +319,7 @@ impl PartFixture {
             PartFeatureKind::FreeformConvert => json!({ "facesWidth": 2 }),
             PartFeatureKind::EditSubdiv => json!({ "divisions": 2 }),
             PartFeatureKind::EditMesh => json!({ "operation": "smooth", "passes": 2 }),
+            PartFeatureKind::MeshCurves => json!({ "direction": [0, 0.1, -1] }),
             _ => return None,
         })
     }

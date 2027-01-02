@@ -16,8 +16,9 @@ pub(super) fn shown_rows(line: &str) -> Option<Vec<Captured>> {
     let (names, remark) = split_remark(list);
     let head = head.to_lowercase();
     let is_shown = head.starts_with("read-only") || head.ends_with("(read-only)");
-    if !(is_shown && remark.is_empty() || remark.starts_with("status rows")) || names.contains('/')
-    {
+    // "(0 before alignment)" tells the first value of the rows.
+    let is_list = remark.is_empty() || remark.starts_with("0 before");
+    if !(is_shown && is_list || remark.starts_with("status rows")) || names.contains('/') {
         return None;
     }
     // "Number of triangles and vertices" has the two numbers.
@@ -69,6 +70,8 @@ mod tests {
         assert_eq!(names(line), expected);
         let line = "Topology Checks: Oriented triangles, Manifold (status rows)";
         assert_eq!(names(line), ["Oriented triangles", "Manifold"]);
+        let line = "Statistics (read-only): Average, Maximum (0 before alignment)";
+        assert_eq!(names(line), ["Average", "Maximum"]);
         let line = "Read-only statistics: Num Triangles, Deviation";
         assert_eq!(names(line), ["Num Triangles", "Deviation"]);
     }

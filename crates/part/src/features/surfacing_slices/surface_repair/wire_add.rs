@@ -1,9 +1,11 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of Untrim Surface and Edit Mesh.
 use super::{
-    super::source_args::{SourceArgs, finalize_from_sources},
-    KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, cut,
+    super::source_args::{SourceArgs, finalize_from_sources, selected_body},
+    KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, bridge, cut,
     mesh_tools::{API_NAMES, BOUNDARIES, INTERSECT, MESH_TOOLS},
+    panel::BORDERS,
+    position,
     reduce::{self, ReduceLimit},
     smooth, subset,
     wire_inputs::tool_inputs,
@@ -13,7 +15,7 @@ use crate::{
     feature::{
         non_parametric_base::BrepBodyModel,
         surfacing_feature::{
-            FLAT_PATCH, OFFSET_SHELL, SurfacingEvalOptions, SurfacingGeometryRef,
+            FLAT_PATCH, MeshToolInputs, OFFSET_SHELL, SurfacingEvalOptions, SurfacingGeometryRef,
             SurfacingInputRefs, SurfacingMeshKind, SurfacingOperation, mesh_of_body,
         },
     },
@@ -27,7 +29,7 @@ use crate::{
         },
     },
 };
-use oblikovati_api::wire::featureargs::{self, SurfacingEntityRef};
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 use std::collections::BTreeSet;
 
@@ -43,14 +45,6 @@ pub(crate) const EDIT_MESH_ARGS: ArgTable = ArgTable {
         ("quality", &["faired", "flat"]),
     ],
     limited: &[
-        ("borders", &[]),
-        ("direction", &[]),
-        ("target", &[]),
-        ("pointPairs", &[]),
-        ("maxIterations", &["0"]),
-        ("firstRun", &[]),
-        ("secondRun", &[]),
-        ("spans", &["0"]),
         ("edgeDistance", &[]),
         ("samplingFactor", &["0"]),
         ("createFillet", &["false"]),
@@ -124,19 +118,33 @@ fn mesh_operation(
     source: SourceArgs<'_>,
 ) -> Result<(SurfacingOperation, SurfacingInputRefs), DomainError> {
     let (kind, iterations, factor) = mesh_settings(doc, source)?;
-    let (body_refs, mesh) = mesh_targets(doc, eval, source, kind)?;
+    let (mut body_refs, mesh) = mesh_targets(doc, eval, source, kind)?;
     let (inputs, curves) = match kind {
         SurfacingMeshKind::MeshCut => cut::cut_inputs(doc, eval, source)?,
+        SurfacingMeshKind::MeshPosition => {
+            let inputs = position::inputs(doc, eval, (source, &mesh), &mut body_refs)?;
+            (inputs, Vec::new())
+        }
         _ => (tool_inputs(doc, source, (kind, &mesh))?, Vec::new()),
     };
-    let op = SurfacingOperation::MeshSurface {
+    Ok((
+        mesh_tool_operation((kind, iterations, factor), mesh, inputs),
+        mesh_refs(body_refs, curves),
+    ))
+}
+
+fn mesh_tool_operation(
+    (kind, iterations, factor): MeshSettings,
+    mesh: TriangleMesh,
+    inputs: MeshToolInputs,
+) -> SurfacingOperation {
+    SurfacingOperation::MeshSurface {
         kind,
         mesh,
         iterations,
         factor,
         inputs,
-    };
-    Ok((op, mesh_refs(body_refs, curves)))
+    }
 }
 
 fn mesh_refs(
@@ -165,7 +173,7 @@ fn mesh_targets(
     let keys = mesh_keys(kind, source)?;
     let found = keys
         .iter()
-        .map(|key| resolve_mesh_target(doc, eval, source, key));
+        .map(|key| resolve_mesh_target(doc, eval, (source, "surface"), key));
     let found = found.collect::<Result<Vec<_>, _>>()?;
     let (surfaces, meshes): (Vec<_>, Vec<_>) = found.into_iter().unzip();
     // Each triangle of a mesh is a face, thus two keys can be on one mesh (#4405).
@@ -179,6 +187,9 @@ fn mesh_targets(
 
 /// The selected meshes: two or more for a merge, and one for each other operation.
 fn mesh_keys(kind: SurfacingMeshKind, source: SourceArgs<'_>) -> Result<Vec<String>, DomainError> {
+    if kind == SurfacingMeshKind::MeshBridge {
+        return bridge::mesh_keys(source);
+    }
     if kind != SurfacingMeshKind::MeshMerge {
         return Ok(vec![source.required("surface")?.to_owned()]);
     }
@@ -194,17 +205,17 @@ fn mesh_keys(kind: SurfacingMeshKind, source: SourceArgs<'_>) -> Result<Vec<Stri
     }
 }
 
-fn resolve_mesh_target(
+/// The reference and the mesh of the body `key`, which is the argument `name`.
+///
+/// Example: `let (reference, mesh) = resolve_mesh_target(doc, eval, (source, "target"), key)?;`
+pub(super) fn resolve_mesh_target(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
-    source: SourceArgs<'_>,
+    (source, name): (SourceArgs<'_>, &str),
     key: &str,
 ) -> Result<(SurfacingGeometryRef, TriangleMesh), DomainError> {
-    let selector = SurfacingEntityRef {
-        reference_key: key.to_owned(),
-        ..Default::default()
-    };
-    let label = source.label("surface");
+    let selector = selected_body(key);
+    let label = source.label(name);
     let surface = surface_reference(doc, eval, &selector, &label)?;
     let sources = live_sources(doc, eval, [&surface])?;
     let mesh = mesh_of_body(&sources, &surface, doc.first_rolled_back())
@@ -293,7 +304,7 @@ pub(super) fn above_zero(
 }
 
 fn patch_settings(doc: &PartDocument, source: SourceArgs<'_>) -> Result<MeshSettings, DomainError> {
-    only_mesh_keys(source, &["maxEdgeLength", "tolerance"])?;
+    only_mesh_keys(source, &["maxEdgeLength", "tolerance", BORDERS])?;
     let longest = above_zero(doc, source, ("maxEdgeLength", 1.0))?;
     Ok((SurfacingMeshKind::MeshPatch, 0, longest))
 }
@@ -322,18 +333,29 @@ fn settings_without_numbers(
     operation: &str,
 ) -> Result<MeshSettings, DomainError> {
     use SurfacingMeshKind as K;
-    let (kind, keys): (_, &[&str]) = match operation {
-        "merge" => {
-            source.only(&["surfaces", "operation"])?;
-            return Ok((K::MeshMerge, 0, 0.0));
-        }
+    let (kind, keys) = operation_keys(operation);
+    match kind {
+        // These two can have several meshes.
+        K::MeshMerge | K::MeshBridge => source.only(keys)?,
+        _ => only_mesh_keys(source, keys)?,
+    }
+    Ok((kind, 0, 0.0))
+}
+
+/// The operation without numbers, and the arguments that it reads.
+fn operation_keys(operation: &str) -> (SurfacingMeshKind, &'static [&'static str]) {
+    use SurfacingMeshKind as K;
+    match operation {
+        "merge" => (K::MeshMerge, &["surfaces", "operation"]),
+        bridge::BRIDGE => (K::MeshBridge, bridge::KEYS),
+        position::POSITION => (K::MeshPosition, position::KEYS),
         "reverse" => (K::MeshReverse, &["component", "near"]),
         "repair" => (K::MeshRepair, REPAIR_KEYS),
         cut::CUT => (K::MeshCut, cut::KEYS),
         subset::SUBSET => (K::MeshSubset, subset::KEYS),
+        subset::DELETE_REGION => (K::MeshSubset, &["region"]),
         _ => (K::NurbsToMesh, &[]),
-    };
-    only_mesh_keys(source, keys).map(|()| (kind, 0, 0.0))
+    }
 }
 
 fn count(source: SourceArgs<'_>, key: &str, default: usize) -> Result<u32, DomainError> {

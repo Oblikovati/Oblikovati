@@ -8,11 +8,13 @@ use super::{
     KIND_EDIT_MESH,
 };
 use crate::{
-    feature::surfacing_feature::{MeshToolInputs, SurfacingGeometryRef},
+    feature::surfacing_feature::{BOTH_PIECES, MeshToolInputs, SurfacingGeometryRef},
     features::{
-        panel_input::{PanelInput, PanelRequest},
+        panel_input::{PanelInput, PanelRequest, point_of_text, point_text},
         spec::prelude::*,
+        wire_helpers::wire_err,
     },
+    vec3,
 };
 use serde_json::{Value, json};
 
@@ -21,7 +23,10 @@ pub(super) const CURVE: &str = "curve";
 pub(super) const PIECE: &str = "piece";
 pub(super) const KEEP_HISTORY: &str = "keepHistory";
 pub(super) const KEEP_ORIGINAL: &str = "keepOriginal";
-pub(super) const KEYS: &[&str] = &[CURVE, PIECE, KEEP_HISTORY, KEEP_ORIGINAL];
+/// The direction of a curve that is not on the mesh. The panel keeps it for an edit, without a
+/// control.
+pub(super) const DIRECTION: &str = "direction";
+pub(super) const KEYS: &[&str] = &[CURVE, DIRECTION, PIECE, KEEP_HISTORY, KEEP_ORIGINAL];
 
 /// The text after the number of a region whose source stays in the part.
 const KEEPS_SOURCE: &str = "keep";
@@ -36,13 +41,25 @@ pub(super) fn cut_inputs(
     let (curve, refs) = followed_curves(doc, eval, source, (CURVE, &[]))?;
     let inputs = MeshToolInputs {
         curve: Some(curve),
-        piece: source.count(PIECE, 0)?,
+        direction: way_of(source)?,
+        piece: source.count(PIECE, BOTH_PIECES)?,
         ..Default::default()
     };
     Ok(match source.switch(KEEP_HISTORY, true)? {
         true => (inputs, refs.sketch_curve_refs),
         false => (inputs, Vec::new()),
     })
+}
+
+fn way_of(source: SourceArgs<'_>) -> Result<Option<[f64; 3]>, DomainError> {
+    let way = source.vector(DIRECTION)?;
+    match way {
+        Some(given) if vec3::norm(given) <= 0.0 => Err(wire_err(
+            format!("{} {given:?}", source.label(DIRECTION)),
+            "a direction with a length of more than 0",
+        )),
+        _ => Ok(way),
+    }
 }
 
 /// The feature with its source as a separate body when the request asks for it. The first of the
@@ -70,6 +87,7 @@ pub(super) fn cut_request(
         "surface": surface,
         CURVE: input.curves(CURVE)?.remove(0),
         KEEP_HISTORY: input.toggle(KEEP_HISTORY)?,
+        DIRECTION: input.note(DIRECTION)?.and_then(|text| point_of_text(&text)),
     });
     Ok(match own_piece(input)? {
         None => region(&args, 0, true).and(vec![region(&args, 1, false)]),
@@ -105,6 +123,8 @@ pub(super) fn shown(def: &PartFeatureDefinition, inputs: &MeshToolInputs) -> Ini
         (KEEP_HISTORY, PanelValue::Toggle(follows)),
     ]);
     shown.extend(shown_piece(def, inputs));
+    let way = inputs.direction.map(point_text);
+    shown.extend(way.map(|text| (DIRECTION.to_owned(), PanelValue::Text(text))));
     shown
 }
 

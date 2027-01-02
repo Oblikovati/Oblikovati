@@ -6,6 +6,7 @@ use super::{
         current_operation, curve_joint, is_measured, joint, largest_distance, reached, source,
     },
     curve_edit::rail_gap::rail_lines,
+    mesh_curves::source_lines,
     project_curve::vector_lines,
     surface_repair::{is_measured_mesh, mesh_lines},
     symmetry_align::{edge_name, end_name},
@@ -195,6 +196,7 @@ pub(crate) fn result_lines(
         _ => {
             let mut lines = vector_lines(doc, evaluated, id);
             lines.extend(rail_lines(doc, evaluated, id));
+            lines.extend(source_lines(doc, id));
             lines
         }
     }

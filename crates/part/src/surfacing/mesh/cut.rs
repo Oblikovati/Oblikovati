@@ -17,23 +17,20 @@ use std::collections::BTreeSet;
 
 type Vec3 = [f64; 3];
 
-/// The two regions of `mesh` beside the points of a curve of degree 1: first the region on the left
-/// side of its direction, and then the rest of the mesh. A curve that does not divide the mesh, or
-/// that is not on it, is refused.
+/// The two regions of `mesh` beside the points of curves of degree 1: first the region on the left
+/// side of their direction, and then the rest of the mesh. Curves that do not divide the mesh, or
+/// that are not on it, are refused.
 ///
-/// Example: `let [inside, outside] = cut_mesh(&mesh, &square)?;`
+/// Example: `let [inside, outside] = cut_mesh(&mesh, &[square])?;`
 pub(crate) fn cut_mesh(
     mesh: &TriangleMesh,
-    curve: &[Vec3],
+    curves: &[Vec<Vec3>],
 ) -> Result<[TriangleMesh; 2], MeshError> {
     mesh.validate()?;
     let mut scored = ScoredMesh::new(mesh);
-    let stops = curve.iter().map(|at| scored.add_point(*at));
-    let mut stops = stops.collect::<Result<Vec<_>, _>>()?;
-    stops.dedup();
     let mut chain = Vec::new();
-    for ends in stops.windows(2) {
-        scored.add_line([ends[0], ends[1]], &mut chain)?;
+    for curve in curves {
+        scored.add_curve(curve, &mut chain)?;
     }
     scored.regions(&chain)
 }
@@ -87,15 +84,38 @@ impl ScoredMesh {
         }
     }
 
-    /// The vertex at a point of the curve. It is a new one when the mesh has none there.
-    fn add_point(&mut self, at: Vec3) -> Result<usize, MeshError> {
-        let gap = |corners: &[usize; 3]| {
-            distance_to_triangle(corners.map(|corner| self.vertices[corner]), at)
+    fn add_curve(&mut self, curve: &[Vec3], chain: &mut Vec<[usize; 2]>) -> Result<(), MeshError> {
+        let mut stops = Vec::new();
+        for at in curve {
+            stops.push(self.add_point(*at, stops.last().copied())?);
+        }
+        stops.dedup();
+        let mut lines = stops.windows(2);
+        lines.try_for_each(|ends| self.add_line([ends[0], ends[1]], chain))
+    }
+
+    /// The triangle on which a point of the curve is. A curve from a projection has a point in each
+    /// triangle, thus the triangles at the point `before` are the first ones to look at.
+    fn triangle_at(&self, at: Vec3, before: Option<usize>) -> Option<usize> {
+        let gap = |triangle: usize| {
+            let corners = self.triangles[triangle].map(|corner| self.vertices[corner]);
+            (distance_to_triangle(corners, at), triangle)
         };
-        let gaps = self.triangles.iter().map(gap).enumerate();
-        let nearest = gaps.min_by(|a, b| a.1.total_cmp(&b.1).then(a.0.cmp(&b.0)));
-        let (triangle, _) = nearest
-            .filter(|(_, gap)| *gap <= SPATIAL_CLOSURE_TOL_CM)
+        let nearer = |a: &(f64, usize), b: &(f64, usize)| a.0.total_cmp(&b.0).then(a.1.cmp(&b.1));
+        let beside = before.into_iter().flat_map(|vertex| &self.around[vertex]);
+        let beside = beside.map(|triangle| gap(*triangle)).min_by(nearer);
+        let nearest = beside
+            .filter(|(gap, _)| *gap <= GEOMETRIC_COINCIDENCE_TOL)
+            .or_else(|| (0..self.triangles.len()).map(gap).min_by(nearer));
+        nearest
+            .filter(|(gap, _)| *gap <= SPATIAL_CLOSURE_TOL_CM)
+            .map(|(_, triangle)| triangle)
+    }
+
+    /// The vertex at a point of the curve. It is a new one when the mesh has none there.
+    fn add_point(&mut self, at: Vec3, before: Option<usize>) -> Result<usize, MeshError> {
+        let triangle = self
+            .triangle_at(at, before)
             .ok_or_else(|| refused(format!("a curve on the mesh, got the point {at:?} cm")))?;
         let corners = self.triangles[triangle];
         let is_at =

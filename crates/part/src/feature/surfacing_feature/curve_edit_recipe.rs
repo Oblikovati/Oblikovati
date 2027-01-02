@@ -100,6 +100,10 @@ pub enum CurveEditRecipe {
     ProjectOn {
         projection: super::CurveProjection,
     },
+    /// Curves of degree 1 on meshes.
+    OnMesh {
+        tool: super::MeshCurveTool,
+    },
     /// The same curve with another length, place, or end.
     Reshape {
         reshape: CurveReshape,

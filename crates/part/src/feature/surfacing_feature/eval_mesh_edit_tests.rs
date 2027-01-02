@@ -9,9 +9,13 @@ const NONE: MeshToolInputs = MeshToolInputs {
     unfolds: false,
     finds_crossings: false,
     curve: None,
+    direction: None,
     piece: 0,
     region: None,
+    borders: Vec::new(),
     percent: 0,
+    bridge: None,
+    position: None,
     smooth: SmoothLimits {
         frees_border: false,
         keeps_features: false,
@@ -143,8 +147,9 @@ fn a_cut_has_two_pieces_and_needs_a_curve_of_degree_one() {
     };
     assert!((cut(line(1), 0).unwrap() - 10.0).abs() < 1e-9);
     assert!((cut(line(1), 1).unwrap() - 6.0).abs() < 1e-9);
+    assert!((cut(line(1), BOTH_PIECES).unwrap() - 16.0).abs() < 1e-9);
     for (curve, piece, expected) in [
-        (line(1), 2, "piece 0 or 1"),
+        (line(1), 3, "piece 0 or 1"),
         (line(3), 0, "degree 1"),
         (None, 0, "a curve"),
     ] {

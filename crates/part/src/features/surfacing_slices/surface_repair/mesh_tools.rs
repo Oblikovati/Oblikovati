@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The operations of the Edit Mesh panel in one table: the title, the prompt, the number of meshes,
 //! and the fields of each of them (#4405).
-use super::{cut, reduce, region_fields, repair, smooth, subset};
+use super::{bridge, cut, position, reduce, region_fields, repair, smooth, subset};
 use crate::{
     feature::surfacing_feature::{SurfacingMeshKind, SurfacingOperation},
     features::spec::{InitialPanelValues, prelude::*},
@@ -51,7 +51,7 @@ pub(super) const INTERSECT: &str = "intersect";
 const CURVE_TOOLS: usize = 2;
 
 /// The last two make curves, and `features.add` has the kind `cvCurve` for them.
-const TOOLS: [MeshTool; 15] = [
+const TOOLS: [MeshTool; 18] = [
     tool(
         ["Convert", "convert"],
         ["Edit Mesh", "Select a mesh or a surface, and an operation"],
@@ -152,6 +152,27 @@ const TOOLS: [MeshTool; 15] = [
         "Subset",
     ),
     tool(
+        ["Delete", subset::DELETE_REGION],
+        ["Mesh Delete", "Select the triangles to delete."],
+        ("Mesh", 1, Some(1)),
+        subset::DELETE_FIELDS,
+        "Delete",
+    ),
+    tool(
+        ["Bridge", bridge::BRIDGE],
+        ["Mesh Bridge", "Pick the two sides of a gap in a mesh."],
+        ("Meshes", 0, None),
+        bridge::FIELDS,
+        "",
+    ),
+    tool(
+        ["Position", position::POSITION],
+        ["Mesh Positioning Control", "Select a mesh to transform."],
+        ("Pick Mesh", 1, Some(1)),
+        position::FIELDS,
+        "Go",
+    ),
+    tool(
         ["Intersect", INTERSECT],
         ["Mesh Intersect", "Select meshes or surfaces to intersect"],
         ("Meshes", 2, Some(2)),
@@ -211,7 +232,9 @@ pub(super) fn chosen_tool(values: &InitialPanelValues) -> &'static MeshTool {
 pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
     let tool = chosen_tool(values);
     match field {
-        "surfaces" | "operation" => true,
+        // The two picked sides of a bridge give its meshes.
+        "surfaces" => tool.name != bridge::BRIDGE,
+        "operation" => true,
         PanelControlSpec::ACCEPT => !tool.button.is_empty(),
         _ => tool.fields.contains(&field) && has_effect(tool, field, values),
     }
@@ -222,7 +245,8 @@ fn has_effect(tool: &MeshTool, field: &str, values: &InitialPanelValues) -> bool
     match tool.name {
         "reduce" => reduce::is_shown(field, values),
         "smooth" => smooth::is_shown(field, values),
-        subset::SUBSET => region_fields::is_shown(field, values),
+        bridge::BRIDGE => bridge::is_shown(field, values),
+        subset::SUBSET | subset::DELETE_REGION => region_fields::is_shown(field, values),
         _ => true,
     }
 }
@@ -247,9 +271,11 @@ pub(crate) fn fit_panel(
     }
     let controls = panel.sections.iter_mut().flat_map(|it| &mut it.controls);
     controls.for_each(|control| fit_control(control, tool));
-    if tool.name == "repair" && !repair::is_repaired(values) {
-        panel.actions.can_ok = false;
-    }
+    panel.actions.can_ok &= match tool.name {
+        "repair" => repair::is_repaired(values),
+        bridge::BRIDGE => bridge::is_ready(values),
+        _ => true,
+    };
 }
 
 /// The rows of results, in which nobody can type.
@@ -261,6 +287,8 @@ pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
         "reduce" => reduce::disabled(values),
         "smooth" => smooth::RESULTS,
         subset::SUBSET => subset::RESULTS,
+        bridge::BRIDGE => bridge::RESULTS,
+        position::POSITION => position::RESULTS,
         _ => &[],
     }
 }
@@ -268,7 +296,7 @@ pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
 fn fit_control(control: &mut PanelControlSpec, tool: &MeshTool) {
     fit_selection(control, tool);
     match control {
-        PanelControlSpec::TextInput { id, value, .. } if id == smooth::GREATEST => {
+        PanelControlSpec::TextInput { id, value, .. } if shows_length(id) => {
             *value = "0 mm".into();
         }
         PanelControlSpec::Button { id, label, .. } if id == PanelControlSpec::ACCEPT => {
@@ -276,6 +304,11 @@ fn fit_control(control: &mut PanelControlSpec, tool: &MeshTool) {
         }
         _ => {}
     }
+}
+
+/// Whether the row shows a measured length, which is zero before the first result.
+fn shows_length(field: &str) -> bool {
+    field == smooth::GREATEST || position::RESULTS.contains(&field)
 }
 
 fn fit_selection(control: &mut PanelControlSpec, tool: &MeshTool) {
@@ -294,7 +327,7 @@ fn fit_selection(control: &mut PanelControlSpec, tool: &MeshTool) {
         (*label, *min_count, *max_count) = (name.into(), least, most);
     } else if id == region_fields::REGION {
         // A smoothing without a region changes the whole mesh.
-        *min_count = usize::from(tool.name == subset::SUBSET);
+        *min_count = usize::from(matches!(tool.name, subset::SUBSET | subset::DELETE_REGION));
     }
 }
 
@@ -311,10 +344,11 @@ pub(crate) fn mesh_size_field(operation: &SurfacingOperation, size: &str) -> Opt
         (K::MeshWeld, "tolerance") => Some("weldTolerance"),
         (K::MeshStitch, "tolerance") => Some("stitchTolerance"),
         (K::MeshPatch, "tolerance") => Some("patchTolerance"),
+        (K::MeshPosition, "tolerance") => Some(position::TOLERANCE),
         _ => None,
     }
 }
 
 #[cfg(test)]
 #[path = "mesh_tools_tests.rs"]
-pub(super) mod tests;
+pub(crate) mod tests;

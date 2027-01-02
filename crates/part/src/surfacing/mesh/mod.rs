@@ -2,6 +2,9 @@
 //! Hybrid triangle mesh processing, OBJ I/O, scan repair, smoothing, decimation,
 //! and Mesh-to-NURBS surface fitting (Milestone M49 P4, #4258).
 
+mod align;
+mod border_run;
+mod bridge;
 mod crossings;
 mod cut;
 mod decimate_border;
@@ -19,6 +22,8 @@ mod nearest;
 mod offset_shell;
 pub mod ops_ext;
 mod patch;
+mod project;
+mod project_normal;
 mod quadric;
 mod region;
 pub mod repair;
@@ -35,6 +40,12 @@ mod ops_ext_tests;
 #[cfg(test)]
 mod tests;
 
+pub use align::MeshPosition;
+pub(crate) use align::{aligned_mesh, target_deviation};
+pub(crate) use border_run::border_run;
+pub use bridge::MeshBridge;
+pub(crate) use bridge::{bridged_mesh, vertices_at_places};
+pub(crate) use crossings::crossing_places;
 pub(crate) use cut::cut_mesh;
 pub(crate) use defects::{MeshDefects, defect_places};
 pub use fit_nurbs::fit_nurbs_patch_to_points;
@@ -47,6 +58,8 @@ pub(crate) use nearest::{mesh_deviation, vertex_gaps};
 pub use offset_shell::mesh_offset_shell;
 pub use ops_ext::mesh_offset;
 pub(crate) use patch::patched_holes;
+pub(crate) use project::{Rays, curve_path, projected_along};
+pub(crate) use project_normal::projected_normal;
 pub(crate) use quadric::reduced_within;
 pub(crate) use region::{MeshRegion, RegionReach, RegionStep, divided_mesh, region_triangles};
 pub(crate) use repair::fill_boundary_holes;

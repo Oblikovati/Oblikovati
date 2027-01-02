@@ -6,7 +6,7 @@
 use super::{
     MeshError, TriangleMesh,
     defects::corners,
-    nearest::{TriangleGrid, distance_to_triangle},
+    nearest::{TriangleTree, distance_to_triangle},
     repair_helpers::compact_mesh,
     shells::sides,
     smooth::angle_between,
@@ -64,9 +64,9 @@ pub(crate) fn region_triangles(
     check_reach(region.reach)?;
     let near = connected(mesh);
     let mut chosen = vec![false; mesh.triangles.len()];
-    let grid = TriangleGrid::new(mesh);
+    let tree = TriangleTree::new(mesh);
     let seeds = region.seeds.iter();
-    let seeds = seeds.filter_map(|at| Some((*at, grid.as_ref()?.nearest(*at)?)));
+    let seeds = seeds.filter_map(|at| Some((*at, tree.as_ref()?.nearest(*at)?)));
     for (at, seed) in seeds {
         let found = flood(&near, &[seed], |from, to| {
             is_reached(mesh, (region.reach, at), [from, to])

@@ -86,8 +86,11 @@ impl SurfacingFeatureDefinition {
     }
 
     fn merges_meshes(&self) -> bool {
-        let merge = SurfacingMeshKind::MeshMerge;
-        matches!(self.operation(), SurfacingOperation::MeshSurface { kind, .. } if *kind == merge)
+        use SurfacingMeshKind::{MeshBridge, MeshMerge};
+        let SurfacingOperation::MeshSurface { kind, .. } = self.operation() else {
+            return false;
+        };
+        matches!(kind, MeshMerge | MeshBridge)
     }
 
     /// Whether one body takes the place of several.

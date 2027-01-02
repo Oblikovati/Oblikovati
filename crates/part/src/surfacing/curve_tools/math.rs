@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Internal geometric helpers for curve editing and keypoint parity tools (#4250, #4254).
 
-use crate::surfacing::curves::NurbsCurve3D;
+use crate::surfacing::{curves::NurbsCurve3D, symmetric_eigen::symmetric_eigen};
 use crate::vec3;
 use std::f64::consts::{FRAC_PI_2, TAU};
 
@@ -149,7 +149,7 @@ fn principal_axes(points: &[[f64; 3]]) -> Result<PrincipalAxes, String> {
         .iter()
         .fold([0.0; 3], |acc, &p| vec3::add(acc, vec3::scale(p, inv_n)));
     let cov = covariance_3x3(points, centroid);
-    let (evals, evecs) = jacobi_eigen_3x3(cov);
+    let (evals, evecs) = symmetric_eigen(cov, 32);
     Ok((centroid, evals, evecs))
 }
 
@@ -164,45 +164,6 @@ fn covariance_3x3(points: &[[f64; 3]], centroid: [f64; 3]) -> [[f64; 3]; 3] {
         }
     }
     cov
-}
-
-/// Symmetric 3x3 Jacobi eigendecomposition returning `(eigenvalues, eigenvectors_as_columns)`.
-fn jacobi_eigen_3x3(mut a: [[f64; 3]; 3]) -> ([f64; 3], [[f64; 3]; 3]) {
-    let mut v = [[1.0, 0.0, 0.0], [0.0, 1.0, 0.0], [0.0, 0.0, 1.0]];
-    for _ in 0..32 {
-        let (p, q, max_off) = max_off_diag_3x3(&a);
-        if max_off <= crate::tolerances::MACHINE_GUARD_TOL {
-            break;
-        }
-        apply_jacobi_rotation(&mut a, &mut v, p, q);
-    }
-    ([a[0][0], a[1][1], a[2][2]], v)
-}
-
-fn max_off_diag_3x3(a: &[[f64; 3]; 3]) -> (usize, usize, f64) {
-    let (mut p, mut q, mut max_off) = (0, 1, a[0][1].abs());
-    for (i, j) in [(0, 2), (1, 2)] {
-        if a[i][j].abs() > max_off {
-            (p, q, max_off) = (i, j, a[i][j].abs());
-        }
-    }
-    (p, q, max_off)
-}
-
-fn apply_jacobi_rotation(a: &mut [[f64; 3]; 3], v: &mut [[f64; 3]; 3], p: usize, q: usize) {
-    let (app, aqq, apq) = (a[p][p], a[q][q], a[p][q]);
-    let tau = (aqq - app) / (2.0 * apq);
-    let t = tau.signum() / (tau.abs() + (1.0 + tau * tau).sqrt());
-    let (c, s) = (1.0 / (1.0 + t * t).sqrt(), t / (1.0 + t * t).sqrt());
-    (a[p][p], a[q][q], a[p][q], a[q][p]) = (app - t * apq, aqq + t * apq, 0.0, 0.0);
-    let r = 3 - p - q;
-    let (arp, arq) = (a[r][p], a[r][q]);
-    (a[r][p], a[p][r]) = (c * arp - s * arq, c * arp - s * arq);
-    (a[r][q], a[q][r]) = (s * arp + c * arq, s * arp + c * arq);
-    for row in v {
-        let (vp, vq) = (row[p], row[q]);
-        (row[p], row[q]) = (c * vp - s * vq, s * vp + c * vq);
-    }
 }
 
 pub(crate) fn solve_2x2(

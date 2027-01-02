@@ -39,7 +39,7 @@ fn add_squares(part: &mut Fixture, starts: &[f64]) -> String {
 /// Add a mesh as one feature; gives the selection of it.
 ///
 /// Example: `let mesh = add_mesh(&mut part, &sheet(4, |_, _| 0.0));`
-pub(in super::super) fn add_mesh(part: &mut Fixture, mesh: &TriangleMesh) -> String {
+pub(crate) fn add_mesh(part: &mut Fixture, mesh: &TriangleMesh) -> String {
     let mut text = String::from("solid mesh\n");
     for corners in &mesh.triangles {
         text.push_str("facet normal 0 0 1\nouter loop\n");
@@ -169,9 +169,9 @@ fn each_operation_has_its_title_its_prompt_and_only_its_fields() {
             _ => &[PanelControlSpec::ACCEPT],
         };
         let values = tool.commit_values();
-        let fields = operation.fields.iter().copied();
-        let fields: Vec<&str> = fields.filter(|it| is_shown(it, &values)).collect();
-        let expected = [&["surfaces", "operation"], &fields[..], button].concat();
+        let fields = ["surfaces", "operation"].iter().chain(operation.fields);
+        let fields = fields.copied().filter(|it| is_shown(it, &values));
+        let expected: Vec<&str> = fields.chain(button.iter().copied()).collect();
         assert_eq!(
             shown.len(),
             expected.len(),

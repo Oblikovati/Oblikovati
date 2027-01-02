@@ -174,7 +174,13 @@ pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Set Pivot", "Surface.SetPivot"),
         entry("Local Axes", "Surface.LocalAxes"),
     ];
-    [sculpt, mesh_entries(), pivot].concat()
+    [sculpt, pivot].concat()
+}
+
+/// The tools for meshes; example: `mesh_panel_entries().len()`. They have their own panel, because
+/// the list of a collapsed panel does not scroll (#4405).
+pub(super) fn mesh_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    [mesh_entries(), mesh_curve_entries()].concat()
 }
 
 /// These tools have their own panel, because the list of a collapsed panel does not scroll. With
@@ -218,14 +224,24 @@ fn mesh_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Mesh Weld Vertices", "Surface.MeshWeldVertices"),
         entry("Mesh Stitch", "Surface.MeshStitch"),
         entry("Mesh Merge", "Surface.MeshMerge"),
+        entry("Mesh Bridge", "Surface.MeshBridge"),
         entry("Mesh Boundaries", "Surface.MeshBoundaries"),
         entry("Reverse Mesh Orientation", "Surface.MeshReverse"),
         entry("Mesh Repair", "Surface.MeshRepair"),
         entry("Mesh Patch", "Surface.MeshPatch"),
+        entry("Mesh Positioning", "Surface.MeshPosition"),
+        entry("Fit NURBS from Mesh", "Surface.FitSurface"),
+    ]
+}
+
+/// The tools that cut a mesh, and the tools that make curves on it.
+fn mesh_curve_entries() -> Vec<SurfacingRibbonEntry> {
+    vec![
         entry("Mesh Cut", "Surface.MeshCut"),
         entry("Mesh Subset", "Surface.MeshSubset"),
         entry("Mesh Intersect", "Surface.MeshIntersect"),
-        entry("Fit NURBS from Mesh", "Surface.FitSurface"),
+        entry("Mesh Project Curve", "Surface.MeshProjectCurve"),
+        entry("Mesh Project Normal", "Surface.MeshProjectNormal"),
     ]
 }
 

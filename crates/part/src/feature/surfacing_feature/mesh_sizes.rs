@@ -34,6 +34,7 @@ fn size_of_tool<'a>(
         | (K::MeshWeld | K::MeshStitch, "tolerance")
         | (K::MeshPatch, "maxEdgeLength") => Some(factor),
         (K::MeshPatch, "tolerance") => Some(&mut inputs.tolerance),
+        (K::MeshPosition, "tolerance") => Some(&mut inputs.position.as_mut()?.tolerance),
         (K::MeshSmooth, "maxMovement") => inputs.smooth.most_travel.as_mut(),
         (K::MeshSmooth, "radius") => Some(&mut inputs.smooth.feather),
         _ => None,
