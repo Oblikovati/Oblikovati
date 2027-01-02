@@ -23,10 +23,33 @@ pub(crate) fn crossing_places(curves: &[NurbsCurve3D], index: usize) -> Vec<f64>
     let curve = &curves[index];
     let others = curves.iter().enumerate();
     let others = others.filter(|(other, _)| *other != index);
-    let mut places: Vec<f64> = others
-        .flat_map(|(_, other)| crossings(curve, other))
-        .collect();
-    places.extend(self_crossings(curve));
+    let others = others.map(|(_, other)| other);
+    settled_places(curve, places_between(curve, others, true))
+}
+
+/// The parameters where `curve` crosses one of `others`, and where it crosses itself. They have no
+/// order, and the ends can be among them.
+///
+/// # Example
+/// `let places = places_between(&curve, &cutters, false);`
+pub(super) fn places_between<'a>(
+    curve: &NurbsCurve3D,
+    others: impl IntoIterator<Item = &'a NurbsCurve3D>,
+    with_itself: bool,
+) -> Vec<f64> {
+    let others = others.into_iter();
+    let mut places: Vec<f64> = others.flat_map(|other| crossings(curve, other)).collect();
+    if with_itself {
+        places.extend(self_crossings(curve));
+    }
+    places
+}
+
+/// The places in rising order, each one time, without the ends of an open curve.
+///
+/// # Example
+/// `let cuts = settled_places(&curve, vec![0.7, 0.2, 0.7]);`
+pub(super) fn settled_places(curve: &NurbsCurve3D, mut places: Vec<f64>) -> Vec<f64> {
     settle_ends(curve, &mut places);
     places.sort_by(f64::total_cmp);
     places.dedup_by(|next, kept| is_one_run(curve, [*kept, *next]));
