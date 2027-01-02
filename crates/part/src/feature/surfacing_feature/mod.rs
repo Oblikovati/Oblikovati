@@ -116,7 +116,7 @@ pub(crate) use inputs_resolve::{resolve_curve_ref_before, resolve_surface_body_r
 pub use keypoint_form::KeypointForm;
 pub use kinds::{
     CurveSnapAt, CurveSnapRecipe, SquareBoundaryConstraint, SquareBoundaryCurveSegment,
-    SquareBoundaryOptions, SubdEdgeCrease, SurfacingDeformKind, SurfacingEvalOptions,
+    SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
 };
 pub(crate) use last_mesh_edit::MeasuredMesh;
 pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
