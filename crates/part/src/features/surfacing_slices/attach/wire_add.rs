@@ -142,7 +142,7 @@ fn joined_live_surfaces(
     [first, second]: [&SurfacingGeometryRef; 2],
     attach: AttachRecipe,
 ) -> Result<SurfacingOperation, String> {
-    let sources = live_sources(doc, eval).map_err(|cause| cause.to_string())?;
+    let sources = live_sources(doc, eval, [first, second]).map_err(|cause| cause.to_string())?;
     let read = |surface| surface_and_trim(&sources, surface, doc.first_rolled_back());
     attach.joined_patches(&[read(first)?, read(second)?])
 }

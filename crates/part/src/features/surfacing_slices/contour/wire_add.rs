@@ -74,7 +74,7 @@ fn cut_sources(
     mut planes: SectionPlanes,
     refs: &SurfacingInputRefs,
 ) -> Result<SurfacingOperation, DomainError> {
-    let sources = live_sources(doc, eval)?;
+    let sources = live_sources(doc, eval, refs.geometry())?;
     let before = doc.first_rolled_back();
     let surfaces = sectioned_surfaces(&mut planes, refs, &sources, before);
     let curves = surfaces.and_then(|surfaces| planes.cut(&surfaces));

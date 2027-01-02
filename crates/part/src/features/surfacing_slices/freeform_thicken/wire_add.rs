@@ -36,7 +36,7 @@ pub(crate) fn add_thick_cage(
     let thicken = read_thicken(doc, source)?;
     let selector = selected_body(source.required("body")?);
     let body = surface_reference(doc, eval, &selector, &source.label("body"))?;
-    let sources = live_sources(doc, eval)?;
+    let sources = live_sources(doc, eval, [&body])?;
     let made = thicken.operation(&sources, &body, doc.first_rolled_back());
     let made = made.map_err(|cause| wire_err(source.label("body"), cause))?;
     let recipe = Some(CurveEditRecipe::CageThicken { thicken });

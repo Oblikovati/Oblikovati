@@ -36,6 +36,7 @@ mod keypoint_form;
 mod last_mesh_edit;
 pub(crate) use eval_rail::rail_side;
 mod eval_square;
+mod face_names;
 mod form_names;
 mod freeform_grid;
 mod freeform_promote;
@@ -113,7 +114,9 @@ pub use kinds::{
     SquareBoundaryOptions, SurfacingDeformKind, SurfacingEvalOptions,
 };
 pub(crate) use last_mesh_edit::MeasuredMesh;
-pub(crate) use live_inputs::{LiveInputs, edge_identity, edge_nurbs, nurbs_from_bspline_curve};
+pub(crate) use live_inputs::{
+    LiveInputs, edge_identity, edge_nurbs, face_identity, face_nurbs, nurbs_from_bspline_curve,
+};
 pub use mesh_kinds::{MeshFeatureOptions, MeshToolInputs, SurfacingMeshKind};
 pub(crate) use network::join_profile;
 pub(crate) use object_copy::{copy_operation, object_body};
@@ -123,7 +126,7 @@ pub(crate) use replacement_chain::current_body;
 pub use resolve::apply_parameter_expressions;
 pub(crate) use resolve::orient_square_quad_curves;
 pub(crate) use resolve_mesh_subd::{CageTuple, faceted_mesh, mesh_of_body, patch_to_triangle_mesh};
-pub(crate) use resolve_offset::{offset_operation, surface_and_trim};
+pub(crate) use resolve_offset::{offset_operation, selected_face, surface_and_trim};
 pub use side_outputs::{OutputRole, SideOutput};
 pub(crate) use sketch_curves::{sketch2d_curves, spatial_sketch_curves};
 pub use surface_curve::{SurfaceCurvePoints, SurfaceCurveShape};

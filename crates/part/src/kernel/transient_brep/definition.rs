@@ -6,6 +6,8 @@ use super::{
     definition_lumps::assemble_lumps,
     definition_surfaces::analytic_surface,
     definition_validate::validate_definition,
+    face_order::{FaceOrder, NumberedSurface, surfaces_of},
+    joined_wire::joined_wire,
     nurbs::{
         build_bspline_surface, build_pcurve_edge, certify_shape, make_trimmed_nurbs_face,
         make_untrimmed_nurbs_face,
@@ -16,7 +18,6 @@ use crate::feature::non_parametric_base::{BrepBodyModel, BrepFaceModel, BrepLoop
 use martensite_tkbrep::topods::{self, Edge, Face, Shape, Vertex, Wire};
 use martensite_tkernel::standard::Handle;
 use martensite_tkg3d::geom::GeomSurface;
-use martensite_tktopalgo::brep_builder_api::BRepBuilderAPIMakeWire;
 use oblikovati_api::{
     types::BrepBodyDefinition,
     wire::{BrepBodyStats, BrepCreateFromDefinitionResult},
@@ -48,11 +49,12 @@ impl TransientBrepRegistry {
         if !issues.is_empty() {
             return Ok(invalid_definition_result(issues));
         }
-        let (shape, face_keys, _) = build_model_definition_shape(def)?;
+        let built = build_model_definition_shape(def)?;
         if def.faces.iter().any(|f| f.surface.kind == "bspline") {
-            certify_shape(&shape, "definition")?;
+            certify_shape(&built.shape, "definition")?;
         }
-        let adopted = self.adopt_with_definition(shape, face_keys, Some(def.clone()))?;
+        let keys = built.face_keys(def);
+        let adopted = self.adopt_with_definition(built.shape, keys, Some(def.clone()))?;
         Ok(BrepCreateFromDefinitionResult {
             handle: adopted.handle,
             stats: adopted.stats,
@@ -71,11 +73,41 @@ fn invalid_definition_result(
     }
 }
 
+/// The shape of a definition.
+pub(crate) struct DefinitionShape {
+    pub(crate) shape: Shape,
+    /// Which face of the definition each face of the shape is.
+    pub(crate) face_order: FaceOrder,
+    pub(crate) has_faces: bool,
+}
+
+impl DefinitionShape {
+    fn of(shape: Shape, surfaces: &[NumberedSurface]) -> Result<Self, String> {
+        Ok(Self {
+            face_order: FaceOrder::read(&shape, surfaces)?,
+            has_faces: !surfaces.is_empty(),
+            shape,
+        })
+    }
+
+    /// The transient key of each face, in the order of the faces of the shape.
+    fn face_keys(&self, def: &BrepBodyModel) -> Vec<String> {
+        let places = 0..def.faces.len();
+        let numbers = places.filter_map(|place| self.face_order.number_at(place));
+        numbers
+            .map(|number| match def.faces[number].associative_id {
+                0 => format!("face:{number}"),
+                id => format!("face:{id}"),
+            })
+            .collect()
+    }
+}
+
 /// Build a certified Martensite `Shape` from a validated `BrepBodyModel`.
-/// Returns `(shape, face_keys, has_faces)`.
-pub(crate) fn build_model_definition_shape(
-    def: &BrepBodyModel,
-) -> Result<(Shape, Vec<String>, bool), String> {
+///
+/// # Example
+/// `let shape = build_model_definition_shape(&body)?.shape;`
+pub(crate) fn build_model_definition_shape(def: &BrepBodyModel) -> Result<DefinitionShape, String> {
     let issues = validate_definition(def);
     if let Some(first) = issues.first() {
         return Err(format!(
@@ -83,18 +115,17 @@ pub(crate) fn build_model_definition_shape(
             first.path, first.problem
         ));
     }
-    if let Some((shape, face_keys)) = super::bspline_shell::try_build_bspline_patch_shell(def)? {
-        return Ok((shape, face_keys, true));
+    if let Some((shape, surfaces)) = super::bspline_shell::try_build_bspline_patch_shell(def)? {
+        return DefinitionShape::of(shape, &surfaces);
     }
     let verts = build_vertices(def)?;
     let edges = build_edges(def, &verts)?;
-    let (faces, face_keys, cos_edges) = build_faces(def, &verts, &edges)?;
-    let has_faces = !faces.is_empty();
+    let (faces, cos_edges) = build_faces(def, &verts, &edges)?;
     let shape = assemble_lumps(def, &edges, &faces, &cos_edges)?;
-    Ok((shape, face_keys, has_faces))
+    DefinitionShape::of(shape, &surfaces_of(&faces)?)
 }
 
-type BuiltFaces = (Vec<Face>, Vec<String>, Vec<Edge>);
+type BuiltFaces = (Vec<Face>, Vec<Edge>);
 
 fn build_faces(
     def: &BrepBodyModel,
@@ -102,15 +133,13 @@ fn build_faces(
     edges: &[Edge],
 ) -> Result<BuiltFaces, String> {
     let mut faces = Vec::with_capacity(def.faces.len());
-    let mut keys = Vec::with_capacity(def.faces.len());
     let mut cos_edges = Vec::new();
     for (idx, f) in def.faces.iter().enumerate() {
-        let (face, key, cos) = build_single_face(idx, f, verts, edges)?;
+        let (face, cos) = build_single_face(idx, f, verts, edges)?;
         faces.push(face);
-        keys.push(key);
         cos_edges.extend(cos);
     }
-    Ok((faces, keys, cos_edges))
+    Ok((faces, cos_edges))
 }
 
 fn build_single_face(
@@ -118,17 +147,12 @@ fn build_single_face(
     f: &BrepFaceModel,
     verts: &[Vertex],
     edges: &[Edge],
-) -> Result<(Face, String, Vec<Edge>), String> {
+) -> Result<(Face, Vec<Edge>), String> {
     let surface = face_surface(f).map_err(|c| format!("definition face[{idx}]: {c}"))?;
     let raw = build_trimmed_face(f, &surface, verts, edges)
         .map_err(|c| format!("definition face[{idx}]: {c}"))?;
     let cos = curves_on_surface(idx, f, &surface)?;
-    let key = if f.associative_id == 0 {
-        format!("face:{idx}")
-    } else {
-        format!("face:{}", f.associative_id)
-    };
-    Ok((oriented_face(raw, f.param_reversed)?, key, cos))
+    Ok((oriented_face(raw, f.param_reversed)?, cos))
 }
 
 fn build_trimmed_face(
@@ -204,16 +228,8 @@ fn build_loop_wire(
     edges: &[Edge],
     surface: Option<&Handle<dyn GeomSurface>>,
 ) -> Result<Wire, String> {
-    let mut maker = BRepBuilderAPIMakeWire::new();
-    for u in &lp.uses {
-        let edge = resolve_loop_edge(u, edges, surface)?;
-        maker
-            .add_edge(&edge)
-            .map_err(|cause| format!("definition loop edge {}: {cause}", u.edge))?;
-    }
-    maker
-        .wire()
-        .map_err(|cause| format!("definition loop wire: {cause}"))
+    let sides = lp.uses.iter().map(|u| resolve_loop_edge(u, edges, surface));
+    joined_wire(&sides.collect::<Result<Vec<_>, _>>()?, "definition loop")
 }
 
 fn resolve_loop_edge(

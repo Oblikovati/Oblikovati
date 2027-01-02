@@ -11,7 +11,7 @@ pub(super) type LiveNames = std::sync::Arc<Vec<Vec<u8>>>;
 
 /// Immutable shared payload of a validated blend/derived body (#4260).
 #[doc(hidden)]
-#[derive(Clone)]
+#[derive(Clone, Default)]
 pub struct BlendNamedData {
     pub(super) resolution: Option<PrismResolution>,
     pub(super) achieved_tolerance: Option<PrismAchievedTolerance>,
@@ -24,6 +24,8 @@ pub struct BlendNamedData {
     pub(super) thread_overlays: Vec<crate::kernel::prism::FaceLines>,
     pub(super) mark_overlays: Vec<crate::kernel::prism::FaceLines>,
     pub(super) finish_face_colors: BTreeMap<Vec<u8>, [f32; 4]>,
+    /// For a body from a definition: the face of the definition that each face is (#4405).
+    pub(super) face_order: Option<crate::kernel::transient_brep::FaceOrder>,
     pub(super) cached_properties: Option<crate::kernel::ReleaseProbeProperties>,
     pub(super) cached_face_volumes: Option<std::sync::Arc<incremental_check::FaceVolumeCache>>,
     pub(super) cached_body_properties:

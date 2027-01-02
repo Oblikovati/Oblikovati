@@ -6,6 +6,7 @@
 //! surface also depends on the live edges and faces of its source (#4432).
 use super::{
     SurfacingCurveKind, SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingOperation,
+    inputs_face_key::FACE_KIND,
 };
 use crate::{
     feature::{
@@ -16,14 +17,18 @@ use crate::{
         part::PartFeatureDefinition,
     },
     history::DocumentEditHistory,
-    identity::DocumentGuid,
-    kernel::NamedSolid,
+    identity::{DocumentGuid, ReferenceEnvelope},
+    kernel::{
+        NamedSolid,
+        body_queries::{decode_hex_key, shape_to_brep_model},
+        transient_brep::FaceOrder,
+    },
     surfacing::NurbsCurve3D,
 };
 use std::{collections::BTreeMap, sync::Arc};
 
 /// The feature that reads an edge. `None` is a feature that is not in the part yet.
-type Reader = Option<FeatureId>;
+pub(super) type Reader = Option<FeatureId>;
 
 /// Geometry of evaluated bodies, as it was when a feature read it.
 ///
@@ -37,6 +42,10 @@ type Reader = Option<FeatureId>;
 pub(crate) struct LiveInputs {
     edges: Arc<BTreeMap<(Reader, FeatureId, String), NurbsCurve3D>>,
     sheets: Arc<BTreeMap<FeatureId, Arc<BrepBodyModel>>>,
+    /// The selected face of a body that the kernel made, with NURBS geometry.
+    faces: Arc<BTreeMap<(Reader, FeatureId, String), Arc<BrepBodyModel>>>,
+    /// The definition face of each face, for a body from a definition.
+    orders: Arc<BTreeMap<FeatureId, FaceOrder>>,
 }
 
 impl LiveInputs {
@@ -55,8 +64,27 @@ impl LiveInputs {
         self.sheets.get(&feature).map(Arc::as_ref)
     }
 
+    /// The face that `reader` selects with `key` on the body of `feature`, as a body of its own.
+    pub(crate) fn face(
+        &self,
+        reader: Reader,
+        feature: FeatureId,
+        key: &str,
+    ) -> Option<&BrepBodyModel> {
+        let place = (reader, feature, key.to_ascii_lowercase());
+        self.faces.get(&place).map(Arc::as_ref)
+    }
+
+    /// The order of the faces in the body that `feature` made from a definition.
+    pub(crate) fn face_order(&self, feature: FeatureId) -> Option<&FaceOrder> {
+        self.orders.get(&feature)
+    }
+
     pub(crate) fn is_empty(&self) -> bool {
-        self.edges.is_empty() && self.sheets.is_empty()
+        self.edges.is_empty()
+            && self.sheets.is_empty()
+            && self.faces.is_empty()
+            && self.orders.is_empty()
     }
 
     pub(crate) fn set_edge(
@@ -73,6 +101,53 @@ impl LiveInputs {
     pub(crate) fn set_sheet(&mut self, feature: FeatureId, mut sheet: BrepBodyModel) {
         sheet.faces.iter_mut().for_each(use_unit_parameters);
         Arc::make_mut(&mut self.sheets).insert(feature, Arc::new(sheet));
+    }
+
+    /// Record a selected face, with the domain from 0 to 1 as in [`Self::set_sheet`].
+    pub(crate) fn set_face(
+        &mut self,
+        reader: Reader,
+        (feature, key): (FeatureId, String),
+        mut face: BrepBodyModel,
+    ) {
+        face.faces.iter_mut().for_each(use_unit_parameters);
+        Arc::make_mut(&mut self.faces).insert((reader, feature, key), Arc::new(face));
+    }
+
+    /// Record the order of the faces in the first body of `feature`.
+    pub(crate) fn set_face_order(&mut self, feature: FeatureId, order: FaceOrder) {
+        Arc::make_mut(&mut self.orders).insert(feature, order);
+    }
+
+    /// Take the inputs that `feature` read and made, for a replay that does not compute it again.
+    ///
+    /// # Example
+    /// `inputs.carry_forward(&earlier, FeatureId(4));`
+    pub(crate) fn carry_forward(&mut self, earlier: &Self, feature: FeatureId) {
+        let by_reader = |(reader, ..): &(Reader, FeatureId, String)| *reader == Some(feature);
+        carry(&mut self.edges, &earlier.edges, by_reader);
+        carry(&mut self.faces, &earlier.faces, by_reader);
+        carry(&mut self.sheets, &earlier.sheets, |made_by| {
+            *made_by == feature
+        });
+        carry(&mut self.orders, &earlier.orders, |made_by| {
+            *made_by == feature
+        });
+    }
+}
+
+/// Copy the entries of `earlier` whose key is `wanted`. The map stays shared when there are none.
+fn carry<Key: Ord + Clone, Value: Clone>(
+    present: &mut Arc<BTreeMap<Key, Value>>,
+    earlier: &BTreeMap<Key, Value>,
+    wanted: impl Fn(&Key) -> bool,
+) {
+    let found: Vec<_> = earlier.iter().filter(|(key, _)| wanted(key)).collect();
+    if !found.is_empty() {
+        let found = found
+            .into_iter()
+            .map(|(key, value)| (key.clone(), value.clone()));
+        Arc::make_mut(present).extend(found);
     }
 }
 
@@ -127,6 +202,33 @@ pub(crate) fn edge_identity(reference: &SurfacingGeometryRef) -> Option<(Feature
     Some((*feature, key.to_ascii_lowercase()))
 }
 
+/// The feature and the key of a reference that selects one face with a key.
+pub(crate) fn face_identity(reference: &SurfacingGeometryRef) -> Option<(FeatureId, String)> {
+    let (_, key) = reference.face_selection()?;
+    let (feature, key) = (reference.bound_feature_id()?, key?);
+    is_face_key(key).then(|| (feature, key.to_ascii_lowercase()))
+}
+
+/// Whether the key names a face, and not a complete body.
+pub(super) fn is_face_key(key: &str) -> bool {
+    let bytes = decode_hex_key(key).unwrap_or_default();
+    ReferenceEnvelope::decode(&bytes).is_ok_and(|envelope| envelope.kind == FACE_KIND)
+}
+
+/// The face with this key as a body of its own with NURBS geometry, or nothing when the body has no
+/// such face. A body from a definition gives nothing, because its definition has the exact face.
+pub(crate) fn face_nurbs(
+    solid: &NamedSolid,
+    (history, document): (&DocumentEditHistory, DocumentGuid),
+    key: &str,
+) -> Option<BrepBodyModel> {
+    if solid.face_order().is_some() {
+        return None;
+    }
+    let face = solid.resolve_face_by_wire_key(history, document, key);
+    shape_to_brep_model(&face.ok()?, false, true).ok()
+}
+
 /// The exact curve of the edge with this key, or nothing when the body has no such edge.
 pub(crate) fn edge_nurbs(
     solid: &NamedSolid,
@@ -167,17 +269,6 @@ pub(crate) fn nurbs_from_bspline_curve(spline: &BsplineCurveModel) -> Result<Nur
 }
 
 impl SurfacingFeatureDefinition {
-    /// The model edges that this feature follows.
-    pub(crate) fn edge_references(&self) -> impl Iterator<Item = &SurfacingGeometryRef> {
-        let boundary = self.boundary_options().into_iter();
-        let boundary = boundary.flat_map(|options| {
-            let sides = options.side_curve_refs.iter().map(|side| &side.curve_ref);
-            options.guide_rail_refs.iter().chain(sides)
-        });
-        let curves = self.input_refs().sketch_curve_refs.iter().chain(boundary);
-        curves.filter(|reference| edge_identity(reference).is_some())
-    }
-
     /// The names of the features, as the author picked them, whose geometry this feature reads.
     pub(crate) fn feature_references(&self) -> impl Iterator<Item = &str> {
         self.references().filter_map(|reference| match reference {
@@ -187,7 +278,7 @@ impl SurfacingFeatureDefinition {
     }
 
     /// All references of this feature to other geometry.
-    pub(super) fn references(&self) -> impl Iterator<Item = &SurfacingGeometryRef> {
+    pub(crate) fn references(&self) -> impl Iterator<Item = &SurfacingGeometryRef> {
         let refs = self.input_refs();
         let boundary = self.boundary_options().into_iter();
         let boundary = boundary.flat_map(|options| {
@@ -196,8 +287,7 @@ impl SurfacingFeatureDefinition {
             let sides = options.side_curve_refs.iter().map(|side| &side.curve_ref);
             masters.chain(&options.guide_rail_refs).chain(sides)
         });
-        let inputs = refs.sketch_curve_refs.iter().chain(&refs.body_refs);
-        inputs.chain(&refs.face_refs).chain(boundary)
+        refs.geometry().chain(boundary)
     }
 
     /// Whether the feature reads the geometry of another feature.

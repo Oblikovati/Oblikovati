@@ -116,9 +116,8 @@ pub(super) fn current_operation(
     if !is_wanted(surface.operation()) {
         return None;
     }
-    let edges = &surface.input_refs().sketch_curve_refs;
     let snapshot = match evaluated {
-        Some(part) => live_snapshot(doc, part, edges),
+        Some(part) => live_snapshot(doc, part, surface.references()),
         None => doc.to_eval_snapshot(),
     };
     surface.resolve_with_snapshot(&snapshot, Some(id)).ok()

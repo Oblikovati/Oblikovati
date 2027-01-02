@@ -326,6 +326,7 @@ fn recipe_rejects_unknown_fields_and_invalid_version() {
     let bad_version = SurfacingFeatureRecipe {
         tool: String::new(),
         keeps_source: false,
+        named_faces: false,
         detach: None,
         attach: None,
         version: 2,

@@ -22,7 +22,7 @@ fn plate() -> Shape {
     .unwrap();
     build_model_definition_shape(&patch.to_brep_body_model())
         .unwrap()
-        .0
+        .shape
 }
 
 fn cylinder() -> Shape {

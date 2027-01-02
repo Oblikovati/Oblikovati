@@ -37,7 +37,7 @@ pub(crate) fn add_mirrored_cage(
     let source = SourceArgs { args, kind };
     let weld_cm = weld(doc, source)?;
     let refs = references(doc, eval, source)?;
-    let sources = live_sources(doc, eval)?;
+    let sources = live_sources(doc, eval, [&refs.0, &refs.1])?;
     let from = MirrorSource::new(&refs.0, &refs.1, doc.first_rolled_back());
     let refuse = |cause: String| wire_err(kind, cause);
     let mirror = CageMirror::new(weld_cm, &sources, from).map_err(refuse)?;

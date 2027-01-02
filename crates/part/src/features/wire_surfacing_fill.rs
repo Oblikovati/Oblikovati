@@ -433,7 +433,7 @@ pub(crate) fn wire_add_surface_offset(
         .remove(0)
         .geom_ref;
     let source = source.ok_or_else(|| wire_err(KIND_SURFACE_OFFSET, "a referenced surface"))?;
-    let (snap, before) = (live_sources(doc, eval)?, doc.first_rolled_back());
+    let (snap, before) = (live_sources(doc, eval, [&source])?, doc.first_rolled_back());
     let op = offset_operation(&snap, &source, before, distance);
     let op = op.map_err(|e| wire_err(KIND_SURFACE_OFFSET, e))?;
     finalize_with_refs(doc, KIND_SURFACE_OFFSET, op, single_body_refs(Some(source)))

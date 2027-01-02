@@ -184,7 +184,7 @@ pub(super) fn add_edited_cage(
 ) -> AddedFeature {
     let selector = selected_body(source.required("body")?);
     let body = surface_reference(doc, eval, &selector, &source.label("body"))?;
-    let sources = live_sources(doc, eval)?;
+    let sources = live_sources(doc, eval, [&body])?;
     let made = edit.operation(
         &sources,
         std::slice::from_ref(&body),

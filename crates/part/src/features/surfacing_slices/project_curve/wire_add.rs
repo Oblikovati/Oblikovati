@@ -70,7 +70,7 @@ fn finalize_projection(
     projection: CurveProjection,
 ) -> AddedFeature {
     let evaluated = eval.evaluate(doc)?;
-    let sources = live_snapshot(doc, &evaluated, &refs.sketch_curve_refs);
+    let sources = live_snapshot(doc, &evaluated, refs.geometry());
     let scope: &DocumentEditHistory = evaluated.scope();
     let place = (scope, evaluated.document_guid());
     let reader = doc.first_rolled_back();
