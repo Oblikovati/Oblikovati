@@ -35,6 +35,9 @@ const EXTRUDE_COMMAND: &str = "Create.Extrude";
 const SURFACE_OUTPUT: &str = "surface";
 const SHELL_COMMAND: &str = "Modify.Shell";
 const FLANGE_COMMAND: &str = "Surface.RuledSurface";
+const CURVE_COMMAND: &str = "Surface.EditCurve";
+/// The field of Edit Curve for many curves.
+const COPIED_CURVES: &str = "curves";
 /// The start of the reference of a curve inside a surface.
 const ISO_CURVE: &str = "iso:";
 const CONNECTED_CHAIN_COMMANDS: [&str; 2] = ["Modify.Mark", "Create.Unwrap"];
@@ -110,11 +113,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
-    /// Only a flange starts on a curve inside a surface (#4405).
+    /// A flange starts on a curve inside a surface, and Duplicate Curve copies one (#4405).
     fn takes_iso_curve(&self, field: &SelectorField) -> bool {
         let spec = self.shell.property_panel().active_spec();
-        field.kind == SelectorKind::Edge
-            && spec.is_some_and(|spec| spec.command_id == FLANGE_COMMAND)
+        match spec.map(|spec| spec.command_id.as_str()) {
+            Some(FLANGE_COMMAND) => field.kind == SelectorKind::Edge,
+            Some(CURVE_COMMAND) => field.id == COPIED_CURVES && self.copies_curves(),
+            _ => false,
+        }
+    }
+
+    /// The other operations of Edit Curve change a curve, and a surface keeps its inner curves.
+    fn copies_curves(&self) -> bool {
+        let operation = self.shown_control("operation");
+        matches!(operation, Some(PanelControlSpec::EnumChoice { selected, .. }) if selected == "Duplicate")
     }
 
     fn iso_curve_at(&mut self, at: [i32; 2]) -> Result<Option<String>, String> {
