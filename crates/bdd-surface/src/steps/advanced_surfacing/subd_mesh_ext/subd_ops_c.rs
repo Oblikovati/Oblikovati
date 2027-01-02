@@ -4,7 +4,7 @@
 
 use super::{
     cages::{BODY, Cage, add_cube_cage, add_sheet, cage_of, made_cage, made_cages, move_vertices},
-    meshes::{borders, distance_to, triangles_of},
+    meshes::{borders, distance_to, largest_distance, triangles_of},
     subd_ops_a_2::{assert_edge_smooth, pick_crease_edge},
 };
 use crate::{
@@ -394,7 +394,6 @@ fn then_limit_dev_under_0_01(world: &mut BddWorld) {
     let before = recall(world, "limit-before");
     let (before, _) = before.as_chunks::<3>();
     let limit = triangles_of(world, &made(world));
-    let gaps = before.iter().step_by(5).map(|at| distance_to(&limit, *at));
-    let worst = gaps.fold(0.0, f64::max);
+    let worst = largest_distance(&limit, before.iter().step_by(5).copied());
     assert!(worst < 1e-3, "the limit surface moved {worst} cm");
 }
