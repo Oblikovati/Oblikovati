@@ -99,6 +99,12 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         rest.map(Some).map_err(|cause| no_rest(slot, &cause))
     }
 
+    fn keep_first_order(&mut self, feature: FeatureId, outputs: &[BodyOutput]) {
+        for first in outputs.iter().filter(|one| one.output == 0) {
+            self.keep_face_order(feature, &first.body);
+        }
+    }
+
     fn commit_with_rests(
         &mut self,
         feature: FeatureId,
@@ -113,6 +119,7 @@ impl PartFeatureEvaluation<NamedSolid, EvaluationFailure> {
         for (source, _) in &replaced {
             self.bodies.remove(source);
         }
+        self.keep_first_order(feature, &outputs);
         let made = outputs.into_iter().map(|one| (one.slot(feature), one.body));
         self.bodies.extend(made.chain(rests));
         Ok(())

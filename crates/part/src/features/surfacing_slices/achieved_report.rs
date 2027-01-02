@@ -5,6 +5,7 @@ use super::{
     achieved::{
         current_operation, curve_joint, is_measured, joint, largest_distance, reached, source,
     },
+    curve_edit::rail_gap::rail_lines,
     project_curve::vector_lines,
     surface_repair::{is_measured_mesh, mesh_lines},
     symmetry_align::{edge_name, end_name},
@@ -176,7 +177,7 @@ fn side_report(side: i64, found: &FilletSide) -> FilletSideReport {
 
 /// What the user must know of the result of a feature, one line for each fact: the continuity at
 /// the two sides of a fillet, the part of its contact line that it uses, the vector of a
-/// projection, and the problems of a mesh.
+/// projection, the gap at a rail, and the problems of a mesh.
 ///
 /// # Example
 /// `let lines = result_lines(doc, &evaluated, id); // "Side 1: G2"`
@@ -191,7 +192,11 @@ pub(crate) fn result_lines(
     match current_operation(doc, Some(evaluated), (id, has_lines)) {
         Some(SurfacingOperation::SurfaceFillet { spec }) => fillet_lines(&spec),
         Some(mesh) => mesh_lines(&mesh),
-        _ => vector_lines(doc, evaluated, id),
+        _ => {
+            let mut lines = vector_lines(doc, evaluated, id);
+            lines.extend(rail_lines(doc, evaluated, id));
+            lines
+        }
     }
 }
 

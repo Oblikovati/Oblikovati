@@ -40,6 +40,7 @@ mod model_state_editing;
 mod new_window_options;
 mod numbered_saves;
 mod open_document;
+mod opened_file_warnings;
 mod outdated_pictures;
 mod panel_body_name;
 mod panel_values;
@@ -84,6 +85,7 @@ mod workspace_component_patterns;
 mod workspace_component_pick;
 mod workspace_component_place;
 mod workspace_components;
+mod workspace_construction_plane;
 mod workspace_corner_pick;
 mod workspace_curvature_combs;
 mod workspace_datum_preview;
@@ -121,6 +123,7 @@ mod workspace_relationship_edit;
 mod workspace_relationships;
 mod workspace_sample;
 mod workspace_save_policy;
+mod workspace_selection_sets;
 mod workspace_sheet_clipboard;
 mod workspace_shell_options;
 mod workspace_simplify;
@@ -170,6 +173,8 @@ use tempfile as _;
 mod apply_again_tests;
 #[cfg(test)]
 mod coverage_unit_tests;
+#[cfg(test)]
+mod evaluated_edit_tests;
 #[cfg(test)]
 mod express_unit_tests;
 #[cfg(test)]

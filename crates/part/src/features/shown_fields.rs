@@ -19,8 +19,10 @@ use super::{
         achieved, align_panel, attach, boundary_panel, break_join, contour, curve_edit,
         curve_fillet, curve_options, curve_panels, curve_surface, detach, fill_panel, fillet_panel,
         freeform_edits, freeform_face, freeform_mirror, freeform_thicken, keypoint_curve,
-        object_copy, object_scale, place_tool, planarize, project_curve, shape_panels, skin,
-        subdiv_tools, surface_primitive, surface_repair, symmetric_fillet, symmetry_align,
+        object_copy, object_scale, place_tool, planarize, project_curve,
+        rolled_edge::{fillet_flange, panel_gap, tube_flange},
+        shape_panels, subdiv_tools, surface_offset, surface_primitive, surface_repair,
+        symmetric_fillet, symmetry_align,
     },
     sweep, thicken_offset, work_plane,
 };
@@ -120,7 +122,6 @@ fn freeform_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         freeform_thicken::COMMAND => freeform_thicken::is_shown(field, shown.0),
         curve_edit::COMMAND => curve_edit::is_shown(field, shown.0),
         contour::COMMAND => contour::is_shown(field, shown.0),
-        "Surface.NetworkSurface" => skin::is_shown(field, shown.0),
         "Surface.CvCurve" | "Surface.EditPointCurve" => curve_options::is_shown(field, shown.0),
         "Surface.Primitive" => surface_primitive::is_shown(field, shown.0),
         boundary_panel::COMMAND => boundary_panel::is_shown(field, shown.0),
@@ -147,14 +148,25 @@ fn curve_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
         curve_surface::REVOLVE_COMMAND => curve_surface::revolve_shows(field, shown.0),
         keypoint_curve::COMMAND => keypoint_curve::is_shown(field, shown.0),
         break_join::COMMAND => break_join::is_shown(field, shown.0),
+        surface_offset::COMMAND => surface_offset::is_shown(field, shown.0),
         place_tool::COMMAND => place_tool::is_shown(field, shown.0),
+        _ => flange_tool_shows(command, field, shown),
+    }
+}
+
+fn flange_tool_shows(command: &str, field: &str, shown: Shown<'_>) -> bool {
+    match command {
+        fillet_flange::COMMAND => fillet_flange::is_shown(field, shown.0),
+        tube_flange::COMMAND => tube_flange::is_shown(field, shown.0),
+        panel_gap::COMMAND => panel_gap::is_shown(field, shown.0),
         _ => true,
     }
 }
 
 fn loft_shows(field: &str, shown: Shown<'_>) -> bool {
     let path = shown.choice("path", loft::RAILS);
-    loft::is_shown(field, path, shown.choice("start", "Free"))
+    let has_effect = loft::is_shown(field, path, shown.choice("start", "Free"));
+    has_effect && loft::permits(field, shown.0)
 }
 
 fn simplify_shows(field: &str, shown: Shown<'_>) -> bool {
@@ -340,6 +352,7 @@ pub(crate) fn disabled_fields(
         subdiv_tools::COMMAND => subdiv_tools::disabled(values),
         project_curve::COMMAND => project_curve::disabled(values),
         keypoint_curve::COMMAND => keypoint_curve::disabled(values),
+        curve_edit::COMMAND => curve_edit::disabled(values),
         curve_fillet::COMMAND | symmetric_fillet::COMMAND => fillet_disabled(command, values),
         detach::COMMAND => detach::disabled(values),
         surface_repair::EDIT_MESH_COMMAND => surface_repair::disabled(values),

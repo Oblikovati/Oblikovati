@@ -4,9 +4,12 @@ use super::{
     super::{
         curve_input::shown_curve,
         panel_parts::{RESET, choice, quantity, shown_surfaces, toggle},
+        view_vector::{
+            REFRESH, VIEW_DIRECTION, VIEW_FIELD, head_button, shown_view, view_direction,
+        },
     },
     CREATE, CURVE, KIND_PROJECT_CURVE, LIMIT, NEGATIVE, OUTPUTS, POSITIVE, SURFACE, VECTOR,
-    VECTOR_OPTIONS, VECTORS, VIEW_DIRECTION,
+    VECTOR_OPTIONS, VECTORS,
 };
 use crate::{
     document::PartDocument,
@@ -22,7 +25,6 @@ use crate::{
 };
 use serde_json::{Value, json};
 
-const REFRESH: &str = "refreshVector";
 const RETAIN: &str = "retainVector";
 const CREATE_VECTOR: &str = "createVector";
 const UNDO: &str = "undoProjection";
@@ -33,7 +35,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
     "project",
     "Project Control",
     &[
-        one_pick(CURVE, "Curve", SelectorKind::Edge),
+        one_pick(CURVE, "Curve", SelectorKind::Curve),
         one_pick(SURFACE, "Surface", SelectorKind::Face),
         choice(
             CREATE,
@@ -54,12 +56,7 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
             ],
             VECTORS[DEFAULT_VECTOR].0,
         ),
-        // `head` fills this field with the direction of the camera, thus the panel hides it.
-        FieldBlueprint::Text {
-            id: VIEW_DIRECTION,
-            label: "View Direction",
-            required: false,
-        },
+        VIEW_FIELD,
         head_button(REFRESH, "Refresh Vector"),
         picks(VECTOR, "Vector", SelectorKind::Axis, 0, Some(1)),
         toggle(LIMIT, "Limit Projection", false),
@@ -82,15 +79,6 @@ pub(super) const SECTIONS: &[SectionBlueprint] = &[open_section(
         head_button(UNDO, "Undo"),
     ],
 )];
-
-/// A button for the camera, the scene or the history, which only `head` has.
-const fn head_button(id: &'static str, label: &'static str) -> FieldBlueprint {
-    FieldBlueprint::Button {
-        id,
-        label,
-        press: |_| (),
-    }
-}
 
 fn vector_option(values: &InitialPanelValues) -> &'static str {
     let chosen = VECTORS.iter().find(|(label, _)| {
@@ -186,16 +174,6 @@ fn add_limits(input: &mut PanelInput<'_>, args: &mut Value) -> Result<(), Domain
     Ok(())
 }
 
-/// The field holds the direction to the eye; the projection goes from the eye into the view.
-fn view_direction(input: &mut PanelInput<'_>) -> Result<Vec<f64>, DomainError> {
-    let text = input.note(VIEW_DIRECTION)?.unwrap_or_default();
-    let numbers = text.split(',').map(|part| part.trim().parse::<f64>());
-    numbers
-        .map(|number| number.map(|part| -part))
-        .collect::<Result<Vec<f64>, _>>()
-        .map_err(|_| input.refuse(VIEW_DIRECTION, "the direction of a view; choose View again"))
-}
-
 pub(super) fn show(def: &PartFeatureDefinition, _: &PartDocument) -> InitialPanelValues {
     let projection = match def {
         PartFeatureDefinition::Surfacing(made) => made.curve_projection(),
@@ -247,9 +225,7 @@ fn shown_direction(projection: &CurveProjection) -> InitialPanelValues {
     let axis = projection.picked.map(format_axis_ref);
     let mut shown = panel_map([(VECTOR, sel_val(axis.into_iter().collect()))]);
     if let ProjectionVector::View(direction) = projection.vector {
-        let [x, y, z] = direction.map(|part| -part);
-        let text = PanelValue::Text(format!("{x},{y},{z}"));
-        shown.extend(panel_map([(VIEW_DIRECTION, text)]));
+        shown.extend(panel_map([(VIEW_DIRECTION, shown_view(direction))]));
     }
     shown
 }

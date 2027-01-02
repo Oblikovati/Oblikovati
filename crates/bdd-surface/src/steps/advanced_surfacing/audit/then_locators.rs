@@ -7,7 +7,6 @@ use cucumber::{gherkin::Step, then};
 #[then(regex = "^(?:\
     its first point is attached to the same curve end at G2 and its last point is free|\
     its geometry is displayed but is not stored inside the scene file|\
-    its origin and axes are unchanged by the scaling|\
     its start and end keypoints coincide|\
     its symmetry plane has origin 0 0 0 and normal 0 1 0|\
     layer \"body\" has symmetry on and layer \"trim\" has symmetry off|\
@@ -30,7 +29,6 @@ fn then_audit_group_20(world: &mut BddWorld, step: &Step) {
     side 1 lists its edge, side 2 lists its edge and the profile list holds both profile curves|\
     side A, side B and the bridge each list the surfaces that were picked for them|\
     stitch geometry is placed along the seam|\
-    symmetry align is still on for the body with Welding Tolerance 1|\
     that blend point reports interpolation Direction|\
     that blend point reports interpolation Geometry|\
     that blend point reports interpolation Location|\
@@ -79,8 +77,6 @@ fn then_audit_group_23(world: &mut BddWorld, step: &Step) {
 
 #[then(regex = "^(?:\
     the body has a reform feature that refers to the mesh|\
-    the body has an align feature that refers to the curve and to those 5 CVs|\
-    the body has an align feature that refers to the patch and to those 4 CVs|\
     the body has the same cage vertices at the same positions and the same faces|\
     the body is divided into two parts along the curves|\
     the body is split into two parts along the intersection|\
@@ -106,7 +102,6 @@ fn then_audit_group_24(world: &mut BddWorld, step: &Step) {
     the copies are listed in one group of the path array|\
     the curve along the bridge contact line no longer exists|\
     the curve has degree 7 and three spans|\
-    the curve has four CVs|\
     the curve has no construction history|\
     the curve has the same shape as before the save|\
     the curve has the symmetry plane alignment in its history|\
@@ -133,18 +128,13 @@ fn then_audit_group_26(world: &mut BddWorld, step: &Step) {
 }
 
 #[then(regex = "^(?:\
-    the feature owns a fillet surface and a separate flange surface|\
-    the feature owns a tube surface and a separate flange surface|\
     the feature owns the swept surface only|\
     the feature owns the swept surface, a start cap surface and an end cap surface|\
     the feature owns two flanges on the first side and two flanges on the second side|\
     the feature refers to the same mesh|\
     the feature reports that it was built with a tangent tolerance of 0\\.1 degrees|\
-    the feature reports the same 4 CVs, the same patch and Projection direction Closest|\
-    the feature reports the same 5 CVs, the same curve, Projection Type Closest, Start 0 and End 1|\
     the feature reports the same direction vector, source curve and mesh|\
     the feature shows Ground Height 50, Impact Zone 600, Pedestrian Height 1000 and Impact Curve Samples 80|\
-    the feature still refers to the same surface and the same contact point on it|\
     the fillet definition records Section Type Bias with side selection side 2 only|\
     the fillet definition records the three choices independently\
     )$")]
@@ -164,7 +154,6 @@ fn then_audit_group_27(world: &mut BddWorld, step: &Step) {
     the fit feature refers to the mesh as its scan data|\
     the fitted surface has degree 3 in U and 1 in V with one span in each direction|\
     the five options have the same states as before the save|\
-    the flange is 12 mm long at the middle of the curve|\
     the flanges of the second side are listed in a second group\
     )$")]
 fn then_audit_group_28(world: &mut BddWorld, step: &Step) {

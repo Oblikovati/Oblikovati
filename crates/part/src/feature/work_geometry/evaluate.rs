@@ -12,6 +12,7 @@ use crate::{
         FeatureHealthRecord, FeatureId, FeatureReplayController, FeatureReplayError,
         FeatureReplayRange, FeatureReplayStep, FeatureSequence,
     },
+    kernel::body_queries::attached_place::AttachedPlace,
     parameter::ParameterCollection,
 };
 pub(crate) use sketch_frames::{EvaluatedSketchFrames, reads_body_place};
@@ -21,6 +22,8 @@ use std::collections::BTreeMap;
 #[derive(Clone, Debug, Default)]
 pub struct WorkGeometryEvaluation {
     datums: BTreeMap<FeatureId, WorkGeometryResult>,
+    /// The state of each point that is attached to a curve or a surface (#4430).
+    attached: BTreeMap<FeatureId, AttachedPlace>,
     sketch_faces: sketch_frames::SketchFaces,
     sketch_frame_origins: sketch_frames::SketchFrameOrigins,
     source_evidence: Option<freshness::EvaluationSource>,
@@ -111,6 +114,14 @@ impl WorkGeometryEvaluation {
     }
     pub(crate) fn insert_evaluated_point(&mut self, id: FeatureId, point: [f64; 3]) {
         self.datums.insert(id, WorkGeometryResult::Point(point));
+    }
+    pub(crate) fn insert_attached_point(&mut self, id: FeatureId, place: AttachedPlace) {
+        self.insert_evaluated_point(id, place.position);
+        self.attached.insert(id, place);
+    }
+    /// Where the attached point `id` is on its parent; example: `datums.attached_place(id)`.
+    pub(crate) fn attached_place(&self, id: FeatureId) -> Option<&AttachedPlace> {
+        self.attached.get(&id)
     }
     pub(crate) fn insert_evaluated_ucs(
         &mut self,

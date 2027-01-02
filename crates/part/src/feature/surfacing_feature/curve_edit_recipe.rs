@@ -1,10 +1,16 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The stored operation of a curve tool, with its options (#4250, #4405).
+mod curve_reshape;
+
 use super::{CurveSnapRecipe, KeypointForm, KeypointShape};
 use crate::surfacing::{
     KnotSpacing, align_rebuild::CurveRefit, blend_curve::BlendBetweenCurvesOptions,
+    curve_tools::reshape::CurveDivision,
 };
 use serde::{Deserialize, Serialize};
+
+pub(super) use curve_reshape::refresh_reshaped_curve;
+pub use curve_reshape::{CurveReshape, IsoLine};
 
 /// Associative recompute recipe persisted alongside `SurfacingOperation::Curve3D` so
 /// `resolve_with_snapshot` recomputes `blendCurve`, `rebuildCurve`, `fairCurve`,
@@ -94,6 +100,14 @@ pub enum CurveEditRecipe {
     ProjectOn {
         projection: super::CurveProjection,
     },
+    /// The same curve with another length, place, or end.
+    Reshape {
+        reshape: CurveReshape,
+    },
+    /// The parts of a curve between its cuts.
+    Divide {
+        division: CurveDivision,
+    },
     Keypoint {
         shape: KeypointShape,
         /// None for the exact curve.
@@ -147,4 +161,17 @@ pub enum CurveEditRecipe {
         #[serde(default, skip_serializing_if = "Option::is_none")]
         end_snap: Option<CurveSnapRecipe>,
     },
+}
+
+impl CurveEditRecipe {
+    /// Whether the recipe changes the control cage of its source body.
+    pub(crate) const fn reads_cage(&self) -> bool {
+        matches!(
+            self,
+            Self::CageThicken { .. }
+                | Self::CageBridge { .. }
+                | Self::CageEdit { .. }
+                | Self::CageMirror { .. }
+        )
+    }
 }

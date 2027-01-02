@@ -6,9 +6,11 @@ pub mod bend_part;
 pub(crate) mod body_outline;
 pub mod body_queries;
 pub mod boundary_patch;
+pub(crate) mod box_tree;
 pub mod checked_shape;
 pub mod coil;
 pub mod copy_object;
+pub(crate) mod curve_face_gap;
 pub(crate) mod curve_projection;
 mod curve_projection_sides;
 pub mod decal;
@@ -20,7 +22,6 @@ pub mod evaluation_failure;
 pub mod export;
 pub(crate) mod face_outline;
 pub mod fit_mesh_face;
-pub mod freeform;
 pub mod import;
 mod kernel_messages;
 pub mod loft;
@@ -62,8 +63,8 @@ pub use loft::check_loft_guide_closure;
 pub use mass_wire::MassRollup;
 
 pub use overlap::SolidOverlap;
+pub use prism::named::ReferenceShape;
 pub(crate) use prism::named::solid::simplify_evaluation::shape_bounding_box;
-pub use prism::named::{CutEdgeCurve2D, ReferenceShape};
 #[cfg(test)]
 pub use prism::{
     AnalyticEdgeAxisKind, NamedPrismSnapshot, PrismFaceRole, PrismHistorySource, PrismProbeReport,

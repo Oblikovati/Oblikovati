@@ -333,9 +333,11 @@ impl PartDocument {
         sketch_id: DocumentSketchId,
         geometry: Sketch2D,
     ) -> Result<(), DomainError> {
+        let points = self.points_on_sketch_curves()?;
         self.sketches
             .replace_geometry(sketch_id, geometry)
             .map_err(|e| validation_err("replace sketch geometry", e))?;
+        self.free_points_without_curve(points)?;
         self.solve_dirty_sketches()?;
         self.refresh_feature_reads()?;
         self.bump_generation();
@@ -400,10 +402,13 @@ impl PartDocument {
     /// }
     /// ```
     pub fn delete_sketch(&mut self, sketch_id: DocumentSketchId) -> Result<(), DomainError> {
-        invariants::require_sketch_unreferenced(sketch_id.0, &self.features)?;
+        let points = self.points_on_sketch_curves()?;
+        let needs_it = |id| !points.has(id);
+        invariants::require_sketch_unreferenced(sketch_id.0, &self.features, needs_it)?;
         self.sketches
             .remove(sketch_id)
             .map_err(|e| validation_err("delete sketch", e))?;
+        self.free_points_without_curve(points)?;
         self.bump_generation();
         Ok(())
     }
@@ -447,26 +452,15 @@ impl PartDocument {
         ) -> Result<R, DomainError>,
     ) -> Result<R, DomainError> {
         let guid = self.guid();
-        let dimensions = self.dimension_parameters();
+        let before = (self.dimension_parameters(), self.points_on_sketch_curves()?);
         let out = f(
             &mut self.sketches,
             &mut self.parameters,
             self.base.reservations_mut(),
             guid,
         )?;
-        self.finish_sketch_parameter_edit(&dimensions)?;
+        self.finish_sketch_parameter_edit(before)?;
         Ok(out)
-    }
-
-    fn finish_sketch_parameter_edit(
-        &mut self,
-        dimensions: &std::collections::BTreeSet<u64>,
-    ) -> Result<(), DomainError> {
-        self.solve_dirty_sketches()?;
-        self.refresh_feature_reads()?;
-        self.remove_unread_parameters(dimensions)?;
-        self.bump_generation();
-        Ok(())
     }
 
     /// Run a validated mutation over the part's 3D spatial sketches with parameter and ID access.
@@ -486,11 +480,13 @@ impl PartDocument {
             &mut oblikovati_foundation::RecipeIdAllocator,
         ) -> Result<R, DomainError>,
     ) -> Result<R, DomainError> {
+        let points = self.points_on_sketch_curves()?;
         let out = f(
             &mut self.sketches,
             &self.parameters,
             self.base.reservations_mut(),
         )?;
+        self.free_points_without_curve(points)?;
         self.bump_generation();
         Ok(out)
     }

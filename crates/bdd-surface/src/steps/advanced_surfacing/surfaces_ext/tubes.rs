@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! Tube flange, tubular offset, and panel gap along a curve on a panel. The application has none of
-//! the three commands (#4304, review of #4453).
+//! Tube flange and tubular offset along a curve on a panel. The application has no tubular offset
+//! (#4304, review of #4453).
 
 use crate::{
     steps::{
@@ -9,13 +9,21 @@ use crate::{
                 collections::add_flat_patch,
                 notes::{recall, remember},
             },
-            edit_panel::set_open_choice,
-            geometry_probe::{Point3, face_key, feature_id},
-            joints::assert_tangent_to_others,
-            shared::{add_named_feature, click_ui_widget, create_cv_curve},
-            surfaces_ext::faces::{assert_on_model, edges_of, face_count},
-            tool_picks::{accept, assert_value_refused, begin, edge_near, made, pick_edge_near},
-            tool_windows::fill_field,
+            edit_panel::{set_open_choice, show_field},
+            geometry_probe::{Point3, face_key},
+            joints::assert_body_tangent,
+            shared::{add_named_feature, click_ui_widget},
+            surfaces_ext::{
+                faces::{assert_on_model, edges_of},
+                panel_gaps::{GAP_CURVES, SPLIT_PLACE},
+                panel_settings::{
+                    Setting::{On, Size},
+                    enter_settings,
+                },
+                rolled_bodies::{common_edge, edges_of_body, new_surfaces},
+            },
+            tool_picks::{accept, begin, edge_near, made, pick_edge_near},
+            tool_windows::{fill_field, set_checked},
             visible_region::assert_drawn_at,
         },
         expect,
@@ -23,35 +31,39 @@ use crate::{
     world::BddWorld,
 };
 use cucumber::{given, then, when};
+use oblikovati_api::wire::BodyInfo;
 use serde_json::json;
 
 const TUBE_FLANGE: &str = "Tube Flange";
 const TUBULAR_OFFSET: &str = "Tubular Offset";
-const PANEL_GAP: &str = "Panel Gap";
 const PANEL: &str = "TubePanel1";
 const CURVES: &str = "Curves";
 /// The curve on the panel goes along X at this Y in cm. The panel has its edges at 0 and 10 cm.
-const CURVE_Y: f64 = 8.0;
+pub(super) const CURVE_Y: f64 = 8.0;
 /// A place on the split curve of the fixture, at u = 0.8 and v = 0.5.
 const FIXTURE_CURVE: Point3 = [7.8, 5.0, 1.0];
 
 /// A flat panel in the XY plane with a curve on it, near its side at y = 10 cm.
 fn add_panel_with_curve(world: &mut BddWorld) {
     add_flat_patch(world, PANEL, [0.0, 10.0], [0.0, 10.0]);
-    let above = [0.0, 3.0, 7.0, 10.0].map(|x| [x, CURVE_Y, 2.0]);
-    create_cv_curve(world, "SourceCurve", &above);
-    let args = json!({
-        "curve": { "featureId": feature_id(world, "SourceCurve") },
-        "operation": "project",
-        "surface": face_key(world, PANEL)
-    });
-    add_named_feature(world, "editCurve", args, "PanelCurve");
+    let points = [0.0, 5.0, 10.0].map(|x| [x, CURVE_Y, 0.0]);
+    let surface = json!({ "referenceKey": face_key(world, PANEL) });
+    let args = json!({ "surface": surface, "points": points });
+    add_named_feature(world, "curveOnSurface", args, "PanelCurve");
 }
 
 fn preview_on_curve(world: &mut BddWorld, tool: &str) {
+    preview_with(world, tool, CURVES);
+}
+
+/// Make a panel with a curve, start `tool`, and pick the curve into the selection `field`.
+///
+/// # Example
+/// `preview_with(world, "Tube Flange", "Curves");`
+pub(super) fn preview_with(world: &mut BddWorld, tool: &str, field: &str) {
     add_panel_with_curve(world);
     begin(world, tool);
-    pick_edge_near(world, CURVES, [5.0, CURVE_Y, 0.0]);
+    pick_edge_near(world, field, [5.0, CURVE_Y, 0.0]);
 }
 
 #[given("a disposable curved panel with a curve-on-surface near its boundary is open")]
@@ -64,8 +76,15 @@ fn when_create_tube_flange_r2_l8(world: &mut BddWorld) {
     begin(world, TUBE_FLANGE);
     pick_edge_near(world, CURVES, [5.0, CURVE_Y, 0.0]);
     fill_field(world, "Radius", "2 mm");
-    expect::widget_checked(world, &["Create Flange"], true);
-    fill_field(world, "Length", "8 mm");
+    enter_settings(world, &[On("Create Flange"), Size("Length", "8 mm")]);
+    accept(world);
+}
+
+#[when("I create a tube flange on the curve with Create Flange on")]
+fn when_create_tube_with_flange(world: &mut BddWorld) {
+    begin(world, TUBE_FLANGE);
+    pick_edge_near(world, CURVES, [5.0, CURVE_Y, 0.0]);
+    enter_settings(world, &[On("Create Flange")]);
     accept(world);
 }
 
@@ -74,20 +93,18 @@ fn when_create_tube_flange_r2_l8(world: &mut BddWorld) {
     "a rolled tube starts exactly on the contact curve and a flange continues from its free edge"
 )]
 fn then_tube_and_flange_built(world: &mut BddWorld) {
-    let flange = made(world);
-    assert_eq!(face_count(world, &flange), 2, "one tube and one flange");
-    assert_starts_on_curve(world, &flange);
-    assert_tangent_to_others(world, &flange, 1);
+    let [tube, flange] = new_surfaces(world);
+    assert_starts_on_curve(world, &tube);
+    assert_body_tangent(world, &tube, 2);
+    common_edge(world, &tube, &flange);
+    assert_body_tangent(world, &flange, 1);
 }
 
-fn assert_starts_on_curve(world: &BddWorld, name: &str) {
+fn assert_starts_on_curve(world: &BddWorld, tube: &BodyInfo) {
     let on_curve = |at: &Point3| (at[1] - CURVE_Y).abs() < 1e-3 && at[2].abs() < 1e-3;
-    let edges = edges_of(world, name);
+    let edges = edges_of_body(world, tube);
     let starts = edges.iter().any(|edge| edge.iter().all(on_curve));
-    assert!(
-        starts,
-        "{name:?}: expected an edge on the curve, got {edges:?}"
-    );
+    assert!(starts, "expected an edge on the curve, got {edges:?}");
 }
 
 #[given("a tube flange preview")]
@@ -97,16 +114,16 @@ fn given_tube_flange_preview(world: &mut BddWorld) {
 
 #[when("I turn Create Flange off")]
 fn when_turn_create_flange_off(world: &mut BddWorld) {
-    click_ui_widget(world, "Create Flange");
-    expect::widget_checked(world, &["Create Flange"], false);
+    show_field(world, "Create Flange");
+    set_checked(world, "Create Flange", false);
     accept(world);
 }
 
 #[then("only the tube surface is built")]
 fn then_only_tube_built(world: &mut BddWorld) {
-    let tube = made(world);
-    assert_eq!(face_count(world, &tube), 1, "surfaces of {tube:?}");
+    let [tube] = new_surfaces(world);
     assert_starts_on_curve(world, &tube);
+    assert_body_tangent(world, &tube, 1);
 }
 
 #[given("Tubular Offset is active with Surface None and Radius 1.5 mm with trimming")]
@@ -117,27 +134,27 @@ fn given_tubular_offset_active(world: &mut BddWorld) {
     set_open_choice(world, "Trim Type", "Automatic");
 }
 
-/// The step belongs to a tubular offset and to a panel gap. The two tools have the same selection.
-#[when("I select the split curve-on-surface")]
+/// The step belongs to a tubular offset and to a panel gap. The gap has two selections of curves.
+#[when(regex = "^I select the split curve-on-surface(?: and build)?$")]
 fn when_select_split_cos(world: &mut BddWorld) {
     let curve = edge_near(world, FIXTURE_CURVE)[4];
-    remember(world, "split-place", &curve);
-    pick_edge_near(world, CURVES, FIXTURE_CURVE);
+    remember(world, SPLIT_PLACE, &curve);
+    let nodes = world.query_widgets().expect("query AccessKit widgets");
+    let is_gap = nodes.iter().any(|node| node.name == GAP_CURVES);
+    let field = if is_gap { GAP_CURVES } else { CURVES };
+    show_field(world, field);
+    pick_edge_near(world, field, FIXTURE_CURVE);
     accept(world);
 }
 
 /// At the split curve, the panel starts again 1.5 mm to each side along X.
 #[then("the panel is trimmed leaving a 3 mm gap centred on the curve")]
 fn then_panel_has_gap(world: &mut BddWorld) {
-    assert_gap(world, 0.15);
-}
-
-/// The place on the curve is not drawn to `half` cm on each side, and the panel is drawn beside it.
-fn assert_gap(world: &BddWorld, half: f64) {
-    let at = recall(world, "split-place");
-    let beside = |step: f64| [at[0] + step, at[1]];
-    let inside = [beside(-half * 0.9), beside(0.0), beside(half * 0.9)];
-    let outside = [beside(-half * 1.2), beside(half * 1.2)];
+    let [x, y, _] = recall(world, SPLIT_PLACE)[..] else {
+        panic!("the split curve: expected a place with three coordinates");
+    };
+    let beside = |steps: &[f64]| steps.iter().map(|step| [x + step, y]).collect::<Vec<_>>();
+    let (outside, inside) = (beside(&[-0.18, 0.18]), beside(&[-0.13, 0.0, 0.13]));
     assert_drawn_at(world, &made(world), &outside, &inside);
 }
 
@@ -189,59 +206,4 @@ fn then_tube_centre_is_offset(world: &mut BddWorld) {
             [5.0, CURVE_Y, centre - radius],
         ],
     );
-}
-
-#[given("Panel Gap is active with Gap Position Centre line and Gap distance 4 mm")]
-fn given_panel_gap_active(world: &mut BddWorld) {
-    begin(world, PANEL_GAP);
-    set_open_choice(world, "Gap Position", "Centre line");
-    fill_field(world, "Gap distance", "4 mm");
-}
-
-#[given("a panel gap preview")]
-fn given_panel_gap_preview(world: &mut BddWorld) {
-    preview_on_curve(world, PANEL_GAP);
-}
-
-#[given("a panel gap preview with both flanges enabled")]
-fn given_panel_gap_with_flanges(world: &mut BddWorld) {
-    preview_on_curve(world, PANEL_GAP);
-    expect::widget_checked(world, &["Primary Flange", "Secondary Flange"], true);
-}
-
-#[then("rolled edges are built on both sides with a 4 mm minimum gap centred on the curve")]
-fn then_rolled_edges_4mm_gap(world: &mut BddWorld) {
-    assert_gap(world, 0.2);
-    assert_tangent_to_others(world, &made(world), 2);
-}
-
-#[when("I enable Closeout Flanges")]
-fn when_enable_closeout_flanges(world: &mut BddWorld) {
-    click_ui_widget(world, "Closeout Flanges");
-    expect::widget_checked(world, &["Closeout Flanges"], true);
-    accept(world);
-}
-
-/// Two rolled edges and two flanges have one more surface, below the curve and across the gap.
-#[then("a ruled surface joins the bottom edges of the two flanges")]
-fn then_closeout_joins_flanges(world: &mut BddWorld) {
-    let gap = made(world);
-    assert_eq!(face_count(world, &gap), 5, "surfaces of {gap:?}");
-    let low = edges_of(world, &gap)
-        .concat()
-        .iter()
-        .map(|p| p[2])
-        .fold(f64::MAX, f64::min);
-    assert_on_model(world, &[[5.0, CURVE_Y, low]]);
-    assert!(low < 0.0, "expected flanges below the panel, got {low} cm");
-}
-
-#[when(regex = r"^I enter a section Radius of ([0-9.]+) mm$")]
-fn when_enter_section_radius(world: &mut BddWorld, radius: String) {
-    fill_field(world, "Radius", &format!("{radius} mm"));
-}
-
-#[then("the value is refused because the range is 0.1 to 100 mm")]
-fn then_section_radius_refused(world: &mut BddWorld) {
-    assert_value_refused(world, &["0.1", "100"]);
 }

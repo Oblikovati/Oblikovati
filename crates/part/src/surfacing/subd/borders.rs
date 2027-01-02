@@ -25,15 +25,42 @@ pub(super) fn border_edges<'a>(faces: impl Iterator<Item = &'a Vec<usize>>) -> V
 }
 
 impl SubdCage {
+    /// Whether one bicubic patch for each face is exact: all faces have four sides, four faces meet
+    /// at each vertex in the inside and two at a border, and no edge or vertex is sharp. A division
+    /// of such a cage gives more patches and the same surface.
+    ///
+    /// Example: `assert!(!SubdCage::box_cage(1.0, 1.0, 1.0)?.has_exact_patches());`
+    pub(crate) fn has_exact_patches(&self) -> bool {
+        let mut uses = vec![0; self.vertices.len()];
+        self.faces.iter().flatten().for_each(|at| uses[*at] += 1);
+        let borders = border_edges(self.faces.iter());
+        let border: BTreeSet<usize> = borders.into_iter().flatten().collect();
+        let is_regular = |(at, count): (usize, &usize)| match border.contains(&at) {
+            true => *count <= 2,
+            false => *count == 4,
+        };
+        let is_smooth = self.edge_creases.is_empty() && self.vertex_creases.is_empty();
+        is_smooth
+            && self.faces.iter().all(|face| face.len() == 4)
+            && uses.iter().enumerate().all(is_regular)
+    }
+
+    /// All edges in the order of their numbers: that of their first use in the faces.
+    ///
+    /// Example: `let first = cage.numbered_edges()[0];`
+    pub(crate) fn numbered_edges(&self) -> Vec<[usize; 2]> {
+        let mut known = BTreeSet::new();
+        let edges = self.faces.iter().flat_map(|face| face_edges(face));
+        let edges = edges.filter(|[a, b]| known.insert(canonical_edge(*a, *b)));
+        edges.collect()
+    }
+
     /// The ends of the edges with these numbers. The number of an edge is the place of its first
     /// use in the order of the faces.
     ///
     /// Example: `assert_eq!(cage.edges_numbered(&[0])?.len(), 1);`
     pub(crate) fn edges_numbered(&self, numbers: &[usize]) -> Result<Vec<[usize; 2]>, SubdError> {
-        let mut known = BTreeSet::new();
-        let edges = self.faces.iter().flat_map(|face| face_edges(face));
-        let edges = edges.filter(|[a, b]| known.insert(canonical_edge(*a, *b)));
-        let edges: Vec<_> = edges.collect();
+        let edges = self.numbered_edges();
         let ends = numbers.iter().map(|number| {
             let missing = || format!("edge {number}, expected less than {}", edges.len());
             let found = edges.get(*number).copied();

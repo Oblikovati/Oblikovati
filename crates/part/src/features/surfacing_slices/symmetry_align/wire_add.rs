@@ -11,7 +11,7 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_plane_ref::resolve_origin_or_work_plane,
         wire_surfacing_fillets::resolve_set_surface,
@@ -28,7 +28,7 @@ use crate::{
     },
 };
 use oblikovati_api::wire::featureargs::{
-    KIND_SYMMETRY_PLANE_ALIGN, SurfacingEntityRef, SymmetryPlaneAlign,
+    self, KIND_SYMMETRY_PLANE_ALIGN, SurfacingEntityRef, SymmetryPlaneAlign,
 };
 use serde_json::Value;
 
@@ -40,15 +40,12 @@ const SIDES: [SurfaceBoundaryEdge; 4] = [
 ];
 
 pub(crate) const SYMMETRY_ALIGN_ARGS: ArgTable = ArgTable {
-    object: &[TARGET],
-    text: &[PLANE, SCALE],
-    boolean: &[PROJECT],
     choice: &[
         (EDGE, &[EDGES[0].1, EDGES[1].1, EDGES[2].1, EDGES[3].1]),
         (CURVE_END, &[ENDS[0].1, ENDS[1].1]),
         (CONTINUITY, &["g0", "g1", "g2", "g3"]),
     ],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::SymmetryPlaneAlign>)
 };
 
 /// Align one side of a surface, or one end of a free curve, to its image, in the place of the source.
@@ -61,7 +58,7 @@ pub(crate) fn add_symmetry_align(
     let request: SymmetryPlaneAlign =
         serde_json::from_value(args.clone()).map_err(|cause| wire_err(kind, cause))?;
     let source = SourceArgs { args, kind };
-    let plane = plane_of(doc, source)?;
+    let plane = symmetry_plane(doc, source, PLANE)?;
     let align = read_align(doc, source, &request, &plane)?;
     add_aligned((doc, eval), source, &request.target, (align, plane))
 }
@@ -101,15 +98,18 @@ const fn aligned(base_surface: NurbsSurfacePatch, align: SymmetryAlign) -> Surfa
 }
 
 /// The plane of the request, or the symmetry plane of the part.
-fn plane_of(
+///
+/// Example: `let plane = symmetry_plane(doc, source, "plane")?;`
+pub(in crate::features::surfacing_slices) fn symmetry_plane(
     doc: &PartDocument,
     source: SourceArgs<'_>,
+    key: &str,
 ) -> Result<SurfacingGeometryRef, DomainError> {
-    if let Some(plane) = source.plane(doc, PLANE)? {
+    if let Some(plane) = source.plane(doc, key)? {
         return Ok(plane);
     }
     let active = doc.symmetry_state().work_plane_ref;
-    let plane = resolve_origin_or_work_plane(doc, &active, &source.label(PLANE))?;
+    let plane = resolve_origin_or_work_plane(doc, &active, &source.label(key))?;
     plane_reference(doc, plane)
 }
 

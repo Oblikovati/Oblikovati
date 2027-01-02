@@ -3,6 +3,7 @@
 
 mod metadata;
 pub(crate) mod sections;
+mod shown_names;
 
 use crate::{
     document::{PartDocument, PartExtras, RestoredPartFields},
@@ -16,7 +17,7 @@ use oblikovati_sketch::SketchCodec;
 use oblikovati_storage::{
     DocumentPackageCodec, PackageCodecError, RawDocumentPackage, is_ole_compound_file,
 };
-use sections::{PartPackage, body_visibility::BodyVisibility};
+use sections::{PartPackage, body_visibility::BodyVisibility, old_forms::present_forms};
 use serde_yaml_ng::Value;
 
 /// Public `.opd` / `.obk` / `.ipt` codec facade for [`PartDocument`].
@@ -63,9 +64,12 @@ impl DocumentPackageCodec for PartDocument {
 
     fn decode_package(package: &RawDocumentPackage) -> Result<Self, PackageCodecError> {
         require_part_kind(package)?;
-        let part_pkg = PartPackage::from_raw(package.clone());
-        let (core, meta) = decode_core(package, &part_pkg)?;
-        decode_part_fields(&part_pkg, core, meta, package.clone())
+        if let Some(present) = present_forms(package)? {
+            let mut part = decode_present(&present.package)?;
+            part.extras.opened_file_notes.extend(present.notes);
+            return Ok(part);
+        }
+        decode_present(package)
     }
 }
 
@@ -85,16 +89,24 @@ impl PartDocument {
     }
 }
 
+/// Decode a file that has only present forms.
+fn decode_present(package: &RawDocumentPackage) -> Result<PartDocument, PackageCodecError> {
+    let part_pkg = PartPackage::from_raw(package.clone());
+    let (core, meta) = decode_core(package, &part_pkg)?;
+    decode_part_fields(&part_pkg, core, meta, package.clone())
+}
+
 fn decode_core(
     package: &RawDocumentPackage,
     part_pkg: &PartPackage,
 ) -> Result<(DecodedCore, metadata::RestoredBaseMetadata), PackageCodecError> {
     let params = ParameterCodec::restore_document_parameters(package)?;
     let decoded = decode_sketches_compat(package)?;
-    let (features, feature_hw) = decode_features_compat(part_pkg)?;
+    let (mut features, feature_hw) = decode_features_compat(part_pkg)?;
     let hw = feature_hw.max(decoded.high_water);
     let mut base = build_restored_base(package, &params.ids, &decoded.sketches, &features, hw)?;
     let meta = metadata::restore_into_base(package, &mut base)?;
+    shown_names::move_to_features(&mut base, &mut features);
     params
         .parameters
         .remove_exposed_properties(&mut base.metadata_mut().properties);
@@ -197,6 +209,7 @@ fn encode_extras(
         .with_locators(&extras.locators)?
         .with_hidden_blend_points(&doc.saved_hidden_blend_points())?
         .with_object_pivots(&doc.saved_object_pivots())?
+        .with_scene_lists(extras)?
         .with_dynamic_section(extras.dynamic_section.as_ref())?;
     let raw = with_dimension_names(part_pkg.raw, doc)?;
     SketchCodec::with_sketch_settings(&raw, doc.extras.sketch_settings.as_ref())
@@ -255,13 +268,20 @@ fn build_restored_fields(
     let mut extras =
         build_restored_extras(part_pkg, core.assets, design_views, meta, preserved_package)?;
     extras.dimension_names = core.dimension_names;
+    let base = adopt_old_attributes(core.base, &mut extras);
     Ok(RestoredPartFields {
-        base: core.base,
+        base,
         parameters: core.parameters,
         sketches: core.sketches,
         features: core.features,
         extras,
     })
+}
+
+fn adopt_old_attributes(mut base: DocumentBase, extras: &mut PartExtras) -> DocumentBase {
+    let attributes = &mut base.metadata_mut().attributes;
+    sections::scene_lists::adopt_scene_attributes(attributes, extras);
+    base
 }
 
 fn build_restored_extras(
@@ -307,7 +327,7 @@ fn apply_surfacing_sections(
     extras.hidden_blend_points = pkg.restore_hidden_blend_points()?;
     extras.object_pivots = pkg.restore_object_pivots()?;
     extras.dynamic_section = pkg.restore_dynamic_section()?;
-    Ok(())
+    pkg.restore_scene_lists(extras)
 }
 
 fn apply_meta_sections(

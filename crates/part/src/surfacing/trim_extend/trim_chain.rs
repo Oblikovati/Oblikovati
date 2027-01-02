@@ -2,8 +2,9 @@
 //! Accumulating surface trims onto an already-trimmed ADR-0044 `BrepBodyModel` (CAR-02, #4253).
 
 use super::TrimExtendError;
-use super::cos::{hypot2, project_curve_onto_surface};
+use super::cos::project_curve_onto_surface;
 use super::cos_intersect::surface_plane_intersection_cos;
+use super::face_polygons::face_outer_and_holes;
 use super::open_cut::split_uv_domain_with_open_curve;
 use super::trim::{
     TrimKeepRegion, orient_uv_polygon, pcurve_loop_from_polygon, signed_area_2d,
@@ -12,12 +13,12 @@ use super::trim::{
 use super::trim_3d::{trim_surface_by_3d_curve, trim_surface_by_plane};
 use super::uv_notch::{is_polygon_strictly_inside, subtract_notch_from_outer};
 use super::uv_poly::{
-    DEDUP_TOL, bisect_crossing, clip_polygon_convex_or_bbox, filter_holes_inside,
-    insert_cos_bridge, is_closed_uv_curve, is_convex_ccw, natural_uv_polygon, pop_closing_dup,
-    push_dedup, sample_cos_uv, subdivide_polygon,
+    bisect_crossing, clip_polygon_convex_or_bbox, filter_holes_inside, insert_cos_bridge,
+    is_closed_uv_curve, is_convex_ccw, pop_closing_dup, push_dedup, sample_cos_uv,
+    subdivide_polygon,
 };
 use crate::feature::non_parametric_base::{
-    BrepBodyModel, BrepFaceModel, BrepLoopModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel,
+    BrepBodyModel, BrepFaceModel, BrepLumpModel, BrepShellModel, BrepSurfaceModel,
 };
 use crate::surfacing::curves::NurbsCurve3D;
 use crate::surfacing::primary_surfaces::NurbsSurfacePatch;
@@ -188,15 +189,39 @@ fn trim_looped_face_by_3d_curve(
     out: &mut Vec<BrepFaceModel>,
 ) -> Result<(), TrimExtendError> {
     let uv = sample_cos_uv(&project_curve_onto_surface(curve, patch, dir)?, patch, 48);
+    trim_face_by_uv_line(face, patch, &uv, keep, out)
+}
+
+/// Accumulate a trim along a line of places in the parameters of the surface. The line is closed, or
+/// it goes from edge to edge: `KeepInside` is then the part to the left of it.
+///
+/// # Example
+/// `let rest = trim_body_by_uv_line(&body, &line, TrimKeepRegion::KeepInside)?;`
+pub(crate) fn trim_body_by_uv_line(
+    body: &BrepBodyModel,
+    line: &[[f64; 2]],
+    keep: TrimKeepRegion,
+) -> Result<BrepBodyModel, TrimExtendError> {
+    trim_each_face(body, |face, out| {
+        trim_face_by_uv_line(face, &face_patch(face)?, line, keep, out)
+    })
+}
+
+fn trim_face_by_uv_line(
+    face: &BrepFaceModel,
+    patch: &NurbsSurfacePatch,
+    line: &[[f64; 2]],
+    keep: TrimKeepRegion,
+    out: &mut Vec<BrepFaceModel>,
+) -> Result<(), TrimExtendError> {
     let (outer, holes) = face_outer_and_holes(face, patch);
     let loops = (&outer[..], &holes[..]);
-    if is_closed_uv_curve(&uv, patch) {
-        let lp = &uv[..uv.len() - 1];
-        out.extend(clip_face_with_closed_loop(patch, loops, lp, keep)?);
-    } else {
-        clip_face_by_open_curve(patch, loops, &uv, keep, out)?;
+    if is_closed_uv_curve(line, patch) {
+        let closed = &line[..line.len() - 1];
+        out.extend(clip_face_with_closed_loop(patch, loops, closed, keep)?);
+        return Ok(());
     }
-    Ok(())
+    clip_face_by_open_curve(patch, loops, line, keep, out)
 }
 
 /// A cut can be curved, thus each side of it is the region without the other side.
@@ -279,44 +304,6 @@ fn bspline_surface_model(patch: &NurbsSurfacePatch) -> BrepSurfaceModel {
         bspline: Some(patch.to_bspline_surface_model()),
         ..Default::default()
     }
-}
-
-fn extract_loop_uv_polygon(lp: &BrepLoopModel) -> Option<Vec<[f64; 2]>> {
-    let mut pts = Vec::with_capacity(lp.uses.len());
-    for u in &lp.uses {
-        let pcurve = u.pcurve.as_ref()?;
-        let p0 = if u.opposed {
-            pcurve.poles.last()?
-        } else {
-            pcurve.poles.first()?
-        };
-        let pt = [p0.x, p0.y];
-        if pts.last().is_none_or(|prev| hypot2(pt, *prev) > DEDUP_TOL) {
-            pts.push(pt);
-        }
-    }
-    pop_closing_dup(&mut pts);
-    (pts.len() >= 3).then_some(pts)
-}
-
-fn face_outer_and_holes(
-    face: &BrepFaceModel,
-    patch: &NurbsSurfacePatch,
-) -> (Vec<[f64; 2]>, Vec<Vec<[f64; 2]>>) {
-    let natural = natural_uv_polygon(patch).to_vec();
-    let outer = face
-        .loops
-        .first()
-        .and_then(extract_loop_uv_polygon)
-        .map_or(natural, |p| orient_uv_polygon(&p, true));
-    let holes = face
-        .loops
-        .iter()
-        .skip(1)
-        .filter_map(extract_loop_uv_polygon)
-        .map(|p| orient_uv_polygon(&p, false))
-        .collect();
-    (outer, holes)
 }
 
 fn clip_face_with_plane_halfspace(

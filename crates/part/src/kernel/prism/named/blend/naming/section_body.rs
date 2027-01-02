@@ -37,21 +37,10 @@ impl<'a> SectionBodyTarget<'a> {
 
 pub(super) fn empty_blend_data(shape: Shape, body: Vec<u8>) -> BlendNamedData {
     BlendNamedData {
-        resolution: None,
-        achieved_tolerance: None,
-        live: LiveNames::default(),
-        deleted: Vec::new(),
-        splits: BTreeMap::new(),
         active_body: body.clone(),
         primary_body: body,
         shape,
-        thread_overlays: Vec::new(),
-        mark_overlays: Vec::new(),
-        finish_face_colors: BTreeMap::new(),
-        cached_properties: None,
-        cached_face_volumes: None,
-        cached_body_properties: std::sync::Arc::new(std::sync::OnceLock::new()),
-        cached_topology_summary: std::sync::Arc::new(std::sync::OnceLock::new()),
+        ..Default::default()
     }
 }
 

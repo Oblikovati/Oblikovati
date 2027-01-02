@@ -16,7 +16,7 @@ use crate::{
         surfacing_feature::{
             SquareBoundaryConstraint, SquareBoundaryOptions, SurfacingEvalOptions,
             SurfacingFeatureDefinition, SurfacingGeometryRef, SurfacingInputRefs,
-            SurfacingOperation, resolve_surface_body_ref,
+            SurfacingOperation, inputs::resolve_surface_body_ref,
         },
     },
     features::{
@@ -89,6 +89,7 @@ fn add_patch_feature(doc: &mut PartDocument, name: &str, patch: NurbsSurfacePatc
         base_surface: patch,
         base_body: None,
         distance: 0.0,
+        recipe: Default::default(),
     };
     let def = SurfacingFeatureDefinition::new(op).unwrap();
     doc.append_feature(name, PartFeatureDefinition::Surfacing(Box::new(def)))
@@ -100,6 +101,7 @@ fn replace_patch_feature(doc: &mut PartDocument, fid: FeatureId, patch: NurbsSur
         base_surface: patch,
         base_body: None,
         distance: 0.0,
+        recipe: Default::default(),
     };
     let def = SurfacingFeatureDefinition::new(op).unwrap();
     doc.replace_feature(fid, PartFeatureDefinition::Surfacing(Box::new(def)))

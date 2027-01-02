@@ -3,16 +3,12 @@
 
 use crate::{
     steps::advanced_surfacing::{
-        audit::drawn_panels::look_down_at,
-        domain_checks::create_keypoint_line,
         edit_panel,
         geometry_probe::{
             Point3, SAME_POINT_CM, chord_params, cubic_point, edge_samples, edit_first_scalar,
             gaps, largest, nearest_on_edge,
         },
-        nav_pick::view_pick::drag_places,
-        shared::{add_named_feature, create_cv_curve, start_named_tool},
-        tool_picks::accept,
+        shared::{add_named_feature, create_cv_curve},
     },
     world::BddWorld,
 };
@@ -21,7 +17,6 @@ use serde_json::json;
 
 const KNOT_CURVE: &str = "KnotSpacingCurve";
 const HANDLE_CURVE: &str = "HandleCurve";
-const STRETCH_LINE: &str = "StretchLine";
 
 /// Blend points with distances of about 1, 6 and 2 cm, so that chord and uniform values differ.
 const UNEVEN_POINTS: [Point3; 4] = [
@@ -112,34 +107,5 @@ fn then_curve_reshapes(world: &mut BddWorld) {
     assert!(
         largest(&errors) <= SAME_POINT_CM,
         "expected the curve of the moved handle {expected:?}, got {live:?}"
-    );
-}
-
-#[given("a straight 10 mm curve from 0 0 0 to 10 0 0")]
-fn given_straight_10mm_curve(world: &mut BddWorld) {
-    create_keypoint_line(world, STRETCH_LINE, [0.0; 3], [1.0, 0.0, 0.0]);
-}
-
-#[when("I drag the end at 10 0 0 to 20 0 0")]
-fn when_drag_line_end_to_20(world: &mut BddWorld) {
-    drag_stretched_end(world, [1.0, 0.0, 0.0], [2.0, 0.0, 0.0]);
-}
-
-/// Start Stretch as a user does, and drag the end of a curve. A new end that comes from the wire
-/// would show nothing about the tool.
-pub(super) fn drag_stretched_end(world: &mut BddWorld, from: Point3, to: Point3) {
-    start_named_tool(world, "Stretch");
-    look_down_at(world, from);
-    drag_places(world, from, to);
-    accept(world);
-}
-
-#[then("the curve runs from 0 0 0 to 20 0 0 and keeps its shape scaled")]
-fn then_line_is_scaled_to_20(world: &mut BddWorld) {
-    let live = edge_samples(world, STRETCH_LINE, 0, 11);
-    let expected: Vec<_> = (0..=10).map(|i| [f64::from(i) * 0.2, 0.0, 0.0]).collect();
-    assert!(
-        largest(&gaps(&live, &expected)) <= SAME_POINT_CM,
-        "expected the line scaled about 0 0 0 to 20 mm, got {live:?} cm"
     );
 }

@@ -65,8 +65,38 @@ fn prompt_of(title: &str) -> Option<ApplicationPrompt> {
     }
 }
 
+/// The title of the tip about the geometry that a sweep needs.
+pub const SWEEP_TIP_TITLE: &str = "Create Sweep";
+/// The title of the tip about the geometry that a loft needs.
+pub const LOFT_TIP_TITLE: &str = "Create Loft";
+
+/// What the button Help of the message `title` shows; `None` for a message without this button.
+///
+/// # Example
+/// ```
+/// use oblikovati_gui::{SWEEP_TIP_TITLE, notice_help};
+/// assert!(notice_help(SWEEP_TIP_TITLE).is_some_and(|text| text.contains("sketch")));
+/// assert_eq!(notice_help("Bolt"), None);
+/// ```
+pub fn notice_help(title: &str) -> Option<&'static str> {
+    match title {
+        SWEEP_TIP_TITLE => Some(
+            "1. Draw a closed profile in a sketch and finish the sketch.\n\
+             2. Draw the path in a second sketch on a plane that crosses the profile.\n\
+             3. Start Sweep again, and select the profile and then the path.",
+        ),
+        LOFT_TIP_TITLE => Some(
+            "1. Draw a closed profile in a sketch and finish the sketch.\n\
+             2. Draw a second profile in a sketch on a different plane.\n\
+             3. Start Loft again, and select the sections in their order.",
+        ),
+        _ => None,
+    }
+}
+
 #[derive(Default)]
 pub(crate) struct SheetNoticeUi {
+    shows_help: bool,
     /// The title of the open message; a second message can have a different one.
     open: Option<&'static str>,
     frequency: WaitingFrequency,
@@ -98,8 +128,7 @@ impl SheetNoticeUi {
     ) {
         let asked = state.sheet_notice.as_ref().map(|notice| notice.title);
         if let Some(title) = asked.filter(|_| asked != self.open) {
-            self.frequency = frequency_of(title, state);
-            ui.open_popup(title);
+            self.start(ui, title, state);
         }
         let Some(title) = asked.or(self.open) else {
             return;
@@ -109,6 +138,12 @@ impl SheetNoticeUi {
         if let Some(_notice) = config.begin_popup() {
             self.draw_notice_body(ui, title, state, actions);
         }
+    }
+
+    fn start(&mut self, ui: &Ui, title: &str, state: &GuiCommandState) {
+        self.frequency = frequency_of(title, state);
+        self.shows_help = false;
+        ui.open_popup(title);
     }
 
     fn draw_notice_body(
@@ -141,11 +176,25 @@ impl SheetNoticeUi {
         if let Some(prompt) = prompt {
             self.frequency.draw(ui, prompt);
         }
-        if button(ui, answer, [0.; 2]) {
+        let is_answered = button(ui, answer, [0.; 2]);
+        self.draw_help(ui);
+        if is_answered {
             actions.push(GuiShellAction::CloseSheetNotice);
             actions.extend(prompt.and_then(|prompt| self.frequency.accepted(state, prompt)));
         } else if ui.is_key_pressed_no_repeat(imgui::Key::Escape) {
             actions.push(GuiShellAction::CloseSheetNotice);
+        }
+    }
+
+    /// The button Help shows the steps below the buttons, and hides them again.
+    fn draw_help(&mut self, ui: &Ui) {
+        let Some(help) = self.open.and_then(notice_help) else {
+            return;
+        };
+        ui.same_line();
+        self.shows_help ^= button(ui, "Help", [0.; 2]);
+        if self.shows_help {
+            ui.plain_text(help);
         }
     }
 

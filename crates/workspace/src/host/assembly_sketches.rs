@@ -16,7 +16,7 @@ use oblikovati_sketch::{Sketch2D, SketchPlane, SketchPlaneOptions};
 
 type Reply = Result<Vec<u8>, Error>;
 
-const WORK_METHODS: [&str; 10] = [
+const WORK_METHODS: [&str; 11] = [
     METHOD_WORK_PLANES_CREATE,
     METHOD_WORK_PLANES_REDEFINE,
     METHOD_WORK_PLANES_FLIP_NORMAL,
@@ -26,6 +26,7 @@ const WORK_METHODS: [&str; 10] = [
     METHOD_WORK_POINTS_CREATE,
     METHOD_WORK_POINTS_LIST,
     METHOD_WORK_FEATURES_DELETE,
+    METHOD_WORK_FEATURES_EDIT,
     METHOD_WORK_FEATURES_SET_VISIBLE,
 ];
 /// The assembly has no place for the visibility of its origin items.

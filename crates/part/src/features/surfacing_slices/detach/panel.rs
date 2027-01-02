@@ -25,7 +25,7 @@ pub(super) const SECTION: &[SectionBlueprint] = &[open_section(
     "detach",
     "Detach Options",
     &[
-        picks(CURVE, "Curve", SelectorKind::Edge, 0, Some(1)),
+        picks(CURVE, "Curve", SelectorKind::Curve, 0, Some(1)),
         picks(SURFACE, "Surface", SelectorKind::Face, 0, Some(1)),
         quantity(PARAMETER, "Parameter", Dimension::Unitless, "0.5"),
         choice(

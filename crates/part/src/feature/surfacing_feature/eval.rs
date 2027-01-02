@@ -25,6 +25,7 @@ use crate::surfacing::NurbsCurve3D;
 use crate::surfacing::advanced_ops::offset_trimmed_sheet;
 use crate::surfacing::align_rebuild::{align_curve_to_mirror, align_to_mirror, nearest_end};
 use crate::surfacing::blend_curve::CurveEnd;
+use crate::surfacing::fillets_blends::edge_roll::build_rolled_edge;
 use crate::surfacing::object_change::ObjectChange;
 use crate::surfacing::primary_surfaces::{NurbsSurfacePatch, PrimarySurfaceError};
 use crate::surfacing::trim_extend::{
@@ -161,7 +162,10 @@ impl SurfacingOperation {
             return res;
         }
         self.build_patch_with_options(opts)
-            .map(|patch| patch.to_brep_body_model())
+            .map(|patch| match self.is_periodic() {
+                true => patch.to_periodic_body_model(),
+                false => patch.to_brep_body_model(),
+            })
             .map_err(|cause| cause.to_string())
     }
 
@@ -199,8 +203,13 @@ impl SurfacingOperation {
             Self::ExtendSurface { merge, mode, .. } => *merge || *mode == ExtendMode::Merge,
             Self::Curve3D { kind, .. } => is_in_place_curve(*kind),
             Self::MeshSurface { kind, .. } => kind.is_in_place(),
-            _ => matches!(self, Self::ScaledObject { .. }),
+            _ => matches!(self, Self::ScaledObject { .. } | Self::CurvePieces { .. }),
         }
+    }
+
+    /// A turn without a start and an end.
+    fn is_periodic(&self) -> bool {
+        matches!(self, Self::Revolve { turn: Some(turn), .. } if turn.periodic)
     }
 
     fn eval_special_body(
@@ -235,9 +244,11 @@ impl SurfacingOperation {
             Self::SurfaceOffset {
                 base_body: Some(sheet),
                 distance,
+                recipe,
                 ..
-            } => Some(offset_trimmed_sheet(sheet, *distance)),
+            } if !recipe.full_surface => Some(offset_trimmed_sheet(sheet, *distance, recipe)),
             Self::PlacedCopy { body, placement } => Some(placement.place(body)),
+            Self::RolledEdge { spec } => Some(build_rolled_edge(spec)),
             _ => self.try_scaled_body(),
         }
     }
@@ -306,7 +317,9 @@ impl SurfacingOperation {
                 Some(eval_curve_3d_body(curve))
             }
             Self::ContourSections { curves, .. } => Some(eval_sections_body(curves)),
-            Self::ProjectedCurves { curves, .. } => Some(eval_curves_body(curves)),
+            Self::ProjectedCurves { curves, .. } | Self::CurvePieces { curves, .. } => {
+                Some(eval_curves_body(curves))
+            }
             Self::SymmetryAlignCurve { .. } => self.mirror_aligned_body(),
             Self::MeshSurface { .. } => self.mesh_body(mesh_options),
             _ => None,
@@ -451,5 +464,10 @@ fn is_in_place_curve(kind: SurfacingCurveKind) -> bool {
             | SurfacingCurveKind::FairCurve
             | SurfacingCurveKind::PlanarizeCurve
             | SurfacingCurveKind::TrimmedCurve
+            | SurfacingCurveKind::ExtendedCurve
+            | SurfacingCurveKind::StretchedCurve
+            | SurfacingCurveKind::FittedCurve
+            | SurfacingCurveKind::RailedCurve
+            | SurfacingCurveKind::ProjectedTangent
     )
 }

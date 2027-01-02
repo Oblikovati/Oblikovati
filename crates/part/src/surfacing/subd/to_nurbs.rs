@@ -4,7 +4,9 @@
 //! (Milestone M49 P4, #4257).
 
 use super::{
-    SubdCage, SubdError, catmull_clark_subdivide,
+    SubdCage, SubdError,
+    borders::border_edges,
+    catmull_clark_subdivide,
     patch_points::{BezierNet, PatchPoints},
 };
 use crate::feature::non_parametric_base::{
@@ -24,6 +26,7 @@ pub struct SubdNurbsConversion {
 ///
 /// A patch is exact, but not beside a point with a number of faces other than four; there it is
 /// close to the surface and joins its neighbors without a gap. More levels make that area smaller.
+/// A closed cage gives a solid body.
 /// A cage with creases gets at least one level, because a crease is a rule of the subdivision.
 ///
 /// Example: `let conv = subd_to_nurbs_patches(&cage, 2)?;`
@@ -37,8 +40,23 @@ pub fn subd_to_nurbs_patches(
     let points = PatchPoints::new(&refined)?;
     let patches = points.nets().map(|net| bicubic_patch(&net));
     let patches = patches.collect::<Result<Vec<_>, _>>()?;
-    let brep_body = patches_to_brep_body(&patches)?;
+    let mut brep_body = patches_to_brep_body(&patches)?;
+    brep_body.lumps = refined
+        .pieces()
+        .iter()
+        .map(|piece| lump_of(piece))
+        .collect();
+    brep_body.solid = border_edges(refined.faces.iter()).is_empty();
     Ok(SubdNurbsConversion { patches, brep_body })
+}
+
+/// Each separate piece of a cage is one lump of the body.
+fn lump_of(faces: &[usize]) -> BrepLumpModel {
+    let faces = faces.iter().map(|face| *face as i32).collect();
+    BrepLumpModel {
+        shells: vec![BrepShellModel { faces }],
+        wires: Vec::new(),
+    }
 }
 
 /// Assemble a non-empty slice of `NurbsSurfacePatch`es into a single-shell ADR-0044

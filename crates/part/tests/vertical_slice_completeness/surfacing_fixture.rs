@@ -23,6 +23,7 @@ const SURFACING_EDIT_SCALARS: &[(PartFeatureKind, &str)] = &[
     (PartFeatureKind::FitSurface, "2.0"),
     (PartFeatureKind::BridgeSurface, "1.5"),
     (PartFeatureKind::SurfaceOffset, "2.5"),
+    (PartFeatureKind::VariableSurfaceOffset, "2.5"),
     (PartFeatureKind::SurfaceFillet, "0.8"),
     (PartFeatureKind::Trim, "keepOutside"),
     (PartFeatureKind::Extend, "2.5"),
@@ -63,11 +64,12 @@ impl PartFixture {
         Some(match kind {
             PartFeatureKind::BoundaryPatch => self.create_boundary_patch(),
             PartFeatureKind::RuledSurface => self.create_ruled_surface(),
-            PartFeatureKind::NetworkSurface => self.create_network_surface(0.0, 0.0),
+            PartFeatureKind::NetworkSurface => self.create_curve_network(),
             PartFeatureKind::FillSurface => self.create_fill_surface(),
             PartFeatureKind::FitSurface => self.create_fit_surface(),
             PartFeatureKind::BridgeSurface => self.create_bridge_surface(),
             PartFeatureKind::SurfaceOffset => self.create_surface_offset(),
+            PartFeatureKind::VariableSurfaceOffset => self.create_variable_offset(),
             PartFeatureKind::SurfaceFillet => self.create_surface_fillet(),
             PartFeatureKind::Trim => self.create_surface_trim(),
             PartFeatureKind::Extend => self.create_surface_extend(),
@@ -253,6 +255,15 @@ impl PartFixture {
         let _ = self.create_network_surface(0.0, 0.0);
         self.add_dto(&SurfaceOffset {
             distance: "1.0 cm".into(),
+            ..Default::default()
+        })
+    }
+
+    fn create_variable_offset(&mut self) -> u64 {
+        let _ = self.create_network_surface(0.0, 0.0);
+        let distances = ["1 mm", "2 mm", "3 mm", "4 mm"].map(String::from);
+        self.add_dto(&SurfaceOffset {
+            corner_distances: Some(distances.to_vec()),
             ..Default::default()
         })
     }

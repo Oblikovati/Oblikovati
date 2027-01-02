@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Edit scalar extraction and non-destructive `features.edit` callbacks for primary surfacing
 //! slices (`BoundaryPatch`, `RuledSurface`, `NetworkSurface`, `FillSurface`, `FitSurface`,
-//! `BridgeSurface`, `SurfaceOffset`).
+//! `BridgeSurface`).
 
 use crate::{
     feature::{
@@ -268,7 +268,7 @@ pub(super) fn network_scalar_value(op: &SurfacingOperation) -> f64 {
     }
 }
 
-pub(super) fn network_scalars(
+pub(crate) fn network_scalars(
     def: &PartFeatureDefinition,
     _: &ParameterSheet,
 ) -> Vec<FeatureScalar> {
@@ -284,7 +284,7 @@ pub(super) fn network_scalars(
 }
 
 /// Other curves, or the first number.
-pub(super) fn network_edit(
+pub(crate) fn network_edit(
     doc: &mut PartDocument,
     eval: &mut PartEvaluationService,
     current: &PartFeatureDefinition,
@@ -429,38 +429,4 @@ pub(super) fn bridge_edit(
         spec.scale_a = val;
     }
     rebuild_surfacing(s, op, "bridgeSurface.edit")
-}
-
-pub(super) fn offset_scalars(
-    def: &PartFeatureDefinition,
-    _: &ParameterSheet,
-) -> Vec<FeatureScalar> {
-    let PartFeatureDefinition::Surfacing(s) = def else {
-        return Vec::new();
-    };
-    let SurfacingOperation::SurfaceOffset { distance, .. } = s.operation() else {
-        return Vec::new();
-    };
-    vec![scalar(0, "Distance", "cm", *distance)]
-}
-
-/// The arguments of `features.add`, for example other curves or surfaces, or the first number.
-pub(super) fn offset_edit(
-    doc: &mut PartDocument,
-    eval: &mut PartEvaluationService,
-    current: &PartFeatureDefinition,
-    req: &EditFeatureArgs,
-) -> Result<PartFeatureDefinition, DomainError> {
-    if !req.args.is_empty() {
-        return edit_with_args(doc, eval, req, &[]);
-    }
-    let val = first_scalar_f64(req)?;
-    let PartFeatureDefinition::Surfacing(s) = current else {
-        return Err(wire_err("surfaceOffset.edit", "SurfaceOffset definition"));
-    };
-    let mut op = s.operation().clone();
-    if let SurfacingOperation::SurfaceOffset { distance, .. } = &mut op {
-        *distance = val;
-    }
-    rebuild_surfacing(s, op, "surfaceOffset.edit")
 }

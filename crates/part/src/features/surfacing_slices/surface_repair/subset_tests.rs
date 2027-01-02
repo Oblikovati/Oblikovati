@@ -5,7 +5,7 @@ use super::{
 };
 use crate::{
     features::{
-        PartFeatureKind as Kind,
+        PartFeatureKind as Kind, PartFeatureSlice,
         test_args_fixture::{Fixture, fixture, selected, typed},
     },
     surfacing::mesh::{TriangleMesh, test_sheets::sheet},
@@ -64,11 +64,26 @@ fn a_deleted_region_leaves_only_the_rest() {
 }
 
 #[test]
+fn the_meshes_of_a_subset_have_the_name_of_the_source_and_a_number() {
+    let mut part = fixture();
+    let before = made(&mut part, &[]);
+    let source = part.doc.features().features()[before - 1].id().0;
+    let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
+    let rows = PartFeatureSlice::body_rows(&part.doc, &evaluated).unwrap();
+    let mut names: Vec<_> = rows
+        .iter()
+        .map(|row| (row.feature_id - source, row.name.as_str()))
+        .collect();
+    names.sort_unstable();
+    assert_eq!(names, [(1, "Srf1_2"), (2, "Srf1_1")]);
+}
+
+#[test]
 fn a_subset_can_stay_hidden() {
     let mut part = fixture();
     made(&mut part, &[(INVISIBLE, PanelValue::Toggle(true))]);
     let evaluated = part.eval.evaluate(&mut part.doc).unwrap();
-    let rows = crate::features::PartFeatureSlice::body_rows(&part.doc, &evaluated).unwrap();
+    let rows = PartFeatureSlice::body_rows(&part.doc, &evaluated).unwrap();
     let shown: Vec<bool> = rows
         .iter()
         .map(|row| part.doc.body_visible(&row.key))

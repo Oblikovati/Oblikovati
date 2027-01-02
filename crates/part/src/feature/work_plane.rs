@@ -8,8 +8,9 @@ mod face_reference;
 mod go_prism_frame;
 pub(in crate::feature) use extended::PlainPlaneResolver;
 pub use extended::{
-    WorkPlaneEdgeReference, WorkPlaneExtendedDefinition, WorkPlaneExtendedResolver,
-    WorkPlaneSurfaceReference, WorkPlaneTopologyRef, WorkPlaneVertexReference,
+    PlacedPlane, PlaneSource, WorkPlaneEdgeReference, WorkPlaneExtendedDefinition,
+    WorkPlaneExtendedResolver, WorkPlaneSurfaceReference, WorkPlaneTopologyRef,
+    WorkPlaneVertexReference,
 };
 pub use face_reference::WorkPlaneFaceReference;
 mod recipe;
@@ -21,7 +22,6 @@ use super::{
 };
 use crate::{parameter::ParameterCollection, sketch::SketchPlane};
 pub use collection::{PartFeatureProgramRecipe, PartFeatureProgramRecipeError};
-#[cfg(test)]
 pub use recipe::WorkPlaneDefinitionRecipe;
 pub use recipe::WorkPlaneRecipe;
 

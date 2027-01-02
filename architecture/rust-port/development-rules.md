@@ -89,6 +89,10 @@
 - Headless crates run in parallel via `nextest` without `$DISPLAY` or `Xvfb`;
   display isolation is required/provisioned only for crates declaring
   `requires-display = true` (plus `oblikovati-head`).
+- Put a test that opens a real window in the integration binary of its crate or in
+  a module `native_window_tests`. The other tests of `oblikovati-head`,
+  `oblikovati-viewport`, and `oblikovati-bdd-core` run in parallel and get no
+  display (`.config/nextest.toml`).
 - `make gate` (`cargo xtask gate [--software-vulkan]`) runs the 4-stage
   fail-fast gate over all discovered workspaces: Stage 0 instant static &
   contract guards (`deps`, `git-check`, `archguard`, `slice-audit`, `docs`,

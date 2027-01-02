@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Vertical `FeatureSlice` specifications for `WorkPoint.Coordinates` and `WorkPoint.AtReference`.
 
+pub(super) mod attached;
 pub(crate) mod general;
 pub(crate) mod linked;
 #[cfg(test)]

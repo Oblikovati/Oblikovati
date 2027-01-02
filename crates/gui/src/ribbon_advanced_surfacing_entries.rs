@@ -17,6 +17,7 @@ pub(super) fn curves_panel_entries() -> Vec<SurfacingRibbonEntry> {
     entries.extend(blend_curve_entries());
     entries.extend(keypoint_curve_entries());
     entries.extend(derived_curve_entries());
+    entries.extend(reshaped_curve_entries());
     entries.extend(direct_curve_entries());
     entries
 }
@@ -66,6 +67,17 @@ fn derived_curve_entries() -> [SurfacingRibbonEntry; 13] {
     ]
 }
 
+/// The tools that change, cut, or copy a curve (#4405).
+fn reshaped_curve_entries() -> [SurfacingRibbonEntry; 5] {
+    [
+        entry("Stretch", "Surface.StretchCurve"),
+        entry("Curve Section", "Surface.CurveSection"),
+        entry("Duplicate Curve", "Surface.DuplicateCurve"),
+        entry("Transform Curve", "Surface.TransformCurve"),
+        entry("Project Tangent", "Surface.ProjectTangent"),
+    ]
+}
+
 /// The tools without an option window.
 fn direct_curve_entries() -> [SurfacingRibbonEntry; 4] {
     [
@@ -78,7 +90,8 @@ fn direct_curve_entries() -> [SurfacingRibbonEntry; 4] {
 
 pub(super) fn create_panel_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
-        entry("Skin", "Surface.Skin"),
+        entry("Skin / Loft", "Create.Loft"),
+        entry("Network Surface", "Surface.NetworkSurface"),
         entry("Rail", "Surface.Rail"),
         entry("Square", "Surface.Square"),
         entry("Revolve", "Surface.Revolve"),
@@ -90,6 +103,9 @@ pub(super) fn create_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Cube", "Surface.Cube"),
         entry("SubD", "Surface.Subd"),
         entry("Subdiv Revolve", "Freeform.Revolve"),
+        entry("Fillet Flange", "Surface.FilletFlange"),
+        entry("Tube Flange", "Surface.TubeFlange"),
+        entry("Panel Gap", "Surface.PanelGap"),
     ]
 }
 
@@ -164,11 +180,20 @@ pub(super) fn sculpt_refine_panel_entries() -> Vec<SurfacingRibbonEntry> {
 /// These tools have their own panel, because the list of a collapsed panel does not scroll. With
 /// them, the list of Sculpt & Refine is longer than the window (#4405).
 pub(super) fn subdiv_panel_entries() -> Vec<SurfacingRibbonEntry> {
+    let align = vec![
+        entry("Subdiv Align to Curve", "Surface.SubdivAlignToCurve"),
+        entry("Subdiv Align to Surface", "Surface.SubdivAlignToSurface"),
+    ];
+    [align, subdiv_form_entries()].concat()
+}
+
+fn subdiv_form_entries() -> Vec<SurfacingRibbonEntry> {
     vec![
         entry("Subdiv Bevel", "Surface.SubdivBevel"),
         entry("Subdiv Bridge", "Surface.SubdivBridge"),
         entry("Subdiv Check Model", "Surface.SubdivCheckModel"),
         entry("Crease Subdiv Edge", "Surface.SubdivCreaseEdge"),
+        entry("Subdiv Cut", "Surface.SubdivCut"),
         entry("Subdiv Delete", "Surface.SubdivDelete"),
         entry("Subdiv Extract", "Surface.SubdivExtract"),
         entry("Subdiv Extrude", "Surface.SubdivExtrude"),
@@ -176,6 +201,7 @@ pub(super) fn subdiv_panel_entries() -> Vec<SurfacingRibbonEntry> {
         entry("Subdiv Insert Edge", "Surface.SubdivInsertEdge"),
         entry("Subdiv Planarize Edges", "Surface.SubdivPlanarizeEdges"),
         entry("Subdiv Smooth", "Surface.SubdivSmooth"),
+        entry("Subdiv Symmetry Align", "Surface.SubdivSymmetryAlign"),
         entry("Subdiv Thicken", "Surface.SubdivThicken"),
         entry("Subdiv Unweld Edges", "Surface.SubdivUnweldEdges"),
         entry("Subdiv Weld", "Surface.SubdivWeld"),

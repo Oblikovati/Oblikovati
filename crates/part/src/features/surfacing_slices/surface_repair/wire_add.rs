@@ -5,7 +5,6 @@ use super::{
     KIND_EDIT_MESH, KIND_UNTRIM, OFFSET_OUTPUTS, QUALITIES, STAGES, cut,
     mesh_tools::{API_NAMES, BOUNDARIES, INTERSECT, MESH_TOOLS},
     reduce::{self, ReduceLimit},
-    region_fields::REGION,
     smooth, subset,
     wire_inputs::tool_inputs,
 };
@@ -20,7 +19,7 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::{
             ResolvedSurfaceInput, finalize_with_mesh_options, live_sources,
@@ -28,52 +27,36 @@ use crate::{
         },
     },
 };
-use oblikovati_api::wire::featureargs::SurfacingEntityRef;
+use oblikovati_api::wire::featureargs::{self, SurfacingEntityRef};
 use serde_json::Value;
 use std::collections::BTreeSet;
 
 pub(crate) const UNTRIM_ARGS: ArgTable = ArgTable {
-    text: &["surface"],
     choice: &[("stages", &["all", "last"])],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::Untrim>)
 };
 
 pub(crate) const EDIT_MESH_ARGS: ArgTable = ArgTable {
-    integer: &[
-        "passes",
-        "triangles",
-        "percent",
-        "holeSize",
-        "component",
-        cut::PIECE,
-    ],
-    number: &["strength"],
-    text: &[
-        "surface",
-        "distance",
-        "tolerance",
-        "maxEdgeLength",
-        "deviation",
-        "radius",
-        "maxMovement",
-    ],
-    boolean: &[
-        "onlyCheck",
-        "checkFolded",
-        "checkCrossings",
-        "preserveFeatures",
-        "fixBoundaries",
-        cut::KEEP_HISTORY,
-        cut::KEEP_ORIGINAL,
-    ],
-    object: &[cut::CURVE, REGION],
-    list: &["surfaces", "near"],
     choice: &[
         ("operation", API_NAMES),
         ("output", &["solid", "offset"]),
         ("quality", &["faired", "flat"]),
     ],
-    ..NO_ARGS
+    limited: &[
+        ("borders", &[]),
+        ("direction", &[]),
+        ("target", &[]),
+        ("pointPairs", &[]),
+        ("maxIterations", &["0"]),
+        ("firstRun", &[]),
+        ("secondRun", &[]),
+        ("spans", &["0"]),
+        ("edgeDistance", &[]),
+        ("samplingFactor", &["0"]),
+        ("createFillet", &["false"]),
+        ("filletType", &[]),
+    ],
+    ..ArgTable::of(fields_of::<featureargs::EditMesh>)
 };
 
 fn selected_surface(
@@ -119,13 +102,8 @@ pub(crate) fn add_untrim(
 
 /// The body and the place of the selected face, when the face has a trim.
 fn trimmed_face(surface: ResolvedSurfaceInput) -> Option<(BrepBodyModel, usize)> {
-    let place = match &surface.geom_ref {
-        Some(SurfacingGeometryRef::SurfaceBody { face_index, .. }) => *face_index,
-        _ => 0,
-    };
-    let body = surface.body?;
-    let is_trimmed = !body.faces.get(place)?.loops.is_empty();
-    is_trimmed.then_some((body, place))
+    let is_trimmed = surface.is_trimmed();
+    surface.body.filter(|_| is_trimmed).zip(Some(surface.face))
 }
 
 /// Make a mesh from a surface, or a changed mesh from a mesh.
@@ -228,7 +206,7 @@ fn resolve_mesh_target(
     };
     let label = source.label("surface");
     let surface = surface_reference(doc, eval, &selector, &label)?;
-    let sources = live_sources(doc, eval)?;
+    let sources = live_sources(doc, eval, [&surface])?;
     let mesh = mesh_of_body(&sources, &surface, doc.first_rolled_back())
         .map_err(|cause| wire_err(label, cause))?;
     Ok((surface, mesh))

@@ -30,8 +30,13 @@ const LIMITS: &[&str] = &["Absolute", "Relative"];
 const SAME_ARGS: [&str; 5] = ["curve", "operation", "keepOriginals", TYPE, "smooth"];
 
 pub(super) const TYPE_FIELD: FieldBlueprint = choice(TYPE, "Rebuild Type", TYPE_LABELS, TYPES[0].0);
-pub(super) const REFERENCE_FIELD: FieldBlueprint =
-    picks(REFERENCE, "Reference Curve", SelectorKind::Edge, 0, Some(1));
+pub(super) const REFERENCE_FIELD: FieldBlueprint = picks(
+    REFERENCE,
+    "Reference Curve",
+    SelectorKind::Curve,
+    0,
+    Some(1),
+);
 pub(super) const TOLERANCE_FIELD: FieldBlueprint =
     quantity("tolerance", "Tolerance", Dimension::Length, "1 mm");
 pub(super) const CHANGE_DEGREE: FieldBlueprint = toggle("changeDegree", "Change Degree", false);

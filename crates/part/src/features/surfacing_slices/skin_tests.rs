@@ -5,7 +5,7 @@ use crate::{
     features::{
         PartFeatureKind as Kind,
         surfacing_slices::panel_parts::operation,
-        test_args_fixture::{Fixture, chosen, fixture, selected, typed},
+        test_args_fixture::{Fixture, chosen, fixture, typed},
     },
     surfacing::primary_surfaces::NurbsSurfacePatch,
     vec3,
@@ -40,13 +40,13 @@ fn a_crown_lifts_the_middle_and_the_panel_shows_it_again() {
     let mut part = fixture();
     let along = sections(&mut part, 2);
     let values = [
-        ("uCurves", along),
+        ("sections", along),
         ("crownMode", chosen("Proportional")),
         ("crownFactor", typed("0.5")),
         ("crownShape", typed("2")),
         ("crownFlip", PanelValue::Toggle(true)),
     ];
-    part.panel(Kind::NetworkSurface, &values);
+    part.panel(Kind::Loft, &values);
     let (options, patch) = skin(&part);
     assert_eq!(options.crown, SkinCrownMode::Proportional(0.5));
     let middle = patch.eval(0.5, 0.5);
@@ -62,8 +62,8 @@ fn a_crown_lifts_the_middle_and_the_panel_shows_it_again() {
 fn a_closed_skin_comes_back_to_its_first_section() {
     let mut part = fixture();
     let along = sections(&mut part, 3);
-    let values = [("uCurves", along), ("topology", chosen("Closed"))];
-    part.panel(Kind::NetworkSurface, &values);
+    let values = [("sections", along), ("topology", chosen("Closed"))];
+    part.panel(Kind::Loft, &values);
     let (_, patch) = skin(&part);
     let (_, (start, end)) = (patch.u_domain(), patch.v_domain());
     assert!(vec3::dist(patch.eval(0.3, start), patch.eval(0.3, end)) < 1e-9);
@@ -75,13 +75,13 @@ fn explicit_control_gives_the_degree_and_bezier_spans() {
     let mut part = fixture();
     let along = sections(&mut part, 2);
     let values = [
-        ("uCurves", along),
+        ("sections", along),
         ("explicitControl", PanelValue::Toggle(true)),
         ("degreeU", typed("5")),
         ("rebuildSpans", typed("2")),
         ("bezier", PanelValue::Toggle(true)),
     ];
-    part.panel(Kind::NetworkSurface, &values);
+    part.panel(Kind::Loft, &values);
     let (_, patch) = skin(&part);
     assert_eq!((patch.u_degree, patch.poles_u()), (5, 11));
     let inner = patch.u_knots.iter().filter(|&&knot| knot == 0.5);
@@ -93,20 +93,13 @@ fn explicit_control_gives_the_degree_and_bezier_spans() {
 
 #[test]
 fn a_field_without_an_effect_is_not_shown() {
-    let of = |count: usize, mode: &str| {
-        let curves = vec!["edge:a".to_owned(); count];
-        panel_map([
-            ("uCurves", PanelValue::Selection(curves)),
-            ("crownMode", chosen(mode)),
-        ])
+    let shows = |field: &str, count: usize, mode: &str| {
+        is_shown(field, count, &panel_map([("crownMode", chosen(mode))]))
     };
-    assert!(is_shown("crownFactor", &of(2, "Proportional")));
-    assert!(!is_shown("crownHeight", &of(2, "Proportional")));
-    assert!(!is_shown("crownShape", &of(2, "Off")));
-    assert!(!is_shown("crownMode", &of(3, "Off")));
-    assert!(is_shown("topology", &of(3, "Off")));
-    assert!(!is_shown("degreeU", &of(3, "Off")));
-    let mut network = of(3, "Off");
-    network.insert("vCurves".into(), selected(["edge:b"]));
-    assert!(!is_shown("explicitControl", &network));
+    assert!(shows("crownFactor", 2, "Proportional"));
+    assert!(!shows("crownHeight", 2, "Proportional"));
+    assert!(!shows("crownShape", 2, "Off"));
+    assert!(!shows("crownMode", 3, "Off"));
+    assert!(shows("topology", 3, "Off"));
+    assert!(!shows("degreeU", 3, "Off"));
 }

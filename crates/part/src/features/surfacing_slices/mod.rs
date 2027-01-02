@@ -36,6 +36,7 @@ mod curve_input;
 pub(crate) mod curve_kept;
 #[cfg(test)]
 mod curve_key_tests;
+pub(crate) mod curve_line;
 pub(crate) mod curve_options;
 pub(crate) mod curve_panels;
 mod curve_sections;
@@ -56,6 +57,7 @@ mod edits_network;
 #[cfg(test)]
 mod edits_network_tests;
 mod edits_stitch;
+mod face_ranges;
 pub(crate) mod fill_panel;
 pub(crate) mod fillet_panel;
 mod fillet_shape_panel;
@@ -77,6 +79,7 @@ pub(crate) mod object_copy;
 pub(crate) mod object_pivots;
 pub(crate) mod object_scale;
 mod panel_parts;
+pub(crate) mod piece_names;
 pub(crate) mod place_tool;
 pub(crate) mod planarize;
 mod primary;
@@ -85,6 +88,7 @@ mod primary_values;
 pub(crate) mod project_curve;
 pub(crate) mod refine_panels;
 pub(crate) mod reverse_uv;
+pub(crate) mod rolled_edge;
 #[cfg(test)]
 mod several_bodies_tests;
 pub(crate) mod shape_panels;
@@ -95,18 +99,24 @@ mod stroke_curve;
 pub(crate) mod subdiv_revolve;
 pub(crate) mod subdiv_tools;
 pub(crate) mod surface_curve;
+pub(crate) mod surface_offset;
 pub(crate) mod surface_primitive;
 pub(crate) mod surface_repair;
 mod surface_source;
 pub(crate) mod symmetric_fillet;
 pub(crate) mod symmetry_align;
+mod view_vector;
 pub(crate) mod zero_transforms;
 
-use oblikovati_api::wire::featureargs::{KIND_BOUNDARY_PATCH, KIND_SYMMETRIC_FILLET};
+use oblikovati_api::wire::featureargs::{
+    KIND_BOUNDARY_PATCH, KIND_FILLET_FLANGE, KIND_PANEL_GAP, KIND_SYMMETRIC_FILLET,
+    KIND_TUBE_FLANGE,
+};
 
 pub(crate) use curves::{
     BLEND_CURVE_SPEC, CV_CURVE_SPEC, CV_SCULPT_SPEC, DEFORM_SPEC, EDIT_POINT_CURVE_SPEC,
 };
+pub(crate) use edits::{network_edit, network_scalars};
 pub(crate) use freeform_mesh::{
     CONVERT_TO_BASE_SPEC, FREEFORM_BOX_SPEC, FREEFORM_PLANE_SPEC, FREEFORM_QUAD_BALL_SPEC,
     MESH_SPEC,
@@ -133,6 +143,7 @@ use crate::{
             PartSliceMeta, PartSliceSpec, SectionBlueprint,
         },
     },
+    surfacing::advanced_ops::OffsetRecipe,
 };
 use oblikovati_api::types::ButtonStyle;
 use oblikovati_parameters::ParameterSheet;
@@ -152,7 +163,7 @@ pub(crate) fn follow_edit(
         curve_surface::REVOLVE_COMMAND => curve_surface::follow_turn(field, values, parameters),
         place_tool::COMMAND => place_tool::follow_edit(values, parameters),
         surface_repair::EDIT_MESH_COMMAND => surface_repair::follow_edit(field, values),
-        _ => {}
+        _ => face_ranges::follow_edit(command, field, values, parameters),
     }
 }
 
@@ -160,7 +171,22 @@ pub(crate) fn follow_edit(
 pub(crate) fn tool_title(command: &str, values: &InitialPanelValues) -> Option<&'static str> {
     match command {
         curve_edit::REBUILD_COMMAND => curve_edit::rebuild_title(values),
+        curve_edit::COMMAND => curve_edit::title(values),
         _ => None,
+    }
+}
+
+/// The fields of a tool whose curves must be on a surface.
+pub(crate) const fn surface_lines(kind: PartFeatureKind) -> &'static [&'static str] {
+    match kind {
+        PartFeatureKind::SymmetricFillet
+        | PartFeatureKind::FilletFlange
+        | PartFeatureKind::TubeFlange => &[curve_line::CONTACT_CURVES],
+        PartFeatureKind::PanelGap => &[
+            rolled_edge::panel_gap::PRIMARY_CURVES,
+            rolled_edge::panel_gap::SECONDARY_CURVES,
+        ],
+        _ => &[],
     }
 }
 
@@ -170,7 +196,9 @@ pub(crate) fn tool_prompt(command: &str, values: &InitialPanelValues) -> Option<
         surface_repair::EDIT_MESH_COMMAND => Some(surface_repair::prompt(values)),
         subdiv_tools::COMMAND => Some(subdiv_tools::prompt(values)),
         curve_edit::REBUILD_COMMAND => curve_edit::rebuild_prompt(values),
+        curve_edit::COMMAND => curve_edit::prompt(values),
         place_tool::COMMAND => Some(place_tool::prompt(values)),
+        rolled_edge::panel_gap::COMMAND => Some(rolled_edge::panel_gap::prompt(values)),
         _ => None,
     }
 }
@@ -300,6 +328,9 @@ const TOOL_KINDS: &[(&str, PartFeatureKind)] = {
         (project_curve::KIND_PROJECT_CURVE, Kind::ProjectCurve),
         (curve_fillet::KIND_CURVE_FILLET, Kind::CurveFillet),
         (KIND_SYMMETRIC_FILLET, Kind::SymmetricFillet),
+        (KIND_FILLET_FLANGE, Kind::FilletFlange),
+        (KIND_TUBE_FLANGE, Kind::TubeFlange),
+        (KIND_PANEL_GAP, Kind::PanelGap),
         (object_copy::KIND_OBJECT_MIRROR, Kind::ObjectMirror),
         (object_scale::KIND_ROTATIONAL_SCALE, Kind::RotationalScale),
         (detach::KIND_DETACH, Kind::Detach),
@@ -364,6 +395,7 @@ fn freeform_kind_from_def(
 const fn surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
     match op {
         SurfacingOperation::ContourSections { .. } => return PartFeatureKind::ContourSections,
+        SurfacingOperation::MeshSurface { kind, .. } => return mesh_kind(*kind),
         SurfacingOperation::CurveOnSurface { .. } => return PartFeatureKind::CurveOnSurface,
         SurfacingOperation::PlacedCopy { .. } => return PartFeatureKind::ObjectCopy,
         SurfacingOperation::ScaledObject { .. } => return PartFeatureKind::AxisScale,
@@ -385,9 +417,9 @@ const fn primary_surfacing_op_kind(op: &SurfacingOperation) -> Option<PartFeatur
         O::Flange { .. } | O::Rail { .. } => Some(PartFeatureKind::RuledSurface),
         O::Square { .. } => Some(PartFeatureKind::FillSurface),
         O::FreeformBlend { .. } => Some(PartFeatureKind::BridgeSurface),
-        O::SurfaceOffset { .. } => Some(PartFeatureKind::SurfaceOffset),
-        O::Skin { .. }
-        | O::Network { .. }
+        O::SurfaceOffset { recipe, .. } => Some(offset_kind(recipe)),
+        O::Skin { .. } => Some(PartFeatureKind::Loft),
+        O::Network { .. }
         | O::Revolve { .. }
         | O::PrimitivePlane { .. }
         | O::PrimitiveCylinder { .. }
@@ -396,6 +428,13 @@ const fn primary_surfacing_op_kind(op: &SurfacingOperation) -> Option<PartFeatur
         | O::PrimitiveTorus { .. }
         | O::PrimitiveCube { .. } => Some(PartFeatureKind::NetworkSurface),
         _ => None,
+    }
+}
+
+const fn offset_kind(recipe: &OffsetRecipe) -> PartFeatureKind {
+    match recipe.corners {
+        Some(_) => PartFeatureKind::VariableSurfaceOffset,
+        None => PartFeatureKind::SurfaceOffset,
     }
 }
 
@@ -415,7 +454,7 @@ const fn modify_surfacing_op_kind(op: &SurfacingOperation) -> PartFeatureKind {
         O::SubdSurface { .. } => PartFeatureKind::ConvertToBaseFeature,
         O::Curve3D { kind, .. } => curve_kind(*kind),
         O::ProjectedCurves { .. } => PartFeatureKind::ProjectCurve,
-        O::MeshSurface { kind, .. } => mesh_kind(*kind),
+        O::CurvePieces { .. } => PartFeatureKind::EditCurve,
         _ => PartFeatureKind::NetworkSurface,
     }
 }

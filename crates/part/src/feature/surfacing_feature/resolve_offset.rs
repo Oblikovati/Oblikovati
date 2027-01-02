@@ -14,7 +14,10 @@ use crate::{
         work_geometry::WorkGeometryDefinition,
     },
     history::DocumentSnapshot,
-    surfacing::{advanced_ops::trimmed_face_sheet, primary_surfaces::NurbsSurfacePatch},
+    surfacing::{
+        advanced_ops::{OffsetRecipe, trimmed_face_sheet},
+        primary_surfaces::NurbsSurfacePatch,
+    },
 };
 
 /// Read the source of an offset again, thus the offset follows an edit of the surface or its trim.
@@ -29,6 +32,7 @@ pub(super) fn refresh_offset_source(
     let SurfacingOperation::SurfaceOffset {
         base_surface,
         base_body,
+        recipe,
         ..
     } = op
     else {
@@ -36,6 +40,7 @@ pub(super) fn refresh_offset_source(
     };
     if let Some(source) = ctx.first_surf_ref() {
         (*base_surface, *base_body) = surface_and_trim(ctx.snapshot, source, ctx.self_id)?;
+        recipe.require_untrimmed(base_body.is_some())?;
     }
     Ok(true)
 }
@@ -43,18 +48,20 @@ pub(super) fn refresh_offset_source(
 /// An offset of the surface or the trimmed face `source` by `distance` cm.
 ///
 /// # Example
-/// `let operation = offset_operation(&snapshot, &reference, None, 0.1)?;`
+/// `let operation = offset_operation(&snapshot, &reference, None, (0.1, recipe))?;`
 pub(crate) fn offset_operation(
     snapshot: &DocumentSnapshot,
     source: &SurfacingGeometryRef,
     before: Option<FeatureId>,
-    distance: f64,
+    (distance, recipe): (f64, OffsetRecipe),
 ) -> Result<SurfacingOperation, String> {
     let (base_surface, base_body) = surface_and_trim(snapshot, source, before)?;
+    recipe.require_untrimmed(base_body.is_some())?;
     Ok(SurfacingOperation::SurfaceOffset {
         base_surface,
         base_body,
         distance,
+        recipe,
     })
 }
 
@@ -77,7 +84,7 @@ pub(crate) fn surface_and_trim(
 }
 
 /// The place of the face of `source` in the `body` that the source gives with its `surface`.
-pub(super) fn selected_face(
+pub(crate) fn selected_face(
     snapshot: &DocumentSnapshot,
     source: &SurfacingGeometryRef,
     before: Option<FeatureId>,
@@ -89,6 +96,8 @@ pub(super) fn selected_face(
     }
 }
 
+type Record = AuthoredFeature<WorkGeometryDefinition>;
+
 /// The two parts of a divided surface have the same surface, thus only the key tells them apart.
 fn face_with_key(
     snapshot: &DocumentSnapshot,
@@ -97,24 +106,35 @@ fn face_with_key(
     body: &BrepBodyModel,
 ) -> Result<Option<usize>, String> {
     let slice = feature_prefix_slice(snapshot, before);
-    let first = source_position(slice, source).zip(source.face_selection());
-    let Some((first, (index, key))) = first else {
+    let first = source_position(slice, source);
+    let Some((first, selection)) = first.zip(source.face_selection()) else {
         return Ok(None);
     };
     let root = &slice[first];
-    let (latest, (index, key)) = match follow_surfacing_chain(slice, first, source) {
-        Some(end) => (end.record, end.face(index, key)),
-        None if is_imported(root) => (root, (index, key)),
-        None => return Ok(None),
-    };
-    // Both the newest feature of the in-place edits and the first one can own the key of a face.
-    resolve_body_face_index(body, latest.name(), index, key, (latest.id(), root.id())).map(Some)
+    let end = follow_surfacing_chain(snapshot, slice, first, source);
+    if end.is_none() && !has_definition(root) {
+        return Ok(None);
+    }
+    let edited = end.map(|end| (end.record, end.face(selection.0, selection.1)));
+    let (latest, selection) = edited.unwrap_or((root, selection));
+    face_in_edited((snapshot, body), (latest, root), selection).map(Some)
 }
 
-fn is_imported(record: &AuthoredFeature<WorkGeometryDefinition>) -> bool {
+/// The newest feature of the in-place edits and the first one can own the key of a face.
+fn face_in_edited(
+    (snapshot, body): (&DocumentSnapshot, &BrepBodyModel),
+    (latest, root): (&Record, &Record),
+    selection: (usize, Option<&str>),
+) -> Result<usize, String> {
+    let place = (latest.name(), (latest.id(), root.id()));
+    resolve_body_face_index(&snapshot.live_inputs, body, place, selection)
+}
+
+/// Whether the reader gets the complete body of the definition, in which a key has one face.
+fn has_definition(record: &Record) -> bool {
     matches!(
         record.definition(),
-        WorkGeometryDefinition::NonParametricBase(_)
+        WorkGeometryDefinition::NonParametricBase(_) | WorkGeometryDefinition::Freeform(_)
     )
 }
 

@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Cross-field invariants enforced atomically by `PartDocument` over the real Part feature graph.
 
-use crate::feature::{FeatureReadKey, FeatureSequence, part::PartFeatureDefinition};
+use crate::feature::{FeatureId, FeatureReadKey, FeatureSequence, part::PartFeatureDefinition};
 use oblikovati_foundation::DomainError;
 use oblikovati_parameters::ParameterSheet;
 use oblikovati_sketch::DocumentSketches;
@@ -56,13 +56,15 @@ fn require_feature_exists(
     })
 }
 
+/// Only a feature for which `needs_it` is true keeps the sketch.
 pub(super) fn require_sketch_unreferenced(
     sketch_id: u64,
     features: &FeatureSequence<PartFeatureDefinition>,
+    needs_it: impl Fn(FeatureId) -> bool,
 ) -> Result<(), DomainError> {
     let key = FeatureReadKey::Sketch(sketch_id);
     for feature in features.features() {
-        if feature.definition().reads().keys().contains(&key) {
+        if needs_it(feature.id()) && feature.definition().reads().keys().contains(&key) {
             return Err(DomainError::Validation {
                 subject: format!("delete sketch {sketch_id}"),
                 expected: format!("unreferenced by feature {:?}", feature.id()),

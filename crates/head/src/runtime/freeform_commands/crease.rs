@@ -9,13 +9,17 @@ use oblikovati_command_core::PropertyPanelSpec;
 use oblikovati_workspace::DocumentFiles;
 
 /// The panel shows a weight up to 10, and the cage keeps a part of 1.
-const FULL_WEIGHT: f64 = 10.0;
+pub(super) const FULL_WEIGHT: f64 = 10.0;
 
 impl<F: DocumentFiles> DesktopRuntime<F> {
-    pub(super) fn commit_freeform_crease(&mut self, sharpness: f64) -> Result<String, String> {
+    pub(super) fn commit_freeform_crease(
+        &mut self,
+        spec: &PropertyPanelSpec,
+    ) -> Result<String, String> {
+        let weight = panel_weight(spec)?;
         let (id, cage) = self.picked_cage()?;
         let edges = selected_cage_edges(&self.frame.pending_freeform_refs, &cage)?;
-        self.set_crease(id, edges, sharpness)?;
+        self.set_crease(id, edges, weight / FULL_WEIGHT)?;
         Ok(format!("Creased edges on freeform feature {id}"))
     }
 
@@ -43,7 +47,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         &mut self,
         spec: &PropertyPanelSpec,
     ) -> Result<String, String> {
-        let weight = crease_weight(shown_text(spec, "sharpness").unwrap_or_default())?;
+        let weight = panel_weight(spec)?;
         let (id, cage) = self.picked_cage()?;
         let edges = selected_cage_edges(&self.frame.pending_freeform_refs, &cage)?;
         if let Some([a, b]) = edges.iter().find(|edge| !is_creased(&cage, **edge)) {
@@ -63,7 +67,24 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         Ok((id, self.query_freeform_cage(id)?))
     }
 
-    fn set_crease(&mut self, id: u64, edges: Vec<[i64; 2]>, sharpness: f64) -> Result<(), String> {
+    /// The feature, the ends, and the cage of an edge: `freeform/<feature>/edge/<number>`.
+    pub(super) fn cage_edge(
+        &mut self,
+        item: &str,
+    ) -> Option<(u64, [i64; 2], FreeformGetCageResult)> {
+        let number = parse_ref_tail_index(item, "/edge/")?;
+        let id = item.strip_prefix("freeform/")?.split('/').next()?;
+        let id = id.parse().ok()?;
+        let cage = self.query_freeform_cage(id).ok()?;
+        Some((id, *cage_edges_list(&cage).get(number)?, cage))
+    }
+
+    pub(super) fn set_crease(
+        &mut self,
+        id: u64,
+        edges: Vec<[i64; 2]>,
+        sharpness: f64,
+    ) -> Result<(), String> {
         let args = CreaseFreeformEdgesArgs {
             id,
             edges: Some(edges),
@@ -73,6 +94,11 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
+/// The sharpness that the panel shows.
+pub(super) fn panel_weight(spec: &PropertyPanelSpec) -> Result<f64, String> {
+    crease_weight(shown_text(spec, "sharpness").unwrap_or_default())
+}
+
 /// A number with a point or a comma, because the panels show both.
 fn crease_weight(text: &str) -> Result<f64, String> {
     let weight = text.trim().replace(',', ".").parse::<f64>().ok();
@@ -80,9 +106,18 @@ fn crease_weight(text: &str) -> Result<f64, String> {
     weight.ok_or_else(|| format!("Sharpness {text:?}: expected a number from 0 to {FULL_WEIGHT}"))
 }
 
-fn is_creased(cage: &FreeformGetCageResult, [a, b]: [i64; 2]) -> bool {
+fn is_creased(cage: &FreeformGetCageResult, edge: [i64; 2]) -> bool {
+    crease_of(cage, edge).is_some()
+}
+
+/// The sharpness of an edge in the cage, or nothing for a smooth edge.
+pub(super) fn crease_of(cage: &FreeformGetCageResult, [a, b]: [i64; 2]) -> Option<f64> {
+    let ends = [a.min(b), a.max(b)];
     let mut creased = cage.creased_edges.iter().flatten();
-    creased.any(|edge| [edge.a.min(edge.b), edge.a.max(edge.b)] == [a, b] && edge.sharpness > 0.0)
+    let found = creased.find(|edge| [edge.a.min(edge.b), edge.a.max(edge.b)] == ends);
+    found
+        .map(|edge| edge.sharpness)
+        .filter(|weight| *weight > 0.0)
 }
 
 fn selected_cage_edges(

@@ -12,7 +12,9 @@ use crate::feature::{
 };
 use crate::kernel::{
     BlendNamedTopology, EvaluationFailureKind,
-    transient_brep::{build_model_definition_shape, certify_shape, try_build_facet_sheet},
+    transient_brep::{
+        FaceOrder, build_model_definition_shape, certify_shape, try_build_facet_sheet,
+    },
 };
 use martensite_tkbrep::{
     brep::BRepBuilder,
@@ -53,6 +55,21 @@ fn is_populated_shell_compound(shape: &Shape) -> Result<bool, String> {
     Ok(shell_exp.more() && face_exp.more())
 }
 
+/// Whether the shape is a solid, or a compound in which each shell belongs to a solid.
+fn is_made_of_solids(shape: &Shape) -> Result<bool, String> {
+    if matches!(shape.shape_type(), Ok(ShapeEnum::Solid)) {
+        return Ok(true);
+    }
+    let count = |kind, outside| {
+        let found = Explorer::new(shape, kind, outside);
+        found
+            .map(Iterator::count)
+            .map_err(|e| format!("surfacing solid explorer: {e}"))
+    };
+    let free_shells = count(ShapeEnum::Shell, ShapeEnum::Solid)?;
+    Ok(free_shells == 0 && count(ShapeEnum::Solid, ShapeEnum::Shape)? > 0)
+}
+
 fn ensure_wire_edges(shape: Shape) -> Result<Shape, String> {
     let edge_exp = Explorer::new(&shape, ShapeEnum::Edge, ShapeEnum::Shape)
         .map_err(|e| format!("surfacing wire edge explorer: {e}"))?;
@@ -73,7 +90,7 @@ fn classify_surfacing_output(
             NonParametricBaseOutputType::Composite,
         ));
     }
-    if solid && matches!(raw_shape.shape_type(), Ok(ShapeEnum::Solid)) {
+    if solid && is_made_of_solids(&raw_shape)? {
         return Ok((raw_shape, NonParametricBaseOutputType::Solid));
     }
     Ok((
@@ -82,16 +99,33 @@ fn classify_surfacing_output(
     ))
 }
 
+type SurfacingShape = (Shape, NonParametricBaseOutputType, bool);
+
 fn build_certified_surfacing_shape(
     body_model: &BrepBodyModel,
-) -> Result<(Shape, NonParametricBaseOutputType, bool), String> {
-    if let Some(sheet) = try_build_facet_sheet(body_model)? {
-        return Ok((sheet, NonParametricBaseOutputType::Surface, true));
+) -> Result<(SurfacingShape, FaceOrder), String> {
+    if let Some((sheet, order)) = try_build_facet_sheet(body_model)? {
+        return Ok(((sheet, NonParametricBaseOutputType::Surface, true), order));
     }
-    let (raw_shape, _face_keys, has_faces) = build_model_definition_shape(body_model)?;
-    let (shape, output_type) = classify_surfacing_output(raw_shape, has_faces, body_model.solid)?;
+    let built = build_model_definition_shape(body_model)?;
+    let has_faces = built.has_faces;
+    let (shape, output_type) = classify_surfacing_output(built.shape, has_faces, body_model.solid)?;
     certify_shape(&shape, "surfacingFeature")?;
-    Ok((shape, output_type, has_faces))
+    Ok(((shape, output_type, has_faces), built.face_order))
+}
+
+impl NamedSolid {
+    /// Which face of its definition each face of this body is, or nothing for a body that the
+    /// kernel made in another way.
+    ///
+    /// # Example
+    /// `let order = body.face_order();`
+    pub(crate) fn face_order(&self) -> Option<&FaceOrder> {
+        match self {
+            Self::Prism(_) => None,
+            Self::Derived(body) => body.face_order(),
+        }
+    }
 }
 
 impl CertifiedNamedSolidEvaluator<'_> {
@@ -115,27 +149,29 @@ impl CertifiedNamedSolidEvaluator<'_> {
         input: &ResolvedSurfacingFeature,
     ) -> Result<BlendNamedTopology, String> {
         let body = input.build_body()?;
-        let (shape, kind, has_faces) = build_certified_surfacing_shape(&body)?;
-        let res = self.source_body_resolution(&shape)?;
-        let (h, d) = (self.history, self.document);
-        if let Some(numbers) = input.source_edge_numbers(&body) {
-            let edges = (shape, &numbers[..]);
-            return BlendNamedTopology::from_renumbered_surface(h, (d, feature), edges, res);
-        }
-        self.name_surfacing_shape(feature, input, (shape, kind, has_faces), res)
+        let (made, order) = build_certified_surfacing_shape(&body)?;
+        let res = self.source_body_resolution(&made.0)?;
+        let named = match input.source_edge_numbers(&body) {
+            Some(numbers) => {
+                let (place, edges) = ((self.document, feature), (made.0, &numbers[..]));
+                BlendNamedTopology::from_renumbered_surface(self.history, place, edges, res)?
+            }
+            None => self.name_surfacing_shape(feature, input, made, res)?,
+        };
+        Ok(named.with_face_order(order))
     }
 
     fn name_surfacing_shape(
         &self,
         feature: FeatureId,
         input: &ResolvedSurfacingFeature,
-        (shape, kind, has_faces): (Shape, NonParametricBaseOutputType, bool),
+        (shape, kind, has_faces): SurfacingShape,
         res: Option<PrismResolution>,
     ) -> Result<BlendNamedTopology, String> {
         let (h, d) = (self.history, self.document);
-        let tag = input.role.map(OutputRole::tag);
+        let tag = input.role.map(OutputRole::tag).or(input.body_name);
         match (tag, input.operation.curve_parents()) {
-            // An additional body has the name of its role in its keys (#4405).
+            // An additional body has the name of its role in its keys, and a form has its own (#4405).
             (Some(tag), _) => BlendNamedTopology::from_tagged_shell(h, d, feature, tag, shape, res),
             (_, Some(from)) => {
                 BlendNamedTopology::from_section_curves(h, (d, feature), &from, shape, res)

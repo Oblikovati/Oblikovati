@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Construction Vector: a work axis from one place toward another one, which a tool takes as its
-//! direction (#4405). The contract has no length for a work axis, thus only its direction stays.
+//! direction (#4405). The axis keeps its length, thus it ends at the second place (#4430).
 
 use super::{
     construction_tools::{SHOW_NAME, names::Naming, one_section},
@@ -120,11 +120,11 @@ pub(super) fn typed_place(
     }
 }
 
-fn axis_args(origin: [f64; 3], direction: [f64; 3]) -> CreateWorkAxisArgs {
+fn axis_args(origin: [f64; 3], end: [f64; 3]) -> CreateWorkAxisArgs {
     CreateWorkAxisArgs {
         kind: WORK_AXIS_LINE.0.into(),
         origin: Some(origin.to_vec()),
-        direction: Some(direction.to_vec()),
+        end_point: Some(end.to_vec()),
         ..Default::default()
     }
 }
@@ -237,7 +237,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         if length < SHORTEST_CM {
             return Err(NO_LENGTH.into());
         }
-        let args = axis_args(start, along.map(|part| part / length));
+        let args = axis_args(start, end);
         let naming = self.frame.construction_vector.naming();
         let request = WireRequest::new(METHOD_WORK_AXES_CREATE, &args)?;
         self.create_named(NAME, &request, &naming)?;

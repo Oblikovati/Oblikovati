@@ -2,17 +2,24 @@
 //! Encapsulated `PartDocument` aggregate root composing `DocumentBase` with zero `pub` fields.
 
 mod accessors;
+mod construction_plane;
 mod curvature_combs;
+mod datum_names;
 mod derived_sources;
 mod feature_delete;
 mod feature_mutations;
 mod invariants;
+mod layer_folders;
 mod model_state_properties;
 mod model_states;
 mod mutations;
 pub(crate) mod object_pivots;
+pub(crate) mod old_attributes;
+mod opened_file_notes;
 mod sample;
+mod selection_sets;
 mod sketch_chain;
+mod sketch_curve_points;
 mod sketch_delete;
 mod sketch_dimensions;
 mod sketch_marks;
@@ -23,6 +30,9 @@ mod surfacing_state;
 mod ucs_inputs;
 
 pub(crate) use derived_sources::{DerivedSource, DerivedSources};
+pub(crate) use layer_folders::LayerFolders;
+pub use opened_file_notes::OpenedFileNote;
+pub(crate) use selection_sets::{SelectionSet, SelectionSets};
 
 use crate::{
     design_view::PartDesignViews,
@@ -85,6 +95,8 @@ pub(crate) struct PartExtras {
     pub(crate) body_visibility: BTreeMap<String, bool>,
     pub(crate) surface_visibility: BTreeMap<String, bool>,
     pub(crate) freeform_cages: BTreeMap<u64, FreeformCageEdits>,
+    /// What the user must know about the opened file; a file does not keep it.
+    pub(crate) opened_file_notes: Vec<OpenedFileNote>,
     pub(crate) symmetry_state: Option<oblikovati_api::wire::SymmetryState>,
     pub(crate) diagnostic_shading: Option<oblikovati_api::wire::DiagnosticShadingArgs>,
     /// The sketch curves that show a curvature comb in this session; a file does not keep them.
@@ -92,6 +104,10 @@ pub(crate) struct PartExtras {
     pub(crate) curvature_comb_look: oblikovati_command_core::CurvatureCombLook,
     pub(crate) collections: Vec<oblikovati_api::wire::BodyCollectionInfo>,
     pub(crate) next_collection_id: u64,
+    pub(crate) layer_folders: LayerFolders,
+    pub(crate) selection_sets: SelectionSets,
+    /// The plane of the typed coordinates; `None` for the axes of the part.
+    pub(crate) construction_plane: Option<String>,
     /// The measurements that stay with the model.
     pub(crate) locators: Vec<crate::locators::Locator>,
     /// The curves that do not show their blend points.

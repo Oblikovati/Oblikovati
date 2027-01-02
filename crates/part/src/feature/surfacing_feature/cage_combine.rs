@@ -9,7 +9,7 @@ use super::{
 use crate::{
     eval_source::PartEvalSnapshot,
     feature::FeatureId,
-    surfacing::subd::{BridgePath, MirrorPlane},
+    surfacing::subd::{BridgePath, BridgeShape, MirrorPlane},
 };
 use serde::{Deserialize, Serialize};
 
@@ -38,7 +38,7 @@ impl CageBridge {
             rows: self.rows,
             twists: self.twists,
         };
-        let made = cage.bridged(&self.sides, path);
+        let made = cage.bridged(&self.sides, path, BridgeShape::Blend);
         let made = made.map_err(|cause| cause.to_string())?;
         // The corners of the holes are irregular points, which need one level to be smooth.
         Ok(to_operation(made, level.max(1)))

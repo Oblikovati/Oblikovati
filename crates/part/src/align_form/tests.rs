@@ -19,7 +19,7 @@ fn part_with_freeform_box() -> PartDocument {
         ..FreeformBoxSpec::default()
     };
     let recipe = FreeformRecipe {
-        version: 1,
+        version: crate::feature::freeform::FORM_VERSION,
         finished: false,
         primitives: vec![FreeformPrimitive::Box(box_spec)],
         thickens: Vec::new(),
@@ -193,7 +193,7 @@ fn align_form_matches_freeform_by_one_based_feature_id_before_positional_fallbac
         ..FreeformBoxSpec::default()
     };
     let second_recipe = FreeformRecipe {
-        version: 1,
+        version: crate::feature::freeform::FORM_VERSION,
         finished: false,
         primitives: vec![FreeformPrimitive::Box(second_box)],
         thickens: Vec::new(),

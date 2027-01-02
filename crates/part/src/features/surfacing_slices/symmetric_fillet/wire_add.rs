@@ -1,16 +1,17 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Read the `features.add` arguments of Symmetric Fillet.
 use super::{
-    super::source_args::SourceArgs,
-    CONTACT_CURVES, FLOWS, MODES, SECTIONS, SIDES, TRIMS,
-    contact_input::{ContactInput, contact_input},
-    place,
+    super::{
+        curve_line::{CONTACT_CURVES, CurveLine, EdgeUse, LineRequest, curve_line},
+        source_args::SourceArgs,
+    },
+    FLOWS, MODES, SECTIONS, SIDES, TRIMS, place,
 };
 use crate::{
     feature::surfacing_feature::{SurfacingInputRefs, SurfacingOperation},
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_fillets::{parse_curvature_side, parse_trim_type, resolve_set_surface},
         wire_surfacing_refs::{
@@ -23,7 +24,7 @@ use crate::{
         primary_surfaces::NurbsSurfacePatch,
     },
 };
-use oblikovati_api::wire::featureargs::{KIND_SYMMETRIC_FILLET, SymmetricFillet};
+use oblikovati_api::wire::featureargs::{self, KIND_SYMMETRIC_FILLET, SymmetricFillet};
 use serde_json::Value;
 
 /// The start of the name of a new feature.
@@ -31,11 +32,6 @@ const NAME: &str = "SymmetricFillet";
 const SET_B_LABEL: &str = "symmetricFillet.setB";
 
 pub(crate) const SYMMETRIC_FILLET_ARGS: ArgTable = ArgTable {
-    number: &["rangeStart", "rangeEnd"],
-    text: &["formFactor"],
-    boolean: &["flipFillet", "chainSelect"],
-    list: &[CONTACT_CURVES, "setB"],
-    object: &["flowControl"],
     choice: &[
         (
             "sectionMode",
@@ -45,7 +41,7 @@ pub(crate) const SYMMETRIC_FILLET_ARGS: ArgTable = ArgTable {
         ("trimType", &[TRIMS[0].1, TRIMS[1].1, TRIMS[2].1]),
     ],
     limited: &[("flowControl", &[FLOWS[0].1, FLOWS[1].1])],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::SymmetricFillet>)
 };
 
 /// Make a fillet from a curve on one surface to a second surface.
@@ -60,7 +56,7 @@ pub(crate) fn add_symmetric_fillet(
     let kind = KIND_SYMMETRIC_FILLET;
     let source = SourceArgs { args, kind };
     let follows_line = follows_line(source)?;
-    let line = contact_input((doc, eval), &request)?;
+    let line = contact_line((doc, eval), source, &request)?;
     let second = resolve_set_surface(doc, eval, request.set_b.as_deref(), SET_B_LABEL)?;
     let contact = contact(&request, line.curves.clone(), follows_line);
     let sides = [line.host.patch.clone(), second.patch.clone()];
@@ -70,7 +66,22 @@ pub(crate) fn add_symmetric_fillet(
     Ok((NAME.into(), made))
 }
 
-fn references(line: ContactInput, second: ResolvedSurfaceInput) -> SurfacingInputRefs {
+/// The fillet needs the surface on the two sides of its contact line.
+fn contact_line(
+    part: (&mut PartDocument, &mut PartEvaluationService),
+    source: SourceArgs<'_>,
+    request: &SymmetricFillet,
+) -> Result<CurveLine, DomainError> {
+    let line = LineRequest {
+        items: request.contact_curves.as_deref(),
+        label: source.label(CONTACT_CURVES),
+        edges: EdgeUse::Refused,
+        chain: request.chain_select,
+    };
+    curve_line(part, &line)
+}
+
+fn references(line: CurveLine, second: ResolvedSurfaceInput) -> SurfacingInputRefs {
     SurfacingInputRefs {
         body_refs: collect_refs([line.host.geom_ref, second.geom_ref]),
         sketch_curve_refs: line.references,

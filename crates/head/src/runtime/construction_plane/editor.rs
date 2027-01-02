@@ -172,7 +172,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.dismiss_all_domain_panels(true);
         self.shell.close_property_panel();
         self.refresh_construction_plane();
-        let active = self.active_reference();
+        let active = self.working_plane_reference();
         self.frame.construction_plane.editor = Some(PlaneEditor {
             document,
             current: active,
@@ -180,12 +180,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         });
         self.status_message = PROMPT.into();
         self.show_plane_editor()
-    }
-
-    fn active_reference(&self) -> Option<String> {
-        self.working_plane()?;
-        let plane = self.frame.construction_plane.plane.as_ref();
-        plane.map(|(reference, _)| reference.clone())
     }
 
     fn listed_planes(&mut self) -> Result<Vec<WorkPlaneInfo>, String> {
@@ -198,7 +192,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
 
     fn show_plane_editor(&mut self) -> Result<(), String> {
         let planes = self.listed_planes()?;
-        let active = self.active_reference();
+        let active = self.working_plane_reference();
         let active = rows(&planes).into_iter().find(|(_, it)| *it == active);
         let active = active.map_or_else(|| WORLD_ROW.into(), |(text, _)| text);
         let Some(editor) = &self.frame.construction_plane.editor else {

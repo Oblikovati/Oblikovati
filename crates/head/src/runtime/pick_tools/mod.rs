@@ -304,7 +304,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         self.show_picked(items);
     }
 
-    fn show_picked(&mut self, items: Vec<String>) {
+    pub(in crate::runtime) fn show_picked(&mut self, items: Vec<String>) {
         let count = items.len();
         self.select_items(items);
         self.report_model_selection();

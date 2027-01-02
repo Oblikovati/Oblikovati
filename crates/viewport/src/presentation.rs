@@ -56,6 +56,7 @@ impl ViewportScene {
     ) -> Result<Self, String> {
         let scene = Self {
             dotted_faces: Default::default(),
+            edge_colors: Default::default(),
             background,
             triangles,
         };

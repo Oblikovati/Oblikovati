@@ -20,7 +20,6 @@ use cucumber::{gherkin::Step, given};
     a group of three surfaces that I have ungrouped|\
     a group rotated 90 degrees about Z with its rotate pivot at \"10 0 0\" containing a surface|\
     a group translated by \"10 0 0\" containing a surface translated by \"0 5 0\"|\
-    a half subdivision body on a layer with symmetry on|\
     a keypoint arc of radius 15 mm with a sweep of 200 degrees|\
     a keypoint circle of radius 10 mm|\
     a keypoint line from 0 0 0 to 20 0 0|\
@@ -52,9 +51,6 @@ fn given_audit_group_20(world: &mut BddWorld, step: &Step) {
 
 #[given(regex = "^(?:\
     a pair of curves is added as a predefined modifier|\
-    a panel gap built with Gap Position Centre line, Gap distance 4 mm, Primary Section Type G2 Curvature and Closeout Flanges on|\
-    a panel gap built with Gap Position Primary Side, Gap distance 5 mm, Center radius 5 mm, Form factor 0\\.5, Sweep angle 90 degrees, Length 10 mm and Trim Type Automatic|\
-    a panel gap built with the primary range from 0\\.2 to 0\\.8 and the secondary range from 0 to 1|\
     a patch trimmed along one curve-on-surface that also carries a second curve-on-surface no trim uses|\
     a patch trimmed in two stages with one region pin in each stage|\
     a patch with a closed curve-on-surface, trimmed by a region pin placed inside the curve|\
@@ -75,7 +71,6 @@ fn given_audit_group_21(_world: &mut BddWorld, step: &Step) {
     a referenced file whose reference has been moved by \"100 0 0\"|\
     a referenced file with one of its layers hidden and another given a local colour|\
     a retopo region of four edges, each with Divisions 4, and Snap Distance 10, with history|\
-    a row of 5 cage CVs aligned to a curve with Projection Type Closest, Start 0 and End 1, with history|\
     a saved script with a boolean input|\
     a saved script with an integer slider input from 0 to 100 in steps of 5|\
     a script that offsets a sent curve was run on one curve with Create History on|\
@@ -89,12 +84,9 @@ fn given_audit_group_22(_world: &mut BddWorld, step: &Step) {
     a shell with one face that has an outer boundary and one hole|\
     a soft proportional modification made with Type SmoothStep, Proportionality Method Diffusion and Max Iterations 100|\
     a stitch and seam preview along a curve-on-surface|\
-    a straight line with two CVs whose end touches a surface|\
     a subdivision body crossed by a plane surface|\
     a subdivision body imported from an OBJ file with one edge creased at sharpness 10|\
     a subdivision body reformed from a mesh with Target Face Number 50 and Reduce to % 50, with history|\
-    a subdivision body with a border row of 4 cage CVs next to a NURBS patch|\
-    a subdivision body with a row of 5 cage CVs and a target curve|\
     a subdivision body with curves-on-surface from an intersection with a plane surface|\
     a subdivision body with one creased edge that I have uncreased|\
     a subdivision cube primitive with one cage edge creased at 10|\
@@ -138,10 +130,8 @@ fn given_audit_group_24(_world: &mut BddWorld, step: &Step) {
     a template surface near a scan mesh|\
     a transformer rig with one target surface|\
     a transformer rig with one target surface and a free curve|\
-    a tube flange preview with Variable Radius and a radius station of 4 mm at the middle of the curve|\
     a twist rig with a handle of 0 degrees at the start of the axis and a handle of 90 degrees at the end|\
-    a twist rig with one target surface and an axis curve along it|\
-    a variable surface offset of an untrimmed patch with corner distances 1, 2, 3 and 4 mm\
+    a twist rig with one target surface and an axis curve along it\
     )$")]
 fn given_audit_group_25(_world: &mut BddWorld, step: &Step) {
     start_not_made(&step.value);
@@ -151,7 +141,6 @@ fn given_audit_group_25(_world: &mut BddWorld, step: &Step) {
     a variant captured while a layer had symmetry on|\
     a variant named \"Trim off\" in a variant group named \"Review\"|\
     a variant that hides a surface named \"trim_a\"|\
-    a vector from 0 0 0 to 0 3 4|\
     a working document with a second stage that refers to a geometry file|\
     an Align 2008 preview between two surfaces with Continuity Tangent|\
     an Align 2008 preview between two surfaces with Partial Joins General|\
@@ -233,7 +222,6 @@ fn given_audit_group_28(_world: &mut BddWorld, step: &Step) {
     layers \"L1\" and \"L2\" with \"L1\" as the current layer|\
     no projection target is picked|\
     one lattice edge is split|\
-    symmetry align is on for the body with Welding Tolerance 1|\
     the active CV is moved by 10 mm|\
     the badge is moved, rotated by 30 degrees and scaled by 0\\.5 on the panel|\
     the document option for rational primitives is off|\

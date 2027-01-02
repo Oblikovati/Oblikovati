@@ -177,7 +177,11 @@ fn dispatches_tier_aware_headless_display_and_bdd_suites() {
             .windows(2)
             .any(|w| w == ["-p", "oblikovati-viewport"])
     );
-    assert!(calls[1].windows(2).any(|w| w == ["--test-threads", "4"]));
+    assert!(
+        calls[1]
+            .windows(2)
+            .any(|w| w == ["--test-threads", "num-cpus"])
+    );
     assert!(calls[2].windows(2).any(|w| w == ["-p", "oblikovati-bdd"]));
     assert!(calls[3].contains(&"--doc".into()));
     assert!(

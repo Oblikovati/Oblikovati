@@ -32,6 +32,15 @@ fn curves(rt: &mut Runtime) -> Vec<Value> {
     bodies.filter(|body| body["faces"] == 0).cloned().collect()
 }
 
+fn names(rt: &mut Runtime) -> Vec<String> {
+    let curves = curves(rt).into_iter();
+    let mut names: Vec<_> = curves
+        .map(|body| body["name"].as_str().expect("a name").to_owned())
+        .collect();
+    names.sort_unstable();
+    names
+}
+
 fn select_curves(rt: &mut Runtime) {
     let refs: Vec<_> = curves(rt)
         .iter()
@@ -62,8 +71,9 @@ fn selected_curves_break_at_their_inflections_as_one_step() {
     select_curves(&mut rt);
     rt.start_command("Surface.BreakAtInflections").unwrap();
     assert_eq!(curves(&mut rt).len(), 2, "{}", rt.status_message());
+    assert_eq!(names(&mut rt), ["Srf1_1", "Srf1_2"]);
     undo(&mut rt);
-    assert_eq!(curves(&mut rt).len(), 1);
+    assert_eq!(names(&mut rt), ["Srf1"]);
 }
 
 #[test]

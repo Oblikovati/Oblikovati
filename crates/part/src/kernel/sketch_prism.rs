@@ -1,6 +1,8 @@
 // SPDX-License-Identifier: GPL-2.0-only
 mod boundary;
 mod bounding_curves;
+mod curve_pieces;
+mod distinct_curves;
 pub(crate) mod intersecting;
 mod intersecting_arrange;
 mod intersecting_cells;

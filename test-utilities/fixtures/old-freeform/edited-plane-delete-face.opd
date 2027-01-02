@@ -1,0 +1,331 @@
+schemaVersion: 3
+documentType: 1
+displayName: OldForm
+model:
+  units:
+    angle: deg
+    angleFormat: decimal
+    anglePrecision: '2'
+    area: mm^2
+    length: mm
+    lengthFormat: decimal
+    lengthPrecision: '3'
+    mass: kg
+    time: s
+    volume: mm^3
+  parameters: []
+  parameterGroups: []
+  parameterSettings:
+    linearStandardTolerance: ''
+    angularStandardTolerance: ''
+    useStandardTolerances: false
+    exportStandardTolerances: false
+    linearDimensionPrecision: 3
+    angularDimensionPrecision: 2
+    dimensionDisplayType: value
+    displayParameterAsExpression: false
+  derivedParameterTables: []
+  parameterIds: {}
+  parameterHighWater: 0
+  planarSketches:
+    recipe:
+      version: 1
+      sketches: []
+    sketchHighWater: 3
+    entityHighWater: 3
+    constraintHighWater: {}
+  workPlanes:
+    recipe:
+      version: 95
+      features:
+      - id: 2
+        name: Form1
+        definition:
+          version: 85
+          definition: !Freeform
+            version: 1
+            finished: true
+            primitives:
+            - !Plane
+              plane: !Origin XY
+              center_cm:
+              - 0.0
+              - 0.0
+              length_cm: 7.5
+              width_cm: 5.0
+              length_faces: 2
+              width_faces: 2
+              symmetry_length: false
+              symmetry_width: false
+        suppressed: false
+        condition: null
+        definition_reads:
+          keys: []
+          unattributed: false
+      - id: 3
+        name: DeleteFace1
+        definition:
+          version: 53
+          definition: !DeleteFace
+            version: 1
+            body:
+            - 79
+            - 75
+            - 82
+            - 75
+            - 2
+            - 2
+            - 0
+            - 0
+            - 0
+            - 0
+            - 0
+            - 0
+            - 0
+            - 4
+            - 0
+            - 0
+            - 0
+            - 46
+            - 0
+            - 0
+            - 0
+            - 160
+            - 27
+            - 67
+            - 77
+            - 112
+            - 44
+            - 76
+            - 220
+            - 189
+            - 55
+            - 219
+            - 167
+            - 2
+            - 67
+            - 26
+            - 13
+            - 12
+            - 0
+            - 98
+            - 97
+            - 115
+            - 101
+            - 45
+            - 115
+            - 117
+            - 114
+            - 102
+            - 97
+            - 99
+            - 101
+            - 4
+            - 0
+            - 98
+            - 111
+            - 100
+            - 121
+            - 1
+            - 0
+            - 1
+            - 0
+            - 0
+            - 0
+            - 0
+            - 0
+            - 0
+            - 0
+            faces:
+            - - 79
+              - 75
+              - 82
+              - 75
+              - 2
+              - 2
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 1
+              - 0
+              - 0
+              - 0
+              - 46
+              - 0
+              - 0
+              - 0
+              - 160
+              - 27
+              - 67
+              - 77
+              - 112
+              - 44
+              - 76
+              - 220
+              - 189
+              - 55
+              - 219
+              - 167
+              - 2
+              - 67
+              - 26
+              - 13
+              - 12
+              - 0
+              - 98
+              - 97
+              - 115
+              - 101
+              - 45
+              - 115
+              - 117
+              - 114
+              - 102
+              - 97
+              - 99
+              - 101
+              - 4
+              - 0
+              - 102
+              - 97
+              - 99
+              - 101
+              - 1
+              - 0
+              - 1
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+              - 0
+            heal_remaining_faces: false
+            select_lump_or_void: false
+        suppressed: false
+        condition: null
+        definition_reads:
+          keys:
+          - !Feature 2
+          unattributed: false
+      end_of_part: null
+    featureHighWater: 3
+partModelStates:
+  members:
+  - id: 1
+    name: Primary
+  active: 1
+  scope: SingleMember
+partDesignViews:
+  views:
+  - id: 1
+    name: Primary
+    built_in: true
+    active: true
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 0
+    camera: null
+    hidden_body_keys: []
+  - id: 2
+    name: Isometric
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10759
+    camera: null
+    hidden_body_keys: []
+  - id: 3
+    name: Front
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10764
+    camera: null
+    hidden_body_keys: []
+  - id: 4
+    name: Top
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10754
+    camera: null
+    hidden_body_keys: []
+  - id: 5
+    name: Right
+    built_in: true
+    active: false
+    locked: false
+    published: true
+    autosave_camera: true
+    annotation_scale:
+      mode: auto
+      numerator: 0
+      denominator: 0
+    standard_orientation: 10755
+    camera: null
+    hidden_body_keys: []
+bodyNames:
+  ? 4f4b524b020200000000000000040000002e000000a01b434d702c4cdcbd37dba702431a0d0c00626173652d737572666163650400626f647901000100000000000000
+  : Old sheet
+freeformCages:
+  2:
+    vertexOffsets:
+    - vertex: 0
+      offset:
+      - 1.0
+      - 0.5
+      - 0.5
+identity:
+  internalName: a01b434d-702c-4cdc-bd37-dba702431a0d
+  revisionId: 565bb11d-2d35-4532-bf93-53cf77dc6770
+  databaseRevisionId: 13bb8ba5-ffd0-40b0-9a9e-c82bef3bf3fb
+  saveCounter: 1
+  versionCreated: 0.1.0-dev
+  versionSaved: 0.1.0-dev
+  modelDigest: 17f0a633879f06e2043c3ed9dc580016cde65f573087840c52c14e932e307c02
+displaySettings:
+  camera:
+    eye:
+    - 10.0
+    - 10.0
+    - 10.0
+    target:
+    - 0.0
+    - 0.0
+    - 0.0
+    up:
+    - 0.0
+    - 1.0
+    - 0.0
+    scale: 13.99587901473578
+    near: 0.17320508075688776
+    far: 1732.0508075688774
+    projection: 86273

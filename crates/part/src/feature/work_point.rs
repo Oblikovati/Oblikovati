@@ -16,7 +16,9 @@ use crate::{
     sketch::SketchPlane,
 };
 
+pub(crate) mod attachment;
 pub(crate) mod cloud_anchor;
+pub use attachment::{PointAttachment, SketchCurveRef};
 pub use cloud_anchor::CloudAnchor;
 
 const PARALLEL_EPSILON: f64 = 1.0e-9;
@@ -58,6 +60,11 @@ pub enum WorkPointConstruction {
     OnCloud(CloudAnchor),
     /// The center of a user coordinate system (#4432).
     OfUcs(FeatureId),
+    /// A fixed parameter of a curve or a surface (#4430).
+    Attached(
+        // As for the centroid, YAML has no form for a tagged value in a tagged value.
+        #[serde(with = "serde_yaml_ng::with::singleton_map")] PointAttachment,
+    ),
 }
 
 /// What a point at a centroid measures.
@@ -90,6 +97,13 @@ pub struct WorkPointRecipe {
     pub lost_reference: Option<String>,
 }
 
+impl WorkPointRecipe {
+    /// A program without these points has a lower version; example: `recipe.is_attached()`.
+    pub(crate) fn is_attached(&self) -> bool {
+        matches!(self.construction, WorkPointConstruction::Attached(_))
+    }
+}
+
 /// Validated authored work-point definition.
 #[derive(Clone, Debug, PartialEq)]
 pub struct WorkPointDefinition {
@@ -97,23 +111,26 @@ pub struct WorkPointDefinition {
     lost_reference: Option<String>,
 }
 
+fn validate(construction: &WorkPointConstruction) -> Result<(), WorkGeometryError> {
+    match construction {
+        WorkPointConstruction::Grounded(coordinates) => validate_position(*coordinates),
+        WorkPointConstruction::Attached(attachment) => attachment.validate(),
+        WorkPointConstruction::Centroid(CentroidSource::Edges(edges)) if edges.is_empty() => {
+            Err(refused("centroid of 0 edges: expected one edge or more"))
+        }
+        WorkPointConstruction::CurveAndEntity {
+            near: Some(near), ..
+        } if !near.iter().all(|value| value.is_finite()) => Err(refused(format!(
+            "proximity {near:?}: expected three finite numbers"
+        ))),
+        _ => Ok(()),
+    }
+}
+
 impl WorkPointDefinition {
     /// Construct and validate a work-point definition; example: `WorkPointDefinition::new(construction)?`.
     pub fn new(construction: WorkPointConstruction) -> Result<Self, WorkGeometryError> {
-        match &construction {
-            WorkPointConstruction::Grounded(coordinates) => validate_position(*coordinates)?,
-            WorkPointConstruction::Centroid(CentroidSource::Edges(edges)) if edges.is_empty() => {
-                return Err(refused("centroid of 0 edges: expected one edge or more"));
-            }
-            WorkPointConstruction::CurveAndEntity {
-                near: Some(near), ..
-            } if !near.iter().all(|value| value.is_finite()) => {
-                return Err(refused(format!(
-                    "proximity {near:?}: expected three finite numbers"
-                )));
-            }
-            _ => {}
-        }
+        validate(&construction)?;
         Ok(Self {
             construction,
             lost_reference: None,
@@ -126,6 +143,12 @@ impl WorkPointDefinition {
         self
     }
 
+    /// The point at the last `place` that it had on the deleted object `name`; example: `WorkPointDefinition::freed_at([0.0; 3], "Curve1")?`.
+    pub(crate) fn freed_at(place: [f64; 3], name: &str) -> Result<Self, WorkGeometryError> {
+        let fixed = WorkPointConstruction::Grounded(place.map(DatumLength::Constant));
+        Self::new(fixed).map(|point| point.with_lost_reference(Some(name.to_owned())))
+    }
+
     /// The deleted object that gave the point its place; example: `definition.lost_reference()`.
     pub fn lost_reference(&self) -> Option<&str> {
         self.lost_reference.as_deref()
@@ -134,6 +157,14 @@ impl WorkPointDefinition {
     /// Inspect the authored construction variant; example: `definition.construction()`.
     pub fn construction(&self) -> &WorkPointConstruction {
         &self.construction
+    }
+
+    /// The curve or the surface that holds the point at fixed parameters; example: `definition.attachment().is_some()`.
+    pub fn attachment(&self) -> Option<&PointAttachment> {
+        match &self.construction {
+            WorkPointConstruction::Attached(attachment) => Some(attachment),
+            _ => None,
+        }
     }
 
     /// Capture versioned authored source; example: `definition.recipe()`.
@@ -178,6 +209,7 @@ impl WorkPointDefinition {
             | C::MidpointOfEdge(_)
             | C::FaceCenter(_)
             | C::Centroid(_)
+            | C::Attached(_)
             | C::CurveAndEntity { .. } => true,
             C::PlaneAndLine { plane, line } => plane.is_face() || line.requires_topology(),
             C::ThreePlanes(planes) => planes.iter().any(WorkPlaneReference::is_face),
@@ -207,6 +239,7 @@ impl WorkPointDefinition {
             C::MidpointOfEdge(edge) => keys.push(FeatureReadKey::Feature(edge.source())),
             C::FaceCenter(face) => keys.push(face.read_key()),
             C::Centroid(source) => keys.extend(source.read_keys()),
+            C::Attached(attachment) => keys.push(attachment.read_key()),
             // The document changes the recipe after a change of the scan.
             C::OnCloud(_) => {}
             _ => self.collect_intersection_keys(keys),
@@ -243,6 +276,7 @@ impl WorkPointDefinition {
             C::FaceCenter(face) => resolver.face_center(face),
             C::Grounded(c) => resolve_grounded(*c, parameters),
             C::Centroid(source) => resolver.centroid(source),
+            C::Attached(attachment) => Ok(resolver.attached_place(attachment)?.position),
             C::OnCloud(anchor) => anchor.resolve(),
             C::OfUcs(ucs) => Ok(resolver.ucs(*ucs)?.center_point()),
             C::ThreePlanes(p) => evaluate_three_planes(p, resolver),

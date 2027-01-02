@@ -49,3 +49,18 @@ scenario fixture with LF line endings. It contains a 40 × 25 × 20 mm solid and
 constrained profile. The older pinned wheel scenarios describe the block
 without specifying a file. Their tests use this copy. When the published
 scenario directory is supplied, its fixture is used.
+
+## Old freeform shapes
+
+The files in [old-freeform](old-freeform) are from the last version before the
+body of a form became the smooth surface of its cage (#4405). Commit
+`3c07864493` made them; a newer version cannot make such a file.
+
+- `edited-plane-delete-face.opd`: a 75 × 50 mm plane with the name
+  `Old sheet`. Vertex 0 moved by 10, 5, 5 mm, and Delete Face removes face 1.
+- `edited-cylinder-delete-face.opd`: an open cylinder with a radius of 40 mm
+  and a height of 60 mm, with the same two changes.
+- `creased-cylinder-divided-face.opd`: the same cylinder with a crease along
+  its height and one at its low end. Subdivide divides face 0 of its cage.
+
+Do not save these files again. The tests need the old version of the form.

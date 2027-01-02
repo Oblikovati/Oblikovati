@@ -44,12 +44,13 @@ impl BallProblem<'_> {
         }
     }
 
-    /// A surface of a fillet with a radius has the domain 0 to 1.
     fn bounds(&self, col: usize) -> (f64, f64) {
         match (self.drive, col) {
-            (BallDrive::Contact { .. }, 1) => self.sb.u_domain(),
-            (BallDrive::Contact { .. }, 2) => self.sb.v_domain(),
-            _ => (0.0, 1.0),
+            (_, 1) => self.sb.u_domain(),
+            (_, 2) => self.sb.v_domain(),
+            (BallDrive::Sweep { sweep_u_a, .. }, _) if sweep_u_a => self.sa.v_domain(),
+            (BallDrive::Sweep { .. }, _) => self.sa.u_domain(),
+            (BallDrive::Contact { .. }, _) => (0.0, 1.0),
         }
     }
 

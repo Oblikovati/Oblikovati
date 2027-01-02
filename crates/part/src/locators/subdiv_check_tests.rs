@@ -2,7 +2,7 @@
 //! Each check of Subdiv Check Model with good and bad cages (#4405).
 use super::{
     LocatorOptions,
-    subdiv_check::{CageCheck, CageFaults, SubdivCheck},
+    subdiv_check::{CageCheck, CageFaults, NamedCage, SubdivCheck},
     tests::Model,
 };
 use crate::surfacing::subd::SubdCage;
@@ -25,7 +25,11 @@ fn run(cages: &[SubdCage], fields: &[Field]) -> CageFaults {
     let options = &LocatorOptions::shown(fields, units);
     let named = cages.iter().enumerate();
     let named: Vec<_> = named
-        .map(|(index, cage)| (format!("Form{}", index + 1), cage.clone()))
+        .map(|(index, cage)| NamedCage {
+            form: index as u64,
+            name: format!("Form{}", index + 1),
+            cage: cage.clone(),
+        })
         .collect();
     SubdivCheck { options, units }.run(&named)
 }

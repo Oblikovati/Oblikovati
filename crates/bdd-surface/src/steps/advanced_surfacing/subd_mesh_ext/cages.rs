@@ -167,7 +167,7 @@ pub(super) fn made_cage(world: &BddWorld) -> Cage {
 /// `add_cube_cage(world, "BaseSubD");`
 pub(super) fn add_cube_cage(world: &mut BddWorld, name: &str) {
     let size = "10 cm";
-    let args = json!({ "sizeX": size, "sizeY": size, "sizeZ": size, "level": 1 });
+    let args = json!({ "sizeX": size, "sizeY": size, "sizeZ": size, "level": 2 });
     add_named_feature(world, "freeformBox", args, name);
 }
 

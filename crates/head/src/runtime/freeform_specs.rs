@@ -26,6 +26,7 @@ fn extended_freeform_spec(command_id: &str) -> Option<PropertyPanelSpec> {
         "Freeform.Symmetry" => symmetry_spec(),
         "Freeform.Mirror" => mirror_spec(),
         "Freeform.AddDistance" => add_distance_spec(),
+        "Freeform.Crease" => crease_spec(),
         "Freeform.ModifyCrease" => modify_crease_spec(),
         _ => simple_freeform_spec(command_id)?,
     })
@@ -33,7 +34,6 @@ fn extended_freeform_spec(command_id: &str) -> Option<PropertyPanelSpec> {
 
 fn simple_freeform_spec(command_id: &str) -> Option<PropertyPanelSpec> {
     let (title, sel, kind, min) = match command_id {
-        "Freeform.Crease" => ("Crease Edges", "Edges", SelectorKind::Edge, 1),
         "Freeform.Uncrease" => ("Uncrease Edges", "Creased Edges", SelectorKind::Edge, 1),
         "Freeform.MakeUniform" => ("Make Uniform", "Bodies", SelectorKind::Body, 1),
         "Freeform.ConvertToNurbs" => ("Convert to NURBS", "Bodies", SelectorKind::Body, 1),
@@ -48,6 +48,7 @@ pub(super) fn initial_status_for(command_id: &str, title: &str) -> String {
         "Freeform.Bridge" => "Select connected faces or edges for Side 1".into(),
         "Freeform.Flatten" => "Select at least four vertices".into(),
         "Freeform.Symmetry" => "Select a face on the first side".into(),
+        "Freeform.Crease" => "Pick edges to crease. Drag edges to change sharpness.".into(),
         "Freeform.ModifyCrease" => "Pick a creased edge.".into(),
         _ => title.to_owned(),
     }
@@ -200,6 +201,17 @@ fn match_edge_spec() -> PropertyPanelSpec {
             choice("continuity", "Continuity", &cont),
             text_input("tolerance", "Tolerance", "0.010 mm"),
             note("achieved_tolerance", "Achieved Tolerance: N/A"),
+        ],
+    )
+}
+
+fn crease_spec() -> PropertyPanelSpec {
+    single_section_spec(
+        "Freeform.Crease",
+        "Crease Edges",
+        vec![
+            selector("target", "Edges", SelectorKind::Edge, 1),
+            text_input("sharpness", "Initial Sharpness", "1.00"),
         ],
     )
 }

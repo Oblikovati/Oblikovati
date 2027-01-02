@@ -8,7 +8,8 @@ use super::{
     spec::InitialPanelValues,
     spec_for,
     surfacing_slices::{
-        achieved, curve_edit, curve_options, place_tool, surface_repair, symmetric_fillet,
+        achieved, curve_edit, curve_line::refused_line_pick, curve_options, piece_names,
+        place_tool, surface_lines, surface_offset, surface_repair,
     },
     ucs::own_items,
     wire,
@@ -112,9 +113,12 @@ impl PartFeatureSlice {
         field: &str,
         item: &str,
     ) -> Option<String> {
-        let is_contact = field == symmetric_fillet::CONTACT_CURVES;
-        let is_checked = self.kind() == PartFeatureKind::SymmetricFillet && is_contact;
-        is_checked.then(|| symmetric_fillet::refused_pick(doc, eval, item))?
+        if self.kind() == PartFeatureKind::VariableSurfaceOffset {
+            return surface_offset::refused_pick(doc, eval, item);
+        }
+        let spec = spec_for(self.kind());
+        let field = surface_lines(self.kind()).iter().find(|it| **it == field)?;
+        refused_line_pick((doc, eval), spec, (field, item))
     }
 
     /// What the user must know of the result of a feature, for its panel. The newest feature is that
@@ -180,14 +184,15 @@ impl PartFeatureSlice {
     ) -> Result<String, DomainError> {
         let spec = spec_for(self.kind());
         let part = eval.evaluate(doc)?;
-        let input = PanelInput::new(doc, &part, spec, values);
-        let request = input.request(spec.panel_request)?;
+        let request = PanelInput::new(doc, &part, spec, values).request(spec.panel_request)?;
         let command = spec.meta.command_id;
+        let names = piece_names::for_request(doc, &part, &request)?;
+        let known = doc.features().features().len();
         let reply = make_feature(doc, eval, (&request, command), links)?;
         finish_new_body(doc, eval, (&reply, command), values)?;
-        for other in &request.more {
-            make_feature(doc, eval, (other, command), links)?;
-        }
+        let mut others = request.more.iter();
+        others.try_for_each(|it| make_feature(doc, eval, (it, command), links).map(|_| ()))?;
+        names.map_or(Ok(()), |names| names.give(doc, eval, known))?;
         Ok(reply)
     }
 }

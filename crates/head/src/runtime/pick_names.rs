@@ -168,6 +168,7 @@ impl KnownNames<'_> {
         }
         let part = self.part_of_sketch(text);
         part.or_else(|| self.iso_curve(text))
+            .or_else(|| self.cage_part(text))
             .or_else(|| self.bare_key(text))
             .unwrap_or_else(|| unknown_name(text))
     }
@@ -179,6 +180,21 @@ impl KnownNames<'_> {
         let surface = self.geometry((GeometryKind::Face, face));
         let direction = direction.to_uppercase();
         Some(format!("{surface}: Isoparametric {direction} {at}"))
+    }
+
+    /// `freeform/5/vertex/3`, a part of a control cage, and `freeform/5/edge/3@0.5`, a place on it.
+    fn cage_part(&self, text: &str) -> Option<String> {
+        let (id, part) = text.strip_prefix("freeform/")?.split_once('/')?;
+        let (kind, number) = part.split_once('/')?;
+        let number = number.split('@').next()?.parse::<usize>().ok()? + 1;
+        let kind = match kind {
+            "vertex" => "Vertex",
+            "edge" => "Edge",
+            "face" => "Face",
+            _ => return None,
+        };
+        let owner = self.feature(id.parse().ok()?);
+        Some(format!("{owner}: {kind} {number}"))
     }
 
     /// Some features keep the key of an edge, a face, or a body without its kind.

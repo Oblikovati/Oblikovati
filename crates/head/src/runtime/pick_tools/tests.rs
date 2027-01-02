@@ -301,10 +301,38 @@ fn the_tools_for_subdivision_bodies_take_loops_and_no_nurbs_surface() {
     run(&mut rt, "Select.PickNothing");
     run(&mut rt, "Select.PickFaceLoop");
     click(&mut rt, ViewportButton::Left, [0.05, 0.1]);
-    // The box has 26 faces: a loop goes over 8 of them.
-    let picked = rt.selected_model_items();
-    let faces = picked.iter().filter(|item| item.starts_with("face:"));
-    assert_eq!(faces.count(), 8, "{picked:?} {}", rt.status_message());
+    let picked = rt.selected_model_items().to_vec();
+    assert!(picked.iter().all(|item| item.starts_with("face:")));
+    // Four sides with two faces of the cage, and each of them is two faces of the body.
+    assert_eq!(picked.len(), 16, "{picked:?} {}", rt.status_message());
+    assert_closed_loop(&mut rt, &picked);
+}
+
+/// Each face touches the next one, the last one touches the first, and no face is there two times.
+fn assert_closed_loop(rt: &mut Runtime, faces: &[String]) {
+    let edges = faces.iter().map(|face| {
+        let edges = rt
+            .workspace
+            .edge_group(std::slice::from_ref(face), "Loop", [0.0; 3]);
+        edges.unwrap()
+    });
+    let edges: Vec<Vec<String>> = edges.collect();
+    let touches =
+        |a: usize, b: usize| a != b && edges[a].iter().any(|edge| edges[b].contains(edge));
+    let mut path = vec![0];
+    while let Some(next) =
+        (0..faces.len()).find(|at| !path.contains(at) && touches(path[path.len() - 1], *at))
+    {
+        path.push(next);
+    }
+    assert_eq!(path.len(), faces.len(), "the path {path:?} leaves the loop");
+    assert!(touches(path[path.len() - 1], path[0]), "{path:?} is open");
+    for at in 0..faces.len() {
+        let next = (0..faces.len()).filter(|other| touches(at, *other));
+        assert_eq!(next.count(), 2, "{}", faces[at]);
+    }
+    let different: std::collections::BTreeSet<&String> = faces.iter().collect();
+    assert_eq!(different.len(), faces.len(), "{faces:?}");
 }
 
 #[test]

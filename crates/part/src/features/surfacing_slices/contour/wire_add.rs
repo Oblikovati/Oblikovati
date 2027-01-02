@@ -9,7 +9,7 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_plane_ref::resolve_origin_or_work_plane,
         wire_surfacing_refs::{
@@ -19,19 +19,14 @@ use crate::{
     },
 };
 use oblikovati_api::wire::featureargs::{
-    ContourSections, KIND_CONTOUR_SECTIONS, SurfacingEntityRef,
+    self, ContourSections, KIND_CONTOUR_SECTIONS, SurfacingEntityRef,
 };
 use serde_json::Value;
 
 const DEFAULT_STEP_CM: f64 = 1.0;
 const UP: [f64; 3] = [0.0, 0.0, 1.0];
 
-pub(crate) const CONTOUR_ARGS: ArgTable = ArgTable {
-    integer: &["planeCount"],
-    text: &["planeRef", STEP, RANGE[0], RANGE[1]],
-    list: &["surfaces", "origin", "normal"],
-    ..NO_ARGS
-};
+pub(crate) const CONTOUR_ARGS: ArgTable = ArgTable::of(fields_of::<featureargs::ContourSections>);
 
 /// Cut the surfaces of the part with parallel planes.
 pub(crate) fn add_contour(
@@ -74,7 +69,7 @@ fn cut_sources(
     mut planes: SectionPlanes,
     refs: &SurfacingInputRefs,
 ) -> Result<SurfacingOperation, DomainError> {
-    let sources = live_sources(doc, eval)?;
+    let sources = live_sources(doc, eval, refs.geometry())?;
     let before = doc.first_rolled_back();
     let surfaces = sectioned_surfaces(&mut planes, refs, &sources, before);
     let curves = surfaces.and_then(|surfaces| planes.cut(&surfaces));

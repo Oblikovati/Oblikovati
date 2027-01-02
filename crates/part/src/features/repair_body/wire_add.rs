@@ -10,7 +10,7 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         feature_args::{named_arg, positive_length, require_unused, sole_solid_key},
         selection::find_body_by_key,
         spec::prelude::*,
@@ -21,9 +21,8 @@ const SUBJECT: &str = "repair bodies";
 const OPERATIONS: &[&str] = &["heal", "stitch", "reverseNormals"];
 
 pub(crate) const ARGS: ArgTable = ArgTable {
-    text: &["bodyKey", "tolerance"],
     choice: &[("operation", OPERATIONS)],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::RepairBodies>)
 };
 
 /// A tenth of the smallest gap between two edges that a user can see.

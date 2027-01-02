@@ -127,7 +127,7 @@ impl SubdCage {
     }
 
     /// The edge opposite to the end of an edge. An irregular vertex has none.
-    fn edge_after(
+    pub(super) fn edge_after(
         &self,
         [from, at]: Edge,
         beside: &[BTreeSet<usize>],

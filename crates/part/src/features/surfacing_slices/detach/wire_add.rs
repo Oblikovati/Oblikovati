@@ -16,7 +16,7 @@ use crate::{
     },
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         spec::prelude::*,
         wire_surfacing_refs::{finalize_surfacing_def, live_sources, single_body_refs},
     },
@@ -24,6 +24,7 @@ use crate::{
     tolerances::PLANARITY_SEW_TOL,
     vec3::dist,
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::Value;
 
 const NAME: &str = "Detach";
@@ -31,13 +32,8 @@ const NAME: &str = "Detach";
 const MIDDLE: f64 = 0.5;
 
 pub(crate) const DETACH_ARGS: ArgTable = ArgTable {
-    number: &["at"],
-    text: &["surface"],
-    boolean: &[KEEP_ORIGINALS],
-    object: &["curve"],
-    list: &[AT_POINT],
     choice: &[("direction", &[DIRECTIONS[0].1, DIRECTIONS[1].1])],
-    ..NO_ARGS
+    ..ArgTable::of(fields_of::<featureargs::Detach>)
 };
 
 /// Divide a curve or a surface of the part. The pieces replace it, or the part keeps it.
@@ -130,7 +126,7 @@ fn surface_piece(
 ) -> Result<FirstPiece, DomainError> {
     let label = source.label("surface");
     let surface = selected_surface(doc, eval, source, "surface")?;
-    let sources = live_sources(doc, eval)?;
+    let sources = live_sources(doc, eval, [&surface])?;
     let found = surface_and_trim(&sources, &surface, doc.first_rolled_back());
     let (patch, trimmed) = found.map_err(|cause| wire_err(label, cause))?;
     let pieces = detach.patches((&patch, trimmed.as_deref()));

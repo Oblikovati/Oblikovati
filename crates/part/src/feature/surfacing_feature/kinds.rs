@@ -2,7 +2,7 @@
 //! Typed operation kind enums for first-class `Curve3D`, `DeformSurface`, and `MeshSurface`
 //! surfacing features (#4250, #4258, #4259, #4261).
 
-use super::{MeshFeatureOptions, SurfacingGeometryRef};
+use super::{MeshFeatureOptions, SurfacingGeometryRef, rolled_edge::rolled_edge_labels};
 use crate::surfacing::{
     ContinuityOrder, NurbsCurve3D, primary_surfaces::NurbsSurfacePatch,
     symmetry::SurfaceBoundaryEdge,
@@ -242,7 +242,7 @@ impl super::SurfacingOperation {
 
     fn delegated_labels(&self) -> Option<(&'static str, &'static str)> {
         match self {
-            Self::Curve3D { kind, .. } => {
+            Self::Curve3D { kind, .. } | Self::CurvePieces { kind, .. } => {
                 Some((kind.default_feature_prefix(), kind.browser_kind_name()))
             }
             Self::ProjectedCurves { on_surface, .. } => Some(match on_surface {
@@ -265,6 +265,7 @@ impl super::SurfacingOperation {
         match self {
             Self::PlacedCopy { .. } => Some(("Copy", "Copy")),
             Self::ScaledObject { .. } => Some(("Scale", "Scale")),
+            Self::RolledEdge { spec } => Some(rolled_edge_labels(spec)),
             _ => None,
         }
     }

@@ -35,6 +35,20 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         }
     }
 
+    /// Keep the recent files, and show the warnings about the files that opened after the last
+    /// frame. The first warning is in the status bar; the Error Log has all of them.
+    pub(super) fn follow_open_files(&mut self) {
+        self.note_open_files();
+        let warnings = self.workspace.take_file_warnings();
+        let Some(first) = warnings.first() else {
+            return;
+        };
+        self.status_message = match warnings.len() {
+            1 => first.clone(),
+            all => format!("{first} The Error Log has all {all} warnings."),
+        };
+    }
+
     pub(super) fn loading_file(&self) -> Option<GuiDocumentLoadingState> {
         let request = self.frame.waiting_files.requests.front()?;
         let path = Path::new(&request.full_document_name);

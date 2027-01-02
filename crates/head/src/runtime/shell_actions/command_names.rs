@@ -1,6 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Ribbon, search, and Command Window names of commands whose panel has another name.
-use oblikovati_command_core::CommandVocabulary;
+use oblikovati_command_core::{CommandCatalog, CommandVocabulary};
 
 /// (name in the ribbon or the search, name of the panel)
 const PANEL_NAMES: &[(&str, &str)] = &[
@@ -84,7 +84,6 @@ const PANEL_NAMES: &[(&str, &str)] = &[
     ("Part.FreeformSphere", "Freeform.Sphere"),
     ("Part.FreeformTorus", "Freeform.Torus"),
     ("Freeform.AlignForm", "Part.AlignForm"),
-    ("Surface.Skin", "Surface.NetworkSurface"),
 ];
 
 /// A command that opens a panel with one choice made: (command, panel, field, choice).
@@ -180,6 +179,36 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Line Tangent",
     ),
     (
+        "Surface.StretchCurve",
+        "Surface.EditCurve",
+        "operation",
+        "Stretch",
+    ),
+    (
+        "Surface.CurveSection",
+        "Surface.EditCurve",
+        "operation",
+        "Section",
+    ),
+    (
+        "Surface.DuplicateCurve",
+        "Surface.EditCurve",
+        "operation",
+        "Duplicate",
+    ),
+    (
+        "Surface.TransformCurve",
+        "Surface.EditCurve",
+        "operation",
+        "Transform to Rails",
+    ),
+    (
+        "Surface.ProjectTangent",
+        "Surface.EditCurve",
+        "operation",
+        "Project Tangent",
+    ),
+    (
         "Surface.NurbsToMesh",
         "Surface.EditMesh",
         "operation",
@@ -271,6 +300,18 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Boundaries",
     ),
     (
+        "Surface.SubdivAlignToCurve",
+        "Surface.EditSubdiv",
+        "operation",
+        "Align to Curve",
+    ),
+    (
+        "Surface.SubdivAlignToSurface",
+        "Surface.EditSubdiv",
+        "operation",
+        "Align to Surface",
+    ),
+    (
         "Surface.SubdivBevel",
         "Surface.EditSubdiv",
         "operation",
@@ -287,6 +328,12 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Surface.EditSubdiv",
         "operation",
         "Crease",
+    ),
+    (
+        "Surface.SubdivCut",
+        "Surface.EditSubdiv",
+        "operation",
+        "Cut",
     ),
     (
         "Surface.SubdivDelete",
@@ -331,6 +378,12 @@ const PANEL_CHOICES: &[(&str, &str, &str, &str)] = &[
         "Smooth",
     ),
     (
+        "Surface.SubdivSymmetryAlign",
+        "Surface.EditSubdiv",
+        "operation",
+        "Symmetry Align",
+    ),
+    (
         "Surface.SubdivThicken",
         "Surface.EditSubdiv",
         "operation",
@@ -361,7 +414,7 @@ pub(in crate::runtime) fn panel_choice(
 /// The panel name of `command`, or `command` itself.
 pub(in crate::runtime) fn panel_name(command: &str) -> &str {
     let entry = PANEL_NAMES.iter().find(|(name, _)| *name == command);
-    entry.map_or(command, |(_, panel)| panel)
+    entry.map_or_else(|| CommandCatalog::current_id(command), |(_, panel)| panel)
 }
 
 /// Commands of the ribbon and the search that have no work in this version, in sorted order.

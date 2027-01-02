@@ -190,6 +190,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) select_other: shell_actions::assembly_menu::SelectOther,
     pub(super) waiting_suppression: Option<shell_actions::components::WaitingSuppression>,
     pub(super) sheet_notice: Option<oblikovati_gui::GuiSheetNotice>,
+    /// The profile that the open panel took without a click.
+    pub(super) own_profile: Option<String>,
     pub(super) image_view: Option<oblikovati_gui::GuiImageView>,
     /// The pixels of the file for the channel buttons of `image_view`.
     pub(super) shown_picture: Option<shell_actions::file_tools::show_image::PicturePixels>,
@@ -217,6 +219,8 @@ pub(super) struct RuntimeFrameState {
     pub(super) view_mirror: super::view_mirror::ViewMirrorState,
     pub(super) blend_points: super::blend_points::BlendPointTool,
     pub(super) blend_drags: super::blend_drags::BlendDrags,
+    /// The edge that the user drags in Crease Edges.
+    pub(super) crease_drag: Option<super::freeform_commands::crease_drag::CreaseDrag>,
     pub(super) keypoint_drags: super::keypoint_drags::KeypointDrags,
     pub(super) continuity_badges: super::continuity_badges::ContinuityBadges,
     pub(super) locators: super::locators::Locators,

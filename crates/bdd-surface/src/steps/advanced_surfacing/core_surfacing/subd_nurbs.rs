@@ -7,7 +7,8 @@ use crate::{
         advanced_surfacing::{
             domain_checks::set_freeform_edge_crease,
             geometry_probe::{
-                Point3, distance, feature_body, feature_id, live_faces, nearest_on_face,
+                LiveFace, Point3, distance, dot, eval_keyed_face, feature_body, feature_id, gaps,
+                live_faces, points,
             },
             ops::fillet::add_fillet_on,
             shared::add_named_feature,
@@ -19,7 +20,8 @@ use crate::{
 };
 use cucumber::{given, then, when};
 use oblikovati_api::wire::{
-    FreeformConvertToNurbsArgs, MoveFreeformVerticesArgs, ProjectCutEdgesArgs,
+    FACE_EVAL_CLOSEST_POINT, FreeformConvertToNurbsArgs, MoveFreeformVerticesArgs,
+    ProjectCutEdgesArgs,
 };
 use serde_json::json;
 
@@ -30,6 +32,8 @@ const CREASED: [i64; 2] = [0, 1];
 const MOVED: [f64; 3] = [-1.0, 0.0, 0.0];
 /// The conversion fits its surfaces to the body in this distance.
 const SHAPE_CM: f64 = 0.01;
+/// The middles of two faces with a common edge are nearer than this distance.
+const NEXT_FACE_CM: f64 = 2.0;
 
 #[given("a Freeform subdivision body shaped with Edit Form and a creased edge")]
 fn given_shaped_subd(world: &mut BddWorld) {
@@ -66,25 +70,34 @@ fn then_nurbs_body_in_browser(world: &mut BddWorld) {
     let sides = source.face_keys.unwrap_or_default();
     let faces = faces(world);
     assert!(!faces.is_empty(), "{NURBS:?} has no face");
-    for (_, at) in faces {
-        let gap = |face: &String| distance(nearest_on_face(world, &source.key, face, at).0, at);
-        let gap = sides.iter().map(gap).fold(f64::INFINITY, f64::min);
+    let middles: Vec<Point3> = faces.into_iter().map(|face| face.point).collect();
+    let near = |face: &String| gaps_to_face(world, (&source.key, face), &middles);
+    let near: Vec<Vec<f64>> = sides.iter().map(near).collect();
+    for (number, at) in middles.iter().enumerate() {
+        let gap = near.iter().map(|gaps| gaps[number]);
+        let gap = gap.fold(f64::INFINITY, f64::min);
         assert!(gap <= SHAPE_CM, "{at:?} cm is {gap} cm from {SUBD:?}");
     }
 }
 
-/// The key and the middle of each face of the converted body.
-fn faces(world: &BddWorld) -> Vec<(String, Point3)> {
+/// The distance of each place to one face. It is one request, because a body has many faces.
+fn gaps_to_face(world: &BddWorld, (body, face): (&str, &str), places: &[Point3]) -> Vec<f64> {
+    let hit = eval_keyed_face(world, body, face, FACE_EVAL_CLOSEST_POINT, places.concat());
+    gaps(&points(hit.points), places)
+}
+
+/// The faces of the converted body.
+fn faces(world: &BddWorld) -> Vec<LiveFace> {
     let keys = feature_body(world, NURBS).face_keys.unwrap_or_default();
     let live = live_faces(world).into_iter();
-    let own = live.filter(|face| keys.contains(&face.key));
-    own.map(|face| (face.key, face.point)).collect()
+    live.filter(|face| keys.contains(&face.key)).collect()
 }
 
 #[then("Trim, Surface Fillet, Thicken and 2D Sketch Project Cut Edges accept its faces and edges")]
 fn then_tools_accept_nurbs(world: &mut BddWorld) {
     let faces = faces(world);
-    let (first, at) = faces.first().cloned().expect("a face of the NURBS body");
+    let face = faces.first().expect("a face of the NURBS body");
+    let (first, at) = (&face.key, face.point);
     project_section(world, at);
     let plate = json!({
         "thickness": "1 mm", "direction": "positive", "operation": "newSolid", "faceRefs": [first]
@@ -96,21 +109,25 @@ fn then_tools_accept_nurbs(world: &mut BddWorld) {
         "targetFaceKey": first, "origin": at, "normal": [0.0, 0.0, 1.0], "keepPositive": true
     });
     add_named_feature(world, "trim", cut, "TrimNurbs1");
-    let far = |a: &&(String, Point3), b: &&(String, Point3)| {
-        distance(a.1, at).total_cmp(&distance(b.1, at))
-    };
-    let next = faces[1..]
-        .iter()
-        .min_by(far)
-        .expect("a second face")
-        .0
-        .clone();
-    add_fillet_on(
-        world,
-        (first, next),
-        json!({ "radius": "2 mm" }),
-        "FilletNurbs1",
+    let radius = json!({ "radius": "2 mm", "flipNormalA": true, "flipNormalB": true });
+    add_fillet_on(world, across_crease(&faces), radius, "FilletNurbs1");
+}
+
+/// The two faces at the crease. The other faces of the body go on without a corner, and a fillet
+/// needs a corner.
+fn across_crease(faces: &[LiveFace]) -> (String, String) {
+    let angle = |(a, b): &(&LiveFace, &LiveFace)| dot(a.normal, b.normal);
+    let pairs = faces.iter().flat_map(|a| faces.iter().map(move |b| (a, b)));
+    let near = pairs.filter(|(a, b)| distance(a.point, b.point) < NEXT_FACE_CM);
+    let sharpest = near.min_by(|a, b| angle(a).total_cmp(&angle(b)));
+    let (a, b) = sharpest.expect("two faces of the NURBS body");
+    assert!(
+        angle(&(a, b)) < 0.5,
+        "no crease: {:?} {:?}",
+        a.point,
+        b.point
     );
+    (a.key.clone(), b.key.clone())
 }
 
 /// A horizontal plane through a place on the surface cuts the body.

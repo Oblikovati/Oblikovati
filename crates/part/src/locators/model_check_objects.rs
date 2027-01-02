@@ -29,6 +29,8 @@ pub(super) struct CheckedObject {
     pub(super) tag: String,
     /// The index of its body.
     pub(super) body: usize,
+    /// The key of its body; empty for a curve of a sketch.
+    pub(super) body_key: String,
     pub(super) shape: Shape,
     pub(super) is_curve: bool,
 }
@@ -43,6 +45,7 @@ impl CheckedObject {
             name: name.to_owned(),
             tag,
             body,
+            body_key: String::new(),
             shape,
             is_curve,
         }
@@ -58,6 +61,8 @@ impl CheckedObject {
             limit: found.limit,
             at: found.at,
             surface: self.tag.clone(),
+            measured: found.measured,
+            body: self.body_key.clone(),
         }
     }
 
@@ -72,6 +77,8 @@ impl CheckedObject {
             limit: String::new(),
             at: self.middle()?,
             surface: self.tag.clone(),
+            measured: None,
+            body: self.body_key.clone(),
         })
     }
 
@@ -96,17 +103,30 @@ impl EvaluatedPart {
     ) -> Result<Vec<CheckedObject>, String> {
         let (mut found, kinds) = (Vec::new(), KINDS.of(options));
         for (index, ((feature, _), body)) in self.evaluation().ordered_body_slots().enumerate() {
-            let (is_curve, parts) = self.checked_parts(body, kinds)?;
-            let parts = parts.into_iter();
-            let parts = parts.filter(self.scope_filter((part, body), options, picked));
+            let is_wanted = self.scope_filter((part, body), options, picked);
             let name = name_of(part, feature);
-            let object = |it| CheckedObject::new(&name, index, (it, is_curve));
-            found.extend(parts.map(object));
+            let objects = self.objects_of_body((index, body), &name, kinds)?;
+            found.extend(objects.into_iter().filter(is_wanted));
         }
         if kinds != 0 {
             found.extend(self.checked_sketch_curves(part, options, picked)?);
         }
         Ok(found)
+    }
+
+    fn objects_of_body(
+        &self,
+        (index, body): (usize, &NamedSolid),
+        name: &str,
+        kinds: usize,
+    ) -> Result<Vec<CheckedObject>, String> {
+        let (is_curve, parts) = self.checked_parts(body, kinds)?;
+        let key = body.body_reference_key(self.scope(), self.document_guid())?;
+        let object = |part| CheckedObject {
+            body_key: hex_key(key),
+            ..CheckedObject::new(name, index, (part, is_curve))
+        };
+        Ok(parts.into_iter().map(object).collect())
     }
 
     /// Whether the option "Objects" has a part of `body`.
@@ -115,14 +135,14 @@ impl EvaluatedPart {
         (part, body): (&PartDocument, &NamedSolid),
         options: &LocatorOptions,
         picked: &'a [String],
-    ) -> impl Fn(&(String, Shape)) -> bool + use<'a> {
+    ) -> impl Fn(&CheckedObject) -> bool + use<'a> {
         let is_full = match OBJECTS.of(options) {
             0 => self.is_shown(part, body),
             1 => self.is_picked_body(body, picked),
             _ => true,
         };
         let has_picks = OBJECTS.of(options) == 1;
-        move |(tag, _)| is_full || (has_picks && picked.contains(tag))
+        move |object| is_full || (has_picks && picked.contains(&object.tag))
     }
 
     fn is_picked_body(&self, body: &NamedSolid, picked: &[String]) -> bool {

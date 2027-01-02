@@ -136,10 +136,11 @@ fn capped_cylinder_form_produces_certified_rounded_solid_body() {
     );
     let key = body.body_reference_key(&history, doc).unwrap();
     let props = body.physical_properties(&history, doc, key).unwrap();
-    // Sharp cylinder volume: pi * 8^2 * 5 ~= 1005.31 cm^3; rounded edges slightly less.
+    // Sharp cylinder volume: pi * 8^2 * 5 ~= 1005.31 cm^3. The smooth surface of the cage has the
+    // radius and the height of this cylinder, and round ends.
     assert!(
-        props.geometry.volume > 850.0 && props.geometry.volume < 1006.0,
-        "expected rounded capped cylinder volume in (850, 1006) cm^3, got {}",
+        props.geometry.volume > 750.0 && props.geometry.volume < 1006.0,
+        "expected rounded capped cylinder volume in (750, 1006) cm^3, got {}",
         props.geometry.volume
     );
 }

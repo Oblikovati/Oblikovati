@@ -145,6 +145,27 @@ impl WorkspaceState {
         Ok((result, report))
     }
 
+    /// [`Self::edit_part`] with the evaluation service of the document. The service has the bodies
+    /// of the features before the edit, thus nothing evaluates them again (#4482).
+    pub(crate) fn edit_evaluated_part<R>(
+        &mut self,
+        id: DocumentId,
+        label: impl Into<String>,
+        f: impl FnOnce(&mut PartDocument, &mut PartEvaluationService) -> Result<R, DomainError>,
+    ) -> Result<(R, DownstreamRefreshReport), WorkspaceError> {
+        let _ = self.locate_body_sketches(id);
+        // The document and its service have one owner, thus the edit borrows the service.
+        let mut eval = std::mem::take(self.part_service_mut(id));
+        let edited = self.require_part_mut(id).map(|part| {
+            let made = part.edit_atomic(label, |doc| f(doc, &mut eval));
+            made.map_err(WorkspaceError::from)
+        });
+        *self.part_service_mut(id) = eval;
+        let (result, generation) = edited??;
+        let report = self.after_document_mutated(id, DocumentKind::Part, generation)?;
+        Ok((result, report))
+    }
+
     pub(crate) fn edit_assembly<R>(
         &mut self,
         id: DocumentId,

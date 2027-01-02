@@ -129,6 +129,16 @@ impl FitAxis {
         })
     }
 
+    /// The ends of the spans that the next refinement halves. It can raise the degree first.
+    pub(super) fn divided_spans(&self, far: &[bool]) -> Vec<[f64; 2]> {
+        if self.wanted.is_none() && self.degree < FIT_DEGREE {
+            return Vec::new();
+        }
+        let breaks = self.breaks();
+        let spans = breaks.windows(2).zip(far).filter(|(_, is_far)| **is_far);
+        spans.map(|(ends, _)| [ends[0], ends[1]]).collect()
+    }
+
     /// The knots for a degree that is `raise` higher, with a new one in each span that is `far`.
     fn divided_knots(&self, far: &[bool], raise: usize) -> Vec<f64> {
         let (unique, counts) = compress_knots(&self.knots);

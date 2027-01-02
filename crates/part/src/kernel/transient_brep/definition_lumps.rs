@@ -1,15 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Assembly of definition faces into solids, sheets, and free wires.
-use super::shell_nesting::nest_shells;
+use super::{joined_wire::joined_wire, shell_nesting::nest_shells};
 use crate::feature::non_parametric_base::{BrepBodyModel, BrepLumpModel};
 use martensite_tkbrep::{
     brep::BRepBuilder,
     topods::{self, Compound, Edge, Face, Shape, Shell},
 };
 use martensite_tkernel::message::ProgressRange;
-use martensite_tktopalgo::brep_builder_api::{
-    BRepBuilderAPIMakeSolid, BRepBuilderAPIMakeWire, BRepBuilderAPISewing,
-};
+use martensite_tktopalgo::brep_builder_api::{BRepBuilderAPIMakeSolid, BRepBuilderAPISewing};
 
 /// Assemble the lumps of a definition. One piece stays as it is; more pieces give a compound
 /// (#4253, #4261). Example: `assemble_lumps(&definition, &edges, &faces, &[])?`.
@@ -90,7 +88,8 @@ fn shell_pieces(solid: bool, sewn: &[Shape]) -> Result<Vec<Shape>, String> {
     }
 }
 
-fn compound(pieces: &[Shape]) -> Result<Shape, String> {
+/// One shape that has all pieces. Example: `compound(&[first, second])?`.
+pub(super) fn compound(pieces: &[Shape]) -> Result<Shape, String> {
     let builder = BRepBuilder::default();
     let mut compound = Compound::default();
     builder.make_compound(&mut compound);
@@ -103,16 +102,7 @@ fn compound(pieces: &[Shape]) -> Result<Shape, String> {
 }
 
 fn free_wire(label: &str, edges: &[Edge]) -> Result<Shape, String> {
-    let mut maker = BRepBuilderAPIMakeWire::new();
-    for (index, edge) in edges.iter().enumerate() {
-        maker
-            .add_edge(edge)
-            .map_err(|cause| format!("{label} edge {index}: {cause}"))?;
-    }
-    maker
-        .wire()
-        .map(Shape::from)
-        .map_err(|cause| format!("{label}: {cause}"))
+    joined_wire(edges, label).map(Shape::from)
 }
 
 fn sew_faces(faces: &[Face]) -> Result<Shape, String> {

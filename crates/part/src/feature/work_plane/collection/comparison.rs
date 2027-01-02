@@ -148,6 +148,7 @@ fn same_feature(
         && first.suppressed == second.suppressed
         && first.construction_datum == second.construction_datum
         && first.datum_visible == second.datum_visible
+        && first.shows_name == second.shows_name
         && first.plane_normal_flipped == second.plane_normal_flipped
         && first.plane_display.same_recipe(&second.plane_display)
         && first.definition.same_recipe(&second.definition)

@@ -11,6 +11,22 @@ use serde_json::json;
 const CUSTOM: [&str; 3] = ["direction_x", "direction_y", "direction_z"];
 
 pub(super) fn line(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainError> {
+    let direction = direction(input)?;
+    let origin = [
+        input.expression("origin_x")?,
+        input.expression("origin_y")?,
+        input.expression("origin_z")?,
+    ];
+    let length = input.expression("length")?;
+    // An axis with the length zero has no end, also when a parameter gives the zero.
+    let has_end = input.evaluate("length", &length)?.value != 0.0;
+    let length = has_end.then_some(length);
+    let kind = WORK_AXIS_LINE.0.as_ref();
+    let body = json!({ "kind": kind, "origin": origin, "direction": direction, "length": length });
+    Ok(PanelRequest::call(METHOD_WORK_AXES_CREATE, body))
+}
+
+fn direction(input: &mut PanelInput<'_>) -> Result<[f64; 3], DomainError> {
     let direction = match input.choice("axis_direction")?.as_str() {
         "X" => [1.0, 0.0, 0.0],
         "Y" => [0.0, 1.0, 0.0],
@@ -18,14 +34,7 @@ pub(super) fn line(input: &mut PanelInput<'_>) -> Result<PanelRequest, DomainErr
         _ => custom_direction(input)?,
     };
     input.not_applicable(&CUSTOM);
-    let origin = [
-        input.expression("origin_x")?,
-        input.expression("origin_y")?,
-        input.expression("origin_z")?,
-    ];
-    let kind = WORK_AXIS_LINE.0.as_ref();
-    let body = json!({ "kind": kind, "origin": origin, "direction": direction });
-    Ok(PanelRequest::call(METHOD_WORK_AXES_CREATE, body))
+    Ok(direction)
 }
 
 fn custom_direction(input: &mut PanelInput<'_>) -> Result<[f64; 3], DomainError> {

@@ -6,6 +6,9 @@
 
 mod end_face;
 mod item_sort;
+mod kind_names;
+mod only_profile;
+pub(super) use kind_names::kind_name;
 
 use super::{DesktopRuntime, part_panels::point_hits_any_widget, viewport_pick::ViewLine};
 use oblikovati_command_core::{PanelControlSpec, PanelValue, PropertyPanelSpec, SelectorKind};
@@ -158,12 +161,14 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         let field = self
             .selector_for_click()
             .ok_or("the open panel has no selection field")?;
-        if field.kind == SelectorKind::Profile && self.try_start_sketch_for_profile_plane(row)? {
+        let takes_profile = [SelectorKind::Profile, SelectorKind::Section].contains(&field.kind);
+        if takes_profile && self.try_start_sketch_for_profile_plane(row)? {
             return Ok(());
         }
         let item = self.workspace.row_item(field.kind, row);
         let item = item.map_err(|cause| cause.to_string())?;
         self.status_message = self.toggle_item(&field, item);
+        self.finish_placement(&field.id);
         Ok(())
     }
 
@@ -284,7 +289,7 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
             return refused;
         }
         let mut items = before.clone();
-        let verb = toggle_item_group(&mut items, group, field.most);
+        let verb = self.put_group(&mut items, group, field.most);
         self.note_clicked_items(field.kind, &before, &clicked, &items);
         let count = items.len();
         if let Err(reason) = self.store_items(&field.id, items) {
@@ -408,22 +413,6 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
     }
 }
 
-fn toggle_item_group(
-    items: &mut Vec<String>,
-    group: Vec<String>,
-    most: Option<usize>,
-) -> &'static str {
-    let all_present = group.iter().all(|item| items.contains(item));
-    items.retain(|item| !group.contains(item));
-    if all_present {
-        return "removed";
-    }
-    // A full selector takes the new item in place of its newest one.
-    items.truncate(most.unwrap_or(usize::MAX).saturating_sub(1));
-    items.extend(group);
-    "selected"
-}
-
 /// Sweep has an option for this step (#4430). A panel without the option always goes on.
 fn goes_to_next_selector(spec: &PropertyPanelSpec) -> bool {
     let mut controls = spec.sections.iter().flat_map(|section| &section.controls);
@@ -461,22 +450,6 @@ fn selector_field_from_control(control: &PanelControlSpec) -> Option<SelectorFie
             count: *selected_count,
         }),
         _ => None,
-    }
-}
-
-pub(super) const fn kind_name(kind: SelectorKind) -> &'static str {
-    match kind {
-        SelectorKind::Face => "face",
-        SelectorKind::Edge => "edge",
-        SelectorKind::Vertex => "point",
-        SelectorKind::Body => "body",
-        SelectorKind::Profile => "closed profile",
-        SelectorKind::SketchEntity => "sketch curve",
-        SelectorKind::Axis => "work axis or sketch line",
-        SelectorKind::WorkPlane => "work plane or planar face",
-        SelectorKind::AnyEntity => "curve, edge, or face",
-        SelectorKind::Boundary => "face, work plane, or point",
-        SelectorKind::Occurrence => "occurrence of the pattern",
     }
 }
 

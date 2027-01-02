@@ -39,7 +39,7 @@ impl CagePart {
     }
 
     /// The feature and the number in `freeform/<feature>/<part>/<number>`.
-    fn read(self, item: &str) -> Option<(u64, usize)> {
+    pub(in crate::features::surfacing_slices) fn read(self, item: &str) -> Option<(u64, usize)> {
         let (id, rest) = item.strip_prefix("freeform/")?.split_once('/')?;
         let (part, number) = rest.split_once('/')?;
         (part == self.name()).then_some(())?;
@@ -184,16 +184,12 @@ pub(super) fn add_edited_cage(
 ) -> AddedFeature {
     let selector = selected_body(source.required("body")?);
     let body = surface_reference(doc, eval, &selector, &source.label("body"))?;
-    let sources = live_sources(doc, eval)?;
-    let made = edit.operation(
-        &sources,
-        std::slice::from_ref(&body),
-        doc.first_rolled_back(),
-    );
+    let refs = single_body_refs(Some(body));
+    let sources = live_sources(doc, eval, refs.geometry())?;
+    let made = edit.operation(&sources, &refs, doc.first_rolled_back());
     let made = made.map_err(|cause| wire_err(source.kind, cause))?;
     let recipe = Some(CurveEditRecipe::CageEdit { edit });
     let opts = (recipe, SurfacingEvalOptions::default());
-    let refs = single_body_refs(Some(body));
     finalize_from_sources((doc, eval), source.kind, made, refs, opts)
 }
 

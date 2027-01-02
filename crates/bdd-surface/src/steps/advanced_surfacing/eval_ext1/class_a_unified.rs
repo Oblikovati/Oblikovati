@@ -36,11 +36,11 @@ fn given_part_open_no_preselection(world: &mut BddWorld) {
     ensure_part_doc(world);
 }
 
-/// The step before starts Skin, whose panel has two slots without a pick: "U Curves" and "V Curves".
+/// The step before starts Skin, whose panel has two slots without a pick: "Sections" and "Rails".
 /// The slot that receives the next pick has a different colour, and no accessible state.
 #[then("its dockable Properties panel opens with focus on the first required Selector Slot")]
 fn then_properties_panel_focuses_first_slot(world: &mut BddWorld) {
-    let slots = ["U Curves", "V Curves"].map(|name| slot_corner(world, name));
+    let slots = ["Sections", "Rails"].map(|name| slot_corner(world, name));
     let mut colours = Vec::new();
     // The picture follows the start of the command with a delay.
     let is_marked = wait_for(Duration::from_secs(5), || {
@@ -79,7 +79,7 @@ fn then_ok_and_apply_new_gated(world: &mut BddWorld) {
     begin(world, "Skin");
     for (_, y) in sections {
         expect::widget_enabled(world, &ACCEPTS, false);
-        pick_edge_near(world, "U Curves", [5.0, y, 0.0]);
+        pick_edge_near(world, "Sections", [5.0, y, 0.0]);
     }
     expect::widget_enabled(world, &ACCEPTS, true);
     click_ui_widget(world, "Apply");

@@ -5,19 +5,15 @@ use crate::{
     steps::{
         advanced_surfacing::{
             assertions::assert_feature_healthy,
-            audit::{
-                collections::add_centred_patch,
-                drawn_panels::{click_place, look_down_at},
-            },
+            audit::drawn_panels::{click_place, look_down_at},
             eval::blackbox::ensure_cv_curve,
             geometry_probe::{
                 Point3, SAME_POINT_CM, distance, edge_degree, edge_poles, edge_samples, edge_spans,
                 edge_spline,
             },
-            nav_pick::view_pick::pick_place_with,
             shared::{
-                add_named_feature, assert_live_ui_text, assert_min_features, create_cv_curve,
-                exec_cmd, list_model_features, start_named_tool, submit_line_raw,
+                add_named_feature, assert_live_ui_text, assert_min_features, exec_cmd,
+                list_model_features, start_named_tool, submit_line_raw,
             },
             tool_picks::{keep_features, made},
             tool_windows::fill_tool,
@@ -29,7 +25,6 @@ use crate::{
 use cucumber::{given, then, when};
 use serde_json::json;
 
-const PROJECT_TANGENT: &str = "Project Tangent";
 /// The ends of the curve that `ensure_cv_curve` makes (cm).
 const SOURCE_ENDS: [Point3; 2] = [[0.0; 3], [10.0, 0.0, 0.0]];
 
@@ -72,13 +67,6 @@ fn when_create_circle_r10(world: &mut BddWorld) {
 #[then("a circle of radius 10 mm is created on the construction plane")]
 fn then_circle_r10_created(world: &mut BddWorld) {
     assert_feature_healthy(world, "CircleR10");
-}
-
-#[then("the curve's end tangent lies in the surface's tangent plane and its curvature matches")]
-fn then_curve_edit_c_valid(_world: &mut BddWorld) {
-    crate::steps::expect::not_implemented(
-        "the curve's end tangent lies in the surface's tangent plane and its curvature matches",
-    );
 }
 
 #[then("closed outline curves forming the letters A, B and C are created")]
@@ -180,38 +168,6 @@ fn when_offset_inward_6mm(world: &mut BddWorld) {
 #[then("the build fails per the common failure rule and the cusp is marked")]
 fn then_build_fails_cusp_marked(world: &mut BddWorld) {
     assert_live_ui_text(world, "cusp");
-}
-
-#[given("a free curve whose end touches a surface")]
-fn given_curve_end_on_surface(world: &mut BddWorld) {
-    add_curve_above_surface(world, 0.0);
-}
-
-#[given("a curve ending 1 mm away from a surface")]
-fn given_curve_end_away_from_surface(world: &mut BddWorld) {
-    add_curve_above_surface(world, 0.1);
-}
-
-/// Add a flat surface, and a curve that ends `height` cm above its middle.
-fn add_curve_above_surface(world: &mut BddWorld, height: f64) {
-    add_centred_patch(world, "ProjTanSrf");
-    let cvs = [
-        [4.0, 0.0, height + 3.0],
-        [3.0, 0.0, height + 3.0],
-        [1.0, 0.0, height + 1.0],
-        [0.0, 0.0, height],
-    ];
-    create_cv_curve(world, "ProjTanCrv", &cvs);
-}
-
-#[when("I project tangent at that end with curvature continuity")]
-fn when_project_tangent_g2(world: &mut BddWorld) {
-    start_named_tool(world, PROJECT_TANGENT);
-}
-
-#[when("I pick its end")]
-fn when_pick_curve_end(world: &mut BddWorld) {
-    pick_place_with(world, PROJECT_TANGENT, [0.0, 0.0, 0.1]);
 }
 
 #[when("I rebuild it to degree 3 with 4 spans")]

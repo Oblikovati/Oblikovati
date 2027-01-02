@@ -21,6 +21,14 @@ fn cage_change(kind: PartFeatureKind) -> Option<(&'static str, Value)> {
 }
 
 impl PartFixture {
+    /// A flat square with its four sides as the curves of two directions.
+    pub(crate) fn create_curve_network(&mut self) -> u64 {
+        let along = [[[0, 0, 0], [6, 0, 0]], [[0, 6, 0], [6, 6, 0]]];
+        let across = [[[0, 0, 0], [0, 6, 0]], [[6, 0, 0], [6, 6, 0]]];
+        let args = json!({ "uCurves": along, "vCurves": across });
+        self.add_feature("networkSurface", args)
+    }
+
     /// Make one feature of this file, or give the kind to the surfacing fixture.
     pub(crate) fn curve_wire_create(&mut self, kind: PartFeatureKind) -> u64 {
         let (name, args) = match kind {
@@ -92,6 +100,11 @@ impl PartFixture {
                 ("contourSections", args)
             }
             PartFeatureKind::SymmetricFillet => ("symmetricFillet", self.contact_line_args()),
+            PartFeatureKind::FilletFlange => {
+                ("filletFlange", self.rolled_line_args("contactCurves"))
+            }
+            PartFeatureKind::TubeFlange => ("tubeFlange", self.rolled_line_args("contactCurves")),
+            PartFeatureKind::PanelGap => ("panelGap", self.rolled_line_args("primaryCurves")),
             PartFeatureKind::ReverseSurfaceUv => {
                 let target = json!({ "referenceKey": self.top_face_hex() });
                 let args = json!({ "target": target, "operation": "reverseU" });
@@ -241,6 +254,12 @@ impl PartFixture {
         json!({ "contactCurves": [{ "featureId": line }], "setB": [{ "featureId": wall }] })
     }
 
+    /// A curve in the middle of a surface.
+    fn rolled_line_args(&mut self, key: &str) -> Value {
+        let line = self.contact_line_args()["contactCurves"].take();
+        json!({ (key): line })
+    }
+
     fn square(&mut self, place: impl Fn(f64, f64) -> [f64; 3]) -> u64 {
         let steps = [0.0, 2.0, 4.0, 6.0];
         let rows = steps.map(|y| steps.map(|along| place(y, along)));
@@ -259,6 +278,9 @@ impl PartFixture {
             PartFeatureKind::ProjectCurve => json!({ "create": "curves" }),
             PartFeatureKind::CurveFillet => json!({ "radius": "2 cm" }),
             PartFeatureKind::SymmetricFillet => json!({ "formFactor": "0.8" }),
+            PartFeatureKind::FilletFlange => json!({ "wallAngle": "10 deg" }),
+            PartFeatureKind::TubeFlange => json!({ "flange": { "length": "15 mm" } }),
+            PartFeatureKind::PanelGap => json!({ "gapDistance": "3 mm" }),
             PartFeatureKind::ReverseSurfaceUv => json!({ "operation": "swapUv" }),
             PartFeatureKind::ObjectCopy => json!({ "translation": ["2 cm", "0 cm", "0 cm"] }),
             PartFeatureKind::ObjectMirror => json!({ "mirrorPlane": "yz" }),

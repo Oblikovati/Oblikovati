@@ -135,7 +135,8 @@ fn then_surface_holds_cos_accepted_by_trim_and_fillet(world: &mut BddWorld) {
     );
     begin(world, "Surface.Trim");
     pick_at(world, "Target Surface", [8.0, 5.0, 0.0]);
-    pick_at(
+    // From above, the line of the sketch covers the curve.
+    pick_from_corner(
         world,
         "Cutting Plane, Edge, or Curve",
         [LINE[0][0], 5.0, 0.0],

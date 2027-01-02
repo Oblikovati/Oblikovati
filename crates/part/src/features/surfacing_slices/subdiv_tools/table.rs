@@ -1,7 +1,10 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The subdivision tools in one table: the title, the prompt, and the fields of each of them (#4405).
-use super::panel::fields as f;
-use crate::features::spec::{InitialPanelValues, prelude::*};
+use super::{panel::fields as f, wire_add::keys as k};
+use crate::features::{
+    shown_fields::missing_selection,
+    spec::{InitialPanelValues, prelude::*},
+};
 use oblikovati_command_core::{PropertyPanelSpec, ToolLaunchMode};
 
 /// One tool of the Edit Subdiv panel.
@@ -13,6 +16,108 @@ pub(super) struct SubdivTool {
     prompt: &'static str,
     /// The fields of the tool.
     pub(super) fields: &'static [&'static str],
+}
+
+/// The arguments of all tools.
+const COMMON_ARGS: [&str; 4] = [k::OPERATION, k::BODIES, k::KEEP_ORIGINAL, k::PIECE];
+
+/// The other arguments that each operation reads.
+const OWN_ARGS: [(&str, &[&str]); 17] = [
+    (
+        "alignToCurve",
+        &[
+            k::PICKS,
+            k::ALIGN_TARGET,
+            k::ALIGN,
+            k::APPROXIMATION,
+            k::PROJECTION,
+            k::DIRECTION,
+            k::DISTRIBUTION,
+            k::RANGE[0],
+            k::RANGE[1],
+        ],
+    ),
+    (
+        "alignToSurface",
+        &[
+            k::PICKS,
+            k::ALIGN_TARGET,
+            k::ALIGN,
+            k::APPROXIMATION,
+            k::PROJECTION,
+        ],
+    ),
+    (
+        "bevel",
+        &[
+            k::PICKS,
+            k::DISTANCE,
+            k::SHARE,
+            k::DIVISIONS,
+            k::CROWN,
+            k::EDGE_LOOP,
+        ],
+    ),
+    (
+        "bridge",
+        &[
+            k::PICKS,
+            k::OTHER_PICKS,
+            k::BRIDGES_FACES,
+            k::DIVISIONS,
+            k::ROTATION,
+            k::FLIPS[0],
+            k::FLIPS[1],
+            k::BRIDGE_PROFILE,
+            k::PATH,
+        ],
+    ),
+    ("crease", &[k::PICKS, k::SHARPNESS, k::EDGE_LOOP]),
+    ("cut", &[k::CUT_PATH]),
+    ("delete", &[k::PICKS]),
+    ("extract", &[k::PICKS]),
+    (
+        "extrude",
+        &[
+            k::PICKS,
+            k::OTHER_PICKS,
+            k::DISTANCE,
+            k::DIRECTION_TYPE,
+            k::DIRECTION,
+            k::WELD_TOGETHER,
+            k::AS_NEW_BODIES,
+        ],
+    ),
+    ("fillHole", &[k::PICKS, k::SINGLE_FACE, k::EDGE_LOOP]),
+    (
+        "insertEdge",
+        &[
+            k::PICKS,
+            k::SHARE,
+            k::DISTANCE,
+            k::BOTH_SIDES,
+            k::EDGE_FLOW,
+            k::CROSSES,
+            k::ONE_FACE,
+            k::EDGE_LOOP,
+        ],
+    ),
+    (
+        "planarize",
+        &[k::PICKS, k::NORMAL, k::ADAPTIVE, k::LOCK_ENDS, k::EDGE_LOOP],
+    ),
+    ("smooth", &[k::PICKS, k::MODE, k::STRENGTH]),
+    ("symmetryAlign", &[k::TOLERANCE, k::PLANE]),
+    ("thicken", &[k::DISTANCE, k::CREASE_EDGES]),
+    ("unweld", &[k::PICKS, k::EDGE_LOOP]),
+    ("weld", &[k::PICKS, k::OTHER_PICKS, k::MODE, k::TOLERANCE]),
+];
+
+/// The arguments that an operation reads. All others have no function for it, thus the host refuses
+/// them.
+pub(super) fn args_of(operation: &str) -> Vec<&'static str> {
+    let own = OWN_ARGS.iter().find(|(name, _)| *name == operation);
+    [&COMMON_ARGS[..], own.map_or(&[], |(_, args)| args)].concat()
 }
 
 const fn tool(
@@ -29,7 +134,7 @@ const fn tool(
     }
 }
 
-const TOOLS: [SubdivTool; 13] = [
+const TOOLS: [SubdivTool; 17] = [
     tool(
         ["Bevel", "bevel"],
         ["Subdiv Bevel", "Select the edges to bevel."],
@@ -44,6 +149,37 @@ const TOOLS: [SubdivTool; 13] = [
         ],
     ),
     tool(
+        ["Align to Curve", "alignToCurve"],
+        [
+            "Subdiv Align To Curve",
+            "Pick at least 3 CVs, then select action to perform.",
+        ],
+        &[
+            f::VERTICES,
+            f::CURVE,
+            f::ALIGN,
+            f::CURVE_PROJECTION,
+            f::DISTRIBUTION,
+            f::MODIFY_RANGE,
+            f::RANGE_START,
+            f::RANGE_END,
+        ],
+    ),
+    tool(
+        ["Align to Surface", "alignToSurface"],
+        [
+            "Subdiv Align To Surface",
+            "Pick at least 3 CVs, then select action to perform.",
+        ],
+        &[
+            f::VERTICES,
+            f::SURFACE,
+            f::ALIGN,
+            f::APPROXIMATION,
+            f::SURFACE_PROJECTION,
+        ],
+    ),
+    tool(
         ["Bridge", "bridge"],
         ["Subdiv Bridge", "Select two sides to connect."],
         &[
@@ -53,6 +189,11 @@ const TOOLS: [SubdivTool; 13] = [
             f::FACES,
             f::OTHER_FACES,
             f::DIVISIONS,
+            f::ROTATION,
+            f::FLIP_1,
+            f::FLIP_2,
+            f::PATH,
+            f::PROFILE,
         ],
     ),
     tool(
@@ -62,6 +203,14 @@ const TOOLS: [SubdivTool; 13] = [
             "Select the edges to crease or to make smooth.",
         ],
         &[f::EDGES, f::SHARPNESS],
+    ),
+    tool(
+        ["Cut", "cut"],
+        [
+            "Subdiv Cut",
+            "Select the places on the edges where the cut goes.",
+        ],
+        &[f::CUT_POINTS],
     ),
     tool(
         ["Delete", "delete"],
@@ -75,8 +224,18 @@ const TOOLS: [SubdivTool; 13] = [
     ),
     tool(
         ["Extrude", "extrude"],
-        ["Subdiv Extrude", "Select the faces to extrude."],
-        &[f::FACES, f::EXTRUDE_DISTANCE],
+        ["Subdiv Extrude", "Select the faces or edges to extrude."],
+        &[
+            f::EXTRUDE_TYPE,
+            f::FACES,
+            f::EDGES,
+            f::EXTRUDE_DISTANCE,
+            f::DIRECTION_TYPE,
+            f::DIRECTION_AXIS,
+            f::DIRECTION_VECTOR,
+            f::WELD_TOGETHER,
+            f::AS_NEW_BODIES,
+        ],
     ),
     tool(
         ["Fill Hole", "fillHole"],
@@ -118,6 +277,14 @@ const TOOLS: [SubdivTool; 13] = [
         ["Smooth", "smooth"],
         ["Subdiv Smooth", "Select the vertices to smooth."],
         &[f::VERTICES, f::SMOOTH_MODE, f::STRENGTH],
+    ),
+    tool(
+        ["Symmetry Align", "symmetryAlign"],
+        [
+            "Subdiv Symmetry Align",
+            "Select the half bodies to align to the symmetry plane.",
+        ],
+        &[f::BODIES, f::SEAM_TOLERANCE, f::SYMMETRY_PLANE],
     ),
     tool(
         ["Thicken", "thicken"],
@@ -181,20 +348,60 @@ pub(super) fn chosen_tool(values: &InitialPanelValues) -> &'static SubdivTool {
 
 /// Example: `is_shown("crown", values)` is true for the tool Bevel.
 pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
-    let is = |id, first, other| choice_or(values, id, first) == other;
-    let has_effect = match field {
-        f::OPERATION | f::RESET => return true,
-        f::BEVEL_WIDTH => is(f::OFFSET_MODE, "Distance", "Distance"),
-        f::BEVEL_SHARE => is(f::OFFSET_MODE, "Distance", "Relative"),
-        f::PARAMETER => is(f::INSERT_OFFSET, "Relative", "Relative"),
-        f::PARAMETER_DISTANCE => is(f::INSERT_OFFSET, "Relative", "Distance"),
-        f::FACES | f::OTHER_FACES if chosen_tool(values).name == "bridge" => {
-            is(f::PICK_TYPE, "Edges", "Faces")
-        }
-        f::EDGES | f::OTHER_EDGES => is(f::PICK_TYPE, "Edges", "Edges"),
-        _ => true,
+    if [f::OPERATION, f::RESET].contains(&field) {
+        return true;
+    }
+    let tool = chosen_tool(values);
+    let has_effect = match tool.name {
+        "bridge" => bridge_shows(field, values),
+        "extrude" => extrude_shows(field, values),
+        _ => offset_shows(field, values),
     };
-    has_effect && chosen_tool(values).fields.contains(&field)
+    has_effect && tool.fields.contains(&field)
+}
+
+fn bridge_shows(field: &str, values: &InitialPanelValues) -> bool {
+    let joins_edges = choice_or(values, f::PICK_TYPE, "Edges") == "Edges";
+    match field {
+        f::EDGES | f::OTHER_EDGES => joins_edges,
+        f::FACES | f::OTHER_FACES => !joins_edges,
+        // A set of faces has no end at which it can start.
+        f::FLIP_1 | f::FLIP_2 => joins_edges && has_sides(values),
+        f::ROTATION | f::PATH => has_sides(values),
+        f::PROFILE => has_sides(values) && missing_selection(f::PATH, values),
+        _ => true,
+    }
+}
+
+fn extrude_shows(field: &str, values: &InitialPanelValues) -> bool {
+    let picked = choice_or(values, f::EXTRUDE_TYPE, "Subdiv Faces");
+    let direction = choice_or(values, f::DIRECTION_TYPE, "Normal");
+    match field {
+        f::FACES => picked != "Subdiv Edges",
+        f::EDGES => picked != "Subdiv Faces",
+        f::AS_NEW_BODIES => picked == "Subdiv Edges",
+        f::DIRECTION_AXIS => direction == "Global",
+        f::DIRECTION_VECTOR => direction == "Vector",
+        _ => true,
+    }
+}
+
+/// The offset of a bevel or of a new edge is a length or a part of the faces.
+fn offset_shows(field: &str, values: &InitialPanelValues) -> bool {
+    match field {
+        f::BEVEL_WIDTH => choice_or(values, f::OFFSET_MODE, "Distance") == "Distance",
+        f::BEVEL_SHARE => choice_or(values, f::OFFSET_MODE, "Distance") == "Relative",
+        f::PARAMETER => choice_or(values, f::INSERT_OFFSET, "Relative") == "Relative",
+        f::PARAMETER_DISTANCE => choice_or(values, f::INSERT_OFFSET, "Relative") == "Distance",
+        _ => true,
+    }
+}
+
+/// The settings of a bridge come after the user selected its two sides.
+fn has_sides(values: &InitialPanelValues) -> bool {
+    let is_picked =
+        |fields: [&str; 2]| !fields.iter().any(|field| missing_selection(field, values));
+    is_picked([f::EDGES, f::OTHER_EDGES]) || is_picked([f::FACES, f::OTHER_FACES])
 }
 
 /// The fields that have no effect for the other values.
@@ -206,10 +413,24 @@ pub(crate) fn disabled(values: &InitialPanelValues) -> &'static [&'static str] {
     };
     match tool {
         "bevel" if divisions.parse() == Ok(1.0) => &[f::CROWN],
+        "alignToCurve" => disabled_for_curve(values),
+        "symmetryAlign" if missing_selection(f::BODIES, values) => &[f::SYMMETRY_PLANE],
         "weld" if choice_or(values, f::WELD_TYPE, "To Target") != "To Tolerance" => {
             &[f::WELD_TOLERANCE]
         }
         _ => &[],
+    }
+}
+
+/// The nearest point of each vertex gives no distribution, and the complete curve no range.
+fn disabled_for_curve(values: &InitialPanelValues) -> &'static [&'static str] {
+    let is_closest = choice_or(values, f::CURVE_PROJECTION, "Closest") == "Closest";
+    let is_complete = values.get(f::MODIFY_RANGE) == Some(&PanelValue::Toggle(false));
+    match (is_closest, is_complete) {
+        (true, true) => &[f::DISTRIBUTION, f::RANGE_START, f::RANGE_END],
+        (true, false) => &[f::DISTRIBUTION],
+        (false, true) => &[f::RANGE_START, f::RANGE_END],
+        (false, false) => &[],
     }
 }
 

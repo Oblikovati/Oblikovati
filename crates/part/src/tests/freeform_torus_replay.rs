@@ -82,8 +82,11 @@ fn unfinished_torus_produces_no_solid_until_finished() {
     let key = body.body_reference_key(&history, doc).unwrap();
     let props = body.physical_properties(&history, doc, key).unwrap();
     let expected = analytic_torus_volume(spec.radius_cm, spec.ring_cm);
+    assert!(!body.is_surface(), "expected a solid");
+    // The smooth surface meets the torus at the vertices, and is inside of it between them.
+    let share = props.geometry.volume / expected;
     assert!(
-        (props.geometry.volume - expected).abs() < 1.0e-2,
+        (0.95..1.0).contains(&share),
         "expected torus volume ~{expected:.4} cm^3, got {:.4}",
         props.geometry.volume
     );
@@ -143,8 +146,10 @@ fn multi_primitive_torus_compound_replays_cleanly() {
         .expect("expected certified multi-torus freeform solid");
     let key = body.body_reference_key(&history, doc).unwrap();
     let props = body.physical_properties(&history, doc, key).unwrap();
+    assert!(!body.is_surface(), "expected a solid");
+    let share = props.geometry.volume / expected;
     assert!(
-        (props.geometry.volume - expected).abs() < 5.0e-2,
+        (0.95..1.0).contains(&share),
         "expected combined two-torus volume ~{expected:.4} cm^3, got {:.4}",
         props.geometry.volume
     );

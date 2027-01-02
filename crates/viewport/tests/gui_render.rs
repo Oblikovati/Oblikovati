@@ -166,6 +166,7 @@ fn render_offscreen_gui_case(extent: [u32; 2], with_gradient: bool) -> (Viewport
     view.submit(&ViewportScene {
         background: [0.0137, 0.0137, 0.0176],
         dotted_faces: Default::default(),
+        edge_colors: Default::default(),
         triangles: Vec::new(),
     })
     .unwrap();
@@ -220,6 +221,7 @@ fn offscreen_viewport_renders_3d_triangle_over_clear_color() {
     let scene = ViewportScene {
         background: [0.0137, 0.0137, 0.0176],
         dotted_faces: Default::default(),
+        edge_colors: Default::default(),
         triangles: vec![tri],
     };
     view.submit(&scene).unwrap();

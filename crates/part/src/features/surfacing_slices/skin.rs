@@ -2,14 +2,15 @@
 //! The options of a skin: a network surface that has curves in one direction only (#4405).
 //!
 //! The names of the arguments are those that the contract has for `loft`. The network surface and
-//! the skin are one feature kind and one engine.
+//! the skin are one feature kind and one engine, and the Loft panel has the options.
 use super::{
     panel_parts::{choice, number, quantity, shown_choice, toggle},
+    primary_values::shown_list,
     source_args::SourceArgs,
 };
 use crate::{
     feature::surfacing_feature::SurfacingOperation,
-    features::{panel_input::PanelInput, shown_fields::selected_count, spec::prelude::*},
+    features::{panel_input::PanelInput, spec::prelude::*},
     surfacing::{
         SurfaceStructureMode,
         primary_surfaces::{SkinCrownMode, SkinOptions, skin::SkinTopology},
@@ -39,8 +40,8 @@ const ARGUMENTS: [&str; 9] = [
     "rebuildSpans",
     "bezier",
 ];
-/// All fields of the skin section, for a panel that has curves in two directions.
-const FIELDS: &[&str] = &[
+/// All fields of the skin section, for a panel whose sections are closed profiles.
+pub(crate) const FIELDS: &[&str] = &[
     "topology",
     "crownMode",
     "crownFactor",
@@ -54,7 +55,7 @@ const FIELDS: &[&str] = &[
 ];
 
 /// Each crown mode has its own value, thus a change of the mode keeps the value of the other one.
-pub(super) const SECTION: SectionBlueprint = SectionBlueprint {
+pub(crate) const SECTION: SectionBlueprint = SectionBlueprint {
     id: "skin",
     title: "Skin",
     collapsed: false,
@@ -77,13 +78,11 @@ pub(super) const SECTION: SectionBlueprint = SectionBlueprint {
     ],
 };
 
-/// True when the panel shows `field`. A crown goes between two sections; a loop needs three.
-pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
-    if !FIELDS.contains(&field) {
-        return true;
-    }
-    let is_pair = selected_count("uCurves", values) < 3;
-    let has_place = match field {
+/// True when a skin through `count` sections uses `field`. A crown goes between two sections; a
+/// loop needs three.
+pub(crate) fn is_shown(field: &str, count: usize, values: &InitialPanelValues) -> bool {
+    let is_pair = count < 3;
+    match field {
         "topology" => !is_pair,
         "crownMode" => is_pair,
         "degreeU" | "rebuildSpans" | "bezier" => {
@@ -91,8 +90,7 @@ pub(crate) fn is_shown(field: &str, values: &InitialPanelValues) -> bool {
         }
         "explicitControl" => true,
         _ => is_pair && crown_shows(field, values.get("crownMode")),
-    };
-    has_place && selected_count("vCurves", values) == 0
+    }
 }
 
 fn crown_shows(field: &str, mode: Option<&PanelValue>) -> bool {
@@ -107,16 +105,13 @@ fn crown_shows(field: &str, mode: Option<&PanelValue>) -> bool {
 }
 
 /// Add the options of the skin section to the arguments of a surface through `count` curves.
-pub(super) fn add_options(
+pub(crate) fn add_options(
     input: &mut PanelInput<'_>,
     args: &mut Value,
-    (along, across): (usize, usize),
+    count: usize,
 ) -> Result<(), DomainError> {
     input.not_applicable(FIELDS);
-    if across > 0 {
-        return Ok(());
-    }
-    if along > 2 {
+    if count > 2 {
         args["topology"] = json!(input.choice_as("topology", TOPOLOGIES)?);
     } else {
         add_crown(input, args)?;
@@ -215,15 +210,19 @@ fn text_number(source: SourceArgs<'_>, key: &str) -> Result<f64, DomainError> {
         .map_err(|_| wire_err(label, "a number without a unit"))
 }
 
-/// The values that the skin section shows; nothing for a surface with the usual options.
-pub(super) fn shown_options_of(operation: &SurfacingOperation) -> InitialPanelValues {
-    match operation {
-        SurfacingOperation::Skin {
-            options: Some(options),
-            ..
-        } => shown_options(options),
-        _ => InitialPanelValues::new(),
-    }
+/// The values that show a skin, with its curves in the selector `field`. Curves that came as points
+/// have no reference, and then the selector is empty.
+pub(crate) fn shown_values(def: &PartFeatureDefinition, field: &str) -> InitialPanelValues {
+    let PartFeatureDefinition::Surfacing(surface) = def else {
+        return InitialPanelValues::new();
+    };
+    let SurfacingOperation::Skin { options, .. } = surface.operation() else {
+        return InitialPanelValues::new();
+    };
+    let mut shown = options.as_ref().map(shown_options).unwrap_or_default();
+    let curves = shown_list(&surface.input_refs().sketch_curve_refs);
+    shown.insert(field.to_owned(), curves);
+    shown
 }
 
 fn shown_options(options: &SkinOptions) -> InitialPanelValues {

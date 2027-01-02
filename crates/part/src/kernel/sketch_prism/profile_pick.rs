@@ -1,14 +1,13 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! Certified sketch profile picking (atomic region vs. closed authored loop) and fill meshing.
 use super::intersecting::ResolvedRegionList;
+use super::profile_decline::certify_planar_regions;
 pub(super) use super::profile_pick_interior::analytic_interior_point;
 use super::profile_pick_interior::{find_closed_loop, subset_profile};
 use super::regions::{classify_region_list, input, resolved_region_list};
 use super::*;
 use crate::{history::ResolvedDocumentSketch, sketch::SketchEntityId};
-use martensite_tkbo::profile_extrusion::{
-    PlanarRegion, PlanarRegionSet, ProfileCurveId, build_planar_regions,
-};
+use martensite_tkbo::profile_extrusion::{PlanarRegion, PlanarRegionSet, ProfileCurveId};
 use martensite_tkbrep::topods::Face;
 use martensite_tkg3d::top_abs::State;
 use martensite_tkmath::gp::Point3;
@@ -235,7 +234,7 @@ fn build_closed_loop_regions(
         return Ok(None);
     };
     let loop_profile = subset_profile(&profile, &loop_curves);
-    let Ok(loop_regions) = build_planar_regions(&loop_profile, resolution.kernel()) else {
+    let Ok(loop_regions) = certify_planar_regions(&loop_profile, resolution.kernel()) else {
         return Ok(None);
     };
     Ok(Some((loop_curves, loop_regions)))

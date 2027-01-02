@@ -327,7 +327,7 @@ fn promote_prism_revolve_loft_sweep_boundary_patch_ruled_and_stitch() {
         "FFPlane",
         PartFeatureDefinition::Freeform(Box::new(
             FreeformDefinition::from_recipe(FreeformRecipe {
-                version: 1,
+                version: crate::feature::freeform::FORM_VERSION,
                 finished: true,
                 primitives: vec![FreeformPrimitive::Plane(FreeformPlaneSpec::default())],
                 thickens: vec![],

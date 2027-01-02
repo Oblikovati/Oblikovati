@@ -5,7 +5,7 @@
 use super::{
     CurveEditRecipe, DetachRecipe, MeshFeatureOptions, OutputRole, SideOutput,
     SquareBoundaryOptions, SurfacingEvalOptions, SurfacingInputRefs, SurfacingOperation,
-    checked_body::CheckedBody,
+    checked_body::CheckedBody, face_identity,
 };
 use serde::{Deserialize, Serialize};
 use std::sync::Arc;
@@ -36,6 +36,9 @@ pub struct SurfacingFeatureRecipe {
     /// The feature joins its two sources into one body.
     #[serde(default, skip_serializing_if = "Option::is_none")]
     pub attach: Option<crate::surfacing::align_rebuild::AttachRecipe>,
+    /// The feature uses the faces that its keys name. Earlier versions could use another face.
+    #[serde(default, skip_serializing_if = "std::ops::Not::not")]
+    pub named_faces: bool,
 }
 
 /// Validated owned definition of a first-class `Surfacing` feature in part history.
@@ -61,6 +64,8 @@ pub struct ResolvedSurfacingFeature {
     pub sides: Vec<SideOutput>,
     /// What this body is, when it is an additional body of its feature.
     pub role: Option<OutputRole>,
+    /// The name of the body in its keys, when its role and its operation do not give it.
+    pub body_name: Option<&'static str>,
     /// The parts of the trimmed surface that the operation changes in place.
     pub trims: Option<crate::feature::non_parametric_base::BrepBodyModel>,
     /// The body that the check of the feature made, when no evaluation took it.
@@ -76,6 +81,7 @@ impl ResolvedSurfacingFeature {
             boundary_options: None,
             sides: Vec::new(),
             role: None,
+            body_name: None,
             trims: None,
             checked: CheckedBody::default(),
         }
@@ -90,6 +96,7 @@ impl ResolvedSurfacingFeature {
                 boundary_options: None,
                 sides: Vec::new(),
                 role: Some(side.role),
+                body_name: None,
                 trims: side.trims,
                 checked: CheckedBody::default(),
             };
@@ -193,10 +200,12 @@ impl SurfacingFeatureDefinition {
     ) -> Result<Self, String> {
         let checked = CheckedBody::build(&operation, &eval_options)?;
         let recipe = Self::build_recipe(operation, input_refs, eval_options);
-        Ok(Self {
+        let made = Self {
             recipe: Arc::new(recipe),
             checked,
-        })
+        };
+        let has_face = made.references().any(|it| face_identity(it).is_some());
+        Ok(made.with_change(|recipe| recipe.named_faces = has_face))
     }
 
     /// The same definition with a change of its recipe.
@@ -221,6 +230,7 @@ impl SurfacingFeatureDefinition {
             keeps_source: false,
             detach: None,
             attach: None,
+            named_faces: false,
         }
     }
 
@@ -399,6 +409,7 @@ impl SurfacingFeatureDefinition {
             boundary_options: self.recipe.boundary_options.clone(),
             sides: Vec::new(),
             role: None,
+            body_name: None,
             trims: None,
             checked: self.checked.clone(),
         }

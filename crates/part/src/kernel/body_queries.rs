@@ -23,6 +23,7 @@ use oblikovati_api::wire::{
 };
 
 mod adjacent_boundary;
+pub(crate) mod attached_place;
 pub(crate) mod bezier_pieces;
 pub(crate) mod border_edges;
 pub(crate) mod curvature_range;

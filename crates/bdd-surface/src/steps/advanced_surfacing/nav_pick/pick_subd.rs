@@ -14,7 +14,8 @@ use crate::steps::{
         },
         eval::blackbox::{ensure_cv_curve, ensure_subd_body},
         geometry_probe::{
-            Point3, edge_key, edge_poles, edge_samples, feature_body, feature_id, live_faces,
+            LiveFace, Point3, edge_key, edge_poles, edge_samples, feature_body, feature_id,
+            live_faces,
         },
         shared::{click_ui_widget, create_nurbs_primitive, list_model_features, start_named_tool},
         shared_steps::show_tool_icon,
@@ -38,8 +39,8 @@ const NURBS: &str = "NurbsSurface";
 /// next CVs on the corners of the square around it.
 const SEAM_CV: Point3 = [7.0, 0.0, 0.0];
 const BESIDE_SEAM: [Point3; 2] = [[7.0, 7.0, 0.0], [7.0, -7.0, 0.0]];
-/// The largest part along an axis of a unit normal that is perpendicular to it.
-const FLAT: f64 = 1e-6;
+/// The width in cm of a face of the box of 10 cm, which has four faces along each side.
+const LOOP_WIDTH: f64 = 2.5;
 /// Half the side in cm of a cage face of the sheet with the pentagon, which is in the middle.
 const HALF_FACE: f64 = 5.0 / 3.0;
 /// The lowest and the highest X and Y in cm of two faces of the cage.
@@ -332,13 +333,16 @@ fn then_only_subd_picked(world: &mut BddWorld) {
     assert_picked(world, &[SUBD]);
 }
 
-/// The loop over the middle of the box goes around the X axis or around the Y axis.
+/// The click is beside the middle of the box, thus the loop goes around the X axis or the Y axis, on
+/// one side of the middle.
 #[then("all faces around the loop are picked")]
 fn then_all_faces_loop_picked(world: &mut BddWorld) {
-    let loops = [0, 1].map(|axis| faces_around(world, axis));
+    let faces = live_faces(world);
+    let places = [0, 1].map(|axis| [-1.0, 1.0].map(|side| faces_around(&faces, axis, side)));
+    let loops = places.as_flattened();
     assert!(
         loops.iter().all(|keys| keys.len() >= 4),
-        "expected two loops of faces, got {loops:?}"
+        "expected four loops of faces, got {loops:?}"
     );
     eventually("picked faces", || {
         let picked: BTreeSet<String> = picked_refs(world)?.into_iter().collect();
@@ -347,10 +351,10 @@ fn then_all_faces_loop_picked(world: &mut BddWorld) {
     });
 }
 
-/// The items of the faces that go around `axis`: their normals have no part along it.
-fn faces_around(world: &BddWorld, axis: usize) -> BTreeSet<String> {
-    let faces = live_faces(world).into_iter();
-    let own = faces.filter(|face| face.normal[axis].abs() < FLAT);
+/// The items of the faces that go around `axis` beside the middle of the box.
+fn faces_around(faces: &[LiveFace], axis: usize, side: f64) -> BTreeSet<String> {
+    let is_beside = |face: &&LiveFace| (0.0..LOOP_WIDTH).contains(&(side * face.point[axis]));
+    let own = faces.iter().filter(is_beside);
     own.map(|face| format!("face:{}", face.key)).collect()
 }
 

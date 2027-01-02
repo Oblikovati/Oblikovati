@@ -3,6 +3,7 @@
 //! serving `METHOD_UI_SEARCH`, `METHOD_COMMANDS_*`, Keyboard Customize, and Marking Menu search.
 
 mod defaults;
+mod replaced_commands;
 mod search_breadcrumbs;
 
 use crate::slice::CommandSlice;
@@ -277,9 +278,9 @@ impl CommandCatalog {
         Ok(())
     }
 
-    /// Look up one command descriptor by exact ID.
+    /// Look up one command descriptor by exact ID, or by the ID of a command that it replaced.
     pub fn get(&self, id: &str) -> Option<&CommandDescriptor> {
-        self.entries.get(id)
+        self.entries.get(Self::current_id(id))
     }
 
     /// Return all registered command descriptors in deterministic registration order.
@@ -298,7 +299,7 @@ impl CommandCatalog {
         if trimmed.is_empty() {
             return None;
         }
-        if let Some(exact) = self.entries.get(trimmed) {
+        if let Some(exact) = self.get(trimmed) {
             return Some(exact);
         }
         self.order
@@ -388,7 +389,7 @@ impl CommandCatalog {
 
     /// Serve `METHOD_COMMANDS_EXECUTE` enforcing both manual `enabled` and declarative availability.
     pub fn execute(&self, args: &ExecuteCommandArgs) -> Result<CommandExecution, CommandError> {
-        let Some(entry) = self.entries.get(&args.id) else {
+        let Some(entry) = self.get(&args.id) else {
             return Err(CommandError::UnknownCommand {
                 id: args.id.clone(),
             });

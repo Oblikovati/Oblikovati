@@ -85,16 +85,6 @@ impl ObjectPivotTool {
         TypedNumbers::read(line).filter(|_| !tool.finds_center)
     }
 
-    /// The pivots after the move to `place`. The handle goes with a centered pivot.
-    fn moved(&self, mut places: Places, place: [f64; 3]) -> Places {
-        for (at, moves) in places.iter_mut().zip(self.moves) {
-            if moves {
-                *at = place;
-            }
-        }
-        places
-    }
-
     /// Center Pivot has no switch for the handle, thus the handle alone does not move there.
     fn moves_something(&self, tool: &PivotTool) -> bool {
         let [rotate, scale, handle] = self.moves;
@@ -259,26 +249,25 @@ impl<F: DocumentFiles> DesktopRuntime<F> {
         bodies: &[usize],
         place: Option<[f64; 3]>,
     ) -> Result<(), String> {
-        let mut moved = Vec::with_capacity(bodies.len());
+        let mut places = Vec::with_capacity(bodies.len());
         for body in bodies {
-            moved.push((*body, self.pivots_after(*body, place)?));
+            places.push((*body, self.pivot_place(*body, place)?));
         }
-        let done = self.workspace.place_object_pivots(tool.name, &moved);
+        // The handle goes with a centered pivot.
+        let moves = self.frame.object_pivot.moves;
+        let done = self.workspace.move_object_pivots(tool.name, moves, &places);
         done.map_err(|cause| cause.to_string())
     }
 
-    fn pivots_after(&mut self, body: usize, place: Option<[f64; 3]>) -> Result<Places, String> {
+    fn pivot_place(&mut self, body: usize, place: Option<[f64; 3]>) -> Result<[f64; 3], String> {
         let method = self.frame.object_pivot.method;
-        let place = match place {
-            Some(place) => place,
-            None => {
+        place.map_or_else(
+            || {
                 let center = self.workspace.object_center(body, method);
-                center.map_err(|cause| cause.to_string())?
-            }
-        };
-        let before = self.workspace.object_pivots(body);
-        let before = before.map_err(|cause| cause.to_string())?;
-        Ok(self.frame.object_pivot.moved(before, place))
+                center.map_err(|cause| cause.to_string())
+            },
+            Ok,
+        )
     }
 
     fn numbers_of_picked_bodies(&mut self) -> Result<Vec<usize>, String> {

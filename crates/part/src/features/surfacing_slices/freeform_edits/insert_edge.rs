@@ -9,13 +9,14 @@ use crate::{
     feature::surfacing_feature::CageEdit,
     features::{
         add_registry::AddedFeature,
-        arg_schema::{ArgTable, NO_ARGS},
+        arg_schema::{ArgTable, contract::fields_of},
         field::{choice, picks, quantity},
         panel_input::{PanelInput, PanelRequest},
         spec::{open_section, prelude::*},
     },
     surfacing::subd::EdgeInsertion,
 };
+use oblikovati_api::wire::featureargs;
 use serde_json::{Value, json};
 
 pub(crate) const KIND: &str = "freeformInsertEdge";
@@ -29,13 +30,7 @@ const DEFAULT_LOCATION: f64 = 0.5;
 const SIDES: &[&str] = &["Single", "Both"];
 pub(super) const MODES: &[&str] = &["Simple", "Exact"];
 
-pub(crate) const ARGS: ArgTable = ArgTable {
-    text: &["body"],
-    number: &[LOCATION],
-    boolean: &[BOTH_SIDES, EXACT],
-    list: &[EDGES],
-    ..NO_ARGS
-};
+pub(crate) const ARGS: ArgTable = ArgTable::of(fields_of::<featureargs::FreeformInsertEdge>);
 
 const SECTIONS: &[SectionBlueprint] = &[open_section(
     "freeform_insert_edge",

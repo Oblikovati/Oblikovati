@@ -1,7 +1,7 @@
 // SPDX-License-Identifier: GPL-2.0-only
 //! The measured results of an accepted surface tool, for the edit panel (#4405): how far a rebuild or
 //! a smoothing moved its surface or its curve, and how smooth an alignment is.
-use super::{achieved_curve::moved_curve_distance, align_panel, curve_edit};
+use super::{achieved_curve::moved_curve_distance, align_panel, curve_edit, surface_offset};
 use crate::{
     document::PartDocument,
     eval::EvaluatedPart,
@@ -57,6 +57,7 @@ pub(crate) fn disabled(command: &str) -> &'static [&'static str] {
         "Surface.Rebuild"
         | "Surface.Fair"
         | align_panel::COMMAND
+        | surface_offset::COMMAND
         | curve_edit::COMMAND
         | curve_edit::REBUILD_COMMAND => FIELDS,
         _ => &[],
@@ -70,7 +71,8 @@ pub(crate) fn forget(values: &mut InitialPanelValues) {
 
 /// Add the measured results of a feature that has them.
 pub(crate) fn show(doc: &PartDocument, id: FeatureId, shown: &mut InitialPanelValues) {
-    if let Some(distance) = moved_curve_distance(doc, id) {
+    let moved = moved_curve_distance(doc, id);
+    if let Some(distance) = moved.or_else(|| surface_offset::achieved_deviation(doc, id)) {
         show_distance(doc, distance, shown);
     }
     let Some(operation) = current_operation(doc, None, (id, is_measured)) else {
@@ -79,13 +81,21 @@ pub(crate) fn show(doc: &PartDocument, id: FeatureId, shown: &mut InitialPanelVa
     if let Some((_, report)) = curve_joint(&operation) {
         return show_joint(&report, shown);
     }
+    show_surface(doc, &operation, shown);
+}
+
+fn show_surface(
+    doc: &PartDocument,
+    operation: &SurfacingOperation,
+    shown: &mut InitialPanelValues,
+) {
     let Ok(result) = operation.build_patch() else {
         return;
     };
-    if let Some(source) = source(&operation) {
+    if let Some(source) = source(operation) {
         show_distance(doc, largest_distance(source, &result), shown);
     }
-    if let Some(report) = joint(&operation, &result) {
+    if let Some(report) = joint(operation, &result) {
         show_joint(&report, shown);
     }
 }
@@ -116,9 +126,8 @@ pub(super) fn current_operation(
     if !is_wanted(surface.operation()) {
         return None;
     }
-    let edges = &surface.input_refs().sketch_curve_refs;
     let snapshot = match evaluated {
-        Some(part) => live_snapshot(doc, part, edges),
+        Some(part) => live_snapshot(doc, part, surface.references()),
         None => doc.to_eval_snapshot(),
     };
     surface.resolve_with_snapshot(&snapshot, Some(id)).ok()
@@ -216,13 +225,22 @@ pub(super) fn source(operation: &SurfacingOperation) -> Option<&NurbsSurfacePatc
     }
 }
 
-/// Largest distance in cm from the source to the surface of the result. The place on the result
-/// with the same parameters can be farther away than the surface, but it is never nearer. The
-/// search is thus necessary only where that place is farther than the largest distance until now.
+/// Largest distance in cm from the source to the surface of the result.
 pub(super) fn largest_distance(source: &NurbsSurfacePatch, result: &NurbsSurfacePatch) -> f64 {
+    let at = |(u, v): (f64, f64)| ((u, v), place(source, u, v));
+    largest_gap(places(source, result).into_iter().map(at), result)
+}
+
+/// Largest distance in cm from some points to the surface of the result; each point has its parts of
+/// the two domains. The place on the result with the same parameters can be farther away than the
+/// surface, but it is never nearer. The search is thus necessary only where that place is farther
+/// than the largest distance until now.
+pub(super) fn largest_gap(
+    points: impl Iterator<Item = ((f64, f64), [f64; 3])>,
+    result: &NurbsSurfacePatch,
+) -> f64 {
     let mut largest = 0.0_f64;
-    for (u, v) in places(source, result) {
-        let at = place(source, u, v);
+    for ((u, v), at) in points {
         if vec3::dist(at, place(result, u, v)) > largest {
             largest = largest.max(result.closest_point_uv(at).2);
         }
@@ -231,7 +249,7 @@ pub(super) fn largest_distance(source: &NurbsSurfacePatch, result: &NurbsSurface
 }
 
 /// Parts of the two domains, from 0 to 1, with some places in each span of the two surfaces.
-fn places(source: &NurbsSurfacePatch, result: &NurbsSurfacePatch) -> Vec<(f64, f64)> {
+pub(super) fn places(source: &NurbsSurfacePatch, result: &NurbsSurfacePatch) -> Vec<(f64, f64)> {
     let both = [source, result];
     let along_u = both.map(|it| spans(&it.u_knots, it.u_degree));
     let along_v = both.map(|it| spans(&it.v_knots, it.v_degree));

@@ -45,7 +45,9 @@ impl PartDocument {
             withheld: source.withheld_solids(),
             sources: Arc::clone(&source.derived_sources),
         };
-        Arc::make_mut(&mut self.derived_sources).insert(path.into(), loaded);
+        let path = path.into();
+        self.keep_notes_of(&path, source);
+        Arc::make_mut(&mut self.derived_sources).insert(path, loaded);
         self.bump_generation();
     }
 
