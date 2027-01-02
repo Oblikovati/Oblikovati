@@ -96,6 +96,7 @@ mod read_methods_history_host;
 mod reference_layer_picks_4430;
 mod review_b1_b2;
 mod review_b3_b5;
+mod rolled_edge_history_4405;
 mod saved_document_links;
 mod scene_gizmos;
 mod selected_formats_4430;
