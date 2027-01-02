@@ -2,7 +2,7 @@
 //! Move a mesh to the nearest places of another mesh (#4405).
 use super::{
     MeshError, TriangleMesh, canonical_edge,
-    nearest::{TriangleGrid, distance_to_side, foot_on_triangle, is_over},
+    nearest::{TriangleTree, distance_to_side, foot_on_triangle, is_over},
     shells::sides,
     weld_duplicate_vertices,
 };
@@ -105,7 +105,7 @@ pub(crate) fn target_deviation(
 /// The mesh that stays, and the sides of each of its triangles at a border.
 struct Target<'a> {
     mesh: &'a TriangleMesh,
-    grid: TriangleGrid<'a>,
+    tree: TriangleTree<'a>,
     open: Vec<[bool; 3]>,
 }
 
@@ -139,18 +139,18 @@ impl Place {
 
 impl<'a> Target<'a> {
     fn new(mesh: &'a TriangleMesh) -> Result<Self, MeshError> {
-        let grid = TriangleGrid::new(mesh);
-        let grid = grid.ok_or_else(|| refused("expected a target with triangles, got none"))?;
+        let tree = TriangleTree::new(mesh);
+        let tree = tree.ok_or_else(|| refused("expected a target with triangles, got none"))?;
         let sides = sides(&mesh.triangles);
         let is_open = |from, to| sides[&canonical_edge(from, to)].len() == 1;
         let triangles = mesh.triangles.iter();
         let open = triangles.map(|[a, b, c]| [is_open(*a, *b), is_open(*b, *c), is_open(*c, *a)]);
         let open = open.collect();
-        Ok(Self { mesh, grid, open })
+        Ok(Self { mesh, tree, open })
     }
 
     fn nearest(&self, at: Vec3) -> Option<Place> {
-        let triangle = self.grid.nearest(at)?;
+        let triangle = self.tree.nearest(at)?;
         let corners = self.mesh.triangles[triangle].map(|it| self.mesh.vertices[it]);
         let foot = foot_on_triangle(corners, at);
         let to = vec3::sub(at, foot);

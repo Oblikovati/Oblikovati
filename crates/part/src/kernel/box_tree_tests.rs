@@ -110,3 +110,43 @@ fn an_error_of_the_look_stops_the_search() {
     let stopped = tree.visit(&down(3.5, 7.5), |_| Err("stop".into()));
     assert_eq!(stopped, Err("stop".to_owned()));
 }
+
+#[test]
+fn the_nearest_box_and_the_boxes_in_a_box_are_those_of_a_test_of_each_box() {
+    let (boxes, tree) = (plates(), BoxTree::new(plates()));
+    for step in 0..50 {
+        let at = [
+            f64::from(step) * 1.7 - 20.0,
+            f64::from(step * step % 53),
+            f64::from(step % 9),
+        ];
+        let gaps = boxes
+            .iter()
+            .enumerate()
+            .map(|(item, bounds)| (bounds.gap(at), item));
+        let expected = gaps.fold((f64::INFINITY, 0), nearer);
+        assert_eq!(tree.nearest(at, |item| boxes[item].gap(at)), Some(expected));
+        let wide = ItemBox {
+            low: at,
+            high: at.map(|part| part + 2.5),
+        };
+        let all = (0..boxes.len()).filter(|item| boxes[*item].touches(&wide));
+        assert_eq!(tree.touching(&wide), all.collect::<Vec<_>>());
+    }
+    assert_eq!(BoxTree::new([]).nearest([0.0; 3], |_| 0.0), None);
+    assert!(BoxTree::new([]).touching(&cube([0.0; 3])).is_empty());
+}
+
+/// A place far away looks at the boxes of some nodes only.
+#[test]
+fn the_search_of_the_nearest_box_looks_at_few_boxes() {
+    let (boxes, tree) = (plates(), BoxTree::new(plates()));
+    let mut count = 0;
+    let look = |item: usize| {
+        count += 1;
+        boxes[item].gap([11.3, 17.6, 60.0])
+    };
+    let found = tree.nearest([11.3, 17.6, 60.0], look);
+    assert_eq!(found.map(|(gap, _)| gap), Some(54.0));
+    assert!(count < 40, "{count} of {} boxes", boxes.len());
+}

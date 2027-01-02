@@ -12,9 +12,9 @@ fn the_nearest_place_is_in_the_triangle_or_on_its_border() {
 }
 
 #[test]
-fn the_grid_finds_the_same_distance_as_a_search_of_all_triangles() {
+fn the_tree_finds_the_same_distance_as_a_search_of_all_triangles() {
     let mesh = sheet(12, |x, y| (x * 0.7).sin() * (y * 0.4).cos());
-    let grid = TriangleGrid::new(&mesh).unwrap();
+    let tree = TriangleTree::new(&mesh).unwrap();
     for at in [
         [3.1, 4.2, 5.0],
         [-4.0, 2.0, 0.5],
@@ -24,7 +24,7 @@ fn the_grid_finds_the_same_distance_as_a_search_of_all_triangles() {
         let all = mesh.triangles.iter();
         let gaps = all.map(|it| distance_to_triangle(it.map(|at| mesh.vertices[at]), at));
         let expected = gaps.fold(f64::INFINITY, f64::min);
-        assert!((grid.distance(at) - expected).abs() < 1e-12, "{at:?}");
+        assert!((tree.distance(at) - expected).abs() < 1e-12, "{at:?}");
     }
 }
 
@@ -39,12 +39,12 @@ fn the_deviation_is_the_largest_distance_of_the_two_meshes() {
 }
 
 #[test]
-fn the_grid_finds_the_triangle_below_a_place() {
+fn the_tree_finds_the_triangle_below_a_place() {
     let mesh = sheet(4, |_, _| 0.0);
-    let grid = TriangleGrid::new(&mesh).unwrap();
-    let below = grid.nearest([1.0, 1.5, 2.0]).unwrap();
+    let tree = TriangleTree::new(&mesh).unwrap();
+    let below = tree.nearest([1.0, 1.5, 2.0]).unwrap();
     assert_eq!(
-        distance_to_triangle(grid.corners(below), [1.0, 1.5, 0.0]),
+        distance_to_triangle(tree.corners(below), [1.0, 1.5, 0.0]),
         0.0
     );
     assert_eq!(vertex_gaps(&sheet(2, |_, _| 0.5), &mesh), [0.5; 9]);

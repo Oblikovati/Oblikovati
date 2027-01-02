@@ -3,7 +3,7 @@
 use super::{
     MeshError, TriangleMesh,
     defects::corners,
-    nearest::{TriangleGrid, distance_to_side, foot_on_triangle, is_over},
+    nearest::{TriangleTree, distance_to_side, foot_on_triangle, is_over},
     project::{Rays, projected_along},
     repair_helpers::compact_mesh,
     shells::{Sides, sides},
@@ -24,10 +24,10 @@ pub(crate) fn projected_normal(
     mesh: &TriangleMesh,
     path: &[Vec3],
 ) -> Result<Vec<Vec<Vec3>>, MeshError> {
-    let Some(grid) = TriangleGrid::new(mesh).filter(|_| !mesh.triangles.is_empty()) else {
+    let Some(tree) = TriangleTree::new(mesh).filter(|_| !mesh.triangles.is_empty()) else {
         return Err(MeshError::InvalidMesh("Empty mesh".into()));
     };
-    let trace = Trace::new(mesh, grid);
+    let trace = Trace::new(mesh, tree);
     let curves = trace.curves(&trace.stops(path));
     match curves.is_empty() {
         false => Ok(curves),
@@ -46,21 +46,21 @@ struct Foot {
 
 struct Trace<'a> {
     mesh: &'a TriangleMesh,
-    grid: TriangleGrid<'a>,
+    tree: TriangleTree<'a>,
     sides: Sides,
     /// The largest distance between two points on the source: half of the mean length of the sides.
     step: f64,
 }
 
 impl<'a> Trace<'a> {
-    fn new(mesh: &'a TriangleMesh, grid: TriangleGrid<'a>) -> Self {
+    fn new(mesh: &'a TriangleMesh, tree: TriangleTree<'a>) -> Self {
         let sides = sides(&mesh.triangles);
         let lengths = sides.keys();
         let lengths = lengths.map(|(a, b)| vec3::dist(mesh.vertices[*a], mesh.vertices[*b]));
         let step = lengths.sum::<f64>() / sides.len().max(1) as f64 / 2.0;
         Self {
             mesh,
-            grid,
+            tree,
             sides,
             step,
         }
@@ -79,7 +79,7 @@ impl<'a> Trace<'a> {
 
     /// `None` when the mesh ends before the place below `at`.
     fn foot(&self, at: Vec3) -> Option<Foot> {
-        let triangle = self.grid.nearest(at)?;
+        let triangle = self.tree.nearest(at)?;
         let places = corners(self.mesh, self.mesh.triangles[triangle]);
         let place = foot_on_triangle(places, at);
         let is_inside = is_over(places, at) || !self.is_at_border(triangle, place);
@@ -131,7 +131,7 @@ impl<'a> Trace<'a> {
                 None => off = middle,
             }
         }
-        let triangle = self.grid.nearest(over).unwrap_or_default();
+        let triangle = self.tree.nearest(over).unwrap_or_default();
         let places = corners(self.mesh, self.mesh.triangles[triangle]);
         Foot {
             triangle,
@@ -161,7 +161,7 @@ impl<'a> Trace<'a> {
     fn is_near(&self, [from, to]: [Vec3; 2]) -> bool {
         let count = (vec3::dist(from, to) / self.step).ceil().max(1.0) as usize;
         let mut inner = (1..count).map(|at| vec3::lerp(from, to, at as f64 / count as f64));
-        inner.all(|at| self.grid.distance(at) <= 2.0 * self.step)
+        inner.all(|at| self.tree.distance(at) <= 2.0 * self.step)
     }
 
     /// The line on the mesh between two near places, in the plane with the mean normal there.
@@ -170,7 +170,10 @@ impl<'a> Trace<'a> {
         if from.triangle == to.triangle {
             return Some(ends.to_vec());
         }
-        let own = self.grid.around(&ends).into_iter();
+        let own = self
+            .tree
+            .around(&ends, vec3::dist(ends[0], ends[1]))
+            .into_iter();
         let own: Vec<_> = own.map(|at| Some(self.mesh.triangles[at])).collect();
         let near = compact_mesh(&self.mesh.vertices, &own);
         let mean = vec3::add(self.normal(from.triangle), self.normal(to.triangle));

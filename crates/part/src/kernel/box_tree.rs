@@ -1,5 +1,6 @@
 // SPDX-License-Identifier: GPL-2.0-only
-//! A tree of boxes: it finds the items near a line without a look at each item (#4482).
+//! A tree of boxes: it finds the items near a line, near a place, or in a box without a look at each
+//! item (#4482).
 type Vec3 = [f64; 3];
 
 /// The boxes of one end node. Each of them costs less than one more node.
@@ -61,6 +62,17 @@ impl ItemBox {
         })
     }
 
+    /// The distance from `at` to the box, which is zero in it.
+    fn gap(&self, at: Vec3) -> f64 {
+        let part = |axis: usize| (self.low[axis] - at[axis]).max(at[axis] - self.high[axis]);
+        let parts: Vec3 = std::array::from_fn(|axis| part(axis).max(0.0));
+        parts.iter().map(|part| part * part).sum::<f64>().sqrt()
+    }
+
+    fn touches(&self, other: &Self) -> bool {
+        (0..3).all(|axis| self.low[axis] <= other.high[axis] && other.low[axis] <= self.high[axis])
+    }
+
     fn longest_axis(&self) -> usize {
         let size = |axis: &usize| self.high[*axis] - self.low[*axis];
         let longest = (0..3).max_by(|a, b| size(a).total_cmp(&size(b)));
@@ -101,6 +113,67 @@ impl BoxTree {
             add_node(&mut nodes, &mut items, 0);
         }
         Self { nodes, items }
+    }
+
+    /// The distance from `at` to the nearest item, and its number. `gap` gives the distance to an item,
+    /// which is not less than the distance to its box. From two at one distance it is the first one.
+    ///
+    /// # Example
+    /// `let (gap, triangle) = tree.nearest(at, |item| distance_to(item, at))?;`
+    pub(crate) fn nearest(
+        &self,
+        at: Vec3,
+        mut gap: impl FnMut(usize) -> f64,
+    ) -> Option<(f64, usize)> {
+        let mut nearest = (f64::INFINITY, usize::MAX);
+        let mut open = vec![(self.nodes.first()?.bounds.gap(at), 0)];
+        while let Some((low, place)) = open.pop() {
+            match self.nodes[place].content {
+                _ if low > nearest.0 => {}
+                Content::Children { second } => {
+                    open.extend(self.far_and_near([place + 1, second], at));
+                }
+                Content::Items { first, end } => {
+                    let gaps = self.items[first..end].iter().map(|it| (gap(it.0), it.0));
+                    nearest = gaps.fold(nearest, nearer);
+                }
+            }
+        }
+        (nearest.1 != usize::MAX).then_some(nearest)
+    }
+
+    /// Two nodes with their distances from `at`, the nearer one at the end, which is visited first.
+    fn far_and_near(&self, places: [usize; 2], at: Vec3) -> [(f64, usize); 2] {
+        let [one, other] = places.map(|place| (self.nodes[place].bounds.gap(at), place));
+        if one.0 <= other.0 {
+            [other, one]
+        } else {
+            [one, other]
+        }
+    }
+
+    /// The numbers of the items whose box touches `bounds`, in their order.
+    ///
+    /// # Example
+    /// `let near = tree.touching(&bounds_of(&places));`
+    pub(crate) fn touching(&self, bounds: &ItemBox) -> Vec<usize> {
+        let (mut found, mut open) = (Vec::new(), vec![0]);
+        while let Some(place) = open.pop() {
+            let node = self.nodes.get(place);
+            match node
+                .filter(|node| node.bounds.touches(bounds))
+                .map(|node| &node.content)
+            {
+                None => {}
+                Some(Content::Children { second }) => open.extend([*second, place + 1]),
+                Some(Content::Items { first, end }) => {
+                    let items = self.items[*first..*end].iter();
+                    found.extend(items.filter(|it| it.1.touches(bounds)).map(|it| it.0));
+                }
+            }
+        }
+        found.sort_unstable();
+        found
     }
 
     /// Give each item whose box `probe` meets to `look`, the nearer parts of the tree first. `look`
@@ -163,6 +236,10 @@ impl BoxTree {
         open.extend(self.opened(second, probe));
         open[start..].sort_by(|a, b| b.0.total_cmp(&a.0));
     }
+}
+
+fn nearer(one: (f64, usize), other: (f64, usize)) -> (f64, usize) {
+    if other < one { other } else { one }
 }
 
 /// Divide the items at the middle of the longest side. `first` is the number of items before them.

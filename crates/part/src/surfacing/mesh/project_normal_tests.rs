@@ -14,9 +14,9 @@ fn the_curve_is_on_the_mesh_and_goes_through_the_nearest_places() {
     let path = [[3.0, 1.0, 2.0], [7.0, 9.0, 2.0]];
     let curves = projected_normal(&mesh, &path).unwrap();
     assert_eq!(curves.len(), 1);
-    let grid = TriangleGrid::new(&mesh).unwrap();
+    let tree = TriangleTree::new(&mesh).unwrap();
     let middles = curves[0].windows(2).map(|it| vec3::lerp(it[0], it[1], 0.5));
-    let worst = middles.map(|at| grid.distance(at)).fold(0.0, f64::max);
+    let worst = middles.map(|at| tree.distance(at)).fold(0.0, f64::max);
     assert!(worst < 1e-9, "{worst} cm from the mesh");
     for step in 0..=20 {
         let at = vec3::lerp(path[0], path[1], f64::from(step) / 20.0);
@@ -24,7 +24,7 @@ fn the_curve_is_on_the_mesh_and_goes_through_the_nearest_places() {
             .windows(2)
             .map(|it| distance_to_side([it[0], it[1]], at));
         let gap = lines.fold(f64::MAX, f64::min);
-        assert!((gap - grid.distance(at)).abs() < 1e-3, "{at:?}: {gap}");
+        assert!((gap - tree.distance(at)).abs() < 1e-3, "{at:?}: {gap}");
     }
 }
 
